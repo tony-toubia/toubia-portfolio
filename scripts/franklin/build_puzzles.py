@@ -10,8 +10,8 @@ From a line drawing (`art`: a colouring-page drawing of the photo in scripts/fra
 drawn lines become the regions, each takes its colour from the photo underneath, and the drawing itself is kept as
 an overlay (<id>-art.webp) that the game draws on top of the paint. Numbers printed on the drawing are dropped.
 
-From a line drawing with a printed colour key and no photo (`art.key`): the same, except each area's colour comes
-from the number printed in it.
+From a line drawing with a printed colour key (`art.key`): the same, except each area's colour comes from the number
+printed in it. The photo, if there is one, is only shown at the end.
 
 From the photo alone, from the ground up, guided by shapes marked by hand:
   1. Franklin's outline: the marked polygon, snapped to the real edge in the photo.
@@ -56,7 +56,7 @@ OUT = os.path.join(ROOT, 'public', 'franklin', 'data')
 #             shadow tones taken from the photo.
 #   colors    palette size.
 # Any picture: keep = [(x, y, radius)] marks eyes and noses, which may stay smaller than other areas (see TAP).
-# Pictures from a drawing with no photo (`key`): the numbers printed on the drawing are read, removed, and looked
+# Pictures from a drawing with a colour key (`key`): the numbers printed on the drawing are read, removed, and looked
 # up in `key` (number → colour). The printed numbering is only a starting point:
 #             zones: [(polygon, key)] gives a different key inside a polygon (first match wins);
 #             paint: [(x, y, colour)] sets the colour of the area at a point outright;
@@ -65,6 +65,9 @@ OUT = os.path.join(ROOT, 'public', 'franklin', 'data')
 #             split: False stops an open area being divided between the numbers printed in it (on by default).
 #             view: (x0, y0, x1, y1), the part of the drawing to use, when Franklin is small in the frame.
 #             Points and polygons are fractions of the whole drawing. Light grey fills in it become areas.
+#             fit: the photo (photos/<id>.jpg, optional) is stretched over the whole drawing to be shown when the
+#             picture is finished; where the drawing strays from the photo, `fit` is the 2x3 matrix that takes a
+#             point of the drawing to the same spot in the photo (both as fractions).
 # Pictures from the photo alone: all coordinates are fractions of the photo (x right, y down).
 #   outline   Franklin's silhouette, clockwise. snap: how far (fraction of the long side) the real edge may be from it.
 #   ears      polygons; fur that keeps its own outline.
@@ -127,7 +130,8 @@ PUZZLES = [
     dict(id='nose', title='Boop', blurb='Franklin checks whether the camera is food.', size=1400,
          keep=[(.299, .407, .085), (.654, .407, .085)],
          art=dict(key={1: DARK_BROWN, 2: BROWN, 3: TAN, 4: '#e8c4a0', 5: NEAR_BLACK, 6: '#c9c5bd'},
-                  paint=[(.299, .407, '#6b4423'), (.654, .407, '#6b4423')])),
+                  paint=[(.299, .407, '#6b4423'), (.654, .407, '#6b4423')],
+                  fit=[[1.0137, -.0011, -.0078], [0, .9879, -.003]])),
     dict(id='bandana', title='Park Day', blurb='Bandana on, tongue out, best day ever.', size=1400,
          keep=[(.444, .318, .03), (.565, .301, .03), (.527, .344, .045), (.535, .43, .06)],
          art=dict(view=(.12, .17, .86, .96),
@@ -145,11 +149,13 @@ PUZZLES = [
                   paint=[(.288, .826, TAN)])),
     dict(id='leaf', title='The Big Leaf', blurb='An important discovery on the morning walk.', size=1400,
          art=dict(key={1: TAN, 2: '#c08a52', 3: BROWN, 4: '#8a5a36', 5: '#b9c45a', 6: '#d8d4cc', 7: '#c2452d', 8: '#8d99ad'},
-                  fill='#a3a7ae', paint=[(.10, .06, '#c9924e'), (.55, .04, '#c9924e'), (.90, .05, '#c9924e')])),
+                  fill='#a3a7ae', paint=[(.10, .06, '#c9924e'), (.55, .04, '#c9924e'), (.90, .05, '#c9924e')],
+                  fit=[[.992, -.008, -.0044], [0, .9737, .0047]])),
     dict(id='puppy', title='Puppy Franklin', blurb='Small dog, big cushion, bigger paws.', size=1400,
          keep=[(.489, .267, .035), (.640, .294, .035), (.56, .375, .05)],
          art=dict(split=False, key={1: TAN, 2: BROWN, 3: LIGHT_TAN, 4: '#efe2a8', 5: '#b5532f', 6: '#4a3526', 7: '#f6f1e7'},
-                  paint=[(.489, .267, '#7b98b8'), (.640, .294, '#7b98b8')])),
+                  paint=[(.489, .267, '#7b98b8'), (.640, .294, '#7b98b8')],
+                  fit=[[1.0016, -.0003, .0041], [.0018, .9908, .0068]])),
 ]
 
 
@@ -451,7 +457,8 @@ def hex_lab(colour):
 
 
 def from_key_art(cfg):
-    """A picture from a line drawing with a printed colour key. Returns (key map, class Lab colours, None, overlay)."""
+    """A picture from a line drawing with a printed colour key. Returns (key map, class Lab colours, the photo fitted
+    to the drawing or None, overlay)."""
     spec = cfg['art']
     src = next((f for f in (os.path.join(HERE, 'art', cfg['id'] + e) for e in ('.png', '.jpg')) if os.path.exists(f)), None)
     if not src:
@@ -565,7 +572,13 @@ def from_key_art(cfg):
     radius_map, area_map, keep, same = tap_limits(cfg, w, h)
     key = merge_small(key, centres, area_map, radius_map, np.zeros((h, w), bool))
     key = merge_same(key, same, keep)
-    return key, centres, None, dict(rgba=overlay, ink=ink, palette=palette)
+    photo = cv2.imread(os.path.join(HERE, 'photos', cfg['id'] + '.jpg'))
+    if photo is not None:
+        vx0, vy0, vx1, vy1 = spec.get('view', (0, 0, 1, 1))
+        to_drawing = np.array([[(vx1 - vx0) / w, 0, vx0], [0, (vy1 - vy0) / h, vy0], [0, 0, 1]])
+        m = np.diag([photo.shape[1], photo.shape[0]]) @ np.array(spec.get('fit', [[1, 0, 0], [0, 1, 0]]), np.float64) @ to_drawing
+        photo = cv2.warpAffine(photo, m, (w, h), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+    return key, centres, photo, dict(rgba=overlay, ink=ink, palette=palette)
 
 
 def majority(labels, sigma, fine=None):
@@ -959,11 +972,16 @@ def build(cfg, preview=None):
     if overlay is not None:
         body['art'] = cfg['id'] + '-art.webp'
         Image.fromarray(overlay, 'RGBA').save(os.path.join(OUT, body['art']), quality=82, method=6)
+    ref = None
     if photo is not None:                       # shown when the picture is finished
-        body['ref'] = cfg['id'] + '-ref.webp'
-        Image.fromarray(cv2.cvtColor(photo, cv2.COLOR_BGR2RGB)).save(os.path.join(OUT, body['ref']), quality=80, method=6)
+        ref = cfg['id'] + '-ref.webp'
+        Image.fromarray(cv2.cvtColor(photo, cv2.COLOR_BGR2RGB)).save(os.path.join(OUT, ref), quality=80, method=6)
+    if ref and not fixed:
+        body['ref'] = ref
     text = json.dumps(body, separators=(',', ':'))
     body['v'] = hashlib.sha1(text.encode()).hexdigest()[:10]
+    if ref and fixed:                           # a keyed drawing's photo takes no part in the picture, so adding or
+        body['ref'] = ref                       # refitting one leaves the version, and saved progress, alone
     text = json.dumps(body, separators=(',', ':'))
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, cfg['id'] + '.json'), 'w') as f:
