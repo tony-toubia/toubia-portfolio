@@ -10,7 +10,11 @@ import HoleHaulWindow from './HoleHaulWindow';
 import ShardfallWindow from './ShardfallWindow';
 import StarwingWindow from './StarwingWindow';
 import TinyTurboWindow from './TinyTurboWindow';
+
 import FranklinWindow from './FranklinWindow';
+
+import SuperKickSquadWindow from './SuperKickSquadWindow';
+
 
 interface Project {
   id: string;
@@ -21,6 +25,13 @@ interface Project {
 }
 
 const projects: Project[] = [
+  {
+    id: 'super-kick-squad',
+    name: 'Super Kick Squad',
+    icon: <img src="/super-kick-squad/icon.svg" alt="" className="w-10 h-10" />,
+    windowContent: <SuperKickSquadWindow />,
+    windowSize: { width: 920, height: 760 },
+  },
   {
     id: 'tiny-turbo',
     name: 'Tiny Turbo Club',
@@ -181,7 +192,11 @@ export default function ProjectsWindow() {
       title: project.name,
       isMinimized: false,
       // The games and StudForge need the whole screen on a phone.
-      isMaximized: isMobile && ['studforge', 'primal-hunt', 'shardfall', 'starwing', 'tiny-turbo', 'franklin'].includes(project.id),
+
+      isMaximized: isMobile && ['studforge', 'primal-hunt', 'shardfall', 'starwing', 'tiny-turbo', 'franklin', 'super-kick-squad'].includes(project.id),
+
+
+
       position: { x: centerX, y: centerY },
       size: windowSize,
       content: project.windowContent,
@@ -214,6 +229,11 @@ export default function ProjectsWindow() {
               <span className="text-xs text-center text-[var(--window-text)] group-hover:text-[var(--selection-bg)] break-words w-full font-medium">
                 {project.name}
               </span>
+              {project.id === 'super-kick-squad' && (
+                <a href="/super-kick-squad" target="_blank" rel="noopener noreferrer" className="text-[9px] text-emerald-500 hover:underline mt-0.5" onClick={(e) => e.stopPropagation()}>
+                  /super-kick-squad ↗
+                </a>
+              )}
               {project.id === 'tiny-turbo' && (
                 <a href="/tiny-turbo" target="_blank" rel="noopener noreferrer" className="text-[9px] text-violet-500 hover:underline mt-0.5" onClick={(e) => e.stopPropagation()}>
                   /tiny-turbo ↗
