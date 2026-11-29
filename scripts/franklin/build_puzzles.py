@@ -52,9 +52,15 @@ OUT = os.path.join(ROOT, 'public', 'franklin', 'data')
 #   art       crop: the part of the drawing to use, in its pixels (leaves out a frame or a colour key).
 #             align: pairs of (drawing pixel, photo fraction) for the same spot, when the drawing is not a direct
 #             trace of the photo; omit when the drawing covers the whole photo.
+#             focus: with reveal, how many of the first `align` spots decide where the shown photo sits.
+#             reveal: 'cover' when the drawing reshapes the photo (a wide photo redrawn tall): areas still take
+#             their colours from the photo bent to the drawing, but the photo shown at the end is unstretched.
+#             digits: True when the drawing has numbers printed in black, to be painted out.
+#             upscale: enlarges a small drawing before its lines are taken.
 #             shade: points (fractions of the cropped drawing) inside big drawn areas to split into light and
 #             shadow tones taken from the photo.
-#   colors    palette size.
+#   colors    palette size. tone: gamma applied to the photo before colours are taken (under 1 brightens);
+#             sat: with tone, a saturation multiplier.
 # Any picture: keep = [(x, y, radius)] marks eyes and noses, which may stay smaller than other areas (see TAP).
 # Pictures from a drawing with a colour key (`key`): the numbers printed on the drawing are read, removed, and looked
 # up in `key` (number → colour). The printed numbering is only a starting point:
@@ -78,7 +84,7 @@ OUT = os.path.join(ROOT, 'public', 'franklin', 'data')
 #   bg_sat    colour strength of the background tones (their average over many small things comes out muddy).
 # ZONES: per zone, (shading blur as a fraction of the long side, min region area in px², min inscribed radius in px).
 ZONES = dict(bg=(0.034, 4500, 19), body=(0.02, 950, 9.5), face=(0.0075, 170, 4.6))
-ORDER = ['portrait', 'sploot', 'nose', 'bandana', 'puppy', 'leaf', 'cape', 'leaves']   # in the gallery
+ORDER = ['portrait', 'sploot', 'nose', 'bandana', 'puppy', 'leaf', 'window', 'snow', 'stick', 'park', 'cape', 'leaves']   # in the gallery
 # Tap sizes, in pixels of a phone screen with the picture fitted to it (366 × 640). No area may be smaller across than
 # a fingertip: an area whose inscribed circle has a radius under `min` merges into a neighbour. Inside a `keep`
 # circle (eyes, noses: (x, y, radius) as fractions of the picture, radius of its width) the limit is `keep`. An area
@@ -156,6 +162,26 @@ PUZZLES = [
          art=dict(split=False, key={1: TAN, 2: BROWN, 3: LIGHT_TAN, 4: '#efe2a8', 5: '#b5532f', 6: '#4a3526', 7: '#f6f1e7'},
                   paint=[(.489, .267, '#7b98b8'), (.640, .294, '#7b98b8')],
                   fit=[[1.0016, -.0003, .0041], [.0018, .9908, .0068]])),
+    dict(id='window', title='Window Seat', blurb='Warm sun, soft bed, zero plans.', size=1400, colors=14, tone=0.6, sat=1.5,
+         keep=[(.467, .363, .035), (.702, .355, .035), (.595, .541, .06)],
+         art=dict(digits=True, upscale=2, reveal='cover', focus=3,
+                  shade=[(.60, .27), (.88, .60), (.28, .30), (.82, .25), (.25, .88), (.75, .90), (.45, .10), (.38, .65)],
+                  align=[((347, 329), (.469, .347)), ((521, 321), (.636, .338)), ((441, 490), (.558, .572)), ((254, 433), (.371, .492)), ((423, 151), (.553, .084)), ((440, 559), (.558, .688)), ((689, 254), (.800, .268)), ((172, 254), (.302, .222))])),
+    dict(id='snow', title='Snow Nose', blurb='First snow. He tested it with his face.', size=1400, colors=12,
+         keep=[(.380, .278, .035), (.666, .272, .035), (.526, .439, .06)],
+         art=dict(digits=True, upscale=2, reveal='cover', focus=4,
+                  shade=[(.52, .23), (.33, .62), (.87, .10), (.07, .60), (.90, .65)],
+                  align=[((282, 252), (.381, .263)), ((494, 246), (.670, .258)), ((390, 397), (.526, .413)), ((387, 523), (.521, .567)), ((149, 359), (.207, .367)), ((669, 354), (.904, .361)), ((390, 116), (.519, .122)), ((361, 830), (.504, .844))])),
+    dict(id='stick', title='The Big Stick', blurb='Technically a log. He disagrees.', size=1400, colors=14, tone=0.6,
+         keep=[(.865, .353, .03), (.881, .506, .04)],
+         art=dict(digits=True, upscale=2, reveal='cover', focus=4,
+                  shade=[(.53, .30), (.83, .33), (.60, .85), (.23, .68), (.87, .10), (.10, .15), (.16, .50)],
+                  align=[((642, 308), (.823, .339)), ((654, 442), (.833, .478)), ((556, 320), (.746, .353)), ((571, 160), (.750, .183)), ((103, 223), (.237, .322)), ((221, 97), (.400, .108)), ((571, 621), (.733, .683)), ((289, 398), (.433, .428)), ((387, 442), (.542, .489)), ((168, 592), (.290, .656)), ((532, 243), (.708, .244))])),
+    dict(id='park', title='Dog Park', blurb='Ears up, tongue out, waiting for the throw.', size=1400, colors=12,
+         keep=[(.476, .141, .03), (.647, .132, .03), (.585, .227, .05)],
+         art=dict(digits=True, upscale=2, reveal='cover', focus=4,
+                  shade=[(.55, .08), (.41, .50), (.80, .35), (.30, .80), (.68, .75)],
+                  align=[((353, 123), (.457, .128)), ((480, 115), (.536, .119)), ((434, 198), (.509, .215)), ((421, 368), (.509, .396)), ((231, 162), (.371, .156)), ((590, 144), (.610, .125)), ((419, 17), (.490, .016)), ((211, 732), (.365, .792)), ((528, 737), (.562, .805)), ((349, 490), (.460, .528)), ((453, 397), (.520, .429))])),
 ]
 
 
@@ -321,28 +347,53 @@ def from_art(cfg):
     """A picture from a line drawing. Returns (key map, class Lab colours, photo fitted to the drawing, overlay):
     overlay is {rgba: the drawing as black with alpha, at its own size; ink: where its lines are, at working size}."""
     spec = cfg['art']
-    art = cv2.imread(os.path.join(HERE, 'art', cfg['id'] + '.jpg'))
-    photo = cv2.imread(os.path.join(HERE, 'photos', cfg['id'] + '.jpg'))
-    if art is None or photo is None:
+    drawing = next((f for f in (os.path.join(HERE, 'art', cfg['id'] + e) for e in ('.jpg', '.png')) if os.path.exists(f)), None)
+    source = cv2.imread(os.path.join(HERE, 'photos', cfg['id'] + '.jpg'))
+    if not drawing or source is None:
         sys.exit('missing the drawing or the photo for ' + cfg['id'])
+    art = cv2.imread(drawing)
     full_h, full_w = art.shape[:2]
-    x0, y0, x1, y1 = spec['crop']
+    x0, y0, x1, y1 = spec.get('crop', (0, 0, full_w, full_h))
     art = art[y0:y1, x0:x1]
     scale = cfg['size'] / max(art.shape[:2])
     w, h = int(round(art.shape[1] * scale)), int(round(art.shape[0] * scale))
-    ph, pw = photo.shape[:2]
+    ph, pw = source.shape[:2]
+    reveal = None
     if spec.get('align'):
         src = np.array([[fx * pw, fy * ph] for _, (fx, fy) in spec['align']], np.float64)
         dst = np.array([[ax - x0, ay - y0] for (ax, ay), _ in spec['align']], np.float64)
         m = np.linalg.lstsq(np.hstack([src, np.ones((len(src), 1))]), dst, rcond=None)[0].T
+        if spec.get('reveal') == 'cover':
+            # The photo to show at the end, never stretched: one scale, big enough to fill the frame, placed so the
+            # marked spots land as near their place in the drawing as that allows.
+            sc, dc = src - src.mean(0), dst - dst.mean(0)
+            k = max((sc * dc).sum() / (sc ** 2).sum(), art.shape[1] / pw, art.shape[0] / ph)
+            f = spec.get('focus', len(src))                 # the first `focus` spots (his face) decide the placing
+            t = np.clip(dst[:f].mean(0) - k * src[:f].mean(0), [art.shape[1] - k * pw, art.shape[0] - k * ph], 0)
+            reveal = cv2.warpAffine(source, np.array([[k, 0, t[0]], [0, k, t[1]]]) * scale, (w, h), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
     else:
         m = np.array([[full_w / pw, 0, -x0], [0, full_h / ph, -y0]], np.float64)
-    photo = cv2.warpAffine(photo, m * scale, (w, h), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
+    photo = cv2.warpAffine(source, m * scale, (w, h), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
+    if cfg.get('tone'):                                     # a dark photo: colours are taken from a brightened copy
+        reveal = photo if reveal is None else reveal
+        photo = cv2.LUT(photo, (np.linspace(0, 1, 256) ** cfg['tone'] * 255).astype(np.uint8))
+        if cfg.get('sat'):                                  # and, backlit, a washed-out one: richer too
+            hsv = cv2.cvtColor(photo, cv2.COLOR_BGR2HSV).astype(np.float32)
+            hsv[..., 1] = np.clip(hsv[..., 1] * cfg['sat'], 0, 255)
+            photo = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
 
-    # The drawn lines are near black; the numbers printed on the drawing are light grey and fall away.
+    # The drawn lines are near black; numbers printed in light grey fall away, numbers printed in black (`digits`)
+    # are found and painted out.
     grey = cv2.cvtColor(art, cv2.COLOR_BGR2GRAY)
+    if spec.get('digits'):
+        for x, y, dw, dh, _ in read_digits(grey):
+            ring = grey[max(0, y - 4):y + dh + 4, max(0, x - 4):x + dw + 4]
+            edge = np.concatenate([ring[0], ring[-1], ring[:, 0], ring[:, -1]])
+            grey[max(0, y - 2):y + dh + 2, max(0, x - 2):x + dw + 2] = int(np.median(edge))
+    if spec.get('upscale'):                                 # a small drawing: smoother lines in the overlay
+        grey = cv2.resize(grey, None, fx=spec['upscale'], fy=spec['upscale'], interpolation=cv2.INTER_CUBIC)
     alpha = np.clip((165 - grey.astype(np.float32)) / 110, 0, 1)
-    overlay = np.zeros(art.shape[:2] + (4,), np.uint8)
+    overlay = np.zeros(grey.shape + (4,), np.uint8)
     overlay[..., 3] = (alpha * 255).astype(np.uint8)
     ink = cv2.resize(alpha, (w, h), interpolation=cv2.INTER_AREA) > 0.3
     ink = cv2.dilate(ink.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0          # closes hairline gaps
@@ -400,7 +451,7 @@ def from_art(cfg):
     area_map = np.maximum(area_map, np.where(split, 0.0034 * h * w, 0)).astype(np.float32)
     key = merge_small(key, centres, area_map, radius_map, np.zeros((h, w), bool))
     key = merge_same(key, same, keep)
-    return key, centres, photo, dict(rgba=overlay, ink=ink)
+    return key, centres, photo, dict(rgba=overlay, ink=ink, reveal=reveal)
 
 
 DIGIT_FONTS = ('/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')
@@ -961,6 +1012,7 @@ def build(cfg, preview=None):
         for a, b in zip(s[:-1], s[1:]):
             flat_pts += [b[0] - a[0], b[1] - a[1]]
         out_chains.append(flat_pts)
+    reveal = overlay.get('reveal') if overlay is not None else None
     if overlay is not None:
         rgba = overlay['rgba']
         rgba[..., 3] = np.maximum(rgba[..., 3], (extra * 0.62).astype(np.uint8))
@@ -975,7 +1027,8 @@ def build(cfg, preview=None):
     ref = None
     if photo is not None:                       # shown when the picture is finished
         ref = cfg['id'] + '-ref.webp'
-        Image.fromarray(cv2.cvtColor(photo, cv2.COLOR_BGR2RGB)).save(os.path.join(OUT, ref), quality=80, method=6)
+        shown = reveal if reveal is not None else photo
+        Image.fromarray(cv2.cvtColor(shown, cv2.COLOR_BGR2RGB)).save(os.path.join(OUT, ref), quality=80, method=6)
     if ref and not fixed:
         body['ref'] = ref
     text = json.dumps(body, separators=(',', ':'))
