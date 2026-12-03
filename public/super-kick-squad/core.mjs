@@ -1,499 +1,288 @@
-// Super Kick Squad — Core game data, squad definitions, and pure physics helpers.
+// Super Kick Squad — game data and pure helpers (no DOM), shared with the tests.
+//
+// World units are metres. The ball sits at y = 0, the goal line is at y = dist,
+// x is left/right (0 = middle of the goal) and z is height.
 
-export const PITCH = {
-  W: 600,
-  H: 820,
-  FIELD_LEFT: 36,
-  FIELD_RIGHT: 564,
-  FIELD_TOP: 128,
-  FIELD_BOTTOM: 774,
-  GOAL_Y: 128,
-  GOAL_TOP_Y: 64,
-  GOAL_LEFT: 178,
-  GOAL_RIGHT: 422,
-  GOAL_W: 244,
-  GOAL_CROSSBAR_Z: 92,
-  PENALTY_LEFT: 112,
-  PENALTY_RIGHT: 488,
-  PENALTY_BOTTOM: 336,
-  BALL_RADIUS: 14,
-  PLAYER_RADIUS: 22,
+export const FIELD = {
+  GOAL_HALF: 4, // half the goal width
+  GOAL_H: 3,
+  NET_DEPTH: 1.8,
+  BALL_R: 0.22,
+  CAM_BACK: 4.2, // camera sits this far behind the ball
+  CAM_H: 1.7,
+  YAW: 0.8, // how strongly the camera turns to keep the goal in view
+  BLOCKER_H: 1.75,
+  BLOCKER_HALF: 0.33,
 };
 
-export const TEAM_PRESETS = [
-  {
-    id: 'lions',
-    name: 'Lightning Lions',
-    emoji: '🦁',
-    primary: '#f59e0b',
-    secondary: '#fef08a',
-    shorts: '#1e293b',
-    trim: '#ffffff',
-  },
-  {
-    id: 'sharks',
-    name: 'Cosmic Sharks',
-    emoji: '🦈',
-    primary: '#0ea5e9',
-    secondary: '#67e8f9',
-    shorts: '#0f172a',
-    trim: '#ffffff',
-  },
-  {
-    id: 'tigers',
-    name: 'Turbo Tigers',
-    emoji: '🐯',
-    primary: '#ef4444',
-    secondary: '#fdba74',
-    shorts: '#1c1917',
-    trim: '#fde047',
-  },
-  {
-    id: 'rockets',
-    name: 'Rainbow Rockets',
-    emoji: '🚀',
-    primary: '#8b5cf6',
-    secondary: '#f472b6',
-    shorts: '#1e1b4b',
-    trim: '#38bdf8',
-  },
+export const RUSH_SECONDS = 60;
+export const GOALS_PER_WAVE = 3;
+export const TOTAL_KICKS = 10;
+
+export const TEAMS = [
+  { id: 'lions', name: 'Lightning Lions', emoji: '🦁', primary: '#f59e0b', secondary: '#fef08a', shorts: '#1e293b' },
+  { id: 'sharks', name: 'Cosmic Sharks', emoji: '🦈', primary: '#0ea5e9', secondary: '#cffafe', shorts: '#0f172a' },
+  { id: 'tigers', name: 'Turbo Tigers', emoji: '🐯', primary: '#ef4444', secondary: '#fde047', shorts: '#1c1917' },
+  { id: 'rockets', name: 'Rainbow Rockets', emoji: '🚀', primary: '#8b5cf6', secondary: '#f9a8d4', shorts: '#1e1b4b' },
 ];
 
+// Stats are 1–5. power = ball speed, curve = how far a curved swipe bends,
+// aim = how much a wild shot gets pulled back on target.
 export const PLAYERS = [
   {
-    id: 'blaze',
-    name: 'Blaze',
-    number: 9,
-    role: 'Fire Striker',
-    emoji: '🔥',
-    skin: '#f4c29f',
-    hair: '#dc2626',
-    hairStyle: 'spiky',
-    accessory: 'headband',
-    accentColor: '#f97316',
-    stats: { speed: 4, power: 5, curve: 3 },
-    passiveName: 'Rocket Boots',
-    passiveDesc: 'Extra shot power & fast burst',
-    superId: 'meteor',
-    superName: 'Meteor Cannon',
-    superEmoji: '🔥',
-    superColor: '#ff5722',
-    superDesc: 'Blazing fireball that blasts straight through blockers!',
+    id: 'blaze', name: 'Blaze', number: 9, emoji: '🔥', skin: '#f4c29f', hair: '#dc2626', hairStyle: 'spiky',
+    stats: { power: 5, curve: 2, aim: 3 },
+    superId: 'meteor', superName: 'Meteor Cannon', superColor: '#fb923c',
+    superDesc: 'A fireball that smashes through everyone. Triple points!',
   },
   {
-    id: 'sparky',
-    name: 'Sparky',
-    number: 7,
-    role: 'Speedster',
-    emoji: '⚡',
-    skin: '#8d5524',
-    hair: '#facc15',
-    hairStyle: 'mohawk',
-    accessory: 'goggles',
-    accentColor: '#eab308',
-    stats: { speed: 5, power: 3, curve: 4 },
-    passiveName: 'Turbo Dribble',
-    passiveDesc: 'Fastest runner & quick super charge',
-    superId: 'triple',
-    superName: 'Triple Split',
-    superEmoji: '⚡',
-    superColor: '#facc15',
-    superDesc: 'Splits into 3 electric soccer balls at once!',
+    id: 'sparky', name: 'Sparky', number: 7, emoji: '⚡', skin: '#8d5524', hair: '#facc15', hairStyle: 'mohawk',
+    stats: { power: 3, curve: 3, aim: 4 },
+    superId: 'triple', superName: 'Triple Split', superColor: '#fde047',
+    superDesc: 'One kick, three balls — score with all of them!',
   },
   {
-    id: 'ziggy',
-    name: 'Ziggy',
-    number: 10,
-    role: 'Curve Wizard',
-    emoji: '🌀',
-    skin: '#e0ac69',
-    hair: '#06b6d4',
-    hairStyle: 'curly',
-    accessory: 'visor',
-    accentColor: '#06b6d4',
-    stats: { speed: 4, power: 3, curve: 5 },
-    passiveName: 'Banana Bend',
-    passiveDesc: 'Super curvable shots around the wall',
-    superId: 'tornado',
-    superName: 'Tornado Curve',
-    superEmoji: '🌀',
-    superColor: '#22d3ee',
-    superDesc: 'Wild spinning cyclone that bends into the corner!',
+    id: 'ziggy', name: 'Ziggy', number: 10, emoji: '🌀', skin: '#e0ac69', hair: '#06b6d4', hairStyle: 'curly',
+    stats: { power: 3, curve: 5, aim: 3 },
+    superId: 'tornado', superName: 'Tornado Curve', superColor: '#22d3ee',
+    superDesc: 'Spins around the wall and into the top corner.',
   },
   {
-    id: 'boomer',
-    name: 'Boomer',
-    number: 4,
-    role: 'Power Tank',
-    emoji: '💥',
-    skin: '#c68642',
-    hair: '#7c3aed',
-    hairStyle: 'afro',
-    accessory: 'wristbands',
-    accentColor: '#a855f7',
-    stats: { speed: 3, power: 5, curve: 2 },
-    passiveName: 'Big Bounce',
-    passiveDesc: 'Shrugs off tackles & booms rebounds',
-    superId: 'giant',
-    superName: 'Mega Giant Ball',
-    superEmoji: '💥',
-    superColor: '#c084fc',
-    superDesc: 'Turns the ball GIANT and bowls over everyone!',
+    id: 'boomer', name: 'Boomer', number: 4, emoji: '💥', skin: '#c68642', hair: '#7c3aed', hairStyle: 'afro',
+    stats: { power: 5, curve: 1, aim: 2 },
+    superId: 'giant', superName: 'Mega Giant Ball', superColor: '#c084fc',
+    superDesc: 'A GIANT ball that bowls everybody over. Double points!',
   },
   {
-    id: 'nova',
-    name: 'Nova',
-    number: 11,
-    role: 'Star Jumper',
-    emoji: '🌟',
-    skin: '#ffdbac',
-    hair: '#ec4899',
-    hairStyle: 'ponytail',
-    accessory: 'starband',
-    accentColor: '#ec4899',
-    stats: { speed: 4, power: 4, curve: 4 },
-    passiveName: 'Magnet Touch',
-    passiveDesc: 'Wide ball pickup & smart aiming',
-    superId: 'homing',
-    superName: 'Starburst Homing',
-    superEmoji: '🌟',
-    superColor: '#f472b6',
-    superDesc: 'Rainbow star-ball that steers away from the goalie!',
+    id: 'nova', name: 'Nova', number: 11, emoji: '🌟', skin: '#ffdbac', hair: '#ec4899', hairStyle: 'ponytail',
+    stats: { power: 3, curve: 4, aim: 5 },
+    superId: 'homing', superName: 'Star Chaser', superColor: '#f472b6',
+    superDesc: 'Chases the bonus star for a mega star bonus!',
   },
   {
-    id: 'frosty',
-    name: 'Frosty',
-    number: 2,
-    role: 'Chill Trickster',
-    emoji: '❄️',
-    skin: '#f1c27d',
-    hair: '#38bdf8',
-    hairStyle: 'swept',
-    accessory: 'beanie',
-    accentColor: '#38bdf8',
-    stats: { speed: 4, power: 4, curve: 4 },
-    passiveName: 'Ice Control',
-    passiveDesc: 'Crisp dribble & chills defenders on pass',
-    superId: 'freeze',
-    superName: 'Freeze Ray Shot',
-    superEmoji: '❄️',
-    superColor: '#38bdf8',
-    superDesc: 'Freezes the goalie & defenders in ice cubes!',
+    id: 'frosty', name: 'Frosty', number: 2, emoji: '❄️', skin: '#f1c27d', hair: '#38bdf8', hairStyle: 'swept',
+    stats: { power: 4, curve: 3, aim: 4 },
+    superId: 'freeze', superName: 'Freeze Ray', superColor: '#7dd3fc',
+    superDesc: 'Freezes the goalie and defenders into ice blocks!',
   },
 ];
 
 export const DEFAULT_SQUAD = ['blaze', 'sparky', 'ziggy'];
 
-export const GAME_MODES = {
-  blitz: {
-    id: 'blitz',
-    name: 'Half-Field Blitz',
-    emoji: '⚽',
-    durationSec: 60,
-    tagline: 'Dribble, pass, smash rebounds & fire Super Shots!',
-  },
-  freekick: {
-    id: 'freekick',
-    name: 'Free Kick Frenzy',
-    emoji: '🎯',
-    totalShots: 10,
-    tagline: 'Swipe to bend it past the wall & hit bonus targets!',
-  },
-};
+export const getPlayer = (id) => PLAYERS.find((p) => p.id === id) || PLAYERS[0];
+export const getTeam = (id) => TEAMS.find((t) => t.id === id) || TEAMS[0];
 
-export const FREE_KICK_SPOTS = [
-  { x: 300, y: 470, wallCount: 0, label: 'Center Spot' },
-  { x: 210, y: 455, wallCount: 2, label: 'Left Arc' },
-  { x: 390, y: 455, wallCount: 2, label: 'Right Arc' },
-  { x: 300, y: 520, wallCount: 3, label: 'Long Range' },
-  { x: 170, y: 420, wallCount: 2, label: 'Left Wing' },
-  { x: 430, y: 420, wallCount: 2, label: 'Right Wing' },
-  { x: 260, y: 495, wallCount: 3, label: 'Curver Lane' },
-  { x: 340, y: 495, wallCount: 3, label: 'Power Alley' },
-  { x: 300, y: 555, wallCount: 3, label: 'Super Distance' },
-  { x: 300, y: 440, wallCount: 4, label: 'Championship Kick!' },
-];
-
-export function getPlayerById(id) {
-  return PLAYERS.find((p) => p.id === id) || PLAYERS[0];
-}
-
-export function getTeamById(id) {
-  return TEAM_PRESETS.find((t) => t.id === id) || TEAM_PRESETS[0];
-}
-
+// Always returns exactly three distinct, known player ids.
 export function validateSquad(ids) {
-  const validIds = new Set(PLAYERS.map((p) => p.id));
-  const picked = [];
-  if (Array.isArray(ids)) {
-    for (const id of ids) {
-      if (validIds.has(id) && !picked.includes(id)) {
-        picked.push(id);
-      }
-      if (picked.length === 3) break;
-    }
+  const out = [];
+  for (const id of Array.isArray(ids) ? ids : []) {
+    if (PLAYERS.some((p) => p.id === id) && !out.includes(id)) out.push(id);
+    if (out.length === 3) break;
   }
-  for (const fallback of DEFAULT_SQUAD) {
-    if (picked.length === 3) break;
-    if (!picked.includes(fallback)) picked.push(fallback);
+  for (const id of [...DEFAULT_SQUAD, ...PLAYERS.map((p) => p.id)]) {
+    if (out.length === 3) break;
+    if (!out.includes(id)) out.push(id);
   }
-  return picked;
+  return out;
 }
 
-export function clamp(v, min, max) {
-  return Math.max(min, Math.min(max, v));
+export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// ---------- Camera ----------
+
+export function makeView(w, h, camX, dist) {
+  const scale = Math.min(w / 400, h / 700);
+  return { w, h, scale, F: 627 * scale, cx: w / 2, horizon: h * 0.36, camX, dist };
 }
 
-export function dist(ax, ay, bx, by) {
-  return Math.hypot(bx - ax, by - ay);
+export function project(view, x, y, z) {
+  const d = Math.max(0.35, y + FIELD.CAM_BACK);
+  const s = view.F / d;
+  const shift = view.camX * (1 - (FIELD.YAW * y) / view.dist);
+  return { sx: view.cx + (x - shift) * s, sy: view.horizon + (FIELD.CAM_H - z) * s, s };
 }
 
-/**
- * Computes initial 3D shot velocity and spin for a kick.
- * @param {object} opts
- */
-export function computeShotVelocity({
-  fromX,
-  fromY,
-  targetX,
-  targetY,
-  power = 0.8, // 0.2 .. 1.0
-  curve = 0,   // -1 .. 1 (negative curves left, positive curves right)
-  player,
-  isSuper = false,
-}) {
-  const dx = targetX - fromX;
-  const dy = targetY - fromY;
-  const len = Math.hypot(dx, dy) || 1;
-  const nx = dx / len;
-  const ny = dy / len;
-
-  const powerStat = player ? player.stats.power : 3;
-  const curveStat = player ? player.stats.curve : 3;
-
-  const clampedPower = clamp(power, 0.25, 1);
-  let speed = 520 + clampedPower * 420 + (powerStat - 3) * 42;
-  let vz = 135 + clampedPower * 160;
-  let spin = clamp(curve, -1.2, 1.2) * (180 + curveStat * 55);
-
-  if (isSuper && player) {
-    switch (player.superId) {
-      case 'meteor':
-        speed *= 1.38;
-        vz = 155;
-        spin *= 0.3;
-        break;
-      case 'tornado':
-        speed *= 1.08;
-        vz = 185;
-        // Exaggerate curve toward the open side if curve is near 0
-        if (Math.abs(curve) < 0.2) {
-          spin = (fromX < PITCH.W / 2 ? -1 : 1) * 560;
-        } else {
-          spin = Math.sign(curve) * 620;
-        }
-        break;
-      case 'giant':
-        speed *= 1.15;
-        vz = 140;
-        spin *= 0.4;
-        break;
-      case 'homing':
-        speed *= 1.14;
-        vz = 170;
-        break;
-      case 'freeze':
-        speed *= 1.2;
-        vz = 150;
-        break;
-      case 'triple':
-        speed *= 1.16;
-        vz = 165;
-        break;
-      default:
-        speed *= 1.2;
-    }
-  }
-
+// Screen point -> the spot on the goal plane (y = dist) it is over.
+export function unprojectToGoal(view, sx, sy) {
+  const s = view.F / (view.dist + FIELD.CAM_BACK);
   return {
-    vx: nx * speed,
-    vy: ny * speed,
-    vz,
-    spin,
-    speed,
+    x: (sx - view.cx) / s + view.camX * (1 - FIELD.YAW),
+    z: FIELD.CAM_H - (sy - view.horizon) / s,
   };
 }
 
-/**
- * Checks if a ball has crossed the goal line between the posts and beneath the crossbar.
- */
-export function checkGoalScored(ball) {
-  const insideWidth =
-    ball.x > PITCH.GOAL_LEFT + ball.radius * 0.35 &&
-    ball.x < PITCH.GOAL_RIGHT - ball.radius * 0.35;
-  const crossedLine = ball.y < PITCH.GOAL_Y - ball.radius * 0.2;
-  const underCrossbar = ball.z <= PITCH.GOAL_CROSSBAR_Z + ball.radius * 0.4;
-  return insideWidth && crossedLine && underCrossbar;
+// ---------- Shooting ----------
+
+// Pulls a wild shot back toward the goal frame. Better aim = stronger pull.
+export function applyAimAssist(tx, tz, aim) {
+  const pull = clamp(0.35 + aim * 0.1, 0, 0.9);
+  const limX = FIELD.GOAL_HALF - 0.45;
+  const limZ = FIELD.GOAL_H - 0.4;
+  let x = tx;
+  let z = tz;
+  if (Math.abs(x) > limX) x = Math.sign(x) * (limX + (Math.abs(x) - limX) * (1 - pull));
+  if (z > limZ) z = limZ + (z - limZ) * (1 - pull);
+  return { tx: x, tz: Math.max(FIELD.BALL_R, z) };
 }
 
-/**
- * Advances a single ball by dt seconds, returning collision events.
- * Pure helper usable in both runtime and Node unit tests.
- */
-export function stepBallPhysics(ball, dt, context = {}) {
-  const events = [];
-  const gravity = 640;
-  const keeperX = typeof context.keeperX === 'number' ? context.keeperX : PITCH.W / 2;
+// Turns a finger path ([{x, y, t}] in screen px / ms) into a shot, or null if
+// the gesture was not a shot (e.g. a downward drag).
+//  - A tap on the goal shoots at that spot.
+//  - A swipe that ends up at the goal shoots where the finger stopped.
+//  - A short flick shoots along the flick; a faster flick flies higher.
+//  - A curved swipe bends the ball.
+export function swipeToShot({ points, view, ballX, player }) {
+  if (!points || points.length === 0) return null;
+  const p0 = points[0];
+  const p1 = points[points.length - 1];
+  const dx = p1.x - p0.x;
+  const dy = p1.y - p0.y;
+  const len = Math.hypot(dx, dy);
+  const sc = view.scale;
+  const gs = view.F / (view.dist + FIELD.CAM_BACK);
+  const groundSy = view.horizon + FIELD.CAM_H * gs;
+  const { power, curve, aim } = player.stats;
 
-  // Homing steering (Nova's Starburst Homing)
-  if (ball.superId === 'homing' && ball.vy < -60 && ball.y > PITCH.GOAL_Y) {
-    // Pick the corner furthest from the goalkeeper
-    const leftCorner = PITCH.GOAL_LEFT + 34;
-    const rightCorner = PITCH.GOAL_RIGHT - 34;
-    const aimX = Math.abs(keeperX - leftCorner) > Math.abs(keeperX - rightCorner)
-      ? leftCorner
-      : rightCorner;
-    const desiredDx = aimX - ball.x;
-    const desiredDy = (PITCH.GOAL_Y - 26) - ball.y;
-    const desiredLen = Math.hypot(desiredDx, desiredDy) || 1;
-    const curSpeed = Math.hypot(ball.vx, ball.vy) || 680;
-    const targetVx = (desiredDx / desiredLen) * curSpeed;
-    const targetVy = (desiredDy / desiredLen) * curSpeed;
-    const steer = Math.min(1, dt * 6.5);
-    ball.vx += (targetVx - ball.vx) * steer;
-    ball.vy += (targetVy - ball.vy) * steer;
-  }
+  let tx;
+  let tz;
+  let norm = 0.5;
+  let bend = 0;
 
-  // Magnus curve force perpendicular to velocity (mostly lateral x bend)
-  if (Math.abs(ball.spin) > 1) {
-    const speedRatio = clamp(Math.hypot(ball.vx, ball.vy) / 550, 0, 1.5);
-    ball.vx += ball.spin * speedRatio * dt;
-    ball.spin *= Math.pow(0.45, dt);
-  }
-
-  ball.x += ball.vx * dt;
-  ball.y += ball.vy * dt;
-  ball.z += ball.vz * dt;
-
-  // Vertical gravity & ground bounce
-  if (ball.z > 0 || ball.vz > 0) {
-    ball.vz -= gravity * dt;
-    if (ball.z <= 0) {
-      ball.z = 0;
-      if (Math.abs(ball.vz) > 95) {
-        ball.vz = -ball.vz * 0.56;
-        events.push('bounce');
-      } else {
-        ball.vz = 0;
-      }
-    }
-  }
-
-  // Rolling/air drag
-  const drag = ball.z > 2 ? 0.86 : 0.42;
-  const factor = Math.pow(drag, dt);
-  ball.vx *= factor;
-  ball.vy *= factor;
-
-  // Spin visual rotation
-  const horizSpeed = Math.hypot(ball.vx, ball.vy);
-  ball.rot = (ball.rot || 0) + (horizSpeed * dt) / Math.max(8, ball.radius);
-
-  // Goalpost circular collisions at (GOAL_LEFT, GOAL_Y) and (GOAL_RIGHT, GOAL_Y)
-  const posts = [
-    { x: PITCH.GOAL_LEFT, y: PITCH.GOAL_Y },
-    { x: PITCH.GOAL_RIGHT, y: PITCH.GOAL_Y },
-  ];
-  const postRadius = 9;
-  for (const post of posts) {
-    const dx = ball.x - post.x;
-    const dy = ball.y - post.y;
-    const d = Math.hypot(dx, dy);
-    const minD = ball.radius + postRadius;
-    if (d < minD && d > 0.001 && ball.z < PITCH.GOAL_CROSSBAR_Z + 12) {
-      const nx = dx / d;
-      const ny = dy / d;
-      ball.x = post.x + nx * minD;
-      ball.y = post.y + ny * minD;
-      const dot = ball.vx * nx + ball.vy * ny;
-      if (dot < 0) {
-        ball.vx = (ball.vx - 2 * dot * nx) * 0.78;
-        ball.vy = (ball.vy - 2 * dot * ny) * 0.78;
-        events.push('post');
-      }
-    }
-  }
-
-  // Inside goal net containment (back and sides of net)
-  const inGoalMouth = ball.x > PITCH.GOAL_LEFT && ball.x < PITCH.GOAL_RIGHT;
-  if (ball.y < PITCH.GOAL_Y && inGoalMouth) {
-    if (ball.y < PITCH.GOAL_TOP_Y + ball.radius) {
-      ball.y = PITCH.GOAL_TOP_Y + ball.radius;
-      ball.vy = Math.abs(ball.vy) * 0.25;
-      ball.vx *= 0.45;
-      events.push('net');
-    }
-    if (ball.x < PITCH.GOAL_LEFT + ball.radius) {
-      ball.x = PITCH.GOAL_LEFT + ball.radius;
-      ball.vx = Math.abs(ball.vx) * 0.35;
-      events.push('net');
-    }
-    if (ball.x > PITCH.GOAL_RIGHT - ball.radius) {
-      ball.x = PITCH.GOAL_RIGHT - ball.radius;
-      ball.vx = -Math.abs(ball.vx) * 0.35;
-      events.push('net');
-    }
+  if (len < 14 * sc) {
+    if (p1.y > groundSy + 40 * sc) return null;
+    ({ x: tx, z: tz } = unprojectToGoal(view, p1.x, p1.y));
   } else {
-    // Field boundary walls (bouncy arcade walls so the ball stays live and high-octane!)
-    if (ball.x < PITCH.FIELD_LEFT + ball.radius) {
-      ball.x = PITCH.FIELD_LEFT + ball.radius;
-      ball.vx = Math.abs(ball.vx) * 0.76;
-      events.push('wall');
-    } else if (ball.x > PITCH.FIELD_RIGHT - ball.radius) {
-      ball.x = PITCH.FIELD_RIGHT - ball.radius;
-      ball.vx = -Math.abs(ball.vx) * 0.76;
-      events.push('wall');
+    if (dy > -10 * sc) return null;
+    const dt = Math.max(16, p1.t - p0.t);
+    norm = clamp((len / dt / sc - 0.25) / 1.6, 0, 1);
+    if (p1.y <= groundSy + 6 * sc) {
+      ({ x: tx, z: tz } = unprojectToGoal(view, p1.x, p1.y));
+    } else {
+      const ball = project(view, ballX, 0, FIELD.BALL_R);
+      const midSy = view.horizon + (FIELD.CAM_H - 1.2) * gs;
+      const sx = ball.sx + (dx / -dy) * (ball.sy - midSy);
+      tx = unprojectToGoal(view, sx, midSy).x;
+      tz = 0.3 + norm * 2.6;
     }
-
-    if (ball.y > PITCH.FIELD_BOTTOM - ball.radius) {
-      ball.y = PITCH.FIELD_BOTTOM - ball.radius;
-      ball.vy = -Math.abs(ball.vy) * 0.76;
-      events.push('wall');
+    // Biggest sideways bulge of the path away from the straight line.
+    let dev = 0;
+    for (const p of points) {
+      const d = -((p.x - p0.x) * dy - (p.y - p0.y) * dx) / len;
+      if (Math.abs(d) > Math.abs(dev)) dev = d;
     }
-
-    // Backline outside the goal mouth bounces back into play for rebound chaos!
-    if (ball.y < PITCH.FIELD_TOP + ball.radius && !inGoalMouth) {
-      ball.y = PITCH.FIELD_TOP + ball.radius;
-      ball.vy = Math.abs(ball.vy) * 0.72;
-      events.push('wall');
-    }
+    const bendNorm = clamp((Math.abs(dev) - 8 * sc) / (45 * sc), 0, 1) * Math.sign(dev);
+    bend = bendNorm * (0.8 + curve * 0.75);
   }
 
-  return events;
+  const assisted = applyAimAssist(tx, tz, aim);
+  return { tx: assisted.tx, tz: assisted.tz, bend, norm, speed: (17 + power * 2) * (0.85 + 0.3 * norm) };
 }
 
-export function computeSuperChargeGain(eventType, player) {
-  const base =
-    eventType === 'shot' ? 28
-    : eventType === 'pass' ? 14
-    : eventType === 'target' ? 45
-    : eventType === 'goal' ? 35
-    : eventType === 'rebound' ? 20
-    : eventType === 'star' ? 40
-    : 10;
-  // Sparky's passive charges super 25% faster
-  const mult = player && player.id === 'sparky' ? 1.25 : 1.0;
-  return Math.round(base * mult);
+export function makeShot(x0, { tx, tz, bend = 0, speed }, dist) {
+  return { x0, tx, tz, bend, dist, T: Math.hypot(dist, tx - x0) / speed, arc: 0.35 + dist * 0.035 };
 }
 
-export function computeStarRating(mode, goals, score) {
-  if (mode === 'freekick') {
-    if (goals >= 7 || score >= 1400) return 3;
-    if (goals >= 4 || score >= 700) return 2;
-    return 1;
-  }
-  // Half-Field Blitz
-  if (goals >= 8 || score >= 1600) return 3;
-  if (goals >= 4 || score >= 800) return 2;
-  return 1;
+// Ball position along a shot, t in 0..1.
+export function ballPos(shot, t) {
+  const u = clamp(t, 0, 1);
+  return {
+    x: shot.x0 + (shot.tx - shot.x0) * u + shot.bend * Math.sin(Math.PI * u),
+    y: shot.dist * u,
+    z: Math.max(FIELD.BALL_R, FIELD.BALL_R + (shot.tz - FIELD.BALL_R) * u + shot.arc * 4 * u * (1 - u)),
+  };
+}
+
+// What a ball does when it reaches the goal line at (x, z).
+export function classifyArrival(x, z) {
+  const r = FIELD.BALL_R;
+  if (z > FIELD.GOAL_H + r) return 'over';
+  if (Math.abs(x) > FIELD.GOAL_HALF + r) return 'wide';
+  if (Math.abs(x) > FIELD.GOAL_HALF - r) return 'post';
+  if (z > FIELD.GOAL_H - r) return 'bar';
+  return 'goal';
+}
+
+// The goalie catches what is close; top corners and far dives beat them.
+export function keeperCanSave(keeperX, x, z, frozen = false) {
+  const dx = Math.abs(x - keeperX);
+  if (frozen) return dx < 0.55 && z < 1.7;
+  if (dx < 0.45) return z < 2.55;
+  if (dx < 1.0) return z < 2.0;
+  return false;
+}
+
+export const isTopBins = (x, z) => Math.abs(x) > 2.8 && z > 2.0;
+
+export const comboMultiplier = (streak) => clamp(streak, 1, 5);
+
+export function goalPoints({ streak, targetHit = false, topBins = false, superId = null }) {
+  let pts = 100 * comboMultiplier(streak);
+  if (superId === 'meteor') pts *= 3;
+  if (superId === 'giant') pts *= 2;
+  if (targetHit) pts += superId === 'homing' ? 500 : 150;
+  if (topBins) pts += 50;
+  return pts;
+}
+
+export const STAR_THRESHOLDS = {
+  rush: [1500, 5000, 10000],
+  freekick: [600, 1800, 3200],
+};
+
+export function starRating(mode, score) {
+  const t = STAR_THRESHOLDS[mode] || STAR_THRESHOLDS.rush;
+  return score >= t[2] ? 3 : score >= t[1] ? 2 : score >= t[0] ? 1 : 0;
+}
+
+// ---------- Levels ----------
+// A blocker's x is: (the line from ball to goal centre at its depth) + off,
+// plus a side-to-side slide of `amp` metres if it moves. In the tables below a
+// blocker's y is a fraction of the way to goal; withDepths() turns it into metres.
+
+const wall = (n, off = 0, extra = {}) =>
+  Array.from({ length: n }, (_, i) => ({
+    off: off + (i - (n - 1) / 2) * 0.68, y: 0.5, amp: 0, speed: 0, phase: 0, ...extra,
+  }));
+const mover = (amp, speed, y = 0.5, phase = 0, off = 0) => ({ off, y, amp, speed, phase });
+const keeper = (speed, react, sway, swaySpeed = 1.3) => ({ speed, react, sway, swaySpeed });
+const withDepths = (level) => ({ ...level, blockers: level.blockers.map((b) => ({ ...b, y: b.y * level.dist })) });
+
+export const FREE_KICK_LEVELS = [
+  { dist: 12, x: 0, keeper: keeper(2.4, 0.4, 0.5), blockers: [], target: null, tip: 'Swipe up at the goal to shoot!' },
+  { dist: 13, x: -2, keeper: keeper(2.8, 0.36, 1.2), blockers: [], target: { x: 3, z: 2.2 }, tip: 'Hit the star for bonus points!' },
+  { dist: 14, x: 2, keeper: keeper(3, 0.34, 0.8), blockers: wall(2), target: null, tip: 'Curve your swipe to bend it round the wall!' },
+  { dist: 15, x: 0, keeper: keeper(3.1, 0.32, 1), blockers: wall(3), target: { x: -3, z: 2.3 }, tip: 'Swipe fast to chip it over the wall!' },
+  { dist: 15, x: -3.5, keeper: keeper(3.2, 0.3, 1.5), blockers: [mover(2.2, 1.6)], target: null, tip: 'Wait for a gap…' },
+  { dist: 16, x: 3, keeper: keeper(3.3, 0.28, 1.2), blockers: wall(3, 0.5), target: { x: -3.1, z: 0.8 } },
+  { dist: 17, x: 0, keeper: keeper(3.4, 0.27, 1.6), blockers: [mover(2.4, 1.5), mover(2.4, 1.9, 0.68, 2)], target: null },
+  { dist: 18, x: -4, keeper: keeper(3.5, 0.26, 1.5), blockers: wall(4), target: { x: 3.1, z: 2.3 } },
+  { dist: 16, x: 4, keeper: keeper(3.6, 0.25, 1.8), blockers: wall(3, 0, { amp: 1.4, speed: 1.4 }), target: { x: -3, z: 2.2 } },
+  {
+    dist: 20, x: 0, keeper: keeper(3.8, 0.24, 2), blockers: [...wall(4), mover(3, 1.8, 0.7, 1)],
+    target: { x: 3.1, z: 2.4 }, golden: true, tip: 'GOLDEN KICK — double points!',
+  },
+].map(withDepths);
+
+export const TARGET_SPOTS = [
+  { x: -3.1, z: 2.3 }, { x: 3.1, z: 2.3 }, { x: -3.1, z: 0.7 }, { x: 3.1, z: 0.7 }, { x: 0, z: 2.4 }, { x: -1.8, z: 1.4 }, { x: 1.8, z: 1.4 },
+];
+
+// Goal Rush gets a new shooting spot and a tougher defence every wave.
+export function rushWave(n, rnd = Math.random) {
+  const lvl = Math.min(n, 12);
+  const level = {
+    dist: n === 0 ? 12 : 12 + Math.min(5, lvl * 0.5) + rnd() * 2,
+    x: n === 0 ? 0 : (rnd() * 2 - 1) * Math.min(4.5, 1.5 + lvl * 0.5),
+    keeper: keeper(Math.min(4.6, 2.4 + lvl * 0.22), Math.max(0.2, 0.38 - lvl * 0.015), Math.min(2.2, 0.6 + lvl * 0.2), 1.2 + lvl * 0.1),
+    blockers: [],
+    target: null,
+  };
+  const side = rnd() < 0.5 ? -1 : 1;
+  const pattern = n <= 4 ? n : 1 + Math.floor(rnd() * 5);
+  if (pattern === 1) level.blockers = [mover(2 + lvl * 0.1, 1.4 + lvl * 0.08)];
+  else if (pattern === 2) level.blockers = wall(2, side * 0.6);
+  else if (pattern === 3) level.blockers = [mover(2.4, 1.6), mover(2.4, 2, 0.68, 2)];
+  else if (pattern === 4) level.blockers = wall(3);
+  else if (pattern === 5) level.blockers = wall(3, 0, { amp: 1.5, speed: 1.3 + lvl * 0.05 });
+  return withDepths(level);
 }
