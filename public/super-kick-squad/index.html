@@ -10,159 +10,63 @@
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <div id="app" class="app-shell">
-    <!-- Full-bleed responsive game canvas -->
-    <canvas id="game-canvas" aria-label="Super Kick Squad soccer pitch"></canvas>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="Soccer pitch — swipe up to shoot"></canvas>
 
-    <!-- Top In-Game HUD -->
-    <header id="hud" class="hud hidden" aria-live="polite">
-      <div class="hud-left">
-        <button id="btn-home" class="icon-btn" type="button" title="Back to Squad Setup" aria-label="Back to menu">🏠</button>
-        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle sound">🔊</button>
-      </div>
-
-      <div class="hud-center">
-        <div class="stat-pill goals-pill">
-          <span class="stat-label">GOALS</span>
-          <span id="hud-goals" class="stat-val">0</span>
-        </div>
-        <div class="stat-pill timer-pill">
-          <span id="hud-clock-label" class="stat-label">TIME</span>
-          <span id="hud-clock" class="stat-val">1:00</span>
-        </div>
-        <div class="stat-pill score-pill">
-          <span class="stat-label">SCORE</span>
-          <span id="hud-score" class="stat-val">0</span>
-        </div>
-      </div>
-
-      <div class="hud-right">
-        <div id="hud-combo" class="combo-badge hidden">🔥 2x</div>
-      </div>
+    <header id="hud" class="hud hidden">
+      <button id="btn-home" class="icon-btn" type="button" aria-label="Back to menu">🏠</button>
+      <div class="pill"><span class="pill-label">SCORE</span><span id="hud-score" class="pill-val">0</span></div>
+      <div class="pill pill-clock"><span id="hud-clock-label" class="pill-label">TIME</span><span id="hud-clock" class="pill-val">60</span></div>
+      <div class="pill"><span class="pill-label">GOALS</span><span id="hud-goals" class="pill-val">0</span></div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound">🔊</button>
     </header>
+    <div id="hud-streak" class="streak hidden"></div>
+    <div id="tip" class="tip hidden"></div>
 
-    <!-- Mode-specific compact hint banner -->
-    <div id="game-hint" class="game-hint hidden"></div>
+    <div id="dock" class="dock hidden" role="group" aria-label="Your squad — tap to change kicker"></div>
 
-    <!-- Bottom Touch & Squad Control Bar -->
-    <div id="controls-bar" class="controls-bar hidden">
-      <div class="squad-dock" id="squad-dock" role="group" aria-label="Your Squad"></div>
+    <section id="menu" class="overlay">
+      <div class="card">
+        <h1><span>⚽</span> SUPER KICK SQUAD <span>⚡</span></h1>
+        <p class="sub">Pick a team and 3 players, then swipe to score!</p>
 
-      <div class="action-cluster">
-        <div class="super-wrap">
-          <div class="super-meter-track" aria-label="Super Shot Meter">
-            <div id="super-meter-fill" class="super-meter-fill"></div>
-          </div>
-          <button id="btn-super" class="action-btn super-btn" type="button" disabled>
-            <span id="btn-super-emoji" class="btn-emoji">⚡</span>
-            <span id="btn-super-label" class="btn-text">SUPER</span>
+        <div class="team-row" id="team-row"></div>
+
+        <div class="row-head">
+          <span>YOUR SQUAD</span>
+          <span id="squad-count" class="count">3 / 3</span>
+        </div>
+        <div class="roster" id="roster"></div>
+        <div id="super-info" class="super-info"></div>
+
+        <div class="modes">
+          <button id="btn-rush" class="mode-btn rush" type="button">
+            <span class="mode-name">⚡ GOAL RUSH</span>
+            <span class="mode-desc">60 seconds. Score as many as you can!</span>
+            <span class="mode-best" id="best-rush"></span>
           </button>
-        </div>
-
-        <button id="btn-pass" class="action-btn pass-btn" type="button">
-          <span class="btn-emoji">👟</span>
-          <span class="btn-text">PASS</span>
-        </button>
-
-        <button id="btn-shoot" class="action-btn shoot-btn" type="button">
-          <span class="btn-emoji">⚽</span>
-          <span class="btn-text">SHOOT</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Setup / Title Screen Overlay -->
-    <section id="setup-screen" class="overlay-screen">
-      <div class="setup-card">
-        <div class="title-header">
-          <div class="title-badge">
-            <span class="title-ball">⚽</span>
-            <h1>SUPER KICK SQUAD</h1>
-            <span class="title-bolt">⚡</span>
-          </div>
-          <button id="btn-setup-mute" class="icon-btn small" type="button" aria-label="Toggle sound">🔊</button>
-        </div>
-
-        <p class="subtitle">Pick your mode, jersey &amp; 3 soccer stars — then blast Super Shots!</p>
-
-        <!-- Mode Selector -->
-        <div class="section-block">
-          <div class="section-title">1. CHOOSE GAME MODE</div>
-          <div class="mode-grid" id="mode-grid">
-            <button type="button" class="mode-card selected" data-mode="blitz">
-              <div class="mode-icon">⚽</div>
-              <div class="mode-info">
-                <div class="mode-name">Half-Field Blitz</div>
-                <div class="mode-desc">Dribble, pass, smash rebounds &amp; score for 60s!</div>
-              </div>
-              <div class="mode-best" id="best-blitz"></div>
-            </button>
-            <button type="button" class="mode-card" data-mode="freekick">
-              <div class="mode-icon">🎯</div>
-              <div class="mode-info">
-                <div class="mode-name">Free Kick Frenzy</div>
-                <div class="mode-desc">10 kicks! Swipe to bend past the wall &amp; hit stars!</div>
-              </div>
-              <div class="mode-best" id="best-freekick"></div>
-            </button>
-          </div>
-        </div>
-
-        <!-- Team Jersey Selector -->
-        <div class="section-block">
-          <div class="section-title">2. PICK YOUR TEAM JERSEY</div>
-          <div class="team-row" id="team-row"></div>
-        </div>
-
-        <!-- 3-Player Squad Selector -->
-        <div class="section-block">
-          <div class="section-header-row">
-            <div class="section-title">3. BUILD YOUR 3-PLAYER SQUAD</div>
-            <div id="squad-count-pill" class="count-pill">3 / 3 Ready!</div>
-          </div>
-          <div class="roster-grid" id="roster-grid"></div>
-        </div>
-
-        <div class="setup-footer">
-          <button id="btn-play" class="play-cta" type="button">
-            <span>⚽ KICK OFF!</span>
+          <button id="btn-freekick" class="mode-btn freekick" type="button">
+            <span class="mode-name">🎯 FREE KICKS</span>
+            <span class="mode-desc">10 tricky kicks. Bend it round the wall!</span>
+            <span class="mode-best" id="best-freekick"></span>
           </button>
-          <div class="controls-tip">
-            📱 Touch/Swipe or Buttons &nbsp;•&nbsp; 💻 WASD/Arrows + Space (Shoot) + Q (Pass) + E (Super)
-          </div>
         </div>
       </div>
     </section>
 
-    <!-- Match Summary / Trophy Screen -->
-    <section id="summary-screen" class="overlay-screen hidden">
-      <div class="summary-card">
-        <div id="summary-badge" class="summary-badge">🏆 FULL TIME!</div>
-        <div id="summary-stars" class="summary-stars" aria-label="Star rating">⭐⭐⭐</div>
-        <h2 id="summary-headline" class="summary-headline">SUPER CHAMPION!</h2>
-        <div id="summary-team" class="summary-team">🦁 Lightning Lions</div>
-
-        <div class="summary-stats">
-          <div class="summary-stat">
-            <div class="summary-stat-val" id="sum-goals">0</div>
-            <div class="summary-stat-lbl">GOALS</div>
-          </div>
-          <div class="summary-stat">
-            <div class="summary-stat-val" id="sum-score">0</div>
-            <div class="summary-stat-lbl">SCORE</div>
-          </div>
-          <div class="summary-stat">
-            <div class="summary-stat-val" id="sum-supers">0</div>
-            <div class="summary-stat-lbl">SUPER SHOTS</div>
-          </div>
+    <section id="summary" class="overlay hidden">
+      <div class="card summary-card">
+        <div id="sum-title" class="sum-title">FULL TIME!</div>
+        <div id="sum-stars" class="sum-stars" aria-label="Star rating"></div>
+        <div id="sum-score" class="sum-score">0</div>
+        <div id="sum-best" class="sum-best"></div>
+        <div class="sum-stats">
+          <div><b id="sum-goals">0</b><span>GOALS</span></div>
+          <div><b id="sum-streak">0</b><span>BEST STREAK</span></div>
+          <div><b id="sum-supers">0</b><span>SUPER SHOTS</span></div>
         </div>
-
-        <div id="summary-new-best" class="new-best-pill hidden">🎉 NEW HIGH SCORE!</div>
-
-        <div class="summary-actions">
-          <button id="btn-rematch" class="play-cta" type="button">🔁 PLAY AGAIN!</button>
-          <button id="btn-change-squad" class="secondary-cta" type="button">👕 CHANGE SQUAD</button>
-        </div>
+        <button id="btn-again" class="mode-btn rush" type="button"><span class="mode-name">🔁 PLAY AGAIN</span></button>
+        <button id="btn-menu" class="plain-btn" type="button">👕 Change squad</button>
       </div>
     </section>
   </div>

@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Super Kick Squad — Pick your team. Unleash Super Shots! | Tony Toubia',
   description:
-    'A high-octane, mobile & tablet friendly kids soccer shooting game with Half-Field Blitz and Free Kick Frenzy modes, custom squads, and explosive Super Shots.',
+    'A swipe-to-shoot soccer game for kids on phones and tablets. Pick a squad of three, then score in Goal Rush or bend it round the wall in Free Kicks — and charge up explosive Super Shots.',
 };
 
 export default function SuperKickSquadPage() {
