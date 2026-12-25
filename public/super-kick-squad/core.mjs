@@ -8,9 +8,9 @@ export const FIELD = {
   GOAL_H: 3,
   NET_DEPTH: 1.8,
   BALL_R: 0.22,
-  CAM_BACK: 4.2, // camera sits this far behind the ball
-  CAM_H: 1.7,
-  YAW: 0.8, // how strongly the camera turns to keep the goal in view
+  CAM_BACK: 5.2, // camera sits this far behind the ball
+  CAM_H: 2.35,
+  FOCAL: 670, // focal length in px on a 400 x 700 screen
   BLOCKER_H: 1.75,
   BLOCKER_HALF: 0.33,
 };
@@ -90,24 +90,36 @@ export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // ---------- Camera ----------
 
+// The camera stands behind the ball, on the line from the middle of the goal
+// through the ball. It looks level; the horizon is placed with a lens shift.
+// stage.mjs builds its 3D camera from this same view, so a swipe always lands
+// where the picture says it does.
 export function makeView(w, h, camX, dist) {
   const scale = Math.min(w / 400, h / 700);
-  return { w, h, scale, F: 627 * scale, cx: w / 2, horizon: h * 0.36, camX, dist };
+  const len = Math.hypot(camX, dist);
+  const dir = { x: -camX / len, y: dist / len };
+  return {
+    w, h, scale, F: FIELD.FOCAL * scale, cx: w / 2, horizon: h * 0.36, dist, dir,
+    px: camX - dir.x * FIELD.CAM_BACK, py: -dir.y * FIELD.CAM_BACK, pz: FIELD.CAM_H,
+  };
 }
 
 export function project(view, x, y, z) {
-  const d = Math.max(0.35, y + FIELD.CAM_BACK);
-  const s = view.F / d;
-  const shift = view.camX * (1 - (FIELD.YAW * y) / view.dist);
-  return { sx: view.cx + (x - shift) * s, sy: view.horizon + (FIELD.CAM_H - z) * s, s };
+  const rx = x - view.px;
+  const ry = y - view.py;
+  const depth = Math.max(0.35, rx * view.dir.x + ry * view.dir.y);
+  const side = rx * view.dir.y - ry * view.dir.x;
+  const s = view.F / depth;
+  return { sx: view.cx + side * s, sy: view.horizon + (view.pz - z) * s, s };
 }
 
 // Screen point -> the spot on the goal plane (y = dist) it is over.
 export function unprojectToGoal(view, sx, sy) {
-  const s = view.F / (view.dist + FIELD.CAM_BACK);
+  const a = (sx - view.cx) / view.F;
+  const depth = (view.dist - view.py) / (view.dir.y - view.dir.x * a);
   return {
-    x: (sx - view.cx) / s + view.camX * (1 - FIELD.YAW),
-    z: FIELD.CAM_H - (sy - view.horizon) / s,
+    x: view.px + depth * (view.dir.x + view.dir.y * a),
+    z: view.pz - (depth * (sy - view.horizon)) / view.F,
   };
 }
 
@@ -139,8 +151,7 @@ export function swipeToShot({ points, view, ballX, player }) {
   const dy = p1.y - p0.y;
   const len = Math.hypot(dx, dy);
   const sc = view.scale;
-  const gs = view.F / (view.dist + FIELD.CAM_BACK);
-  const groundSy = view.horizon + FIELD.CAM_H * gs;
+  const groundSy = project(view, 0, view.dist, 0).sy;
   const { power, curve, aim } = player.stats;
 
   let tx;
@@ -159,7 +170,7 @@ export function swipeToShot({ points, view, ballX, player }) {
       ({ x: tx, z: tz } = unprojectToGoal(view, p1.x, p1.y));
     } else {
       const ball = project(view, ballX, 0, FIELD.BALL_R);
-      const midSy = view.horizon + (FIELD.CAM_H - 1.2) * gs;
+      const midSy = project(view, 0, view.dist, 1.2).sy;
       const sx = ball.sx + (dx / -dy) * (ball.sy - midSy);
       tx = unprojectToGoal(view, sx, midSy).x;
       tz = 0.3 + norm * 2.6;

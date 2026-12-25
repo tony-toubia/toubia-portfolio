@@ -8,6 +8,8 @@ export class SoundFX {
 
   setMuted(muted) {
     this.muted = Boolean(muted);
+    if (this.crowd) this.crowd.gain.gain.setTargetAtTime(this.muted || !this.wantCrowd ? 0 : 0.035, this.ctx.currentTime, 0.1);
+    else if (!this.muted && this.wantCrowd) this.ambience(true);
   }
 
   unlock() {
@@ -223,5 +225,81 @@ export class SoundFX {
     lfo.start(t);
     osc.stop(t + 0.35);
     lfo.stop(t + 0.35);
+  }
+
+  // ---------- Crowd ----------
+
+  _noise(seconds) {
+    const n = Math.floor(this.ctx.sampleRate * seconds);
+    const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    let low = 0;
+    for (let i = 0; i < n; i++) {
+      low = low * 0.96 + (Math.random() * 2 - 1) * 0.04;
+      d[i] = low * 6 + (Math.random() * 2 - 1) * 0.12;
+    }
+    for (let i = 0; i < 2000; i++) d[i] = d[i] * (i / 2000) + d[n - 2000 + i] * (1 - i / 2000); // smoother loop
+    return buf;
+  }
+
+  // A murmuring stadium in the background while a match is on.
+  ambience(on) {
+    this.wantCrowd = on;
+    if (!this.crowd) {
+      if (!on || !this._ready()) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this._noise(4);
+      src.loop = true;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 620;
+      filter.Q.value = 0.5;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(filter).connect(gain).connect(this.ctx.destination);
+      src.start();
+      this.crowd = { gain, filter };
+    }
+    this.crowd.gain.gain.setTargetAtTime(on && !this.muted ? 0.035 : 0, this.ctx.currentTime, 0.4);
+  }
+
+  _swell(gain, freq, up, down) {
+    if (!this.crowd || !this._ready()) return;
+    const t = this.ctx.currentTime;
+    const g = this.crowd.gain.gain;
+    const f = this.crowd.filter.frequency;
+    g.cancelScheduledValues(t);
+    f.cancelScheduledValues(t);
+    g.setTargetAtTime(gain, t, up);
+    f.setTargetAtTime(freq, t, up);
+    g.setTargetAtTime(0.035, t + up * 5, down);
+    f.setTargetAtTime(620, t + up * 5, down);
+  }
+
+  cheer(size = 0.7) {
+    this._swell(0.2 * size, 1150, 0.06, 0.7);
+  }
+
+  aww() {
+    this._swell(0.075, 380, 0.08, 0.35);
+  }
+
+  // The swish of the ball hitting the net.
+  net() {
+    if (!this._ready()) return;
+    const t = this.ctx.currentTime;
+    if (!this.swish) this.swish = this._noise(0.5);
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.swish;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(1800, t);
+    filter.frequency.exponentialRampToValueAtTime(5200, t + 0.25);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.5, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+    src.connect(filter).connect(gain).connect(this.ctx.destination);
+    src.start(t);
+    src.stop(t + 0.35);
   }
 }

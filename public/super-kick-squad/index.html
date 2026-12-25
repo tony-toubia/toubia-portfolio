@@ -7,11 +7,15 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <title>Super Kick Squad</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="preload" href="./vendor/lilita-one.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="modulepreload" href="./vendor/three.min.mjs" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div id="app">
-    <canvas id="game-canvas" aria-label="Soccer pitch — swipe up to shoot"></canvas>
+    <canvas id="stage-canvas" aria-hidden="true"></canvas>
+    <div class="vignette"></div>
+    <canvas id="overlay-canvas" aria-label="Soccer pitch — swipe up to shoot"></canvas>
 
     <header id="hud" class="hud hidden">
       <button id="btn-home" class="icon-btn" type="button" aria-label="Back to menu">🏠</button>
@@ -26,10 +30,8 @@
     <div id="dock" class="dock hidden" role="group" aria-label="Your squad — tap to change kicker"></div>
 
     <section id="menu" class="overlay">
+      <h1>SUPER KICK <b>SQUAD</b></h1>
       <div class="card">
-        <h1><span>⚽</span> SUPER KICK SQUAD <span>⚡</span></h1>
-        <p class="sub">Pick a team and 3 players, then swipe to score!</p>
-
         <div class="team-row" id="team-row"></div>
 
         <div class="row-head">
@@ -41,13 +43,13 @@
 
         <div class="modes">
           <button id="btn-rush" class="mode-btn rush" type="button">
-            <span class="mode-name">⚡ GOAL RUSH</span>
-            <span class="mode-desc">60 seconds. Score as many as you can!</span>
+            <span class="mode-name">GOAL RUSH</span>
+            <span class="mode-desc">60 seconds, score loads!</span>
             <span class="mode-best" id="best-rush"></span>
           </button>
           <button id="btn-freekick" class="mode-btn freekick" type="button">
-            <span class="mode-name">🎯 FREE KICKS</span>
-            <span class="mode-desc">10 tricky kicks. Bend it round the wall!</span>
+            <span class="mode-name">FREE KICKS</span>
+            <span class="mode-desc">10 tricky kicks. Bend it!</span>
             <span class="mode-best" id="best-freekick"></span>
           </button>
         </div>
@@ -65,10 +67,11 @@
           <div><b id="sum-streak">0</b><span>BEST STREAK</span></div>
           <div><b id="sum-supers">0</b><span>SUPER SHOTS</span></div>
         </div>
-        <button id="btn-again" class="mode-btn rush" type="button"><span class="mode-name">🔁 PLAY AGAIN</span></button>
-        <button id="btn-menu" class="plain-btn" type="button">👕 Change squad</button>
+        <button id="btn-again" class="mode-btn rush" type="button"><span class="mode-name">PLAY AGAIN</span></button>
+        <button id="btn-menu" class="plain-btn" type="button">Change squad</button>
       </div>
     </section>
+    <div id="loading" class="loading">Getting the stadium ready…</div>
   </div>
 
   <script type="module" src="./game.mjs"></script>
