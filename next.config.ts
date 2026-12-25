@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
+      { source: '/bedroom-blitz-explorer', destination: '/bedroom-blitz-explorer/index.html' },
       {
         source: '/map-mobile-game',
         destination: '/map-mobile-game/index.html',
