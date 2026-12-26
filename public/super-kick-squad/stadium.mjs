@@ -5,10 +5,11 @@
 
 import {
   AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide,
-  Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
+  Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
   RepeatWrapping, ShaderMaterial, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, ExtrudeGeometry, Shape, CircleGeometry, mergeGeometries,
 } from './vendor/three.min.mjs';
 import { FIELD } from './core.mjs';
+import { parts } from './models.mjs';
 
 const { GOAL_HALF, GOAL_H, NET_DEPTH, BALL_R } = FIELD;
 const FONT = "'Lilita One', 'Trebuchet MS', sans-serif";
@@ -118,6 +119,20 @@ function standPath() {
   return pts;
 }
 
+// A Blender part with its baked shading, optionally tinted, ready to merge.
+export function shaded(name, color = '#ffffff') {
+  const g = parts[name].clone();
+  const c = new Color(color);
+  const col = g.attributes.color;
+  for (let i = 0; i < col.count; i++) {
+    const ao = 0.12 + 0.88 * col.getX(i);
+    col.setXYZ(i, c.r * ao, c.g * ao, c.b * ao);
+  }
+  return g;
+}
+
+const VIEW_Z = 13; // nothing in the stands beyond this is ever on screen
+
 // Sweeps a profile ([outward, height] points) along the path.
 function sweep(path, profile, uLen = 1) {
   const pos = [];
@@ -175,43 +190,46 @@ function makeStands(path) {
   const lamp = new MeshBasicMaterial({ color: new Color(1.5, 1.4, 1.2), side: DoubleSide });
   g.add(new Mesh(sweep(path, [[back - 4.2, roofY + 0.18], [back - 3.9, roofY + 0.14]]), lamp));
 
-  // Roof ribs
-  const ribs = [];
-  for (let i = 2; i < path.length - 1; i += 3) {
-    const p = path[i];
-    const b = new BoxGeometry(0.16, 0.3, 4.8);
-    b.rotateY(Math.atan2(p[2], p[3]));
-    b.translate(p[0] + p[2] * (back - 2.5), roofY, p[1] + p[3] * (back - 2.5));
-    ribs.push(b);
-  }
-  g.add(new Mesh(mergeGeometries(ribs), new MeshStandardMaterial({ color: '#8d99bd', roughness: 0.5, metalness: 0.4 })));
   return { group: g, led, roofY, roofFront: back - 5.1 };
 }
 
 // ---------- Crowd ----------
 // Thousands of little fans in one draw call, animated on the GPU.
 
-function makeCrowd(path, density) {
-  const parts = [];
-  const tag = (geo, kind) => {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    g.deleteAttribute('uv');
-    g.setAttribute('kind', new BufferAttribute(new Float32Array(g.attributes.position.count).fill(kind), 1));
-    parts.push(g);
-  };
-  tag(new CylinderGeometry(0.17, 0.18, 0.46, 7, 1, true).translate(0, 0.32, 0), 0);
-  tag(new SphereGeometry(0.15, 7, 5).translate(0, 0.69, 0), 1);
-  tag(new SphereGeometry(0.162, 7, 3, 0, Math.PI * 2, 0, 1.5).rotateX(-0.35).translate(0, 0.71, 0), 2);
-  for (const s of [-1, 1]) tag(new CylinderGeometry(0.045, 0.05, 0.4, 4, 1, true).translate(0, 0.2, 0).rotateZ(-s * 0.35).translate(s * 0.17, 0.47, 0.02), 2 + (s < 0 ? 1 : 2));
-  const merged = mergeGeometries(parts);
-  const geo = new InstancedBufferGeometry();
-  geo.setAttribute('position', merged.attributes.position);
-  geo.setAttribute('normal', merged.attributes.normal);
-  geo.setAttribute('kind', merged.attributes.kind);
+// What each fan is made of. `kind` tells the shader how to colour a part.
+const KIND = { shirt: 0, skin: 1, hair: 2, sleeve: 3, dark: 4, scarf: 5, foam: 6 };
+const OUTFITS = [
+  { hair: 'prop_hair_short' }, { hair: 'prop_hair_long', scarf: true }, { hair: 'prop_beanie', scarf: true, hat: true }, { hair: 'prop_cap', hat: true, foam: true },
+];
 
-  const place = [];
-  const shirt = [];
-  const look = [];
+function fanGeometry(outfit, near) {
+  const list = [];
+  const tag = (name, kind, limb = 0, x = 0) => {
+    const g = ((!near && parts[`${name}_far`]) || parts[name]).clone().toNonIndexed();
+    const n = g.attributes.position.count;
+    const info = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) info.set([kind, limb, g.attributes.color.getX(i)], i * 3);
+    if (x) g.translate(x, 0.475, 0);
+    g.setAttribute('info', new BufferAttribute(info, 3));
+    g.deleteAttribute('color');
+    list.push(g);
+  };
+  tag('prop_fan_body', KIND.shirt);
+  tag('prop_fan_head', KIND.skin);
+  tag(outfit.hair, outfit.hat ? KIND.scarf : KIND.hair);
+  if (near) tag('prop_fan_face', KIND.dark);
+  if (near && outfit.scarf) tag('prop_scarf', KIND.scarf);
+  for (const s of [-1, 1]) {
+    tag('prop_fan_arm', KIND.sleeve, s, s * 0.125);
+    if (outfit.foam && s > 0) tag('prop_foam_finger', KIND.foam, s, s * 0.125);
+    else if (near) tag('prop_fan_hand', KIND.skin, s, s * 0.125);
+  }
+  return mergeGeometries(list);
+}
+
+function makeCrowd(path, density) {
+  const seats = [];
+  const groups = Array.from({ length: OUTFITS.length * 2 }, () => ({ place: [], shirt: [], look: [] }));
   const skins = ['#f4c29f', '#8d5524', '#e0ac69', '#c68642', '#ffdbac', '#5c3a1e'].map((c) => new Color(c));
   const shirts = ['#f8fafc', '#ef4444', '#3b82f6', '#fbbf24', '#22c55e', '#a855f7', '#f472b6', '#0f172a'].map((c) => new Color(c));
   for (let r = 0; r < ROWS; r++) {
@@ -226,10 +244,18 @@ function makeCrowd(path, density) {
       const bz = b[1] + b[3] * o;
       const len = Math.hypot(bx - ax, bz - az);
       for (; carry < len; carry += 0.58) {
-        if (Math.random() > density) continue;
         const k = carry / len;
+        if (az + (bz - az) * k > VIEW_Z) continue;
         const nx = a[2] + (b[2] - a[2]) * k;
         const nz = a[3] + (b[3] - a[3]) * k;
+        const x = ax + (bx - ax) * k;
+        const z = az + (bz - az) * k;
+        const facing = Math.atan2(-nx, -nz);
+        seats.push(new Matrix4().makeRotationY(facing).setPosition(x + nx * 0.1, h, z + nz * 0.1));
+        if (Math.random() > density) continue;
+        // Detailed fans only in the lower rows behind the goal
+        const near = r < TIER && Math.abs(x) < 15 && z < -4;
+        const { place, shirt, look } = groups[Math.floor(Math.random() * OUTFITS.length) + (near ? 0 : OUTFITS.length)];
         place.push(ax + (bx - ax) * k + rand(-0.07, 0.07), h, az + (bz - az) * k, Math.atan2(-nx, -nz) + rand(-0.25, 0.25));
         // A negative red channel means "wears the home shirt".
         const c = shirts[Math.floor(Math.random() * shirts.length)];
@@ -241,45 +267,82 @@ function makeCrowd(path, density) {
       carry -= len;
     }
   }
-  geo.setAttribute('place', new InstancedBufferAttribute(new Float32Array(place), 4));
-  geo.setAttribute('shirt', new InstancedBufferAttribute(new Float32Array(shirt), 3));
-  geo.setAttribute('look', new InstancedBufferAttribute(new Float32Array(look), 4));
-  geo.instanceCount = place.length / 4;
-
   const mat = new ShaderMaterial({
     uniforms: { time: { value: 0 }, hype: { value: 0 }, home: { value: new Color() }, home2: { value: new Color() }, lit: { value: 1 }, tint: { value: new Color('#ffffff') } },
     vertexShader: `
-      attribute float kind; attribute vec4 place; attribute vec3 shirt; attribute vec4 look;
+      attribute vec3 info; attribute vec4 place; attribute vec3 shirt; attribute vec4 look;
       uniform float time, hype, lit; uniform vec3 home, home2, tint; varying vec3 vC;
       void main(){
-        float ph = look.w; vec3 p = position; vec3 n = normal;
+        float ph = look.w, kind = info.x, limb = info.y; vec3 p = position; vec3 n = normal;
         float excited = clamp(hype * 1.5 - ph * .35 + step(.93, ph) * .5, 0., 1.);
         float beat = abs(sin(time * (5. + ph * 4.) + ph * 20.));
-        if (kind > 2.5) { // arms: hang down, or go up and wave
-          float s = kind > 3.5 ? 1. : -1.;
-          p -= vec3(s * .17, .47, .02);
-          float a = mix(2.5, .15 + .4 * beat, excited) * -s;
-          p = vec3(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a), p.z);
-          p += vec3(s * .17, .47, .02);
+        if (limb != 0.) { // arms: hang down, or go up and wave
+          vec3 joint = vec3(limb * .125, .475, 0.);
+          float a = mix(2.62, .2 + .45 * beat, excited) * -limb;
+          float ca = cos(a), sa = sin(a);
+          p -= joint;
+          p = vec3(p.x * ca - p.y * sa, p.x * sa + p.y * ca, p.z) + joint;
+          n = vec3(n.x * ca - n.y * sa, n.x * sa + n.y * ca, n.z);
         }
-        p.x += sin(time * 1.3 + ph * 30.) * .025 * p.y;
+        p.x += sin(time * 1.3 + ph * 30.) * .03 * p.y;
         p.y += excited * beat * .24;
-        p *= .92 + .2 * fract(ph * 7.3);
+        p *= .94 + .2 * fract(ph * 7.3);
         float c = cos(place.w), sn = sin(place.w);
         p = vec3(c * p.x + sn * p.z, p.y, -sn * p.x + c * p.z) + place.xyz;
         n = vec3(c * n.x + sn * n.z, n.y, -sn * n.x + c * n.z);
         vec3 sh = shirt.r < 0. ? (fract(ph * 13.) > .3 ? home : home2) : shirt;
-        vec3 hair = mix(vec3(.02, .012, .008), vec3(.32, .16, .04), step(.6, fract(ph * 5.)));
-        if (fract(ph * 17.) > .72) hair = home;
-        vec3 col = kind < .5 ? sh : (kind < 1.5 ? look.rgb : (kind < 2.5 ? hair : (fract(ph * 3.) > .5 ? sh : look.rgb)));
-        float l = .34 + .5 * max(dot(n, normalize(vec3(.3, .8, .6))), 0.) + .22 * max(n.y, 0.);
-        vC = col * tint * l * lit * mix(1.08, .6, clamp((p.y - 1.) / 8., 0., 1.));
+        vec3 hair = mix(vec3(.025, .015, .01), vec3(.36, .17, .05), step(.6, fract(ph * 5.)));
+        vec3 club = fract(ph * 23.) > .35 ? home : home2;
+        vec3 col = sh;
+        if (kind > .5) col = look.rgb;
+        if (kind > 1.5) col = hair;
+        if (kind > 2.5) col = fract(ph * 3.) > .4 ? sh : look.rgb;
+        if (kind > 3.5) col = vec3(.02, .01, .015);
+        if (kind > 4.5) col = mix(club, home2 + home - club, step(0., sin(position.y * 95.)) * step(position.y, .62));
+        if (kind > 5.5) col = club;
+        float l = .30 + .55 * max(dot(n, normalize(vec3(-.35, .75, .6))), 0.) + .22 * max(n.y, 0.);
+        vC = col * tint * l * (info.z * .85 + .15) * lit * mix(1.12, .66, clamp((place.y - 1.) / 8., 0., 1.));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
       }`,
     fragmentShader: `varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.); ${TONE} }`,
   });
-  const m = new Mesh(geo, mat);
-  m.frustumCulled = false;
+  const group = new Group();
+  groups.forEach(({ place, shirt, look }, i) => {
+    const merged = fanGeometry(OUTFITS[i % OUTFITS.length], i < OUTFITS.length);
+    const geo = new InstancedBufferGeometry();
+    for (const k of ['position', 'normal', 'info']) geo.setAttribute(k, merged.attributes[k]);
+    geo.setAttribute('place', new InstancedBufferAttribute(new Float32Array(place), 4));
+    geo.setAttribute('shirt', new InstancedBufferAttribute(new Float32Array(shirt), 3));
+    geo.setAttribute('look', new InstancedBufferAttribute(new Float32Array(look), 4));
+    geo.instanceCount = place.length / 4;
+    const m = new Mesh(geo, mat);
+    m.frustumCulled = false;
+    group.add(m);
+  });
+  const seatMat = new MeshStandardMaterial({ color: '#3b5bdb', roughness: 0.5, vertexColors: true });
+  const seatMesh = new InstancedMesh(shaded('prop_seat'), seatMat, seats.length);
+  seats.forEach((m, i) => seatMesh.setMatrixAt(i, m));
+  seatMesh.frustumCulled = false;
+  group.add(seatMesh);
+  return { group, material: mat, seatMat };
+}
+
+// ---------- Pitch-side photographers ----------
+
+const PHOTO_SPOTS = [[-7.3, -1.5], [-5.7, -1.1], [5.6, -1.2], [7.1, -1.6]];
+function makePhotographers() {
+  const vests = ['#f59e0b', '#22c55e', '#38bdf8', '#f472b6'];
+  const skins = ['#8d5524', '#f4c29f', '#c68642', '#ffdbac'];
+  const all = PHOTO_SPOTS.flatMap(([x, z], i) => {
+    const bits = [
+      shaded('prop_photo_body', vests[i]), shaded('prop_photo_legs', '#27324f'), shaded('prop_photo_head', skins[i]), shaded('prop_photo_camera', '#1a1d29'),
+      // The crowd's hats fit, once moved to the photographer's head
+      shaded(['prop_cap', 'prop_hair_short', 'prop_beanie', 'prop_hair_long'][i], ['#1e293b', '#3b2314', '#ef4444', '#5b2c12'][i]).rotateY(i ? 0 : Math.PI).translate(0, 0.21, 0.045),
+    ];
+    return bits.map((b) => b.rotateY(Math.atan2(-x, 14 - z)).translate(x, 0, z));
+  });
+  const m = new Mesh(mergeGeometries(all), new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
+  m.castShadow = m.receiveShadow = true;
   return m;
 }
 
@@ -738,6 +801,15 @@ export function buildStadium(tier) {
       .replace('#include <begin_vertex>', `vec3 transformed = position;
         transformed.y += sin(time * 6. + uv.x * 6. + position.x * 2.) * .16 * uv.x; transformed.z += cos(time * 5. + uv.x * 7. + position.x * 2.) * .3 * uv.x;`);
   };
+  // Cloth banners along the upper tier
+  const bannerCv = document.createElement('canvas');
+  bannerCv.width = 1024;
+  bannerCv.height = 128;
+  const bannerTex = new CanvasTexture(bannerCv);
+  bannerTex.colorSpace = SRGBColorSpace;
+  bannerTex.anisotropy = 4;
+  const banners = new Mesh(mergeGeometries([-1, 0, 1].map((i) => new PlaneGeometry(7.6, 0.95).translate(i * 8.6, rowAt(TIER).h - 0.52, -7.5 - rowAt(TIER).o + 1.52))),
+    new MeshStandardMaterial({ map: bannerTex, roughness: 0.85 }));
   const flags = [];
   const poles = [];
   for (let i = 0; i < 6; i++) {
@@ -747,12 +819,12 @@ export function buildStadium(tier) {
     poles.push(new CylinderGeometry(0.035, 0.035, 2.6, 6).translate(x, y + 1.3, z));
     flags.push(new PlaneGeometry(1.5, 0.95, 10, 4).translate(x + 0.75, y + 2.05, z));
   }
-  root.add(sky, stands.group, crowd, lights.group, ground, makeGoalFrame(), net.group, boards, boardCap, screen,
+  root.add(sky, stands.group, crowd.group, makePhotographers(), banners, lights.group, ground, makeGoalFrame(), net.group, boards, boardCap, screen,
     new Mesh(mergeGeometries(flags), flagMat), new Mesh(mergeGeometries(poles), new MeshStandardMaterial({ color: '#dbe2f3', roughness: 0.4 })));
 
   let grass = null;
   return {
-    root, net, sky, screen,
+    root, net, sky, screen, photoSpots: PHOTO_SPOTS,
     setGrass(count, w, d) {
       if (grass) {
         root.remove(grass);
@@ -766,13 +838,30 @@ export function buildStadium(tier) {
       const u = sky.material.uniforms;
       for (const k of ['top', 'mid', 'low', 'cloud']) u[k].value.set(t[k]);
       u.stars.value = t.stars;
-      crowd.material.uniforms.lit.value = t.crowd * 1.25;
+      crowd.material.uniforms.lit.value = t.crowd * 1.5;
       crowd.material.uniforms.tint.value.set('#ffffff').lerp(new Color(t.key), 0.6);
       lights.beamMat.uniforms.amt.value = t.beams;
     },
     setTeam(team) {
       crowd.material.uniforms.home.value.set(team.primary);
       crowd.material.uniforms.home2.value.set(team.secondary);
+      crowd.seatMat.color.set(team.primary).lerp(new Color('#24336e'), 0.45);
+      const b = bannerCv.getContext('2d');
+      b.fillStyle = team.shorts;
+      b.fillRect(0, 0, 1024, 128);
+      b.fillStyle = team.primary;
+      b.fillRect(0, 10, 1024, 108);
+      b.textAlign = 'center';
+      b.textBaseline = 'middle';
+      b.lineJoin = 'round';
+      b.font = `78px ${FONT}`;
+      b.lineWidth = 12;
+      b.strokeStyle = team.shorts;
+      const cry = `${team.emoji}  GO ${team.name.toUpperCase()}!  ${team.emoji}`;
+      b.strokeText(cry, 512, 68);
+      b.fillStyle = '#fff';
+      b.fillText(cry, 512, 68);
+      bannerTex.needsUpdate = true;
       stands.led.color.set(team.primary).multiplyScalar(1.8);
       const c = flagCv.getContext('2d');
       c.fillStyle = team.primary;
