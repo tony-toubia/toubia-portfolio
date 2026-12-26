@@ -10,6 +10,7 @@ import {
 } from './core.mjs';
 import { SoundFX } from './audio.mjs';
 import { createStage } from './stage.mjs';
+import { loadModels } from './models.mjs';
 
 const TAU = Math.PI * 2;
 const { GOAL_HALF, NET_DEPTH, BALL_R, BLOCKER_H, BLOCKER_HALF } = FIELD;
@@ -871,8 +872,17 @@ function frame(ts) {
 }
 
 async function boot() {
+  const models = loadModels();
+  models.catch(() => {}); // reported below
   // Shirts, boards and banners are drawn with this font, so wait for it briefly.
   await Promise.race([document.fonts.load("40px 'Lilita One'"), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
+  try {
+    await models;
+  } catch (err) {
+    console.error(err);
+    $('loading').textContent = 'The players could not be loaded. Check your connection and try again.';
+    return;
+  }
   try {
     stage = createStage($('stage-canvas'), getTeam(app.teamId));
   } catch (err) {

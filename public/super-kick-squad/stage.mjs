@@ -4,11 +4,11 @@
 import {
   Color, DirectionalLight, EffectComposer, FogExp2, Group, HalfFloatType, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping, OutputPass,
   PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, RenderPass, Scene, SphereGeometry, UnrealBloomPass, Vector2, Vector3,
-  WebGLRenderer, WebGLRenderTarget, MeshStandardMaterial, CylinderGeometry, LatheGeometry, TorusGeometry, mergeGeometries,
+  WebGLRenderer, WebGLRenderTarget, MeshStandardMaterial, CylinderGeometry,
 } from './vendor/three.min.mjs';
 import { FIELD, PLAYERS, clamp, makeView } from './core.mjs';
 import { POSES, applyPose, makeKeeper, makePlayer, makeRival } from './characters.mjs';
-import { THEMES, buildStadium, makeBallFactory, makeStar } from './stadium.mjs';
+import { THEMES, buildStadium, makeBallFactory, makeStar, shaded } from './stadium.mjs';
 import { Confetti, Particles, Trail } from './fx.mjs';
 
 const { BALL_R, GOAL_HALF } = FIELD;
@@ -138,16 +138,13 @@ export function createStage(canvas, team) {
   // Trophy for a three-star result
   const trophy = new Group();
   {
-    const gold = new MeshStandardMaterial({ color: '#ffc935', metalness: 1, roughness: 0.18, emissive: '#7a4a00', emissiveIntensity: 0.35 });
-    const cup = new LatheGeometry([[0, 0], [0.13, 0], [0.13, 0.03], [0.04, 0.08], [0.035, 0.16], [0.1, 0.21], [0.17, 0.33], [0.19, 0.46], [0.175, 0.46], [0.1, 0.25], [0, 0.23]].map(([x, y]) => new Vector2(x, y)), 36);
-    const ears = [-1, 1].map((s) => new TorusGeometry(0.085, 0.017, 10, 24, Math.PI).rotateZ(s > 0 ? -Math.PI / 2 : Math.PI / 2).translate(s * 0.165, 0.35, 0));
-    const m = new Mesh(mergeGeometries([cup, ...ears]), gold);
-    m.castShadow = true;
-    const plinth = new Mesh(new CylinderGeometry(0.3, 0.36, 0.42, 32).translate(0, 0.21, 0), new MeshStandardMaterial({ color: '#1e2a5a', roughness: 0.3 }));
-    plinth.castShadow = plinth.receiveShadow = true;
-    m.position.y = 0.42;
-    m.scale.setScalar(1.35);
-    trophy.add(m, plinth);
+    const cup = new Mesh(shaded('prop_trophy'), new MeshStandardMaterial({ color: '#ffc531', metalness: 1, roughness: 0.2, vertexColors: true, emissive: '#7a4a00', emissiveIntensity: 0.3, envMapIntensity: 1.4 }));
+    const plinth = new Mesh(shaded('prop_plinth'), new MeshStandardMaterial({ color: '#22307a', roughness: 0.25, vertexColors: true }));
+    for (const m of [cup, plinth]) {
+      m.castShadow = m.receiveShadow = true;
+      m.position.y = 0.25;
+      trophy.add(m);
+    }
     trophy.visible = false;
     scene.add(trophy);
   }
@@ -299,6 +296,7 @@ export function createStage(canvas, team) {
   let sparkDebt = 0;
   let flames = 0;
   const fireworks = [];
+  const flashes = []; // photographers' camera flashes
 
   function syncMatch(g, dt) {
     const L = g.level.dist;
@@ -471,7 +469,8 @@ export function createStage(canvas, team) {
     });
     trophy.visible = mood === 'win';
     trophy.position.set(0, 0, HERO_Z + 0.85);
-    trophy.scale.setScalar(0.52);
+    trophy.scale.setScalar(0.72);
+    trophy.rotation.y = Math.sin(time * 0.8) * 0.5;
     spotBall.visible = mood !== 'win';
     spotBall.scale.setScalar(1);
     dressBall(spotBall, null);
@@ -482,6 +481,12 @@ export function createStage(canvas, team) {
   }
 
   function party(dt) {
+    for (let i = flashes.length - 1; i >= 0; i--) {
+      const f = flashes[i];
+      if ((f.t -= dt) > 0) continue;
+      flashes.splice(i, 1);
+      dust.add({ pos: tmp.set(f.x * 0.98, 0.99, f.z + 0.35), vel: vel(0, 0, 0), color: '#ffffff', boost: 5, size: 0.9, grow: 1.5, life: 0.12 });
+    }
     if (flames > 0) {
       flames -= dt;
       for (const x of [-GOAL_HALF - 1.7, GOAL_HALF + 1.7]) {
@@ -514,9 +519,9 @@ export function createStage(canvas, team) {
     const b = new DirectionalLight('#9ec5ff', 3);
     b.position.set(3, 2, -3);
     s.add(a, b, new HemisphereLight('#dfe9ff', '#7a5a4a', 1.3));
-    const cam = new PerspectiveCamera(20, 1, 0.1, 20);
-    cam.position.set(0, 1.13, 2.45);
-    cam.lookAt(0, 1.09, 0);
+    const cam = new PerspectiveCamera(23, 1, 0.1, 20);
+    cam.position.set(0, 1.12, 2.45);
+    cam.lookAt(0, 1.1, 0);
     renderer.setPixelRatio(1);
     renderer.setSize(size, size, false);
     renderer.setClearColor(0x000000, 0);
@@ -586,6 +591,7 @@ export function createStage(canvas, team) {
       const cols = [g.team.primary, g.team.secondary, '#ffffff', '#fde047', '#f472b6', '#38bdf8'];
       for (const s of [-1, 1]) confetti.shoot(tmp.set(s * 5.4, 0.4, 0.4), b.superId || g.streak >= 3 ? 46 : 24, cols, 3.4, 9);
       flames = 0.45;
+      for (const [x, z] of stadium.photoSpots) if (Math.random() < 0.75) flashes.push({ t: rand(0, 0.7), x, z });
       const n = b.superId || g.streak >= 3 ? 4 : 1;
       for (let i = 0; i < n; i++) fireworks.push({ t: i * 0.18 + 0.05, at: new Vector3(rand(-9, 9), rand(13, 17), -20), color: cols[Math.floor(rand(0, 6))] });
       punch = 1;
