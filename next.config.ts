@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       { source: '/bedroom-blitz-explorer', destination: '/bedroom-blitz-explorer/index.html' },
+      { source: '/primal-hunt-3d', destination: '/primal-hunt-3d/index.html' },
       {
         source: '/map-mobile-game',
         destination: '/map-mobile-game/index.html',

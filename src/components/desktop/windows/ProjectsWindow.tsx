@@ -5,6 +5,7 @@ import AuraWindow from './AuraWindow';
 import DuetWindow from './DuetWindow';
 import AMZToolsWindow from './AMZToolsWindow';
 import PrimalHuntWindow from './PrimalHuntWindow';
+import PrimalHunt3DWindow from './PrimalHunt3DWindow';
 import StudForgeWindow from './StudForgeWindow';
 import HoleHaulWindow from './HoleHaulWindow';
 import ShardfallWindow from './ShardfallWindow';
@@ -85,6 +86,20 @@ const projects: Project[] = [
     ),
     windowContent: <PrimalHuntWindow />,
     windowSize: { width: 800, height: 600 },
+  },
+  {
+    id: 'primal-hunt-3d',
+    name: 'Primal Hunt 3D',
+    icon: (
+      <svg viewBox="0 0 48 48" className="w-10 h-10">
+        <rect x="4" y="4" width="40" height="40" rx="8" fill="#14211f" />
+        <path d="M11 13 C12 21 15 24 19 25 L29 25 C33 24 36 21 37 13 C33 17 30 18 28 18 L20 18 C18 18 15 17 11 13 Z" fill="#e8d9b4" />
+        <path d="M15 22 L33 22 L30 36 L24 40 L18 36 Z" fill="#8a2f1c" />
+        <path d="M18 27 L22.5 29 L18.5 30.5 Z M30 27 L25.5 29 L29.5 30.5 Z" fill="#ffb45c" />
+      </svg>
+    ),
+    windowContent: <PrimalHunt3DWindow />,
+    windowSize: { width: 1100, height: 700 },
   },
   {
     id: 'studforge',
@@ -193,7 +208,7 @@ export default function ProjectsWindow() {
       isMinimized: false,
       // The games and StudForge need the whole screen on a phone.
 
-      isMaximized: isMobile && ['studforge', 'primal-hunt', 'shardfall', 'starwing', 'tiny-turbo', 'franklin', 'super-kick-squad'].includes(project.id),
+      isMaximized: isMobile && ['studforge', 'primal-hunt', 'primal-hunt-3d', 'shardfall', 'starwing', 'tiny-turbo', 'franklin', 'super-kick-squad'].includes(project.id),
 
 
 
@@ -303,6 +318,17 @@ export default function ProjectsWindow() {
                   onClick={(e) => e.stopPropagation()}
                 >
                   /map-mobile-game ↗
+                </a>
+              )}
+              {project.id === 'primal-hunt-3d' && (
+                <a
+                  href="/primal-hunt-3d"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[9px] text-orange-400 hover:underline mt-0.5"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  /primal-hunt-3d ↗
                 </a>
               )}
             </div>
