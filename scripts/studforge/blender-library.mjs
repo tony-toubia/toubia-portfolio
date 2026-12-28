@@ -44,7 +44,7 @@ console.log(`${ids.length} selected, ${Object.keys(keys).length} changed, ${pend
 
 // 2. Render in one Blender process, staging each card as it finishes so an interrupted run resumes.
 async function stage(id){
- const png=await sharp(cache+'/'+id+'-card.png').resize(320,250,{kernel:'lanczos3'}).png({compressionLevel:9,effort:10}).toBuffer();
+ const png=await sharp(cache+'/'+id+'-card.png').resize(320,250,{kernel:'lanczos3'}).png({compressionLevel:9}).toBuffer();
  const {channels}=await sharp(png).stats();
  if(channels[3].max<200)throw new Error('Empty Blender card: '+id);
  await publishFile(staged+'/'+id+'.png',png);
