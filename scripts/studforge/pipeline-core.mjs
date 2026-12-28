@@ -13,11 +13,15 @@ export function selectQueuedSets(pending, requested=[]) {
 }
 export function parseSetPage(html) {
     const result = []; let last = 0;
-    for (const match of html.matchAll(/href="(https:\/\/library\.ldraw\.org\/library\/omr\/[^"?#]+\.(?:mpd|ldr))"/gi)) {
+    // Set pages once linked each file. Downloads are now buttons carrying a model ID; that ID's preview image shares the file's name.
+    const names = new Map([...html.matchAll(/\/media\/omr_models\/(\d+)\/([^"?#\/]+)\.png/gi)].map(m => [m[1],decode(m[2])]));
+    for (const match of html.matchAll(/href="(https:\/\/library\.ldraw\.org\/library\/omr\/[^"?#]+\.(?:mpd|ldr))"|wire:click="mountAction\('downloadModel',[^"]*?\\u0022model\\u0022:(\d+)/gi)) {
         const text = plain(html.slice(last, match.index)); last = match.index + match[0].length;
         const flags = text.match(/Author:\s*(.*?)\s*Missing Parts\s*(Yes|No)\s*Missing Patterns\s*(Yes|No)\s*Missing Stickers\s*(Yes|No)/i);
         if (!flags) throw new Error('Community completeness flags could not be read');
-        if (!result.some(item => item.url === decode(match[1]))) result.push({url:decode(match[1]),author:flags[1],missing:['Parts','Patterns','Stickers'].filter((_,i) => flags[i+2] === 'Yes')});
+        if (match[2] && !names.has(match[2])) throw new Error('Community model file name could not be read');
+        const url = match[1] ? decode(match[1]) : `https://library.ldraw.org/library/omr/${names.get(match[2])}.mpd`;
+        if (!result.some(item => item.url === url)) result.push({url,author:flags[1],missing:['Parts','Patterns','Stickers'].filter((_,i) => flags[i+2] === 'Yes')});
     }
     return result;
 }
@@ -125,6 +129,12 @@ export async function packModel(original, mainName, readPart) {
     for (const value of Object.values(metadata)) {
         const alias = value.name.match(/^~Moved to (\S+)/)?.[1];
         if (alias && metadata[`${alias.toLowerCase()}.dat`]) value.name = metadata[`${alias.toLowerCase()}.dat`].name;
+    }
+    // Some authors embed official parts titled only with their number. Use the official library's title for those.
+    for (const [ref,value] of Object.entries(metadata)) {
+        if (!embedded.has(ref) || value.name.toLowerCase() !== ref.replace(/\.dat$/,'')) continue;
+        try { value.name = (await readPart(ref)).split(/\r?\n/)[0].slice(2).trim() || value.name; }
+        catch (error) { if (error.code !== 'ENOENT') throw error; }
     }
     return {packed, metadata, license, author:original.match(/^0 Author: (.+)$/m)?.[1]?.trim()};
 }
