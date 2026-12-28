@@ -24,7 +24,7 @@ async function harness() {
     const meshes = [part(-2),part(2),new THREE.Mesh(new THREE.BoxGeometry(2,2,2),gray)]; meshes[2].position.y = -3;
     const group = new THREE.Group(), scene = new THREE.Scene(); meshes.forEach(m => group.add(m)); scene.add(group);
     const camera = new THREE.PerspectiveCamera(50,640/480,.1,100); camera.position.set(0,0,10); camera.lookAt(0,0,0); camera.updateMatrixWorld(true);
-    const viewer = { renderer:{domElement:canvas},container:canvas,scene,camera,modelGroup:group,brickMeshes:meshes,target:new THREE.Vector3(),maxLayer:0,currentStep:0,explodeProgress:0,updateCameraPosition(){},loadModel(){},setExplode(v){this.explodeProgress=v;},setStep(v){this.currentStep=v;} };
+    const viewer = { renderer:{domElement:canvas,shadowMap:{}},container:canvas,scene,camera,modelGroup:group,brickMeshes:meshes,target:new THREE.Vector3(),maxLayer:0,currentStep:0,explodeProgress:0,updateCameraPosition(){},loadModel(){},setExplode(v){this.explodeProgress=v;},setStep(v){this.currentStep=v;} };
     const sf = {viewer,model:{},studio:{recording:false,trayOn:false,transitioning:false,inspecting:false,setSpin(){},closeInspector(){}},registerPanel:()=>({body,section:new Element()}),widget:b=>widgets.push(b),on:(name,fn)=>listeners.set(name,fn),toast(){},setExplode:v=>viewer.setExplode(v),goStep:v=>viewer.setStep(v)};
     const win = {studForge:sf,addEventListener(){}};
     const context = vm.createContext({THREE,window:win,document:{head,createElement:()=>new Element(),addEventListener(){}},requestAnimationFrame:fn=>{const id=nextFrame++;frames.set(id,fn);return id;},cancelAnimationFrame:id=>frames.delete(id)});
@@ -50,12 +50,16 @@ test('hover discovers a joint before activation, restores exact materials on lea
 test('hover previews another joint without changing angles; direct grab activates that joint, and leaving restores the selected highlight',async()=>{
     const h=await harness();h.canvas.fire('pointermove',h.event(1));h.flush();
     h.canvas.fire('pointerdown',h.event(1,{buttons:1}));assert.equal(h.sf.articulation.active,true);assert.equal(h.viewer.motionDragging,true);
+    h.viewer.renderer.shadowMap.needsUpdate=false;
     h.canvas.fire('pointermove',h.event(1,{buttons:1,clientX:h.event(1).clientX+45}));h.canvas.fire('pointerup');
+    assert.equal(h.viewer.renderer.shadowMap.needsUpdate,true,'joint movement refreshes shadows');
+    h.viewer.renderer.shadowMap.needsUpdate=false;
     const rightAngle=h.body.querySelector('[data-angle="right"]').value;assert.notEqual(rightAngle,0);assert.equal(h.body.querySelector('[data-angle="left"]').value,0);
     h.canvas.fire('pointermove',h.event(0));h.flush();assert.notEqual(h.meshes[0].material,h.blue);assert.equal(h.meshes[1].material,h.blue);
     assert.equal(h.body.querySelector('[data-angle="right"]').value,rightAngle);
     h.canvas.fire('pointerleave');assert.equal(h.meshes[0].material,h.blue);assert.notEqual(h.meshes[1].material,h.blue);
     h.sf.articulation.setActive(false);h.meshes.slice(0,2).forEach(m=>{assert.equal(m.material,h.blue);assert.equal(m.children[0].material,h.blue);});
+    assert.equal(h.viewer.renderer.shadowMap.needsUpdate,true,'restoring the pose refreshes shadows');
 });
 
 test('fixed foreground pieces occlude joints and hover stays off during camera drags, tray, inspector, recording, explode and partial builds',async()=>{

@@ -149,14 +149,14 @@
             viewer.updateCameraPosition();
             r.setPixelRatio(1); r.setSize(w, h, false);
             cam.aspect = w / h; cam.updateProjectionMatrix();
-            r.render(viewer.scene, cam);
+            viewer.renderFrame();
             ctx.drawImage(r.domElement, 0, 0, w, h);
         } finally {
             sp.theta = saved.theta; sp.phi = saved.phi; sp.radius = saved.radius;
             viewer.updateCameraPosition();
             r.setPixelRatio(pr); r.setSize(size.x, size.y, false);
             cam.aspect = saved.aspect; cam.updateProjectionMatrix();
-            r.render(viewer.scene, cam);
+            viewer.renderFrame();
         }
         return out;
     }
