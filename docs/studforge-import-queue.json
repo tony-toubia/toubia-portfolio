@@ -4,35 +4,11 @@
   "originalBatchSize": 100,
   "pending": [
     {
-      "setNumber": "10143-1",
-      "omrId": 696,
-      "name": "Death Star II",
-      "theme": "Star Wars > Ultimate Collector Series",
-      "year": 2005,
-      "models": 1
-    },
-    {
       "setNumber": "10134-1",
       "omrId": 322,
       "name": "Y-wing Attack Starfighter",
       "theme": "Star Wars > Ultimate Collector Series",
       "year": 2004,
-      "models": 1
-    },
-    {
-      "setNumber": "10129-1",
-      "omrId": 318,
-      "name": "Rebel Snowspeeder",
-      "theme": "Star Wars > Ultimate Collector Series",
-      "year": 2003,
-      "models": 1
-    },
-    {
-      "setNumber": "10030-1",
-      "omrId": 308,
-      "name": "Imperial Star Destroyer",
-      "theme": "Star Wars > Ultimate Collector Series",
-      "year": 2002,
       "models": 1
     },
     {
@@ -1964,7 +1940,53 @@
         "Parts"
       ],
       "durationSeconds": 5
+    },
+    {
+      "setNumber": "10143-1",
+      "name": "Death Star II",
+      "theme": "Star Wars > Ultimate Collector Series",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/696",
+      "status": "imported",
+      "pieces": 3457,
+      "triangles": 1849836,
+      "sourceTriangles": 3043910,
+      "primitiveReplacements": 74,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 11
+    },
+    {
+      "setNumber": "10030-1",
+      "name": "Imperial Star Destroyer",
+      "theme": "Star Wars > Ultimate Collector Series",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/308",
+      "sourceTriangles": 4116537,
+      "triangles": 2326905,
+      "primitiveReplacements": 81,
+      "status": "skipped",
+      "reason": "Optimized geometry has 2,326,905 triangles (source 4,116,537); interactive limit is 2,000,000",
+      "durationSeconds": 1
+    },
+    {
+      "setNumber": "10129-1",
+      "name": "Rebel Snowspeeder",
+      "theme": "Star Wars > Ultimate Collector Series",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/318",
+      "status": "imported",
+      "pieces": 1456,
+      "triangles": 650694,
+      "sourceTriangles": 1125422,
+      "primitiveReplacements": 84,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 4
     }
   ],
-  "updatedAt": "2026-10-13T23:56:40.304Z"
+  "updatedAt": "2026-12-28T20:59:15.374Z"
 }

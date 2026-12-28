@@ -58,7 +58,7 @@ for(const target of report.targets){const old=report.attempts.find(row=>row.setN
 let palette={};
 try{const text=await fs.readFile(`${root}/js/ldraw-palette.js`,'utf8');palette=JSON.parse(text.slice(text.indexOf(',')+1,text.lastIndexOf(')')));}catch{throw new Error('Existing LDraw palette is invalid');}
 const categoryOf=s=>/^Star Wars/.test(s.theme)?'Star Wars':/^Harry Potter/.test(s.theme)?'Harry Potter':/Super Heroes DC/.test(s.theme)?'DC':/Super Heroes Marvel/.test(s.theme)?'Marvel':/Hobbit|Lord of the Rings/.test(s.theme)?'Lord of the Rings':s.theme.split(' > ')[0];
-const subjectOf=s=>/Pirates/.test(s.theme)&&/Barracuda|Schooner|ship/i.test(s.name)?'pirateShip':/X-wing|TIE|Falcon|Shuttle|Ghost|fighter|starship|Slave|Destroyer|wing|space/i.test(s.name)?'spaceship':/AT-|walker|droid|robot/i.test(s.name)?'robot':/Batmobile|Tumbler|McLaren|Porsche|Ferrari|car/i.test(s.name)?'car':/Hogwarts|Tower|Fortress|castle/i.test(s.name)?'castle':/Hotel|Station|House|Hall|Shop/i.test(s.name)?'house':'character';
+const subjectOf=s=>/^Modular Buildings/.test(s.theme)?'house':/Bridge$/i.test(s.name)?'bridge':/Monorail|Locomotive|Emerald Night/i.test(s.name)?'train':/^Space/.test(s.theme)?'spaceship':/Mustang|Camper Van|Bugatti|Lamborghini|Aston Martin|Dodge/i.test(s.name)?'car':/Death Star/.test(s.name)?'spaceStation':/Pirates/.test(s.theme)&&/Barracuda|Schooner|ship/i.test(s.name)?'pirateShip':/X-wing|TIE|Falcon|Shuttle|Ghost|fighter|starship|Slave|Destroyer|wing|space/i.test(s.name)?'spaceship':/AT-|walker|droid|robot/i.test(s.name)?'robot':/Batmobile|Tumbler|McLaren|Porsche|Ferrari|car/i.test(s.name)?'car':/Hogwarts|Tower|Fortress|castle/i.test(s.name)?'castle':/Hotel|Station|House|Hall|Shop/i.test(s.name)?'house':'character';
 async function checkpoint(){
     await publishFile(root+'/data/ldraw/manifest.json',JSON.stringify(manifest));
     await publishFile(root+'/models/parts.json',JSON.stringify(metadata));
@@ -94,11 +94,13 @@ for(const [position,set] of candidates.entries()) {
             Object.assign(attempt,{sourceTriangles:converted.sourceTriangles,triangles:converted.renderTriangles,primitiveReplacements:converted.primitiveReplacements});
             throw new Error(converted.reason||'Model conversion failed');
         }
-        for(const id of Object.keys(converted.manifest))await fs.copyFile(`${output}/parts/${id}.json`,`${root}/data/ldraw/parts/${id}.json`);
+        // Part IDs are content-hashed and shared between kits: a new kit never replaces an existing part's title or licence credit.
+        const keep=args.includes('--rebuild')?{manifest:{},metadata:{}}:{manifest:{...manifest.parts},metadata:{...metadata}};
+        for(const id of Object.keys(converted.manifest))if(!keep.manifest[id])await fs.copyFile(`${output}/parts/${id}.json`,`${root}/data/ldraw/parts/${id}.json`);
         await fs.copyFile(`${output}/model.json`,`${root}/data/omr/${set.number}.json`);await fs.copyFile(`${output}/packed.mpd`,`${root}/models/${set.number}.mpd`);await fs.copyFile(`${output}/thumbnails/${set.number}.png`,`${root}/thumbnails/${set.number}.png`);
         index.models=index.models.filter(e=>e.id!==set.number);index.models.push(converted.row);
         const oldEntry=catalog.findIndex(e=>e.setNumber===set.number);if(oldEntry>=0)catalog[oldEntry]=converted.entry;else catalog.push(converted.entry);
-        Object.assign(manifest.parts,converted.manifest);Object.assign(metadata,converted.metadata);Object.assign(palette,converted.palette);
+        Object.assign(manifest.parts,converted.manifest,keep.manifest);Object.assign(metadata,converted.metadata,keep.metadata);Object.assign(palette,converted.palette);
         Object.assign(attempt,{status:'imported',pieces:converted.pieceCount,triangles:converted.model.stats.triangles,sourceTriangles:converted.model.stats.sourceTriangles,primitiveReplacements:converted.model.stats.primitiveReplacements,visualComponents:converted.model.stats.visualComponents,degenerateVisualSegments:converted.model.stats.degenerateVisualSegments,legacyColors:converted.model.stats.legacyColors,missing:entry.missing});
         console.log(`  imported ${attempt.pieces} pieces; ${converted.model.steps} ${converted.model.stepKind}`);
     }catch(error){Object.assign(attempt,{status:'skipped',reason:error.message});console.log(`  skipped: ${error.message}`);}

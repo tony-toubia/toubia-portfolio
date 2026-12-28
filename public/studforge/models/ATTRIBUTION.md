@@ -101,6 +101,28 @@ Modifications: embedded file names were normalized to lowercase with forward sla
 | 10175-1 | [Vader's TIE Advanced](https://library.ldraw.org/omr/sets/483) · [original MPD](https://library.ldraw.org/library/omr/10175-1.mpd) | Roland Dahl [RolandD] | Redistributable under CCAL version 2.0 |
 | 6208-1 | [B-wing Fighter](https://library.ldraw.org/omr/sets/342) · [original MPD](https://library.ldraw.org/library/omr/6208-1.mpd) | Merlijn Wissink [Legolijntje] | Redistributable under CCAL version 2.0 |
 | 7784-1 | [The Batmobile Ultimate Collectors' Edition](https://library.ldraw.org/omr/sets/1135) · [original MPD](https://library.ldraw.org/library/omr/7784-1.mpd) | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 |
+| 10182-1 | [Cafe Corner](https://library.ldraw.org/omr/sets/865) · [original MPD](https://library.ldraw.org/library/omr/10182-1.mpd) | Max Martin Richter [MMR1988] | Redistributable under CCAL version 2.0 |
+| 10185-1 | [Green Grocer](https://library.ldraw.org/omr/sets/867) · [original MPD](https://library.ldraw.org/library/omr/10185-1.mpd) | Max Martin Richter [MMR1988] | Redistributable under CCAL version 2.0 |
+| 10243-1 | [Parisian Restaurant](https://library.ldraw.org/omr/sets/487) · [original MPD](https://library.ldraw.org/library/omr/10243-1.mpd) | Willy Tschager [Holly Wood] | Redistributable under CCAL version 2.0 |
+| 10246-1 | [Detective's Office](https://library.ldraw.org/omr/sets/1002) · [original MPD](https://library.ldraw.org/library/omr/10246-1.mpd) | Willy Tschager [Holly-Wood] | Redistributable under CCAL version 2.0 |
+| 10214-1 | [Tower Bridge](https://library.ldraw.org/omr/sets/24) · [original MPD](https://library.ldraw.org/library/omr/10214-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 10194-1 | [Emerald Night](https://library.ldraw.org/omr/sets/1425) · [original MPD](https://library.ldraw.org/library/omr/10194-1.mpd) | TotalyWicked [TotalyWicked] | Redistributable under CCAL version 2.0 |
+| 10261-1 | [Roller Coaster](https://library.ldraw.org/omr/sets/872) · [original MPD](https://library.ldraw.org/library/omr/10261-1.mpd) | Philippe Hurbain [Philo] | Redistributable under CCAL version 2.0 |
+| 10283-1 | [NASA Space Shuttle Discovery](https://library.ldraw.org/omr/sets/1443) · [original MPD](https://library.ldraw.org/library/omr/10283-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 10265-1 | [Ford Mustang](https://library.ldraw.org/omr/sets/1380) · [original MPD](https://library.ldraw.org/library/omr/10265-1.mpd) | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 |
+| 71006-1 | [The Simpsons House](https://library.ldraw.org/omr/sets/890) · [original MPD](https://library.ldraw.org/library/omr/71006-1.mpd) | Philippe Hurbain [Philo] | Redistributable under CCAL version 2.0 |
+| 70816-1 | [Benny's Spaceship, Spaceship, SPACESHIP!](https://library.ldraw.org/omr/sets/941) · [original MPD](https://library.ldraw.org/library/omr/70816-1.mpd) | Christophe Mitillo [Christophe_Mitillo] | Redistributable under CCAL version 2.0 |
+| 8880-1 | [Super Car](https://library.ldraw.org/omr/sets/908) · [original MPD](https://library.ldraw.org/library/omr/8880-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 928-1 | [Space Cruiser and Moonbase](https://library.ldraw.org/omr/sets/715) · [original MPD](https://library.ldraw.org/library/omr/928-1.mpd) | Willy Tschager [Holly-Wood] | Redistributable under CCAL version 2.0 |
+| 6080-1 | [King's Castle](https://library.ldraw.org/omr/sets/1034) · [original MPD](https://library.ldraw.org/library/omr/6080-1.mpd) | Stefan Frenz [smf] | Redistributable under CCAL version 2.0 |
+| 6990-1 | [Monorail Transport System](https://library.ldraw.org/omr/sets/294) · [original MPD](https://library.ldraw.org/library/omr/6990-1.mpd) | Damien Roux [Darats] | Redistributable under CCAL version 2.0 |
+| 10281-1 | [Bonsai Tree](https://library.ldraw.org/omr/sets/1383) · [original MPD](https://library.ldraw.org/library/omr/10281-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 10143-1 | [Death Star II](https://library.ldraw.org/omr/sets/696) · [original MPD](https://library.ldraw.org/library/omr/10143-1.mpd) | Jude Parrill [theJudeAbides] | Redistributable under CCAL version 2.0 |
+| 10129-1 | [Rebel Snowspeeder](https://library.ldraw.org/omr/sets/318) · [original MPD](https://library.ldraw.org/library/omr/10129-1.mpd) | Roland Dahl [RolandD] | Redistributable under CCAL version 2.0 |
+| 10251-1 | [Brick Bank](https://library.ldraw.org/omr/sets/304) · [original MPD](https://library.ldraw.org/library/omr/10251-1.mpd) | Merlijn Wissink [Legolijntje] | Redistributable under CCAL version 2.0 |
+| 10248-1 | [Ferrari F40](https://library.ldraw.org/omr/sets/1187) · [original MPD](https://library.ldraw.org/library/omr/10248-1.mpd) | Magnus Forsberg [MagFors] | Redistributable under CCAL version 2.0 |
+| 42111-1 | [Dom's Dodge Charger](https://library.ldraw.org/omr/sets/1200) · [original MPD](https://library.ldraw.org/library/omr/42111-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 10262-1 | [James Bond Aston Martin DB5](https://library.ldraw.org/omr/sets/1377) · [original MPD](https://library.ldraw.org/library/omr/10262-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
 
 Individual model and part files retain their !LICENSE and author headers. Official part definitions may use CC BY 2.0 or CC BY 4.0; the applicable license is identified in each embedded file. Full notices: [LDraw CAreadme](CAreadme.txt), [CC BY 2.0](CAlicense.txt), [CC BY 4.0](CAlicense4.txt). Attribution metadata for parts is also available in parts.json.
 

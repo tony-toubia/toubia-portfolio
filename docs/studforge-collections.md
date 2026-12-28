@@ -28,7 +28,7 @@ Open **Collection** in the library or **Parts → Physical collection** in a 3D 
 
 The catalog uses [Rebrickable bulk data](https://rebrickable.com/downloads/) exclusively. Never turn rendered geometry, generated models, free text, estimated prices or LDraw color codes into physical inventory. The displayed snapshot date is the local import date. Review applicable source terms, attribution, branding and commercial redistribution rights before a public commercial launch.
 
-The initial snapshot covers **18,422** numbered sets, **19,839** versions and **89,237** distinct part/color or figure keys. All 189 bundled 3D references resolve to 188 physical set numbers. Alternate model 4917-1-bird belongs to 4917-1.
+The initial snapshot covers **18,422** numbered sets, **19,839** versions and **89,237** distinct part/color or figure keys. All 211 bundled 3D references resolve to 210 physical set numbers. Alternate model 4917-1-bird belongs to 4917-1.
 
 The image index has paths for **17,936** sets, **69,376** part/color combinations and **15,363** whole figures. All required items in 16,889 inventory versions have an image path. These totals measure catalog coverage. Individual URLs may become unavailable. Image paths are keyed independently of inventory fingerprints, so changing a photo never modifies a saved copy. Only the displayed cards request images. The viewer falls back from resized images to originals, then to a local set preview or text.
 
