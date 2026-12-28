@@ -1,5 +1,7 @@
 # StudForge community library
 
+For the offline three-kit [Blender comparison and handoff](../../docs/studforge-blender/README.md), use the individual commands in the notes. No Blender dependency is required for regular imports.
+
 Adding a supported community model now takes a set number, rather than set-specific application code:
 
 ```powershell
