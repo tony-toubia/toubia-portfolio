@@ -1,4 +1,4 @@
-import { blank, checkCollection } from './collection-core.mjs';
+import { blank, checkCollection } from './collection-core.mjs?v=2';
 
 export const conflict = () => new Error('The collection changed in another tab or device. Reopen My collection before editing.');
 
@@ -68,22 +68,29 @@ export function deviceStorage() {
 export async function openCollection(storage, catalog) {
     let { stock, revision } = await storage.read();
     checkCollection(stock, catalog);
-    let saving = false;
+    let saving = false, previous;
+    async function persist(change, undo) {
+        if (saving) throw new Error('A save is in progress.');
+        saving = true;
+        try {
+            const draft = undo ? previous : structuredClone(stock);
+            if (!undo) change(draft);
+            checkCollection(draft, catalog);
+            const result = await storage.write(revision, draft);
+            previous = undo ? undefined : stock;
+            stock = draft;
+            revision = result.revision;
+        } finally { saving = false; }
+    }
     return {
         get stock() { return stock; },
         get revision() { return revision; },
         get label() { return storage.label; },
-        async edit(change) {
-            if (saving) throw new Error('A save is in progress.');
-            saving = true;
-            try {
-                const draft = structuredClone(stock);
-                change(draft);
-                checkCollection(draft, catalog);
-                const result = await storage.write(revision, draft);
-                stock = draft;
-                revision = result.revision;
-            } finally { saving = false; }
+        get canUndo() { return !!previous; },
+        edit: change => persist(change, false),
+        async undo() {
+            if (!previous) throw new Error('There is no edit to undo.');
+            await persist(null, true);
         },
     };
 }

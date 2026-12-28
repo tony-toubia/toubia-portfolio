@@ -20,7 +20,9 @@
 #collection a { color:inherit; }
 #collection p { color:var(--soft); }
 #collection small { display:block; color:var(--soft); font:12px/1.45 var(--font-mono); overflow-wrap:anywhere; }
+#stock-status { display:flex; justify-content:space-between; align-items:center; }
 #stock-msg { padding:6px 24px; min-height:32px; color:var(--mint); font-size:13px; overflow-wrap:anywhere; }
+#collection #stock-undo { flex:none; color:var(--mint); font-size:13px; background:none; border:0; margin-right:12px; }
 #collection #stock-msg.stock-error { color:#ffae96; }
 #stock-view { overflow:auto; flex:1; min-height:0; overscroll-behavior:contain; padding:0 24px 22px; }
 #stock-view > * + *, #stock-view form > * + *, #stock-preview > * { margin-top:14px; }
@@ -34,6 +36,8 @@
 #collection .stock-close { font-size:25px; line-height:1; width:44px; }
 #collection button.stock-primary { background:var(--lego-yellow); color:var(--bg-deep); border-color:transparent; }
 #collection button.stock-primary:hover { filter:brightness(1.07); }
+#collection button:disabled { opacity:.45; cursor:default; }
+#collection button.stock-marked { color:var(--lego-yellow); border-color:currentColor; }
 #collection .stock-danger { color:#ffa48a; }
 #collection label { display:grid; gap:5px; color:var(--soft); font-size:14px; }
 #collection .stock-actions, #collection .stock-end, #collection .stock-flag, #collection .stock-toolbar {
@@ -63,6 +67,7 @@
 #collection .stock-item i { display:grid; place-items:center; flex:none; width:27px; height:27px; border:1px solid #ffffff38; border-radius:6px; }
 #collection .stock-figure { color:var(--lego-yellow); font-style:normal; }
 #collection .stock-meta { text-align:right; flex:0 0 34%; }
+#collection .stock-meta strong { display:block; }
 #collection .stock-end { justify-content:flex-end; flex:none; }
 #collection .stock-counter { display:flex; align-items:center; gap:6px; font-variant-numeric:tabular-nums; }
 #collection .stock-counter input { width:72px; padding:6px; text-align:center; }
@@ -76,6 +81,26 @@
 #collection .stock-empty > * + * { margin-top:12px; }
 #collection .stock-empty input { max-width:400px; }
 #collection .stock-more { margin:16px auto; display:block; }
+#collection .stock-progress.stock-actions { display:flex; justify-content:space-between; }
+#collection #stock-fill { margin-block:12px 4px; }
+#collection summary { cursor:pointer; color:var(--lego-yellow); padding-block:8px; font-weight:650; }
+#collection details[open] > * + * { margin-top:10px; }
+#collection details.stock-progress { padding-block:8px; }
+#collection details.stock-progress[open] { padding-bottom:16px; }
+#collection .stock-flag { overflow-wrap:anywhere; }
+#collection .stock-flag span { flex:1; }
+#collection .stock-flag input { flex:none; cursor:pointer; }
+#collection .stock-compare { display:grid; grid-template-columns:minmax(0,1fr) 55px 55px; align-items:center; border-bottom:1px solid var(--edge); padding-block:6px; }
+#collection .stock-compare > :nth-child(2) { color:var(--mint); }
+#collection .stock-compare > :not(:first-child) { text-align:center; }
+#collection .stock-stats { display:grid; grid-template-columns:repeat(3,1fr); border-radius:12px; border:1px solid var(--edge); background:var(--bg-card); }
+#collection .stock-stats div { text-align:center; padding:12px 0; color:var(--soft); font-size:13px; }
+#collection .stock-stats b { display:block; font:800 21px var(--font-heading); color:var(--text-primary); }
+#collection .stock-stats div + div { border-left:1px solid var(--edge); }
+#collection .stock-stats div:nth-child(2) b { color:var(--mint); }
+#collection .stock-stats div:last-child b { color:var(--lego-yellow); }
+#collection #stock-draft { position:sticky; top:0; z-index:2; }
+#collection #stock-draft + .stock-toolbar { position:static; }
 #collection code { user-select:text; -webkit-user-select:text; }
 @media (max-width:1050px) {
     body:not(.home-open) #btn-collection span { display:none; }
@@ -100,6 +125,11 @@
     #collection .stock-row { gap:7px; flex-wrap:wrap; }
     #collection .stock-row .stock-item { flex:1 1 148px; gap:8px; }
     #collection .stock-end { margin-left:auto; }
+    #collection #stock-draft h3 { font-size:13px; }
+    #collection #stock-draft button { font-size:13px; padding-inline:8px; }
+    #collection .stock-compare { grid-template-columns:minmax(0,1fr) 42px 42px; }
+    #collection .stock-compare > :not(:first-child) { font-size:12px; }
+    #collection .stock-stats b { font-size:clamp(13px,4vw,20px); }
     #collection .stock-end small { flex-basis:100%; text-align:right; }
     #collection .stock-counter input { width:58px; }
     #collection .stock-end button { padding:6px; }
@@ -118,5 +148,5 @@
     #collection header { padding-block:4px; }
     #collection footer { display:none; }
     #collection nav { display:flex; padding-block:2px; }
-    #collection .stock-toolbar { position:static; }
+    #collection .stock-toolbar, #collection #stock-draft { position:static; }
 }

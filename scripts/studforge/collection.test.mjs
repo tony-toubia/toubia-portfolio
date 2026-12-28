@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { addCopy, addLot, addLots, blank, checkCollection, copyNeeds, countItem, discover,
+import { addCopy, addLot, addLots, addPartial, blank, checkCollection, compareVersions, copyNeeds, countItem, discover,
+    fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList,
     exportCSV, importCSV, inventoryCatalog, loosePool, physicalSet, release, reviewCount, shortageCSV, transfer } from '../../public/studforge/js/collection-core.mjs';
 import { accounts, openCollection } from '../../public/studforge/js/collection-store.mjs';
 
@@ -163,6 +164,141 @@ test('CSV handles black #0, figures, escaping and repeat rows without silently d
     for (const other of ['3001,,1','3001,-1,1','3001,0,2.5','3001,0,3,a','3001,0,-1','"3001,0,9']) {
         assert.throws(()=>importCSV(preamble+other,cat), /Row 3|quotes/);
     }
+});
+
+test('equal totals still show the exact Tree House inventory differences', () => {
+    const a = cat.manifest('37728'), b = cat.manifest('146406');
+    assert.equal(a.units,b.units);
+    const diff = compareVersions(a,b);
+    assert.deepEqual(diff.find(l=>l.key==='p:2431pr0081:84'),{key:'p:2431pr0081:84',a:3,b:0});
+    assert.deepEqual(diff.find(l=>l.key==='p:2431pr0156:84'),{key:'p:2431pr0156:84',a:0,b:3});
+    assert.ok(diff.every(l=>l.a!==l.b));
+    assert.deepEqual(compareVersions(a,a),[]);
+    assert.throws(()=>compareVersions(mini,a));
+});
+
+test('known partial set enters only confirmed shortages, including whole figures', () => {
+    const s = blank(), perk = cat.manifest('38381'), chandler = 'f:fig-006447';
+    for (const bad of [{},{[key]:0},{[chandler]:2},{[chandler]:1.5},{'f:fig-xxx':1},perk.requirements]) {
+        assert.throws(()=>addPartial(s,perk,bad));
+        assert.equal(s.copies.length,0);
+    }
+    const c = addPartial(s,perk,{[chandler]:1},'Shelf 3');
+    assert.equal(c.reviewed,true);
+    assert.equal(c.bin,'Shelf 3');
+    assert.equal(copyNeeds(s,cat,c).uncounted,1);
+    assert.equal(c.have[chandler],undefined);
+    assert.equal(shoppingCSV(shoppingList(s,cat,[c.id])).split('\r\n')[1],'fig-006447,,1,any');
+    assert.deepEqual(checkCollection(JSON.parse(JSON.stringify(s)),cat),s);
+});
+
+test('shopping plans spend one pool across copies, honor minimum condition and never reserve on preview', () => {
+    const s = blank();
+    const a = addPartial(s,mini,{[key]:2},'A');
+    const b = addPartial(s,mini,{[key]:2},'B','new');
+    const other = addPartial(s,mini,{[key]:2});
+    const sale = addPartial(s,mini,{[key]:1});
+    sale.sale = true;
+    const unfinished = addCopy(s,mini);
+    addLot(s,{key,qty:2,sale:1,bin:'Green',condition:'new'});
+    addLot(s,{key,qty:1,bin:'Blue'});
+    const snapshot = structuredClone(s);
+    const ids = [a.id,b.id,a.id];
+    const plan = shoppingList(s,cat,ids);
+    assert.deepEqual(plan.items,[{key,missing:4,available:2,newOnly:1,either:1}]);
+    assert.deepEqual(plan.picks.map(p=>[p.copyId,p.bin,p.qty]),[[b.id,'Green',1],[a.id,'Blue',1]]);
+    assert.equal(plan.short,2);
+    const csv = shoppingCSV(plan);
+    assert.match(csv,/1,new\r\n.*1,any$/);
+    assert.throws(()=>importCSV(csv,cat));
+    assert.throws(()=>fillSelected(s,cat,[a.id,sale.id]));
+    assert.throws(()=>shoppingList(s,cat,[unfinished.id]));
+    assert.throws(()=>shoppingList(s,cat,['unknown']));
+    assert.deepEqual(s,snapshot);
+    fillSelected(s,cat,ids);
+    assert.equal(copyNeeds(s,cat,other).short,2);
+    assert.equal(copyNeeds(s,cat,b).short,1);
+    assert.equal(copyNeeds(s,cat,a).short,1);
+    assert.equal(shoppingCSV(shoppingList(s,cat,ids)),csv);
+    const filled = structuredClone(s);
+    fillSelected(s,cat,ids);
+    assert.deepEqual(s,filled);
+    assert.equal(s.lots[0].sale,1);
+    checkCollection(s,cat);
+});
+
+test('repeated picks across bins cannot inflate available stock for duplicate builds', () => {
+    for (let fresh = 0; fresh <= 5; fresh++) for (let used = 0; used <= 5; used++) {
+        const s = blank(), ids = [];
+        for (const c of ['used','new','used','new']) ids.push(addPartial(s,mini,{[key]:2},'',c).id);
+        for (const [n,condition] of [[fresh,'new'],[used,'used']]) {
+            for (let i=0;i<n;i++) addLot(s,{key,qty:2,sale:1,condition,bin:'Bin '+i});
+        }
+        const plan = shoppingList(s,cat,ids);
+        const expected = Math.min(4,fresh)+Math.min(4,used+Math.max(0,fresh-4));
+        assert.equal(plan.available,expected);
+        assert.equal(plan.short,8-expected);
+        fillSelected(s,cat,ids);
+        assert.equal(loosePool(s).get(key)||0,fresh+used-expected);
+        assert.equal(shoppingList(s,cat,ids).available,0);
+        checkCollection(s,cat);
+    }
+});
+
+test('move only free pieces between bins and return part of a set without losing quantity', () => {
+    const s = blank(), c = addCopy(s,mini,true);
+    addLot(s,{key,qty:4,sale:2,bin:'Red'});
+    const id = s.lots[0].id;
+    for (const qty of [-1,0,1.5,3]) assert.throws(()=>moveBin(s,id,qty,'Blue'));
+    assert.throws(()=>moveBin(s,id,1,' Red '));
+    moveBin(s,id,2,'Blue');
+    assert.equal(s.lots[0].qty,s.lots[0].sale);
+    returnToBin(s,c.id,key,1,'Blue');
+    assert.equal(s.lots[1].qty,3);
+    assert.equal(loosePool(s).get(key),3);
+    assert.equal(c.have[key],required-1);
+    assert.equal(c.reviewed,true);
+    assert.throws(()=>returnToBin(s,c.id,key,required,'Blue'));
+    c.sale = true;
+    assert.throws(()=>returnToBin(s,c.id,key,1,'Blue'));
+    c.sale = false;
+    transfer(s,cat,c.id);
+    assert.equal(c.have[key],required);
+    assert.equal(loosePool(s).get(key),2);
+    moveBin(s,s.lots[1].id,2,'Red');
+    assert.equal(s.lots.length,1);
+    assert.equal(s.lots[0].qty,4);
+    assert.equal(s.lots[0].sale,2);
+    checkCollection(s,cat);
+});
+
+test('undo restores both sides of a transfer, remains private and rejects stale revisions', async () => {
+    const s = blank(), c = addPartial(s,mini,{[key]:1});
+    addLot(s,{key,qty:1});
+    let disk = {revision:1,stock:structuredClone(s)};
+    const storage = {
+        read:async()=>structuredClone(disk),
+        write:async (revision,stock) => {
+            if (disk.revision!==revision) throw new Error('newer edit');
+            disk = {revision:revision+1,stock:structuredClone(stock)};
+            return disk;
+        },
+    };
+    const db = await openCollection(storage,cat);
+    assert.equal(db.canUndo,false);
+    await db.edit(d=>fillSelected(d,cat,[c.id]));
+    assert.equal(db.stock.lots.length,0);
+    assert.equal(db.canUndo,true);
+    assert.equal((await openCollection(storage,cat)).canUndo,false);
+    await db.undo();
+    assert.equal(db.revision,3);
+    assert.deepEqual(disk.stock,s);
+    await assert.rejects(db.undo());
+    await db.edit(d=>fillSelected(d,cat,[c.id]));
+    const newer = await openCollection(storage,cat);
+    await newer.edit(d=>addLot(d,{key,qty:3}));
+    await assert.rejects(db.undo(),/newer edit/);
+    assert.deepEqual(disk.stock,newer.stock);
 });
 
 test('a failed save leaves the last known good collection intact', async () => {

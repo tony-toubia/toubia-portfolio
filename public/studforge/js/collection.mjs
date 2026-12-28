@@ -1,6 +1,7 @@
 import { addCopy, addLot, addLots, checkCollection, countItem, copyNeeds, discover, exportCSV, importCSV,
-    inventoryCatalog, loosePool, needs, physicalSet, release, reviewCount, shortageCSV, transfer } from './collection-core.mjs';
-import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs';
+    inventoryCatalog, loosePool, needs, physicalSet, release, reviewCount, shortageCSV, transfer,
+    addPartial, compareVersions, fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList } from './collection-core.mjs?v=2';
+import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=2';
 
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const fmt = n => n.toLocaleString('en-US');
@@ -40,7 +41,8 @@ function init() {
     modal.innerHTML = `<header><div><small id="stock-source"></small><h2 id="stock-title">My collection</h2></div>
         <div class="stock-actions"><button type="button" id="stock-login" data-act="account" hidden>Sign in</button>
         <button type="button" data-act="close" aria-label="Close collection" class="stock-close">×</button></div></header>
-        <nav aria-label="Collection"></nav><div id="stock-msg" role="status"></div>
+        <nav aria-label="Collection"></nav><div id="stock-status"><div id="stock-msg" role="status"></div>
+        <button type="button" hidden data-act="undo" id="stock-undo">↶ Undo</button></div>
         <div id="stock-view"></div><footer>Inventory from <a href="https://rebrickable.com/downloads/" target="_blank" rel="noopener">Rebrickable ↗</a>
         <span id="stock-date"></span> · Counts are self-reported. Sale flags stay private.</footer>`;
     document.body.append(modal);
@@ -48,13 +50,18 @@ function init() {
     const panel = sf.registerPanel({id:'collection', title:'PHYSICAL COLLECTION', group:'parts', order:10});
     const tabs = { sets:'My sets', loose:'Loose parts', builds:'What can I build?', backup:'Import & export' };
     const api = accounts(), login = modal.querySelector('#stock-login');
+    const undo = modal.querySelector('#stock-undo');
     let db, catalog, loader, device, cloud, email, busy = false, pending, owned = new Set();
     const previews = new Map();
     let page, query, limit, filter, selected, results, previous, itemIndex;
+    let partial, otherVersion, returnKey, chosen, plan, pickLimit;
     const stock = () => db.stock;
     const current = () => db?.stock.copies.find(c => c.id === selected);
     const info = number => catalog.index.sets[number];
     const vOf = copy => catalog.manifest(copy.inventory);
+    const openShortages = () => stock().copies.filter(c => c.reviewed && !c.sale && copyTotal(c) < vOf(c).units);
+    const copyTotal = c => Object.values(c.have).reduce((a,b)=>a+b,0);
+    const copyName = c => `${escape(vOf(c).name)} · #${c.number} · ${c.bin ? escape(c.bin) + ' · ' : ''}Copy ${c.id.slice(0,4)}`;
     const thumb = number => previews.has(number)
         ? `<img loading="lazy" src="thumbnails/${escape(previews.get(number))}.png?v=20261013b" alt="">`
         : `<span class="stock-number">#${escape(number.split('-')[0])}</span>`;
@@ -85,6 +92,7 @@ function init() {
     }
 
     async function reconnect(session) {
+        undo.hidden = true;
         login.hidden = !session.configured;
         login.textContent = session.owner ? 'Account' : 'Sign in';
         cloud = session.owner ? {storage:api.storage(session.owner),email:session.email} : null;
@@ -96,6 +104,7 @@ function init() {
     async function open(id) {
         if (modal.open || busy) return;
         modal.showModal();
+        undo.hidden = true;
         view.innerHTML = '<p class="stock-empty">Opening your collection…</p>';
         nav.innerHTML = '';
         say();
@@ -131,6 +140,13 @@ function init() {
             ${button('recover','Download saved data')} ${cloud ? button('logout','Sign out') : ''}</div>`;
     }
     function go(next, key = '', search = '') {
+        if (next === 'shopping') {
+            chosen = new Set(openShortages().map(c=>c.id));
+            pickLimit = 60;
+        }
+        const backFromPartial = page === 'partial' && next === 'add' ? partial : null;
+        if (next !== 'partial') partial = null;
+        if (next !== 'add') otherVersion = null;
         previous = page;
         page = next;
         selected = key;
@@ -139,6 +155,10 @@ function init() {
         filter = 'all';
         say();
         paint();
+        if (backFromPartial) {
+            view.querySelector('[name=bin]').value = backFromPartial.bin;
+            view.querySelector('[name=condition]').value = backFromPartial.condition;
+        }
         view.scrollTop = 0;
     }
     const searchBox = placeholder => `<input type="search" id="stock-search" value="${escape(query)}" placeholder="${placeholder}" aria-label="${placeholder}" autocomplete="off">`;
@@ -152,7 +172,12 @@ function init() {
             (items.length > limit ? button('more',`Show more · ${fmt(items.length - limit)} left`,'','stock-more') : '');
     }
     function sets() {
-        return `<div class="stock-actions"><h3>${fmt(stock().copies.length)} set ${stock().copies.length===1?'copy':'copies'}</h3>${button('find','+ Add set','','stock-primary')}</div>`
+        const shortages = openShortages();
+        return `<div class="stock-actions"><h3>${fmt(stock().copies.length)} set ${stock().copies.length===1?'copy':'copies'}</h3>
+            ${button('find','+ Add set','','stock-primary')}</div>
+            ${shortages.length ? `<div class="stock-progress stock-actions"><div><h3>Finish your builds</h3>
+            <p>${shortages.length} ${shortages.length===1?'copy has':'copies have'} confirmed gaps</p></div>
+            ${button('shopping','Shopping list →','','stock-primary')}</div>` : ''}`
           + (stock().copies.length ? toolbar('Search sets', {all:'All sets', open:'Counting', gaps:'Missing items', dup:'Duplicates', sale:'For sale'}) :
             `<div class="stock-empty"><h3>Which set do you own?</h3><p>Search ${fmt(Object.keys(catalog.index.sets).length)} sets. Count from zero or record a full copy.</p>
             ${searchBox('Try 21318 or Tree House')}</div><div id="stock-list"></div>`);
@@ -169,7 +194,7 @@ function init() {
     function copyList() {
         const copies = new Map();
         for (const c of stock().copies) copies.set(c.number, (copies.get(c.number) || 0) + 1);
-        const cards = stock().copies.map(c => ({c, v:vOf(c), count:Object.values(c.have).reduce((a,b)=>a+b,0)}))
+        const cards = stock().copies.map(c => ({c, v:vOf(c), count:copyTotal(c)}))
             .filter(({c,v,count}) => match(c.number + ' ' + v.name + ' ' + c.bin,query) &&
                 (filter === 'all' || (filter === 'dup' && copies.get(c.number) > 1) || (filter === 'sale' && c.sale) ||
                     (count < v.units && filter === (c.reviewed ? 'gaps' : 'open'))));
@@ -179,21 +204,116 @@ function init() {
             ${meter(count,v.units)}<span>${count<v.units ? fmt(v.units-count) + (c.reviewed ? ' missing' : ' left to count') : 'All items counted'}</span></button>`,
             'No matching sets.', true);
     }
+    function versionPicker(v) {
+        if (v.versions.length < 2) return '';
+        const others = v.versions.filter(a => a.id !== v.id);
+        const alt = catalog.manifest(others.find(a=>a.id===otherVersion)?.id || others[0].id);
+        const diff = compareVersions(v,alt);
+        return `<div class="stock-versions"><label>Choose your inventory<select id="stock-version">${v.versions.map(a =>
+            `<option value="${a.id}" ${v.id===a.id?'selected':''}>Version ${a.version} · ${fmt(a.units)} items · ${a.spares} spares · ID ${a.id}</option>`).join('')}</select></label>
+            <details id="stock-diff"><summary>Compare versions · ${diff.length} differing lines</summary>
+            ${others.length > 1 ? `<label>Compare with<select id="stock-other">${others.map(a =>
+                `<option value="${a.id}" ${alt.id===a.id?'selected':''}>Version ${a.version} · ID ${a.id}</option>`).join('')}</select></label>` : ''}
+            <p>Match a distinctive print, mold or figure to your set. Required quantities only.</p>
+            <div class="stock-compare"><strong>Item</strong><strong>v${v.version} ✓</strong><strong>v${alt.version}</strong></div>
+            ${diff.map(({key,a,b}) => `<div class="stock-compare">${itemLabel(key)}<b>${a || '–'}</b><span>${b || '–'}</span></div>`).join('') ||
+            '<p>Required items are identical. Optional spares may differ.</p>'}
+            </details></div>`;
+    }
     function detail(v) {
         const gaps = needs(v, {}, loosePool(stock()));
         const already = stock().copies.filter(c => c.number === v.number).length;
         return `<div class="stock-actions">${button('back','← Back')}${previews.has(v.number) ? button('show','View 3D model',v.number) : ''}</div>
             ${headline(v, `<p>${fmt(v.units)} items · ${fmt(v.spares)} optional spares excluded</p>`)}
             <p>Each complete minifigure counts as one item. Color and printed variants must match exactly.</p>
-            ${v.versions.length > 1 ? `<label>Choose your inventory version<select id="stock-version">${v.versions.map(a => `<option value="${a.id}" ${v.id===a.id?'selected':''}>Version ${a.version} · ${fmt(a.units)} items · ${a.spares} spares · ID ${a.id}</option>`).join('')}</select></label>` : ''}
+            ${versionPicker(v)}
             ${gaps.available ? `<div class="stock-progress"><h3>${fmt(gaps.available)} available loose · ${fmt(gaps.short)} still needed</h3>
             <p>Move these items out of your loose stock into a new used copy. Anything left can be counted later.</p>
             ${button('assemble',gaps.short ? 'Start with loose pieces' : 'Build from loose pieces','','stock-primary')}</div>` : ''}
             <form id="stock-add"><h3>Record a separate physical copy</h3><div class="stock-fields">${binFields()}</div>
             ${already ? `<p>You have ${already} of this set. This creates a separate physical copy.</p>` : ''}
-            <div class="stock-actions"><button class="stock-primary" value="count">Start counting</button><button value="full">I own all ${fmt(v.units)} items</button></div></form>
+            <div class="stock-actions"><button class="stock-primary" value="count">Start counting</button><button value="partial">List missing items</button>
+            <button value="full">I own all ${fmt(v.units)} items</button></div></form>
             <h3>Required items</h3>
             ${toolbar('Search items', {all:'All items',short:'Still needed',covered:'Available loose'})}`;
+    }
+    function partialView() {
+        const v = catalog.manifest(selected);
+        return `<div class="stock-actions">${button('add','← Back to set',selected)}</div>${headline(v)}
+            <h3>What’s missing?</h3><p>Enter only missing pieces or figures. All other required items will be recorded as owned.
+            This draft stays unsaved until you add the copy.</p>
+            <div id="stock-draft" class="stock-progress"></div>
+            ${toolbar('Search items',{all:'All items',selected:'Missing only',figures:'Minifigures'})}`;
+    }
+    function draftSummary() {
+        const v = catalog.manifest(selected);
+        const n = Object.values(partial.missing).reduce((a,b)=>a+b,0);
+        const area = view.querySelector('#stock-draft');
+        area.innerHTML = `<div class="stock-actions"><h3>${fmt(n)} missing · ${fmt(v.units-n)} owned</h3>
+            <button type="button" class="stock-primary" data-act="savePartial" ${!n || n>=v.units ? 'disabled':''}>Add partial set</button></div>
+            ${n ? `<small>${escape(partial.bin || 'No location')} · ${partial.condition} · ${Object.keys(partial.missing).length} ${Object.keys(partial.missing).length === 1?'line':'lines'} marked</small>` : ''}`;
+    }
+    function partialLines() {
+        draftSummary();
+        const rows = Object.entries(catalog.manifest(selected).requirements).filter(([key]) => matchesKey(key) &&
+            (filter === 'all' || (filter === 'selected' ? partial.missing[key] : key.startsWith('f:'))));
+        return list(rows, ([key,q]) => {
+            const n = partial.missing[key] || 0;
+            return `<div class="stock-row">${itemLabel(key)}<div class="stock-end">
+                <label class="stock-counter"><input type="number" min="0" max="${q}" required inputmode="numeric" data-gap="${key}" value="${n}"
+                aria-label="Missing ${escape(catalog.item(key).name)} ${escape(catalog.item(key).shade)}"> / ${q}</label>
+                ${button('toggleGap', n===q?'Clear':'All',key,n===q?'stock-marked':'')}</div></div>`;
+        }, 'No matching items. Try a different search or filter.');
+    }
+    function changeGap(key,qty) {
+        if (qty) partial.missing[key] = qty;
+        else delete partial.missing[key];
+        draftSummary();
+    }
+    function pickRows() {
+        const byId = new Map(stock().copies.map(c=>[c.id,c]));
+        return plan.picks.slice(0,pickLimit).map(p =>
+            `<div class="stock-row">${itemLabel(p.key)}<span class="stock-meta"><b>${p.qty} × ${escape(p.bin || 'No bin')} · ${p.condition}</b>
+                <small>→ ${copyName(byId.get(p.copyId))}</small></span></div>`).join('') +
+            (plan.picks.length > pickLimit ? button('morePicks','Show more picks · '+fmt(plan.picks.length-pickLimit)+' left','','stock-more') :
+                `<div class="stock-actions" id="stock-fill">${button('reviewFill','Move picked items into sets','','stock-primary')}</div>`);
+    }
+    function shopping() {
+        const copies = openShortages();
+        plan = shoppingList(stock(),catalog,chosen);
+        const selectedAll = chosen.size === copies.length;
+        return `<div class="stock-actions">${button('sets','← My sets')}<h3>Shopping list</h3></div>
+            <details class="stock-progress" id="stock-selection"><summary>${chosen.size} of ${copies.length} copies selected · Change</summary>
+            <p>Includes finished counts with missing items. Copies marked for sale stay separate.</p>
+            ${button(selectedAll?'selectNone':'selectAll',selectedAll?'Clear selection':'Select all')}
+            ${copies.map(c=>`<label class="stock-flag"><input type="checkbox" data-choose="${c.id}" ${chosen.has(c.id)?'checked':''}>
+                <span>${copyName(c)}<small>${c.condition} · ${vOf(c).units-copyTotal(c)} missing</small></span></label>`).join('')}</details>
+            ${!chosen.size ? '<p>Select one or more copies to see the combined list.</p>' :
+            `<div class="stock-stats"><div><b>${fmt(plan.missing)}</b>Missing</div><div><b>${fmt(plan.available)}</b>In bins</div>
+                <div><b>${fmt(plan.short)}</b>Still needed</div></div>
+            <p>Each loose piece counts once. New sets get first pick of new parts. Used sets can use either condition. Sale stock stays out.</p>
+            ${plan.available ? `<details class="stock-progress"><summary>Pick ${fmt(plan.available)} from your bins</summary>
+                <p>Check the bins below. Moving these items updates the selected sets and deducts the quantities from loose stock.</p>
+                <div id="stock-picks">${pickRows()}</div></details>` : ''}
+            <div class="stock-actions"><h3>${plan.short ? 'Still needed' : 'Everything is in your bins'}</h3>
+                ${plan.short ? button('shoppingCSV','Export all shortages','','stock-primary') : ''}</div>
+            ${plan.short ? toolbar('Search list',{all:'All shortages',new:'New only',figures:'Minifigures'}) : ''}`}`;
+    }
+    function shoppingLines() {
+        const lines = plan.items.filter(l => (l.newOnly || l.either) && matchesKey(l.key)
+            && (filter === 'all' || (filter === 'new' ? l.newOnly : l.key.startsWith('f:'))));
+        return list(lines,l=>`<div class="stock-row">${itemLabel(l.key)}<span class="stock-meta">
+            ${l.newOnly ? `<strong>${fmt(l.newOnly)} new only</strong>`:''}
+            ${l.either && filter!=='new' ? `<strong>${fmt(l.either)} any condition</strong>`:''}
+            ${l.available ? `<small>${fmt(l.available)} covered by bins</small>`:''}</span></div>`, 'No matching shortages.');
+    }
+    function confirmPicks(show) {
+        const area = view.querySelector('#stock-fill');
+        area.innerHTML = show ? `<p>Remove ${fmt(plan.available)} from loose stock and assign them to these copies?</p>
+            ${button('fill','Confirm move','','stock-primary')}${button('cancelFill','Cancel')}` :
+            button('reviewFill','Move picked items into sets','','stock-primary');
+        area.querySelector('button').focus({preventScroll:true});
+        area.scrollIntoView({block:'nearest'});
     }
     function checklist(copy) {
         const v = vOf(copy), gap = copyNeeds(stock(),catalog,copy);
@@ -206,9 +326,10 @@ function init() {
             <div class="stock-actions">${gap.available && !copy.sale ? button('move', 'Move from loose (' + fmt(gap.available) + ')','','stock-primary') : ''}
             ${gap.uncounted && !copy.sale ? button('review',copy.reviewed ? 'Reopen count' : 'Finish count') : ''}
             ${gap.uncounted && copy.reviewed ? button('missing','Missing CSV') : ''}${copy.reviewed && gap.short && gap.available ? button('short','Still needed CSV') : ''}
+            ${gap.uncounted && copy.reviewed && !copy.sale ? button('shopping','Shopping list') : ''}
             ${button('editCopy','Manage copy')}</div>
             <p>${copy.sale ? 'Unmark this copy in Manage copy before changing counts.' : 'Count pieces in this set only. Figures count as one. Optional spares are excluded.'}</p>
-            ${toolbar('Search items',{all:'All items',gaps:copy.reviewed?'Missing':'Left to count',covered:'Available loose',...(copy.reviewed?{short:'Still needed'}:{}),figures:'Minifigures'})}`;
+            ${toolbar('Search items',{all:'All items',gaps:copy.reviewed?'Missing':'Left to count',covered:'Available loose',...(copy.reviewed?{short:'Still needed'}:{}),figures:'Minifigures',...(!copy.sale && done ? {return:'Return to bin'}:{})})}`;
     }
     function matchesKey(key, value = '') {
         const x = catalog.item(key);
@@ -218,9 +339,10 @@ function init() {
         const v = copy ? vOf(copy) : catalog.manifest(selected);
         const gap = copy ? copyNeeds(stock(),catalog,copy) : needs(v, {}, loosePool(stock()));
         const rows = Object.entries(v.requirements).filter(([k]) => matchesKey(k) &&
-            (filter === 'all' || (filter === 'figures' ? k.startsWith('f:') : (filter === 'gaps' ? gap.missing : filter === 'short' ? gap.stillNeed : gap.covered)[k])));
+            (filter === 'all' || (filter === 'figures' ? k.startsWith('f:') : filter === 'return' ? copy.have[k] : (filter === 'gaps' ? gap.missing : filter === 'short' ? gap.stillNeed : gap.covered)[k])));
         return list(rows, ([k,q]) => {
             const have = copy?.have[k] || 0;
+            if (filter === 'return') return `<div class="stock-row">${itemLabel(k)}${button('returnItem','Return to bin · '+have,k)}</div>`;
             return `<div class="stock-row">${itemLabel(k)}<div class="stock-end">
             ${gap.covered[k] ? (copy && !copy.sale ? button('move','Use '+gap.covered[k]+' loose',k,'stock-use') : `<small>${gap.covered[k]} loose</small>`) : ''}
                 ${copy?.sale ? `<span>${have} / ${q}</span>` : copy ? `<label class="stock-counter"><input type="number" inputmode="numeric" min="0" max="${q}" value="${have}" required data-count="${k}" aria-label="Count ${escape(catalog.item(k).name)} ${escape(catalog.item(k).shade)}"> / ${q}</label>
@@ -267,7 +389,17 @@ function init() {
         return `${button('loose','← Loose parts')}<form id="stock-lot">${itemLabel(l?.key || selected)}
             <div class="stock-fields">${field('Quantity','qty',l?.qty || 1,1000000,1)}${field('For sale','sale',l?.sale || 0)}${binFields(l || {})}</div>
             <p>For sale is part of the quantity above. It stays out of build suggestions. Nothing is listed publicly.</p>
-            <div class="stock-actions"><button class="stock-primary">${l ? 'Save changes' : 'Add to loose parts'}</button>${l ? button('removeLot','Remove lot','','stock-danger') : ''}</div></form>`;
+            <div class="stock-actions"><button class="stock-primary">${l ? 'Save changes' : 'Add to loose parts'}</button>${l ? button('removeLot','Remove lot','','stock-danger') : ''}</div></form>
+            ${l && l.qty>l.sale ? moveForm(l.qty-l.sale,l.bin) : ''}`;
+    }
+    function moveForm(max,from) {
+        const bins = [...new Set(stock().lots.map(l=>l.bin).filter(b=>b && b!==from))];
+        return `<form id="stock-move"><h3>${page==='returnItem'?'Return to loose parts':'Move to another bin'}</h3>
+            <p>${fmt(max)} available${from ? ' from '+escape(from):''}. Moving parts keeps the collection total unchanged.</p>
+            <div class="stock-fields">${field('Move quantity','qty',1,max,1)}
+            <label>Destination bin<input name="bin" list="stock-bins" maxlength="80" required placeholder="Shelf or bin"></label>
+            <datalist id="stock-bins">${bins.map(b=>`<option value="${escape(b)}"></option>`).join('')}</datalist></div>
+            <button class="stock-primary">Move items</button></form>`;
     }
     function editCopy(copy) {
         return `${button('check','← Checklist',copy.id)}${headline(vOf(copy))}
@@ -277,6 +409,7 @@ function init() {
                 '<p>Finish counting a nonempty copy before marking it for sale.</p>'}
             <button class="stock-primary">Save changes</button></form>
             <div class="stock-actions">${button('add','Add another copy',copy.inventory)}
+            ${!copy.sale && copyTotal(copy) ? button('returns','Return items to a bin') : ''}
             ${!copy.sale ? button('release','Part out into loose stock') : ''}
             ${button('removeCopy','Remove copy','','stock-danger')}</div>`;
     }
@@ -344,15 +477,17 @@ function init() {
     function paintList() {
         const container = view.querySelector('#stock-list');
         if (!container) return;
-        const render = { sets:stock().copies.length ? copyList : searchSets, find:searchSets, loose:looseList, pick,
+        const render = { sets:stock().copies.length ? copyList : searchSets, find:searchSets, loose:looseList, pick, partial:partialLines, shopping:shoppingLines,
             add:() => countLines(), check:() => countLines(current()), builds:buildList };
         container.innerHTML = render[page]();
     }
     function paint() {
         modal.querySelector('#stock-source').textContent = db.label;
-        const active = {check:'sets', add:'sets', editCopy:'sets', find:'sets', editLot:'loose', newLot:'loose', pick:'loose'}[page] || page;
+        undo.hidden = !db.canUndo || page === 'partial';
+        const active = {check:'sets', add:'sets', partial:'sets', shopping:'sets',returnItem:'sets',editCopy:'sets', find:'sets', editLot:'loose', newLot:'loose', pick:'loose'}[page] || page;
         nav.innerHTML = Object.entries(tabs).map(([k,label]) => button(k,label,'',active===k?'active':'')).join('');
-        const screens = { sets, loose, backup, account, editCopy:() => editCopy(current()), editLot, newLot:editLot,
+        const screens = { sets, loose, backup, account, shopping, partial:partialView, editCopy:() => editCopy(current()), editLot, newLot:editLot,
+            returnItem:() => button('check','← Checklist',selected) + headline(vOf(current())) + itemLabel(returnKey) + moveForm(current().have[returnKey],current().bin),
             find:() => button('sets','← My sets') + '<h3>Add a set</h3>' + toolbar('Set number or name'),
             pick:() => button('loose','← Loose parts') + '<h3>Find a part or figure</h3>' + toolbar('Rebrickable ID, part name or color'),
             add:() => detail(catalog.manifest(selected)), check:() => checklist(current()),
@@ -393,8 +528,55 @@ function init() {
     }
     async function act(action, key) {
         const copy = current();
+        if (page === 'partial' && partial && Object.keys(partial.missing).length &&
+            ['add','sets','loose','builds','backup','account','close'].includes(action) &&
+            !confirm('Discard this unsaved missing list?')) return;
         switch (action) {
             case 'close': modal.close(); break;
+            case 'undo': {
+                await db.undo();
+                pending = null;
+                refresh();
+                if (page === 'check' && current()) go('check',selected);
+                else go(page === 'loose' ? 'loose' : 'sets');
+                say('Last change undone · ' + db.label);
+                break;
+            }
+            case 'returns': go('check',selected); filter = 'return'; paintList(); break;
+            case 'returnItem': returnKey = key; go('returnItem',selected); break;
+            case 'selectAll':
+            case 'selectNone':
+                chosen = new Set(action === 'selectAll' ? openShortages().map(c=>c.id) : []);
+                updateSelection();
+                break;
+            case 'morePicks':
+                pickLimit += 100;
+                view.querySelector('#stock-picks').innerHTML = pickRows();
+                break;
+            case 'reviewFill': confirmPicks(true); break;
+            case 'cancelFill': confirmPicks(false); break;
+            case 'fill': {
+                const n = plan.available;
+                const ids = new Set(chosen);
+                await save(d => fillSelected(d,catalog,ids),'sets');
+                say(`Moved ${fmt(n)} ${n===1?'item':'items'} from loose stock`);
+                break;
+            }
+            case 'shoppingCSV': download('studforge-shopping.csv',shoppingCSV(plan)); break;
+            case 'toggleGap': {
+                const required = catalog.manifest(selected).requirements[key];
+                changeGap(key,partial.missing[key] === required ? 0 : required);
+                paintList();
+                break;
+            }
+            case 'savePartial': {
+                const invalid = view.querySelector('[data-gap]:invalid');
+                if (invalid) { invalid.reportValidity(); return; }
+                const v = catalog.manifest(selected);
+                let id;
+                await save(d => { id = addPartial(d,v,partial.missing,partial.bin,partial.condition).id; },'check',()=>id);
+                break;
+            }
             case 'resetEmail': email = null; paint(); break;
             case 'logout': await switchAccount(await api.signOut()); break;
             case 'copyDevice': {
@@ -460,21 +642,63 @@ function init() {
         }
     }
     let lastCopy;
+    function updateSelection() {
+        const scroll = view.scrollTop;
+        pickLimit = 60;
+        paint();
+        view.querySelector('#stock-selection').open = true;
+        view.scrollTop = scroll;
+    }
+    modal.addEventListener('cancel', e => {
+        if (busy || (page==='partial' && partial && Object.keys(partial.missing).length && !confirm('Discard this unsaved missing list?'))) e.preventDefault();
+    });
     modal.addEventListener('keydown', e => {
         e.stopPropagation();
-        if (e.key === 'Enter' && e.target.dataset.count) e.target.blur();
+        if (e.key === 'Enter' && (e.target.dataset.count || e.target.dataset.gap)) e.target.blur();
     });
     modal.addEventListener('click', e => {
         const target = e.target.closest('[data-act]');
         if (target) guarded(() => act(target.dataset.act,target.dataset.arg));
     });
-    modal.addEventListener('close', () => { pending = email = null; });
+    modal.addEventListener('close', () => { pending = email = partial = chosen = plan = null; });
     view.addEventListener('input', e => {
         if (e.target.id === 'stock-search') { query = e.target.value; limit = 60; paintList(); }
+        const t = e.target;
+        if (t.dataset.gap) {
+            if (!t.checkValidity()) {
+                say('Enter a whole count from 0 to ' + t.max + '.',true);
+                view.querySelector('[data-act="savePartial"]').disabled = true;
+                return;
+            }
+            say();
+            changeGap(t.dataset.gap,t.valueAsNumber);
+            const b = t.closest('.stock-end').querySelector('button');
+            b.textContent = t.valueAsNumber===Number(t.max)?'Clear':'All';
+            b.classList.toggle('stock-marked', t.valueAsNumber===Number(t.max));
+        }
     });
     view.addEventListener('change', e => {
         const t = e.target;
-        if (t.id === 'stock-version') { selected = t.value; paint(); }
+        if (t.id === 'stock-version' || t.id === 'stock-other') {
+            const expanded = view.querySelector('#stock-diff')?.open;
+            const bin = view.querySelector('[name=bin]').value, condition = view.querySelector('[name=condition]').value;
+            if (t.id==='stock-version') { otherVersion = selected; selected = t.value; }
+            else otherVersion = t.value;
+            paint();
+            view.querySelector('[name=bin]').value = bin;
+            view.querySelector('[name=condition]').value = condition;
+            if (expanded) view.querySelector('#stock-diff').open = true;
+        }
+        if (t.dataset.choose) {
+            if (t.checked) chosen.add(t.dataset.choose);
+            else chosen.delete(t.dataset.choose);
+            updateSelection();
+        }
+        if (t.dataset.gap && !t.checkValidity()) {
+            say('Invalid count. Restored the last valid quantity.',true);
+            t.value = partial.missing[t.dataset.gap] || 0;
+            draftSummary();
+        }
         if (t.id === 'stock-filter') { filter = t.value; limit = 60; paintList(); }
         if (t.id === 'stock-file') guarded(() => preview(t.files[0]));
         if (t.dataset.count) {
@@ -496,8 +720,18 @@ function init() {
                 else throw new Error('Could not sign in. Please try again.');
             }
             if (form.id === 'stock-add') {
+                if (e.submitter?.value === 'partial') {
+                    partial = {bin,condition,missing:{}};
+                    go('partial',selected);
+                    return;
+                }
                 let id;
                 await save(d => { id = addCopy(d, catalog.manifest(selected), e.submitter?.value === 'full', bin, condition).id; },'check',() => id);
+            }
+            if (form.id === 'stock-move') {
+                if (!bin) throw new Error('Choose a destination bin.');
+                if (page==='returnItem') await save(d=>returnToBin(d,selected,returnKey,Number(f.qty),bin),'check',selected);
+                else await save(d=>moveBin(d,selected,Number(f.qty),bin),'loose');
             }
             if (form.id === 'stock-copy') await save(d => {
                 Object.assign(d.copies.find(c => c.id===selected), { bin, condition, sale:f.sale==='on' });

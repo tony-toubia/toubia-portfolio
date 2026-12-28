@@ -7,8 +7,8 @@
 ## Phase 1 · Private collections
 
 - Make Collection accessible from the unified library and from a model. Support multiple copies, condition, location, inventory versions, exact loose parts, minifigures, confirmed shortages, sale flags, duplicates, backups and build suggestions.
-- Verify the catalog against physical samples. Compare two inventory versions of the same set. Try a set missing a valuable figure and a bin shared by two builds. Count corrections and time to a usable missing list. A seller's percentage complete must never hide which pieces are missing.
-- Roll out free cloud accounts after choosing an isolated database, testing real email delivery and agreeing on the public address. Retain device mode. Test sign-in and backup recovery on the devices people use while sorting.
+- Tested with sample data for both Tree House inventories, Central Perk missing one figure, and bins shared by multiple sets. Verify with physical samples next. Measure count corrections and time to a usable missing list. A seller's percentage complete must never hide which pieces are missing.
+- Keep device storage for now. Roll out free cloud accounts after a project seat is available, testing real email delivery and agreeing on the public address. Retain device mode. Test sign-in and backup recovery on the devices people use while sorting.
 - Before adding transactions, validate catalog licenses and commercial use, implement export/deletion and privacy support, and measure first set added, completed counts, missing lists saved and return visits. Collect minimal aggregate data with consent.
 
 ## Phase 2 · List and match locally

@@ -82,6 +82,32 @@ export function addCopy(stock, version, full = false, bin = '', condition = 'use
     return copy;
 }
 
+// Record a known partial copy in one edit. Until the user confirms, the
+// missing list is a scratchpad and no presumed pieces count as owned.
+export function addPartial(stock, version, missing, bin = '', condition = 'used') {
+    assert(isObject(missing) && Object.keys(missing).length > 0, 'Choose at least one missing item.');
+    const have = { ...version.requirements };
+    for (const [key,qty] of Object.entries(missing)) {
+        assert(Object.hasOwn(have,key) && count(qty) && qty > 0 && qty <= have[key], 'Invalid missing quantity.');
+        if (have[key] === qty) delete have[key];
+        else have[key] -= qty;
+    }
+    assert(Object.keys(have).length, 'This would record an empty set. Start counting instead.');
+    const copy = addCopy(stock,version,false,bin,condition);
+    copy.have = have;
+    copy.reviewed = true;
+    return copy;
+}
+
+export function compareVersions(left, right) {
+    assert(left.number === right.number, 'Compare inventories of the same set.');
+    const keys = new Set([...Object.keys(left.requirements),...Object.keys(right.requirements)]);
+    return [...keys].sort().flatMap(key => {
+        const a = left.requirements[key] || 0, b = right.requirements[key] || 0;
+        return a === b ? [] : [{key, a, b}];
+    });
+}
+
 const lotKey = l => JSON.stringify([l.key,l.condition,l.bin]);
 export function addLots(stock, rows) {
     const index = new Map(stock.lots.map(l => [lotKey(l),l]));
@@ -100,6 +126,25 @@ export function addLot(stock, { key, qty, sale = 0, condition = 'used', bin = ''
         stock.lots.push(lot);
         index?.set(id,lot);
     }
+}
+
+export function moveBin(stock, id, qty, bin) {
+    const from = stock.lots.find(l => l.id === id);
+    assert(from && count(qty) && qty > 0 && qty <= from.qty - from.sale, 'Only unflagged pieces can move.');
+    assert(note(bin) && bin.trim() !== from.bin.trim(), 'Choose another location.');
+    addLot(stock, {key:from.key,qty,condition:from.condition,bin:bin.trim()});
+    from.qty -= qty;
+    if (!from.qty) stock.lots.splice(stock.lots.indexOf(from),1);
+}
+
+export function returnToBin(stock, id, key, qty, bin) {
+    const copy = stock.copies.find(c => c.id === id);
+    assert(copy && !copy.sale, 'Take this set off the sale list before moving pieces.');
+    assert(note(bin) && count(qty) && qty > 0 && qty <= (copy.have[key] || 0), 'Check the quantity and bin.');
+    addLot(stock,{key,qty,condition:copy.condition,bin:bin.trim()});
+    copy.have[key] -= qty;
+    if (!copy.have[key]) delete copy.have[key];
+    // An intentional move changes a known shortage, never finishes a count.
 }
 
 export function loosePool(stock) {
@@ -145,26 +190,93 @@ export function shortageCSV(stock, catalog, copy, subtractLoose) {
         return [x.part, x.color || '', q].join(',');
     })].join('\r\n');
 }
-export function transfer(stock, catalog, id, onlyKey) {
-    const copy = stock.copies.find(c => c.id === id);
-    assert(copy && !copy.sale, 'Take this set off the sale list before moving stock.');
-    const { missing } = needs(catalog.manifest(copy.inventory), copy.have);
-    // Use the same condition first. Keep new parts free where used ones suffice.
-    const lots = copy.condition === 'new' ? stock.lots :
-        [...stock.lots.filter(l => l.condition === 'used'), ...stock.lots.filter(l => l.condition === 'new')];
-    for (const lot of lots) {
-        const k = lot.key;
-        if ((onlyKey && onlyKey !== k) || !missing[k]) continue;
-        if (copy.condition === 'new' && lot.condition !== 'new') continue;
-        const n = Math.min(missing[k], lot.qty - lot.sale);
-        if (n) {
-            copy.have[k] = (copy.have[k] || 0) + n;
-            lot.qty -= n;
-            missing[k] -= n;
+// Plan the whole selection against a single pool. New-only requests have
+// priority. Used copies take used stock first. Preserve insertion order for
+// ties and report exactly which bins to pick from without modifying stock.
+function allocate(stock, catalog, copies, onlyKey) {
+    const pool = new Map(), items = new Map(), picks = [];
+    // Push in reverse order so popping a depleted lot is constant time.
+    for (let i = stock.lots.length - 1; i >= 0; i--) {
+        const lot = stock.lots[i];
+        if (lot.sale === lot.qty || (onlyKey && onlyKey !== lot.key)) continue;
+        if (!pool.has(lot.key)) pool.set(lot.key,{new:[], used:[]});
+        pool.get(lot.key)[lot.condition].push({lot, free:lot.qty-lot.sale});
+    }
+    let missing = 0, available = 0;
+    const ordered = [...copies.filter(c=>c.condition==='new'), ...copies.filter(c=>c.condition==='used')];
+    for (const copy of ordered) {
+        assert(!copy.sale,'Take this set off the sale list before moving stock.');
+        const required = catalog.manifest(copy.inventory).requirements;
+        for (const [key,q] of Object.entries(required)) {
+            if (onlyKey && key !== onlyKey) continue;
+            let need = q - (copy.have[key] || 0);
+            if (!need) continue;
+            if (!items.has(key)) items.set(key,{key,missing:0,available:0,newOnly:0,either:0});
+            const line = items.get(key);
+            line.missing += need;
+            missing += need;
+            const bins = pool.get(key);
+            if (bins) for (const condition of copy.condition === 'new' ? ['new'] : ['used','new']) {
+                const sources = bins[condition];
+                while (need && sources.length) {
+                    const source = sources.at(-1);
+                    const qty = Math.min(need,source.free);
+                    picks.push({key, qty, lotId:source.lot.id, copyId:copy.id, bin:source.lot.bin, condition});
+                    need -= qty;
+                    available += qty;
+                    line.available += qty;
+                    source.free -= qty;
+                    if (!source.free) sources.pop();
+                }
+            }
+            line[copy.condition === 'new' ? 'newOnly' : 'either'] += need;
         }
     }
+    return {missing,available,short:missing-available,items:[...items.values()],picks};
+}
+
+export function shoppingList(stock,catalog,ids) {
+    const wanted = new Set(ids);
+    const copies = stock.copies.filter(c=>wanted.has(c.id));
+    assert(copies.length === wanted.size && copies.every(c=>c.reviewed && !c.sale),
+        'Select only finished counts that are off the sale list.');
+    return allocate(stock,catalog,copies);
+}
+
+export function shoppingCSV(plan) {
+    const rows = ['Part,Color,Quantity,MinimumCondition'];
+    for (const {key,newOnly,either} of plan.items) {
+        const [,part,color=''] = key.split(':');
+        if (newOnly) rows.push([part,color,newOnly,'new'].join(','));
+        if (either) rows.push([part,color,either,'any'].join(','));
+    }
+    return rows.join('\r\n');
+}
+
+function applyPicks(stock,catalog,picks) {
+    const lots = new Map(stock.lots.map(l=>[l.id,l]));
+    const copies = new Map(stock.copies.map(c=>[c.id,c]));
+    const touched = new Set();
+    for (const {lotId,copyId,key,qty} of picks) {
+        const lot = lots.get(lotId), copy = copies.get(copyId);
+        lot.qty -= qty;
+        copy.have[key] = (copy.have[key] || 0) + qty;
+        touched.add(copy);
+    }
+    for (const copy of touched) {
+        if (sum(copy.have) === catalog.manifest(copy.inventory).units) copy.reviewed = true;
+    }
     stock.lots = stock.lots.filter(l => l.qty > 0);
-    if (!Object.keys(missing).some(k => missing[k])) copy.reviewed = true;
+}
+
+export function fillSelected(stock,catalog,ids) {
+    applyPicks(stock,catalog,shoppingList(stock,catalog,ids).picks);
+}
+
+export function transfer(stock, catalog, id, onlyKey) {
+    const copy = stock.copies.find(c => c.id === id);
+    assert(copy,'Copy not found.');
+    applyPicks(stock,catalog,allocate(stock,catalog,[copy],onlyKey).picks);
 }
 
 export function release(stock, id) {
