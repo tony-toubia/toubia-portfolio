@@ -73,6 +73,7 @@
         const origAnimate = viewer.animate;   // bound; it re-reads `this.animate` for the next frame, so the wrapper takes over
         viewer.animate = function () {
             const now = performance.now();
+            if (activeTween) viewer.renderer.shadowMap.needsUpdate = true;
             for (const t of frameTasks) { try { t(now); } catch (e) { frameTasks.delete(t); console.error('studio frame task', e); } }
             origAnimate();
         };
@@ -134,6 +135,7 @@
             card.hidden = true; card.innerHTML = ''; clearHighlight();
             if (inspection) {
                 inspection.mesh.position.copy(inspection.position); inspection.mesh.updateMatrix();
+                viewer.renderer.shadowMap.needsUpdate = true;
                 if (restoreView) restoreCamera(inspection.camera);
                 inspection = null; viewer.partsInspecting = false;
                 if (trayLabels) trayLabels.visible = true;
@@ -151,6 +153,7 @@
                 const bounds = trayCore.measure(mesh), size = bounds.getSize(new THREE.Vector3());
                 inspection = { mesh, position: mesh.position.clone(), camera: captureCamera() };
                 mesh.position.y += Math.max(2,size.y*.5+1); mesh.updateMatrix();
+                viewer.renderer.shadowMap.needsUpdate = true;
                 viewer.partsInspecting = true; trayLabels.visible = false;
                 trayTools.hidden=true;
                 if (navigationHint) navigationHint.textContent='Drag to orbit this piece · scroll or pinch to zoom · Back to Parts returns to the tray';
@@ -342,6 +345,7 @@
             trayBtn.classList.toggle('on', on);
             trayBtn.setAttribute('aria-pressed', String(on));
             applyFloor();
+            applyBackdrop();
             if (window.studForgeAudio && window.studForgeAudio.playRatchetClick) window.studForgeAudio.playRatchetClick();
         }
 
@@ -417,15 +421,27 @@
             for (const m of plate.mats) { m.emissive.setHex(spec.shimmer); m.emissiveIntensity = k; }
         });
 
+        function showFloor() {
+            const hasPlate = !!PLATES[plate.kind]?.color;
+            const seamless = mood === 'studio' && !trayOn && !hasPlate;
+            viewer.studioFloor.visible = seamless;
+            viewer.pedestal.visible = !seamless;
+            viewer.grid.visible = !hasPlate && !seamless;
+            viewer.contactShadow.visible = !!viewer.activeModel && !trayOn && !hasPlate;
+            viewer.contactShadow.material.opacity = seamless ? 0.38 : 1;
+            viewer.renderer.shadowMap.needsUpdate = true;
+        }
+
         /** Pedestal, grid and plate follow the model's size, or the tray's when it is out. */
         function applyFloor() {
             const f = Math.max(viewer.extent || 10, trayOn ? trayExtent : 0);
+            viewer.fitShadow(Math.max(14, f * 0.9), MOODS[mood].keyPos);
             const spec = PLATES[plate.kind], hasPlate = !!(spec && spec.color);
             const N = evenCeil(Math.max(20, spec && spec.road ? f + 10 : f * 1.15));
             const s = Math.max(1, f / 22, hasPlate ? (N * 0.7072 + 0.5) / 14 : 0);
             viewer.pedestal.scale.set(s, 1, s);
             viewer.grid.scale.set(s, 1, s);
-            viewer.grid.visible = !hasPlate;
+            showFloor();
             if (hasPlate) buildPlate(N); else disposePlate();
         }
 
@@ -447,7 +463,8 @@
         const snap = (l) => (l ? { color: l.color.clone(), intensity: l.intensity, ground: l.groundColor ? l.groundColor.clone() : null } : null);
         const original = { bg: scene.background, fog: scene.fog ? scene.fog.color.clone() : null, ambient: snap(ambient), key: snap(viewer.keyLight), fill: snap(fill), rim: snap(rim), exposure: viewer.renderer.toneMappingExposure };
         const MOODS = {
-            studio: { label: 'Studio', icon: '💡', keyPos: [1.1, 1.8, 1.4] },
+            studio: { label: 'Studio', icon: '💡', bg: ['#c6d4e9', '#f5f9ff', '#e0ebf8'], fog: '#e1e8f1' },
+            bench: { label: 'Bench', icon: '▦' },
             sunset: { label: 'Sunset', icon: '🌅', bg: ['#2a1540', '#b8405a', '#f7a35c'], fog: '#f7a35c', ambient: ['#ffd9b8', 0.6], key: ['#ffb36b', 1.5], fill: ['#ff6f9c', 0.45], rim: ['#ffd27a', 0.9], keyPos: [1.7, 0.6, 1.1], exposure: 1.1, env: 0.7 },
             night: { label: 'Night', icon: '🌙', bg: ['#03050c', '#070d1f', '#0d1a3a'], fog: '#0a1226', ambient: ['#2e4a9a', 0.42], key: ['#9fb4ff', 0.55], fill: ['#1b2f66', 0.35], rim: ['#4f6fd8', 0.6], keyPos: [1.1, 1.8, 1.4], exposure: 1.0, env: 0.3, glow: true },
         };
@@ -470,11 +487,24 @@
             const on = !!MOODS[mood].glow, cache = viewer.brickBuilder && viewer.brickBuilder.materialsCache;
             if (!cache) return;
             for (const [key, m] of cache) {
-                if (!isTrans(key)) continue;
+                if (!isTrans(m.userData.colorKey || key)) continue;
                 if (on) { m.emissive.set(colorOf(m.userData.colorKey || key).hex); m.emissiveIntensity = 0.85; }
                 else { m.emissive.setHex(0); m.emissiveIntensity = 1; }
                 // Glass is mostly see-through; a lit piece goes more solid so the glow has a body to show on.
                 if (m.userData.transmission != null) m.transmission = on ? m.userData.transmission * 0.35 : m.userData.transmission;
+            }
+        }
+
+        function applyBackdrop() {
+            // Keep the parts tray's white labels readable on the dark workbench.
+            const spec = MOODS[trayOn && mood === 'studio' ? 'bench' : mood];
+            if (spec.bg) {
+                if (!bgCache[mood]) bgCache[mood] = gradientTexture(spec.bg);
+                scene.background = bgCache[mood];
+            } else scene.background = original.bg;
+            if (scene.fog && original.fog) {
+                if (spec.fog) scene.fog.color.set(spec.fog).convertSRGBToLinear();
+                else scene.fog.color.copy(original.fog);
             }
         }
 
@@ -485,14 +515,12 @@
                 if (v) { l.color.set(v[0]); l.intensity = v[1]; if (l.groundColor) l.groundColor.copy(l.color).multiplyScalar(0.35); }
                 else { l.color.copy(o.color); l.intensity = o.intensity; if (l.groundColor && o.ground) l.groundColor.copy(o.ground); }
             };
-            if (spec.bg) { if (!bgCache[mood]) bgCache[mood] = gradientTexture(spec.bg); scene.background = bgCache[mood]; }
-            else scene.background = original.bg;
-            if (scene.fog && original.fog) { if (spec.fog) scene.fog.color.set(spec.fog).convertSRGBToLinear(); else scene.fog.color.copy(original.fog); }
+            applyBackdrop();
+            showFloor();
             light(ambient, original.ambient, spec.ambient); light(viewer.keyLight, original.key, spec.key); light(fill, original.fill, spec.fill); light(rim, original.rim, spec.rim);
             viewer.renderer.toneMappingExposure = spec.exposure || original.exposure;
             if (viewer.setEnvIntensity) viewer.setEnvIntensity(spec.env != null ? spec.env : 1);
-            const r = Math.max(14, (viewer.extent || 10) * 0.9), kp = spec.keyPos || MOODS.studio.keyPos;
-            viewer.keyLight.position.set(r * kp[0], r * kp[1], r * kp[2]);
+            viewer.fitShadow(Math.max(14, viewer.extent * 0.9, trayOn ? trayExtent * 0.9 : 0), spec.keyPos);
             if (spec.glow) { underLight.distance = (viewer.extent || 10) * 3; if (!underLight.parent) scene.add(underLight); }
             else if (underLight.parent) scene.remove(underLight);
             applyGlow();
@@ -528,7 +556,7 @@
         const download = (href, name) => { const a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
         const say = (t, ms) => { if (sf.toast) sf.toast(t, ms); };
         function snapshotPNG(note) {
-            viewer.renderer.render(scene, viewer.camera);   // the drawing buffer is not preserved, so render right before reading it
+            viewer.renderFrame();   // the drawing buffer is not preserved, so render right before reading it
             download(canvas.toDataURL('image/png'), `StudForge-${modelId()}-view.png`);
             say(typeof note === 'string' ? note : 'Saved a PNG of this view', 3200);
         }
@@ -619,7 +647,7 @@
                 const group = (title, ...els) => { const g = document.createElement('div'); g.className = 'sfs-group'; const h = document.createElement('div'); h.className = 'sfs-sub'; h.textContent = title; g.appendChild(h); for (const e of els) g.appendChild(e); body.appendChild(g); };
                 const tip = (t) => { const d = document.createElement('p'); d.className = 'sfs-tip'; d.textContent = t; return d; };
                 group('BASEPLATE', plateChips);
-                group('LIGHTING', moodChips, tip('Night makes see-through pieces glow like lit bricks.'));
+                group('LIGHTING', moodChips, tip('Studio uses a light backdrop. Bench shows the dark grid. Night lights up transparent bricks.'));
             },
         });
 

@@ -53,7 +53,7 @@ test('the real 2018-piece Slave I inventory fits into 409 nonoverlapping samples
 
 test('parts view has no idle rotation and supports zoom/pan beyond the assembled model footprint',()=>{
     const Viewer=context.window.StudForgeViewer;
-    let updates=0;const viewer={partsTray:true,partsRadius:200,partsExtent:150,partsInspecting:false,home:{radius:20},spherical:{theta:1,radius:200},explodeProgress:0,isStepMode:false,renderer:{render(){}},updateCameraPosition(){updates++;}};
+    let updates=0;const viewer={partsTray:true,partsRadius:200,partsExtent:150,partsInspecting:false,home:{radius:20},spherical:{theta:1,radius:200},explodeProgress:0,isStepMode:false,renderFrame(){},updateCameraPosition(){updates++;}};
     for(let i=0;i<20;i++)Viewer.prototype.animate.call(viewer);assert.equal(viewer.spherical.theta,1);assert.equal(updates,0);
     Viewer.prototype.zoomBy.call(viewer,2);assert.equal(viewer.spherical.radius,400,'tray zoom is not capped at the original model radius');
     viewer.target=new THREE.Vector3(60,2,40);viewer.extent=10;viewer.height=8;viewer.camera=new THREE.PerspectiveCamera(45,1);viewer.camera.position.set(0,100,.01);viewer.camera.lookAt(0,0,0);viewer.camera.updateMatrixWorld(true);viewer.container={clientHeight:500};

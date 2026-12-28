@@ -66,6 +66,7 @@
         }
         function apply() {
             if (!active || !rig) return;
+            if (viewer.renderer?.shadowMap) viewer.renderer.shadowMap.needsUpdate = true;
             for (const control of rig.controls) for (const joint of control.joints) {
                 const degrees = values[control.id] * joint.factor;
                 const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...joint.axis).normalize(), degrees * Math.PI / 180);
@@ -118,6 +119,7 @@
                 apply();
             } else {
                 active = false; viewer.poseActive = false;
+                if (viewer.renderer?.shadowMap) viewer.renderer.shadowMap.needsUpdate = true;
                 for (let i = 0; i < rest.length; i++) {
                     const mesh = viewer.brickMeshes[i]; if (!mesh) continue;
                     mesh.position.fromArray(rest[i].position); mesh.quaternion.copy(rest[i].quaternion); mesh.updateMatrix();
