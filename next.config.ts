@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
     '/slt/wrtt/deck': ['./src/app/slt/wrtt/deck/*.pdf'],
     // DESIGN mode reads the compressed real-set examples from disk at runtime (src/lib/studforge/omr-examples.ts).
     '/api/studforge/idea': ['./public/studforge/data/omr-blueprints/*.json'],
-    '/api/studforge/collection': ['./public/studforge/data/collection/*.json.gz'],
+    '/api/studforge/collection': ['./public/studforge/data/collection/catalog.json.gz', './public/studforge/data/collection/manifests.json.gz'],
   },
   // Void Warden was replaced by Hole Haul.
   async redirects() {

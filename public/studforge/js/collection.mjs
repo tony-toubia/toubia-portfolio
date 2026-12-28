@@ -2,6 +2,7 @@ import { addCopy, addLot, addLots, checkCollection, countItem, copyNeeds, discov
     inventoryCatalog, loosePool, needs, physicalSet, release, reviewCount, shortageCSV, transfer,
     addPartial, compareVersions, fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList } from './collection-core.mjs?v=2';
 import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=2';
+import { imageLookup, inventoryColors } from './collection-images.mjs?v=1';
 
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const fmt = n => n.toLocaleString('en-US');
@@ -13,6 +14,12 @@ const field = (label, name, value, max = 1000000, min = 0) =>
 const binFields = (row = {}) => `<label>Location<input name="bin" maxlength="80" value="${escape(row.bin || '')}" placeholder="Shelf or bin"></label>
     <label>Condition<select name="condition"><option value="used">Used</option><option value="new" ${row.condition === 'new' ? 'selected' : ''}>New</option></select></label>`;
 const meter = (have, units) => `<progress value="${have}" max="${units}" aria-label="${have} of ${units} counted"></progress>`;
+function preference(key, value) {
+    try {
+        if (value !== undefined) localStorage.setItem('studforge.collection.' + key, value);
+        return localStorage.getItem('studforge.collection.' + key);
+    } catch { return null; } // Storage may be disabled. Preferences are optional.
+}
 
 async function dataset(name) {
     const res = await fetch('data/collection/' + name + '.json.gz?v=20261228');
@@ -43,14 +50,21 @@ function init() {
         <button type="button" data-act="close" aria-label="Close collection" class="stock-close">×</button></div></header>
         <nav aria-label="Collection"></nav><div id="stock-status"><div id="stock-msg" role="status"></div>
         <button type="button" hidden data-act="undo" id="stock-undo">↶ Undo</button></div>
-        <div id="stock-view"></div><footer>Inventory from <a href="https://rebrickable.com/downloads/" target="_blank" rel="noopener">Rebrickable ↗</a>
-        <span id="stock-date"></span> · Counts are self-reported. Sale flags stay private.</footer>`;
+        <div id="stock-view"></div><footer><span>Inventory & images via <a href="https://rebrickable.com/downloads/" target="_blank" rel="noopener">Rebrickable ↗</a>
+        <span id="stock-date"></span></span>
+        <label title="Load images from Rebrickable on this device"><input id="stock-photos" type="checkbox"> Catalog photos</label></footer>
+        <dialog id="stock-inspect" aria-labelledby="stock-photo-name"></dialog>`;
     document.body.append(modal);
     const view = modal.querySelector('#stock-view'), nav = modal.querySelector('nav'), msg = modal.querySelector('#stock-msg');
     const panel = sf.registerPanel({id:'collection', title:'PHYSICAL COLLECTION', group:'parts', order:10});
     const tabs = { sets:'My sets', loose:'Loose parts', builds:'What can I build?', backup:'Import & export' };
     const api = accounts(), login = modal.querySelector('#stock-login');
     const undo = modal.querySelector('#stock-undo');
+    const inspect = modal.querySelector('#stock-inspect'), photos = modal.querySelector('#stock-photos');
+    photos.checked = preference('photos') !== 'off';
+    let layout = preference('layout') === 'list' ? 'list' : 'grid';
+    let color = '', lookup, loadingPhotos, inspectKeys, inspectAt, inspectionRows, inspectionChanged;
+    const broken = new Set();
     let db, catalog, loader, device, cloud, email, busy = false, pending, owned = new Set();
     const previews = new Map();
     let page, query, limit, filter, selected, results, previous, itemIndex;
@@ -62,16 +76,162 @@ function init() {
     const openShortages = () => stock().copies.filter(c => c.reviewed && !c.sale && copyTotal(c) < vOf(c).units);
     const copyTotal = c => Object.values(c.have).reduce((a,b)=>a+b,0);
     const copyName = c => `${escape(vOf(c).name)} · #${c.number} · ${c.bin ? escape(c.bin) + ' · ' : ''}Copy ${c.id.slice(0,4)}`;
-    const thumb = number => previews.has(number)
-        ? `<img loading="lazy" src="thumbnails/${escape(previews.get(number))}.png?v=20261013b" alt="">`
-        : `<span class="stock-number">#${escape(number.split('-')[0])}</span>`;
-    const headline = (v, text = '') => `<div class="stock-lead">${thumb(v.number)}<div><small>#${v.number} · ${v.year} · Inventory v${v.version}</small>
+    const headline = (v, text = '') => `<div class="stock-lead">${photo(v.number,true)}<div><small>#${v.number} · ${v.year} · Inventory v${v.version}</small>
         <h3>${escape(v.name)}</h3>${text}</div></div>`;
-    function itemLabel(key) {
-        const {name, part, shade, hex, color} = catalog.item(key);
-        return `<span class="stock-item">${hex ? `<i style="background:${/^#[\da-f]{6}$/i.test(hex) ? hex : 'transparent'}"></i>` : '<i class="stock-figure">♟</i>'}
-            <span><strong>${escape(name)}</strong><small>${escape(part)} · ${escape(shade)}${color ? ' #' + escape(color) : ''}</small></span></span>`;
+    const thumb = key => photo(key,false);
+    function photo(key, zoom = true) {
+        const name = key.includes(':') ? catalog.item(key).part : '#' + key;
+        const attr = `class="stock-photo" data-image="${escape(key)}"`;
+        return zoom ? `<button type="button" ${attr} data-act="inspect" data-arg="${escape(key)}" aria-label="Inspect ${escape(name)}"></button>`
+            : `<span ${attr} aria-hidden="true"></span>`;
     }
+    function photoContent(node) {
+        const key = node.dataset.image, large = inspect.contains(node);
+        const image = photos.checked && lookup?.(key);
+        const local = previews.has(key) ? `thumbnails/${previews.get(key)}.png?v=20261013b` : null;
+        const src = (large ? [image?.src,image?.thumb,local] : [image?.thumb,image?.src,local]).find(url => url && !broken.has(url));
+        node.classList.toggle('stock-local', !!src && src === local);
+        const warn = src && image?.caution;
+        if (large) inspect.querySelector('#stock-caution').textContent = warn || '';
+        node.title = warn || (src && node.matches('button') ? 'Enlarge image' : '');
+        if (node.matches('button')) {
+            const label = key.includes(':') ? catalog.item(key).part : '#' + key;
+            node.setAttribute('aria-label', 'Inspect ' + label + (warn ? '. ' + warn : ''));
+        }
+        if (src) {
+            node.innerHTML = `<img alt="" ${large?'':'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" src="${escape(src)}">
+                ${warn && !large ? `<b>${warn.includes('different color')?'Check color':'Check ID'}</b>` : ''}`;
+        } else {
+            node.textContent = key.includes(':') ? (photos.checked ? (loadingPhotos && !lookup ? '…' : 'No photo') : 'Photos off') : '#' + key.split('-')[0];
+        }
+    }
+    function showPhotos(root = modal) {
+        for (const node of root.querySelectorAll('[data-image]')) photoContent(node);
+    }
+    function loadPhotos() {
+        if (!photos.checked || lookup || loadingPhotos) return;
+        loadingPhotos = dataset('images').then(data => {
+            lookup = imageLookup(catalog.index,data);
+        }).catch(() => { /* The checklist works independently of the image file. */ })
+            .finally(() => { loadingPhotos = null; showPhotos(); });
+    }
+    modal.addEventListener('error', e => {
+        const img = e.target;
+        if (img.matches?.('[data-image] > img')) {
+            broken.add(img.getAttribute('src'));
+            photoContent(img.parentElement);
+        }
+    },true);
+    photos.addEventListener('change', () => {
+        preference('photos',photos.checked?'on':'off');
+        broken.clear();
+        loadPhotos();
+        showPhotos();
+    });
+    function itemText(key) {
+        const {name, part, shade, hex, color} = catalog.item(key);
+        const swatch = hex ? `<i style="background:${/^#[\da-f]{6}$/i.test(hex) ? hex : 'transparent'}"></i>` : '';
+        return `<span class="stock-caption"><strong>${escape(name)}</strong><small>${escape(part)}</small>
+            <span class="stock-shade">${swatch}${escape(shade)}${color ? ' #' + escape(color) : ''}</span></span>`;
+    }
+    function itemLabel(key) {
+        return `<span class="stock-item">${photo(key)}${itemText(key)}</span>`;
+    }
+    // Keep a snapshot of the filtered order. Completing a line can remove it
+    // from the underlying list, and the next line may be beyond "Show more".
+    function openInspection(key, fromList) {
+        inspectionChanged = false;
+        inspectKeys = fromList && inspectionRows?.includes(key) ? inspectionRows.slice() : [key];
+        inspectAt = inspectKeys.indexOf(key);
+        renderInspection();
+        inspect.showModal();
+    }
+    function renderInspection() {
+        const key = inspectKeys[inspectAt], item = key.includes(':');
+        const copy = current(), v = copy ? vOf(copy) : ['add','partial'].includes(page) ? catalog.manifest(selected) : null;
+        const required = item && v?.requirements[key];
+        const missing = page === 'partial';
+        const editable = required && (missing || (page === 'check' && !copy.sale && filter !== 'return'));
+        const qty = missing ? partial.missing[key] || 0 : copy?.have[key] || 0;
+        const more = inspectAt + 1 < inspectKeys.length;
+        inspect.innerHTML = `<div class="stock-actions">
+            <h3 id="stock-photo-name">${item ? 'Inspect item' : 'Inspect set'}${inspectKeys.length > 1 ? ` · ${inspectAt + 1} / ${inspectKeys.length}` : ''}</h3>
+            <button type="button" class="stock-close" data-step="close" aria-label="Close image">×</button></div>
+            ${thumb(key)}
+            ${item ? itemText(key) : `<h3>${escape(info(key)[0])}</h3><small>#${escape(key)} · ${info(key)[1]}</small>`}
+            <p id="stock-caution"></p>
+            ${editable ? `<div class="stock-adjust"><span>${missing ? 'Missing' : 'Counted'}</span>
+                <button type="button" data-step="less" aria-label="Decrease quantity">−</button>
+                <input aria-label="${missing ? 'Missing' : 'Counted'} quantity" type="number" inputmode="numeric" min="0" max="${required}" required value="${qty}"> / ${required}
+                <button type="button" data-step="more" aria-label="Increase quantity">+</button>
+                <button type="button" data-step="all">All</button></div>` :
+                required ? `<p>${copy ? qty + ' counted · ' : ''}${required} required</p>` : ''}
+            <p role="alert"></p>
+            <div class="stock-actions">
+                ${inspectAt ? '<button type="button" data-step="prev">← Prev</button>' : ''}
+                ${more ? `<button type="button" data-step="next">${editable?'Skip':'Next'} →</button>` : ''}
+                ${editable ? `<button type="button" class="stock-primary" data-step="commit">${missing ? 'Apply' : 'Save'}${more ? ' & next →' : ' & close'}</button>` : ''}
+            </div>`;
+        showPhotos(inspect);
+        inspect.scrollTop = 0;
+        if (inspect.open) inspect.querySelector('.stock-close').focus({preventScroll:true});
+    }
+    function discardInspection() {
+        const t = inspect.querySelector('input');
+        return !busy && (!t || t.value === t.defaultValue || confirm('Discard this quantity change?'));
+    }
+    inspect.addEventListener('cancel', e => {
+        if (!discardInspection()) e.preventDefault();
+        e.stopPropagation();
+    });
+    inspect.addEventListener('close', () => {
+        inspect.replaceChildren();
+        const key = inspectKeys[inspectAt];
+        // Defer expensive list work while stepping through a large set. Each
+        // saved count is already persisted even if the tab is closed mid-pass.
+        const reveal = inspectAt >= limit;
+        if (reveal) limit = inspectAt + 60;
+        if (inspectionChanged && page === 'check') repaint();
+        else if (inspectionChanged || reveal) paintList();
+        const target = [...view.querySelectorAll('button[data-image]')].find(node=>node.dataset.image===key);
+        if (target && (!view.contains(document.activeElement) || inspectKeys.length > 1)) {
+            target.focus({preventScroll:true});
+            target.scrollIntoView({block:'nearest'});
+        }
+        inspectKeys = null;
+    });
+    inspect.addEventListener('click', async e => {
+        e.stopPropagation();
+        const step = e.target.closest('[data-step]')?.dataset.step;
+        if (busy || !step) return;
+        const input = inspect.querySelector('input');
+        if (step === 'commit') {
+            if (!input.reportValidity()) return;
+            const key = inspectKeys[inspectAt], n = input.valueAsNumber;
+            if (n !== Number(input.defaultValue)) {
+                busy = true;
+                input.disabled = true;
+                try {
+                    if (page === 'partial') changeGap(key,n);
+                    else await setCount(key,n);
+                    inspectionChanged = true;
+                } catch (error) {
+                    inspect.querySelector('[role=alert]').textContent = error.message;
+                    say(error.message,true);
+                    return;
+                } finally { busy = false; input.disabled = false; }
+            }
+            if (inspectAt + 1 === inspectKeys.length) { inspect.close(); return; }
+        } else if (['less','more','all'].includes(step)) {
+            if (step === 'all') input.value = input.max;
+            else if (step === 'less') input.stepDown();
+            else input.stepUp();
+            return;
+        } else if (!discardInspection()) return;
+        if (step === 'close') { inspect.close(); return; }
+        inspectAt += step === 'prev' ? -1 : 1;
+        renderInspection();
+    });
     function say(text = '', error = false) {
         msg.textContent = text;
         msg.classList.toggle('stock-error', error);
@@ -120,6 +280,8 @@ function init() {
                 modal.querySelector('#stock-date').textContent = ' · ' + index.date;
             }).catch(err => { loader = null; throw err; });
             const [session] = await Promise.all([api.status().catch(() => ({error:'Cloud unavailable. Showing device inventory only.'})), loader]);
+            broken.clear();
+            loadPhotos();
             await reconnect(session);
             const number = physicalSet(id);
             const copies = stock().copies.filter(c => c.number === number);
@@ -153,6 +315,8 @@ function init() {
         query = search;
         limit = 60;
         filter = 'all';
+        color = '';
+        inspectionRows = null;
         say();
         paint();
         if (backFromPartial) {
@@ -162,9 +326,13 @@ function init() {
         view.scrollTop = 0;
     }
     const searchBox = placeholder => `<input type="search" id="stock-search" value="${escape(query)}" placeholder="${placeholder}" aria-label="${placeholder}" autocomplete="off">`;
-    function toolbar(placeholder, filters = {}) {
+    function toolbar(placeholder, filters = {}, version) {
+        const tools = version ? `<select aria-label="Filter by color" id="stock-color"><option value="">All colors</option>
+            ${inventoryColors(catalog,version).map(c => `<option value="${escape(c.color)}" ${color===c.color?'selected':''}>${escape(c.shade)} · ${fmt(c.units)}</option>`).join('')}</select>
+            <div class="stock-layout" role="group" aria-label="Checklist view">
+            ${['grid','list'].map(mode=>`<button type="button" data-act="layout" data-arg="${mode}" aria-pressed="${layout===mode}">${mode==='list'?'List':'Grid'}</button>`).join('')}</div>` : '';
         return `<div class="stock-toolbar">${searchBox(placeholder)}${Object.keys(filters).length ?
-            `<select aria-label="Filter inventory" id="stock-filter">${Object.entries(filters).map(([k,label]) => `<option value="${k}" ${filter === k ? 'selected' : ''}>${label}</option>`).join('')}</select>` : ''}</div><div id="stock-list"></div>`;
+            `<select aria-label="Filter inventory" id="stock-filter">${Object.entries(filters).map(([k,label]) => `<option value="${k}" ${filter === k ? 'selected' : ''}>${label}</option>`).join('')}</select>` : ''}${tools}</div><div id="stock-list"></div>`;
     }
     function list(items, render, empty, grid = false) {
         if (!items.length) return `<div class="stock-empty">${empty}</div>`;
@@ -235,7 +403,7 @@ function init() {
             <div class="stock-actions"><button class="stock-primary" value="count">Start counting</button><button value="partial">List missing items</button>
             <button value="full">I own all ${fmt(v.units)} items</button></div></form>
             <h3>Required items</h3>
-            ${toolbar('Search items', {all:'All items',short:'Still needed',covered:'Available loose'})}`;
+            ${toolbar('Search items', {all:'All items',short:'Still needed',covered:'Available loose',figures:'Minifigures'},v)}`;
     }
     function partialView() {
         const v = catalog.manifest(selected);
@@ -243,7 +411,7 @@ function init() {
             <h3>What’s missing?</h3><p>Enter only missing pieces or figures. All other required items will be recorded as owned.
             This draft stays unsaved until you add the copy.</p>
             <div id="stock-draft" class="stock-progress"></div>
-            ${toolbar('Search items',{all:'All items',selected:'Missing only',figures:'Minifigures'})}`;
+            ${toolbar('Search items',{all:'All items',selected:'Missing only',figures:'Minifigures'},v)}`;
     }
     function draftSummary() {
         const v = catalog.manifest(selected);
@@ -257,6 +425,7 @@ function init() {
         draftSummary();
         const rows = Object.entries(catalog.manifest(selected).requirements).filter(([key]) => matchesKey(key) &&
             (filter === 'all' || (filter === 'selected' ? partial.missing[key] : key.startsWith('f:'))));
+        inspectionRows = rows.map(([key])=>key);
         return list(rows, ([key,q]) => {
             const n = partial.missing[key] || 0;
             return `<div class="stock-row">${itemLabel(key)}<div class="stock-end">
@@ -328,18 +497,19 @@ function init() {
             ${gap.uncounted && copy.reviewed ? button('missing','Missing CSV') : ''}${copy.reviewed && gap.short && gap.available ? button('short','Still needed CSV') : ''}
             ${gap.uncounted && copy.reviewed && !copy.sale ? button('shopping','Shopping list') : ''}
             ${button('editCopy','Manage copy')}</div>
-            <p>${copy.sale ? 'Unmark this copy in Manage copy before changing counts.' : 'Count pieces in this set only. Figures count as one. Optional spares are excluded.'}</p>
-            ${toolbar('Search items',{all:'All items',gaps:copy.reviewed?'Missing':'Left to count',covered:'Available loose',...(copy.reviewed?{short:'Still needed'}:{}),figures:'Minifigures',...(!copy.sale && done ? {return:'Return to bin'}:{})})}`;
+            <p>${copy.sale ? 'Unmark this copy in Manage copy before changing counts.' : 'Tap a photo to count one item at a time. Figures count as one. Optional spares are excluded.'}</p>
+            ${toolbar('Search items',{all:'All items',gaps:copy.reviewed?'Missing':'Left to count',covered:'Available loose',...(copy.reviewed?{short:'Still needed'}:{}),figures:'Minifigures',...(!copy.sale && done ? {return:'Return to bin'}:{})},v)}`;
     }
     function matchesKey(key, value = '') {
         const x = catalog.item(key);
-        return match([x.part,x.name,x.shade,x.color,value].join(' '), query);
+        return (!color || color === x.color) && match([x.part,x.name,x.shade,x.color,value].join(' '), query);
     }
     function countLines(copy) {
         const v = copy ? vOf(copy) : catalog.manifest(selected);
         const gap = copy ? copyNeeds(stock(),catalog,copy) : needs(v, {}, loosePool(stock()));
         const rows = Object.entries(v.requirements).filter(([k]) => matchesKey(k) &&
             (filter === 'all' || (filter === 'figures' ? k.startsWith('f:') : filter === 'return' ? copy.have[k] : (filter === 'gaps' ? gap.missing : filter === 'short' ? gap.stillNeed : gap.covered)[k])));
+        inspectionRows = rows.map(([k])=>k);
         return list(rows, ([k,q]) => {
             const have = copy?.have[k] || 0;
             if (filter === 'return') return `<div class="stock-row">${itemLabel(k)}${button('returnItem','Return to bin · '+have,k)}</div>`;
@@ -364,8 +534,8 @@ function init() {
         for (const {key,qty} of stock().lots) sums.set(key,(sums.get(key)||0)+qty);
         const rows = stock().lots.filter(l => matchesKey(l.key, l.bin) && (filter === 'all' || (filter === 'dup' && sums.get(l.key)>1)
             || (filter === 'sale' && l.sale) || (filter === 'free' && l.qty>l.sale)));
-        return list(rows, l => `<button class="stock-row" data-act="editLot" data-arg="${l.id}">${itemLabel(l.key)}
-            <span class="stock-meta"><strong>× ${fmt(l.qty)}${l.sale ? ' · ' + fmt(l.sale) + ' for sale' : ''}</strong><small>${escape(l.bin || 'No bin')} · ${l.condition}</small></span></button>`,
+        return list(rows, l => `<div class="stock-row">${photo(l.key)}<button class="stock-open" data-act="editLot" data-arg="${l.id}">${itemText(l.key)}
+            <span class="stock-meta"><strong>× ${fmt(l.qty)}${l.sale ? ' · ' + fmt(l.sale) + ' for sale' : ''}</strong><small>${escape(l.bin || 'No bin')} · ${l.condition}</small></span></button></div>`,
             'No matching loose parts.');
     }
     function pick() {
@@ -381,7 +551,7 @@ function init() {
             if (!terms.every(term => text.includes(term))) continue;
             (text.startsWith(terms[0] + ' ') ? first : other).push(catalog.index.keys[i]);
         }
-        return list(first.concat(other), k => `<button class="stock-row" data-act="newLot" data-arg="${k}">${itemLabel(k)}<span>+ Add</span></button>`,
+        return list(first.concat(other), k => `<div class="stock-row">${itemLabel(k)}${button('newLot','+ Add',k)}</div>`,
             'No exact catalog option found. Try a different Rebrickable ID or color.');
     }
     function editLot() {
@@ -480,6 +650,8 @@ function init() {
         const render = { sets:stock().copies.length ? copyList : searchSets, find:searchSets, loose:looseList, pick, partial:partialLines, shopping:shoppingLines,
             add:() => countLines(), check:() => countLines(current()), builds:buildList };
         container.innerHTML = render[page]();
+        container.classList.toggle('stock-visual', !!inspectionRows && layout === 'grid');
+        showPhotos(container);
     }
     function paint() {
         modal.querySelector('#stock-source').textContent = db.label;
@@ -495,8 +667,14 @@ function init() {
                 + toolbar('Find a set',{all:'Closest matches',full:'Ready to build','3d':'With 3D models'}),
         };
         view.innerHTML = screens[page]();
+        showPhotos(view);
         paintList();
         if (page === 'pick' || page === 'find') view.querySelector('#stock-search').focus();
+    }
+    function repaint() {
+        const scroll = view.scrollTop;
+        paint();
+        view.scrollTop = scroll;
     }
     async function save(change, next, key) {
         say('Saving…');
@@ -507,11 +685,7 @@ function init() {
         }
         refresh();
         if (next) go(next, typeof key === 'function' ? key() : key);
-        else {
-            const scroll = view.scrollTop;
-            paint();
-            view.scrollTop = scroll;
-        }
+        else if (!inspect.open) repaint();
         say('Saved · ' + db.label);
     }
     async function guarded(fn) {
@@ -533,6 +707,12 @@ function init() {
             !confirm('Discard this unsaved missing list?')) return;
         switch (action) {
             case 'close': modal.close(); break;
+            case 'layout':
+                layout = key;
+                preference('layout', layout);
+                for (const b of view.querySelectorAll('[data-act=layout]')) b.setAttribute('aria-pressed',b.dataset.arg===layout);
+                view.querySelector('#stock-list').classList.toggle('stock-visual', layout==='grid');
+                break;
             case 'undo': {
                 await db.undo();
                 pending = null;
@@ -552,6 +732,7 @@ function init() {
             case 'morePicks':
                 pickLimit += 100;
                 view.querySelector('#stock-picks').innerHTML = pickRows();
+                showPhotos(view.querySelector('#stock-picks'));
                 break;
             case 'reviewFill': confirmPicks(true); break;
             case 'cancelFill': confirmPicks(false); break;
@@ -658,7 +839,9 @@ function init() {
     });
     modal.addEventListener('click', e => {
         const target = e.target.closest('[data-act]');
-        if (target) guarded(() => act(target.dataset.act,target.dataset.arg));
+        if (target?.dataset.act === 'inspect') {
+            if (!busy) openInspection(target.dataset.arg, !!target.closest('#stock-list'));
+        } else if (target) guarded(() => act(target.dataset.act,target.dataset.arg));
     });
     modal.addEventListener('close', () => { pending = email = partial = chosen = plan = null; });
     view.addEventListener('input', e => {
@@ -682,7 +865,7 @@ function init() {
         if (t.id === 'stock-version' || t.id === 'stock-other') {
             const expanded = view.querySelector('#stock-diff')?.open;
             const bin = view.querySelector('[name=bin]').value, condition = view.querySelector('[name=condition]').value;
-            if (t.id==='stock-version') { otherVersion = selected; selected = t.value; }
+            if (t.id==='stock-version') { otherVersion = selected; selected = t.value; color = ''; }
             else otherVersion = t.value;
             paint();
             view.querySelector('[name=bin]').value = bin;
@@ -699,7 +882,17 @@ function init() {
             t.value = partial.missing[t.dataset.gap] || 0;
             draftSummary();
         }
-        if (t.id === 'stock-filter') { filter = t.value; limit = 60; paintList(); }
+        if (t.id === 'stock-filter' || t.id === 'stock-color') {
+            const byColor = t.id === 'stock-color';
+            if (byColor) color = t.value;
+            else filter = t.value;
+            if (color && filter === 'figures') {
+                if (byColor) view.querySelector('#stock-filter').value = filter = 'all';
+                else view.querySelector('#stock-color').value = color = '';
+            }
+            limit = 60;
+            paintList();
+        }
         if (t.id === 'stock-file') guarded(() => preview(t.files[0]));
         if (t.dataset.count) {
             if (!t.checkValidity()) { say('Enter a whole count from 0 to ' + t.max + '.',true); paintList(); }

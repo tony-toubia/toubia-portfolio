@@ -7,6 +7,7 @@ import { addCopy, addLot, addLots, addPartial, blank, checkCollection, compareVe
     fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList,
     exportCSV, importCSV, inventoryCatalog, loosePool, physicalSet, release, reviewCount, shortageCSV, transfer } from '../../public/studforge/js/collection-core.mjs';
 import { accounts, openCollection } from '../../public/studforge/js/collection-store.mjs';
+import { imageLookup, inventoryColors } from '../../public/studforge/js/collection-images.mjs';
 
 const file = name => readFileSync(new URL('../../public/studforge/data/' + name,import.meta.url));
 const load = name => JSON.parse(gunzipSync(file('collection/' + name + '.json.gz')));
@@ -14,6 +15,53 @@ const index = load('catalog'), data = load('manifests'), cat = inventoryCatalog(
 const mini = cat.manifest('22');
 const [key,required] = Object.entries(mini.requirements).find(([,qty]) => qty >= 2);
 const hash = entries => createHash('sha256').update(JSON.stringify(entries)).digest('hex').slice(0,24);
+
+test('image catalog resolves retail sets, whole figures and exact part colors and prints', () => {
+    const photos = load('images'), lookup = imageLookup(index,photos);
+    assert.equal(photos.revision,index.revision);
+    assert.ok(Object.keys(photos.sets).length >= 17936);
+    assert.ok(Object.keys(photos.items).length >= 84739);
+    for (const k of Object.keys(photos.sets)) assert.ok(index.sets[k] && lookup(k),k);
+    for (const k of Object.keys(photos.items)) assert.ok(cat.known.has(k) && lookup(k),k);
+    for (const n of ['21318-1','21319-1']) {
+        assert.ok(lookup(n).src.includes('/sets/' + n + '/'));
+        assert.notEqual(lookup(n).thumb,lookup(n).src);
+        for (const version of index.sets[n][2]) {
+            for (const k of Object.keys(cat.manifest(version.id).requirements)) assert.ok(lookup(k),k);
+        }
+    }
+    assert.match(lookup('f:fig-006447').src,/\/sets\/fig-006447\//);
+    assert.notEqual(lookup('p:3001:0').src,lookup('p:3001:4').src);
+    assert.notEqual(lookup('p:2431pr0081:84').src,lookup('p:2431pr0156:84').src);
+    assert.equal(lookup('p:3001:288').caution,'');
+    assert.match(lookup('p:48391:0').caution,/different color/);
+    assert.match(lookup('p:3069bpr0044:0').caution,/another catalog ID/);
+    assert.match(lookup('p:1126:0').caution,/shared/);
+});
+
+test('unavailable, unrelated or stale images cannot replace a known item', () => {
+    const key = 'p:3001:0';
+    const fixture = {revision:index.revision,shared:[],sets:{'21318-1':'sets/21319-1/123.jpg'},items:{}};
+    assert.equal(imageLookup(index,fixture)('21318-1'),null);
+    assert.equal(imageLookup(index,null)(key),null);
+    for (const bad of ['', 'https://outside.invalid/x.jpg','parts/photos/1/../x.jpg','parts/elements/12.jpg?key=bad',
+        'sets/fig-006447/103156.jpg','parts/ldraw/0/a.png" onclick="bad']) {
+        fixture.items[key] = bad;
+        assert.equal(imageLookup(index,fixture)(key),null);
+    }
+    fixture.items[key] = 'parts/elements/300126.jpg';
+    assert.ok(imageLookup(index,fixture)(key));
+    assert.equal(imageLookup(index,{...fixture,revision:'stale'})(key),null);
+});
+
+test('color filter totals use exact IDs, omit whole figures and preserve printed variants', () => {
+    const perk = cat.manifest('38381'), colors = inventoryColors(cat,perk);
+    assert.equal(colors.reduce((sum,c)=>sum+c.units,0),perk.units - 7);
+    assert.ok(colors.find(c=>c.color==='0' && c.shade==='Black'));
+    assert.ok(colors.find(c=>c.color==='9999'));
+    assert.equal(colors.find(c=>c.color==='288').units,118);
+    assert.equal(inventoryColors(cat,{requirements:{'p:2431pr0081:84':1,'p:2431pr0156:84':3}})[0].units,4);
+});
 
 test('every shipped inventory reconciles, is fingerprinted and has exact item metadata', () => {
     assert.equal(hash([index.keys,index.sets]),data.revision);
