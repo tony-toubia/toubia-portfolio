@@ -326,7 +326,7 @@
         /* ── cards, shared by the browser and BUILD A REAL ONE ─── */
         const iconOf = (subject) => { const rs = realsets(); return rs && rs.subjectIcon ? rs.subjectIcon(subject) : '🏷️'; };
         const themeText = (t) => String(t || '').split(' > ').join(' · ');
-        const previewURL = (url) => String(url).startsWith('thumbnails/') ? `${url}${String(url).includes('?') ? '&' : '?'}v=20261013b` : url;
+        const previewURL = (url) => String(url).startsWith('thumbnails/') ? `${url}${String(url).includes('?') ? '&' : '?'}v=20261228` : url;
         function previewFallback(button, icon) {
             const image = button.querySelector('img');
             image?.addEventListener('error', () => {

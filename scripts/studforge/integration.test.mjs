@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {createHash} from 'node:crypto';
 import {validateBundle} from './pipeline-core.mjs';
 const root = new URL('../../public/studforge/', import.meta.url);
 const json = path => JSON.parse(fs.readFileSync(new URL(path, root), 'utf8'));
@@ -20,6 +21,16 @@ test('every library kit and starter tile points to a nonempty rendered preview',
     for(const idea of context.window.INSPIRATION_MODELS){
         const bytes=fs.readFileSync(new URL(`thumbnails/${idea.id}.png`,root));
         assert.ok(bytes.length>1000,idea.id);assert.equal(bytes.subarray(1,4).toString(),'PNG',idea.id);
+    }
+});
+test('published Blender cards match their report and keep the library card size',()=>{
+    const {cards}=JSON.parse(fs.readFileSync(new URL('../../docs/studforge-blender/cards.json',import.meta.url),'utf8'));
+    assert.ok(Object.keys(cards).length>=205);
+    for(const [id,card] of Object.entries(cards)){
+        const bytes=fs.readFileSync(new URL(`thumbnails/${id}.png`,root));
+        // A software card from a kit rebuild means its Blender card needs refreshing.
+        assert.equal(createHash('sha256').update(bytes).digest('hex'),card.sha256,`Run blender-library.mjs --only ${id} --publish`);
+        assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[320,250],id);
     }
 });
 test('all bundled sets expand with complete geometry, thumbnails and valid source inventory', () => {

@@ -88,7 +88,7 @@ function init() {
     function photoContent(node) {
         const key = node.dataset.image, large = inspect.contains(node);
         const image = photos.checked && lookup?.(key);
-        const local = previews.has(key) ? `thumbnails/${previews.get(key)}.png?v=20261013b` : null;
+        const local = previews.has(key) ? `thumbnails/${previews.get(key)}.png?v=20261228` : null;
         const src = (large ? [image?.src,image?.thumb,local] : [image?.thumb,image?.src,local]).find(url => url && !broken.has(url));
         node.classList.toggle('stock-local', !!src && src === local);
         const warn = src && image?.caution;
