@@ -22,7 +22,8 @@ function preference(key, value) {
 }
 
 async function dataset(name) {
-    const res = await fetch('data/collection/' + name + '.json.gz?v=20261228');
+    const version = name === 'pieces' ? '20261228-2' : '20261228';
+    const res = await fetch('data/collection/' + name + '.json.gz?v=' + version);
     if (!res.ok) throw new Error('Catalog unavailable. Check your connection and try again.');
     const blob = await res.blob();
     // Some hosts set Content-Encoding and the browser already unpacks the file.
@@ -119,8 +120,7 @@ function init() {
             toggle.textContent = node.dataset.catalog ? (interactive ? 'Show 3D view' : 'Show studio render') : 'Show catalog photo';
         }
         if (render && !node.dataset.catalog) {
-            if (large) inspect.querySelector('#stock-caution').textContent = sf.pieceImages.shapeOnly(catalog.item(key))
-                ? 'Base shape only. Prints or small mold details may be missing.' : '';
+            if (large) inspect.querySelector('#stock-caution').textContent = sf.pieceImages.previewNote(catalog.item(key));
             if (interactive) {
                 node.removeAttribute('title');
                 if (node.firstElementChild !== render) {
@@ -157,7 +157,7 @@ function init() {
                 ${warn && !large ? `<b>${warn.includes('different color')?'Check color':'Check ID'}</b>` : ''}`;
         } else if (!large && key.startsWith('p:') && sf.pieceImages?.shapeOnly(catalog.item(key))) {
             node.textContent = '3D shape';
-            node.title = 'Inspect the base shape in 3D';
+            node.title = sf.pieceImages.previewNote(catalog.item(key));
         } else {
             node.textContent = key.includes(':') ? (photos.checked ? (loadingPhotos && !lookup ? '…' : 'No photo') : 'Photos off') : '#' + key.split('-')[0];
         }
