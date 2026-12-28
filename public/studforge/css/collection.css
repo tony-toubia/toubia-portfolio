@@ -16,7 +16,9 @@
 #collection nav { display:flex; flex-wrap:wrap; gap:4px; padding-top:0; padding-bottom:10px; border-bottom:1px solid var(--edge); }
 #collection nav button { border:none; background:none; color:var(--soft); }
 #collection nav .active, #collection button[aria-pressed=true] { color:var(--lego-yellow); background:#f2cd3717; }
-#collection footer { color:var(--soft); font-size:12px; padding-block:10px; border-top:1px solid var(--edge); }
+#collection footer { display:flex; gap:8px; align-items:center; justify-content:space-between; color:var(--soft); font-size:12px; padding-block:10px; border-top:1px solid var(--edge); }
+#collection footer label { display:flex; align-items:center; font-size:inherit; white-space:nowrap; cursor:pointer; }
+#collection footer input { width:16px; min-height:16px; accent-color:var(--lego-yellow); cursor:pointer; }
 #collection a { color:inherit; }
 #collection p { color:var(--soft); }
 #collection small { display:block; color:var(--soft); font:12px/1.45 var(--font-mono); overflow-wrap:anywhere; }
@@ -53,19 +55,26 @@
 #collection .stock-tile { display:flex; flex-direction:column; gap:6px; text-align:left; padding:12px; background:var(--bg-card); font-weight:400; overflow-wrap:anywhere; }
 #collection .stock-tile strong { flex:1; font-size:15px; }
 #collection .stock-tile span { color:var(--soft); font-size:13px; }
-#collection img, #collection .stock-number {
-    width:100%; height:112px; display:grid; place-items:center; object-fit:contain; border-radius:7px; background:radial-gradient(ellipse at 50% 30%,#263040,#10151e);
+#collection .stock-photo {
+    display:grid; place-items:center; position:relative; overflow:hidden; padding:0; flex:none; border-radius:9px;
+    width:78px; height:78px; color:#b9c7da; font:600 11px var(--font-mono); background:#202838;
 }
-#collection .stock-number { font:700 18px var(--font-heading); color:#b9c7da; }
+#collection .stock-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; padding:4px; background:#fff; }
+#collection .stock-local img { background:radial-gradient(ellipse at 50% 30%,#263040,#10151e); }
+#collection .stock-photo b { position:absolute; bottom:2px; background:#362800eb; padding:2px 5px; color:#ffe291; font:600 10px system-ui; border-radius:5px; }
+#collection button.stock-photo { cursor:zoom-in; }
+#collection .stock-tile .stock-photo { width:100%; height:126px; font:700 17px var(--font-heading); }
 #collection .stock-lead { display:flex; align-items:center; gap:16px; }
-#collection .stock-lead img, #collection .stock-lead .stock-number { width:134px; flex:none; height:92px; }
+#collection .stock-lead .stock-photo { width:140px; height:106px; }
 #collection .stock-lead p, #collection .stock-meta, #collection .stock-item { overflow-wrap:anywhere; }
 #collection .stock-lead > div { min-width:0; }
 #collection .stock-row { width:100%; display:flex; align-items:center; gap:14px; justify-content:space-between; text-align:left;
     padding:12px 0; border:0; border-bottom:1px solid var(--edge); border-radius:0; background:none; }
 #collection .stock-item { display:flex; align-items:center; gap:12px; min-width:0; }
-#collection .stock-item i { display:grid; place-items:center; flex:none; width:27px; height:27px; border:1px solid #ffffff38; border-radius:6px; }
-#collection .stock-figure { color:var(--lego-yellow); font-style:normal; }
+#collection .stock-caption { display:grid; gap:3px; overflow-wrap:anywhere; min-width:0; }
+#collection .stock-shade { display:flex; align-items:center; font-size:13px; gap:6px; }
+#collection .stock-shade i { flex:none; width:17px; height:17px; border:1px solid #ffffff55; border-radius:5px; }
+#collection .stock-open { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0; background:none; border:none; flex:1; text-align:left; }
 #collection .stock-meta { text-align:right; flex:0 0 34%; }
 #collection .stock-meta strong { display:block; }
 #collection .stock-end { justify-content:flex-end; flex:none; }
@@ -73,6 +82,36 @@
 #collection .stock-counter input { width:72px; padding:6px; text-align:center; }
 #collection .stock-end button { min-width:46px; }
 #collection .stock-end .stock-use { font-size:12px; color:var(--mint); }
+#collection .stock-toolbar:has(#stock-color) { display:grid; grid-template-columns:1.5fr 1fr 1.15fr auto; }
+#collection .stock-layout { display:flex; gap:3px; }
+#collection .stock-layout button { padding-inline:12px; flex:1; }
+#collection .stock-visual .stock-rows { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(192px,100%),1fr)); gap:10px; }
+#collection .stock-visual .stock-row { min-width:0; padding:10px; border:1px solid var(--edge); border-radius:13px; background:var(--bg-card); flex-direction:column; align-items:stretch; }
+#collection .stock-visual .stock-item { flex-direction:column; align-items:stretch; gap:9px; flex:auto; }
+#collection .stock-visual .stock-photo { width:100%; height:136px; }
+#collection .stock-visual .stock-caption { flex:1; grid-template-rows:1fr auto auto; }
+#collection .stock-visual .stock-end { justify-content:space-between; gap:5px; margin:0; }
+#collection .stock-visual .stock-end .stock-use { flex-basis:100%; }
+#collection .stock-visual .stock-end small { text-align:left; }
+#collection .stock-visual .stock-counter input { width:56px; appearance:textfield; }
+#collection .stock-visual .stock-counter input::-webkit-inner-spin-button { appearance:none; }
+#collection .stock-visual .stock-row:has([aria-pressed=true]) { border-color:#81e1b780; background:#81e1b70b; }
+#collection .stock-visual .stock-row [aria-pressed=true] { color:var(--mint); background:#81e1b71a; }
+#collection #stock-inspect {
+    margin:auto; border:1px solid var(--edge); border-radius:18px; background:var(--bg-main); color:inherit; font:inherit;
+    width:min(500px,96vw); max-width:none; max-height:94dvh; overflow:auto; overscroll-behavior:contain; padding:18px;
+}
+#stock-inspect::backdrop { background:#02040be6; }
+#collection #stock-inspect .stock-photo { width:100%; height:clamp(120px,min(40dvh,94dvh - 374px),370px); margin:14px 0; }
+#collection #stock-inspect:not(:has(.stock-adjust)) .stock-photo { height:clamp(132px,50dvh,410px); }
+#collection #stock-inspect .stock-caption strong { font-size:17px; }
+#collection #stock-inspect p:not(:empty) { margin-top:10px; color:#ffe09c; }
+#collection #stock-inspect .stock-actions:last-child { justify-content:flex-end; gap:6px; margin-top:10px; }
+#collection .stock-adjust { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; padding:12px 0; margin-top:12px; gap:8px; border-block:1px solid var(--edge); }
+#collection .stock-adjust span { margin-right:auto; font-weight:650; color:var(--mint); }
+#collection .stock-adjust input { width:68px; font-size:16px; text-align:center; padding:4px; }
+#collection .stock-adjust button { min-width:44px; }
+#stock-view:has(#stock-color) { scroll-padding-top:56px; }
 #collection progress { width:100%; height:7px; display:block; margin-block:6px; accent-color:var(--mint); }
 #collection .stock-progress, #collection .stock-empty, #collection form, #collection code {
     display:block; padding:18px; border:1px solid var(--edge); border-radius:14px; background:var(--bg-card);
@@ -117,13 +156,26 @@
     #stock-msg { padding-inline:14px; }
     #collection .stock-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
     #collection .stock-tile { padding:8px; }
-    #collection img, #collection .stock-number { height:85px; }
-    #collection .stock-lead img, #collection .stock-lead .stock-number { width:82px; height:68px; font-size:12px; }
+    #collection .stock-tile .stock-photo { height:106px; }
+    #collection .stock-lead .stock-photo { width:90px; height:72px; font-size:12px; }
+    #collection .stock-toolbar:has(#stock-color) { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; }
+    #collection .stock-toolbar:has(#stock-color) select { font-size:14px; padding-inline:5px; }
+    #collection .stock-visual .stock-rows { gap:8px; grid-template-columns:repeat(auto-fill,minmax(min(155px,100%),1fr)); }
+    #collection .stock-visual .stock-row { flex-wrap:nowrap; padding:8px; }
+    #collection .stock-visual .stock-photo { height:115px; }
+    #collection .stock-visual .stock-counter input { width:47px; padding:3px; }
+    #collection .stock-visual .stock-counter { gap:4px; font-size:13px; }
+    #collection .stock-visual .stock-caption strong { font-size:13px; }
+    #collection .stock-adjust span { flex-basis:100%; }
+    #collection #stock-inspect { padding:12px; }
+    #collection #stock-inspect button { padding-inline:9px; }
+    #stock-view:has(#stock-color) { scroll-padding-top:112px; }
     #collection .stock-fields { grid-template-columns:minmax(0,1fr); gap:8px; }
     #collection input, #collection button, #collection select { min-height:44px; }
     #collection input, #collection select { font-size:16px; }
     #collection .stock-row { gap:7px; flex-wrap:wrap; }
     #collection .stock-row .stock-item { flex:1 1 148px; gap:8px; }
+    #collection .stock-visual .stock-item { flex:auto; }
     #collection .stock-end { margin-left:auto; }
     #collection #stock-draft h3 { font-size:13px; }
     #collection #stock-draft button { font-size:13px; padding-inline:8px; }
@@ -144,9 +196,23 @@
     #btn-collection { font-size:9px; padding-inline:7px; }
     body:not(.home-open) #summary-slot { display:none; }
 }
+@media (max-height:670px) {
+    #collection #stock-inspect .stock-photo { margin-block:7px; }
+    #collection .stock-adjust { margin-top:5px; padding-block:5px; gap:4px; }
+    #collection #stock-inspect .stock-actions:last-child { margin-top:6px; }
+    #collection #stock-inspect button { font-size:13px; }
+    #collection #stock-inspect .stock-close { font-size:20px; }
+}
 @media (max-height:500px) {
     #collection header { padding-block:4px; }
-    #collection footer { display:none; }
+    #collection footer { padding-block:2px; }
     #collection nav { display:flex; padding-block:2px; }
     #collection .stock-toolbar, #collection #stock-draft { position:static; }
+    #stock-view:has(#stock-color) { scroll-padding-top:0; }
+}
+@media (max-height:500px) and (min-width:610px) {
+    #collection #stock-inspect { width:min(720px,96vw); padding:10px; }
+    #collection #stock-inspect .stock-photo { float:left; margin:6px 14px 6px 0; width:36%; height:min(60dvh,260px); }
+    #collection #stock-inspect .stock-caption { padding-top:6px; }
+    #collection #stock-inspect .stock-actions:last-child { flex-wrap:nowrap; }
 }

@@ -6,6 +6,10 @@ Phase 1 · 2026-12-28 · [Product roadmap](studforge-roadmap.md)
 
 Open **Collection** in the library or **Parts → Physical collection** in a 3D model. Search for a set number such as 21318. Check the edition, name and inventory version before adding it. Different numbered sets can have the same name.
 
+- **Grid** shows pictures, color swatches, IDs and quantities. Choose **List** for smaller rows. Use the color menu to sort through a pile of a single shade. The number beside each color is the total required in the selected version. You can combine a color with a search or the missing-items filter. Minifigures have their own filter.
+- Tap the set image on a detail page to enlarge it. Tap an item photo to inspect its print and adjust the count. **Save & next** saves that line and advances through the filtered items, including those beyond **Show more**. **Skip** leaves the stored count alone. In a missing-items draft, **Apply & next** changes the draft only. **Add partial set** saves the copy.
+- **Check color** or **Check ID** flags a reference image that uses another color, an alternate catalog code or a shared picture. Use the listed color, part ID and print to match your piece. Unavailable images leave the labels and count controls usable.
+- **Catalog photos** loads images directly from Rebrickable. Its CDN receives the requested public image paths and ordinary connection details. StudForge omits the page referrer. Counts, locations, sale flags and backups stay outside image requests. Clear this checkbox to stop external image requests. Available local 3D thumbnails still appear. Photo and layout preferences stay in this browser.
 - **Compare versions** shows the exact item lines where two inventories differ. Match prints, molds, colors and figures to the physical copy. Tree House has 18 differing lines across two versions with the same required total.
 - **List missing items** is for known partial sets. For example, choose Central Perk, search for Chandler and mark the figure missing. Review the draft, then **Add partial set** to record 1,048 owned and one missing. Every other required item is assumed owned. Leave an incomplete count in Start counting if you still need to verify other pieces.
 - **Start counting** starts at zero. Enter the quantity you found on each line, or tap **All**. **Finish count** confirms that the rest are missing. Changing a count reopens a partial checklist. **I own all** records a separate, self-reported full copy.
@@ -24,7 +28,9 @@ Open **Collection** in the library or **Parts → Physical collection** in a 3D 
 
 The catalog uses [Rebrickable bulk data](https://rebrickable.com/downloads/) exclusively. Never turn rendered geometry, generated models, free text, estimated prices or LDraw color codes into physical inventory. The displayed snapshot date is the local import date. Review applicable source terms, attribution, branding and commercial redistribution rights before a public commercial launch.
 
-The initial snapshot covers **18,422** numbered sets, **19,839** versions and **89,237** distinct part/color or figure keys. All 189 bundled 3D references resolve to 188 physical set numbers. Alternate model 4917-1-bird belongs to 4917-1. Other catalog sets have numeric cards without a 3D preview.
+The initial snapshot covers **18,422** numbered sets, **19,839** versions and **89,237** distinct part/color or figure keys. All 189 bundled 3D references resolve to 188 physical set numbers. Alternate model 4917-1-bird belongs to 4917-1.
+
+The image index has paths for **17,936** sets, **69,376** part/color combinations and **15,363** whole figures. All required items in 16,889 inventory versions have an image path. These totals measure catalog coverage. Individual URLs may become unavailable. Image paths are keyed independently of inventory fingerprints, so changing a photo never modifies a saved copy. Only the displayed cards request images. The viewer falls back from resized images to originals, then to a local set preview or text.
 
 The generator accepts direct, numeric retail inventories with resolvable identifiers. It excludes bundles, unknown colors, nonpositive lines and count mismatches. 334 candidate versions failed validation in this snapshot. Required piece quantities plus the component counts of the figures must equal the source set total. Optional spares are excluded. Count an intact figure once and never also count its components. Central Perk 21319-1 has 1,049 checklist items including seven whole figures, plus 40 optional spares. Tree House 21318-1 has two supported versions with 3,025 items each and different requirements. A matching total alone cannot identify a version.
 
@@ -37,9 +43,9 @@ The generator accepts direct, numeric retail inventories with resolvable identif
 
 ## Development and verification
 
-Run `npm ci` with Node 22+, then `npm run dev` and visit `/studforge`. The device implementation uses IndexedDB and needs no account configuration. Use HTTPS or localhost for secure browser APIs. Both compressed catalog files load on first collection open. Static previews also work without the optional account API.
+Run `npm ci` with Node 22+, then `npm run dev` and visit `/studforge`. The device implementation uses IndexedDB and needs no account configuration. Use HTTPS or localhost for secure browser APIs. The collection loads the catalog and manifests on first open. When photos are enabled, it requests the optional `images.json.gz` separately and checks the catalog revision. Static previews also work without the optional account API.
 
-To regenerate in a review branch, put `sets`, `parts`, `colors`, `inventories`, `inventory_parts`, `inventory_minifigs`, `inventory_sets` and `minifigs` bulk CSVs with the `.csv.gz` extension in `.cache/studforge-inventory`. Keep both generated files together, check the coverage report and update the dataset cache key in `collection.mjs`. Compare retained IDs and fingerprints against the previous snapshot before replacing it.
+To regenerate in a review branch, put `sets`, `parts`, `colors`, `inventories`, `inventory_parts`, `inventory_minifigs`, `inventory_sets` and `minifigs` bulk CSVs with the `.csv.gz` extension in `.cache/studforge-inventory`. Keep all three generated files together, check the coverage report and update the dataset cache key in `collection.mjs`. Compare retained IDs and fingerprints against the previous snapshot before replacing it.
 
 ```powershell
 python scripts/studforge/collection-catalog.py .cache/studforge-inventory 2026-12-28

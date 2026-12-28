@@ -2,7 +2,7 @@
 
 python scripts/studforge/collection-catalog.py .cache/studforge-inventory YYYY-MM-DD
 Only numeric retail sets with direct, reconciled inventories are published.
-No images, prices, model geometry or customer data are read.
+Keep public catalog image paths separate from physical inventory records.
 """
 import csv
 import datetime
@@ -36,6 +36,20 @@ def publish(name, data):
     print(path.name, path.stat().st_size, 'bytes')
 
 
+def image(row):
+    """Keep only paths from the bulk feed. Never follow links or fetch photos."""
+    url = row.get('img_url') or ''
+    if not url:
+        return None
+    prefix = 'https://cdn.rebrickable.com/media/'
+    path = url.removeprefix(prefix)
+    if not url.startswith(prefix) or not re.fullmatch(
+            r'(?:sets/[\w-]+/\d+\.jpg|parts/(?:elements/\d+\.jpg|photos/-?\d+/[\w.-]+\.jpg|ldraw/-?\d+/[\w.-]+\.png))',
+            path, re.ASCII):
+        raise ValueError('Review unexpected catalog image path: ' + path[:120])
+    return path
+
+
 sets = {r['set_num']: r for r in rows('sets') if re.fullmatch(r'[0-9]{2,7}-[0-9]{1,2}', r['set_num'])}
 bundles = {r['inventory_id'] for r in rows('inventory_sets')}
 inventories = {r['id']: r for r in rows('inventories') if r['set_num'] in sets and r['id'] not in bundles}
@@ -46,6 +60,7 @@ lines = defaultdict(Counter)
 counts = Counter()
 spares = Counter()
 invalid = set()
+images = {}
 for kind in ['parts', 'minifigs']:
     for row in rows('inventory_' + kind):
         rid = row['inventory_id']
@@ -65,6 +80,8 @@ for kind in ['parts', 'minifigs']:
                 invalid.add(rid)
                 continue
             key = 'p:' + p + ':' + c
+            if key not in images:
+                images[key] = image(row)
             counts[rid] += q
         else:
             f = row['fig_num']
@@ -72,6 +89,8 @@ for kind in ['parts', 'minifigs']:
                 invalid.add(rid)
                 continue
             key = 'f:' + f
+            if key not in images:
+                images[key] = image(figs[f])
             counts[rid] += q * int(figs[f]['num_parts'])
         lines[rid][key] += q
 
@@ -106,6 +125,14 @@ revision = hashlib.sha256(packed([keys, catalog])).hexdigest()[:24]
 publish('catalog', dict(format=1, source='https://rebrickable.com/downloads/', date=stamp, revision=revision,
                         sets=catalog, keys=keys, names=names, colors=colors))
 publish('manifests', dict(revision=revision, manifests=manifests))
+# Missing or changed photos must never invalidate a saved physical copy.
+set_images = {n: path for n in catalog if (path := image(sets[n]))}
+item_images = {k: images[k] for k in keys if images[k]}
+# Some element photos are reused across colors or decorated variants.
+uses = Counter(item_images.values())
+shared = [path for path, count in uses.items() if count > 1]
+publish('images', dict(revision=revision, sets=set_images, items=item_images, shared=shared))
+print(len(set_images), 'set images,', len(item_images), 'part/color and figure images')
 print(len(catalog), 'sets,', len(manifests), 'inventories,', len(keys), 'unique items,',
       len(lines) - len(valid), 'unreconciled versions excluded')
 print('3D IDs without exact inventory', sorted(references - set(catalog)))
