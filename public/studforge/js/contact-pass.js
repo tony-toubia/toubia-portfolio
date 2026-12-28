@@ -81,7 +81,7 @@ window.StudForgeContactPass = class StudForgeContactPass {
 
     render(renderer, scene, camera) {
         if (this.disabled) return false;
-        const {width, height} = renderer.domElement;
+        const {width, height} = renderer.getRenderTarget() || renderer.domElement;
         // Cap the additional multisample attachments at ~96 MB. Use direct rendering
         // for oversized canvases and release the buffers while they aren't in use.
         if (!width || !height || width * height > 2400000) {

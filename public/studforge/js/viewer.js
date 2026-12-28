@@ -7,8 +7,149 @@
 // devices): lite uses a 1024 shadow map and simpler brick materials (see BrickBuilder).
 // Other modules read `keyLight`, `fillLight`, `rimLight`, `hemiLight`, `pedestal`, `grid`,
 // `brickBuilder.materialsCache` and `renderer`; keep those names.
-class StudForgeViewer {
+// The model viewport and individual part photos share one lighting and material recipe.
+class StudForgeStudio {
+
+    // Match the trial's dark ABS and satin rubber without changing palette data, exports
+    // or the shared geometry builder. Material twins and reloaded kits share this cache.
+    finishMaterials() {
+        for (const m of this.brickBuilder.materialsCache.values()) {
+            const u = m.userData;
+            if (u.studioFinish) continue;
+            u.studioFinish = true;
+            if (u.finish === 'rubber') {
+                m.color.multiplyScalar(0.9);
+                m.roughness = 0.72;
+                u.envBase = 0.38;
+            } else if (m.transparent) {
+                m.clearcoat = this.quality === 'lite' ? 0 : 0.26;
+            } else if (!m.metalness) {
+                const c = m.color;
+                if (Math.max(c.r, c.g, c.b) < 0.055) {
+                    c.multiplyScalar(0.68);
+                    c.setRGB(Math.max(0.008, c.r), Math.max(0.008, c.g), Math.max(0.008, c.b));
+                }
+                m.clearcoat = this.quality === 'lite' ? 0 : 0.18;
+                m.clearcoatRoughness = 0.18;
+            }
+        }
+        this.setEnvIntensity(this.envIntensity ?? 1);
+    }
+
+    /** Scale the environment's contribution on every brick material (lighting moods dim it at night). */
+    setEnvIntensity(k) {
+        this.envIntensity = k;
+        for (const m of this.brickBuilder.materialsCache.values()) m.envMapIntensity = (m.userData.envBase != null ? m.userData.envBase : 1) * k;
+        if (this.pedestal) this.pedestal.material.envMapIntensity = 0.6 * k;
+    }
+
+    initLighting() {
+        // Hemisphere ambient: a cool sky over a warm floor bounce (studio.js treats it as "the ambient").
+        const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x837364, 0.29);
+        hemi.position.set(0, 30, 0);
+        this.scene.add(hemi);
+        this.hemiLight = hemi;
+
+        const key = new THREE.DirectionalLight(0xffefda, 1.48);
+        key.castShadow = true;
+        key.shadow.mapSize.width = key.shadow.mapSize.height = this.quality === 'lite' ? 1024 : 2048;
+        key.shadow.camera.near = 5; key.shadow.camera.far = 120;
+        key.shadow.bias = -0.00015;
+        key.shadow.normalBias = 0.035;   // lifts the sample off the surface: no acne on the studs, no peter-panning
+        this.scene.add(key, key.target);
+        this.keyLight = key;
+        this.fitShadow(14);
+
+        const fill = new THREE.DirectionalLight(0xd6e4ff, 0.52); fill.position.set(19, 7, -2); this.scene.add(fill);
+        this.fillLight = fill;
+        const rim = new THREE.DirectionalLight(0xc0dbff, 0.65); rim.position.set(-15, 15, -7); this.scene.add(rim);
+        this.rimLight = rim;
+    }
+
+    /** The shadow camera covers the model, so big builds keep crisp shadows. */
+    fitShadow(r, direction = [-0.45, 1.9, 1.6]) {
+        const c = this.keyLight.shadow.camera;
+        c.left = -r; c.right = r; c.top = r; c.bottom = -r;
+        c.far = Math.max(120, r * 3.5);   // the light sits ~2.5 r away: a big real set must not fall past the far plane
+        c.updateProjectionMatrix();
+        this.keyLight.target.position.set(0, this.partsTray ? 0 : this.height / 2, 0);
+        this.keyLight.position.fromArray(direction).multiplyScalar(r).add(this.keyLight.target.position);
+        this.renderer.shadowMap.needsUpdate = true;
+    }
+
+    initWorkbenchFloor() {
+        const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(14, 14.5, 0.4, 64), new THREE.MeshStandardMaterial({ color: new THREE.Color(0x161b26).convertSRGBToLinear(), roughness: 0.75, metalness: 0.15, envMapIntensity: 0.6 }));
+        pedestal.position.y = -0.21;
+        pedestal.receiveShadow = true;
+        this.scene.add(pedestal);
+        this.pedestal = pedestal;
+        const grid = new THREE.GridHelper(18, 18, 0x447296, 0x303d52);
+        grid.position.y = 0.005;
+        grid.material.transparent = true; grid.material.opacity = 0.32;
+        this.scene.add(grid);
+        this.grid = grid;
+        this.initStudioFloor();
+    }
+
+    initStudioFloor() {
+        // A shadow catcher against the seamless Studio backdrop. Other moods use the workbench.
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: 0x0b111e, opacity: 0.16 }));
+        // The one shadow-casting light is orthographic. Fade distant casters (e.g.
+        // tree branches) and feather their projection without softening brick detail.
+        floor.material.onBeforeCompile = shader => {
+            shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmask_pars_fragment>', `
+                float getShadowMask() {
+                #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+                    vec3 coord = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w;
+                    if (any(lessThan(coord, vec3(0.))) || any(greaterThan(coord, vec3(1.)))) return 1.;
+                    float shade = 0.;
+                    vec2 offset = vec2(0., .001);
+                    for (int i = 0; i < 12; i++) {
+                        vec2 uv = coord.xy + offset;
+                        #if __VERSION__ >= 300
+                            float delta = coord.z - unpackRGBAToDepth(textureLod(directionalShadowMap[0], uv, 0.));
+                        #else
+                            float delta = coord.z - unpackRGBAToDepth(texture2D(directionalShadowMap[0], uv));
+                        #endif
+                        shade += smoothstep(.0003, .004, delta) * (1. - smoothstep(.015, .23, delta));
+                        offset = mat2(-.73737, .67549, -.67549, -.73737) * offset * 1.25;
+                    }
+                    return 1. - shade / 12.;
+                #else
+                    return 1.;
+                #endif
+                }`);
+        };
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = -0.012;
+        floor.receiveShadow = true;
+        floor.visible = false;
+        floor.renderOrder = -2;
+        this.scene.add(floor);
+        this.studioFloor = floor;
+        this.initContactShadow();
+    }
+
+    /** A soft radial darkening under the model (ambient occlusion on the cheap); sized to the model in loadModel. */
+    initContactShadow() {
+        const c = document.createElement('canvas'); c.width = c.height = 128;
+        const g = c.getContext('2d'), grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+        grad.addColorStop(0, 'rgba(0,0,0,0.55)'); grad.addColorStop(0.55, 'rgba(0,0,0,0.3)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+        const tex = new THREE.CanvasTexture(c);
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.y = 0.003;
+        mesh.renderOrder = -1;
+        this.scene.add(mesh);
+        this.contactShadow = mesh;
+    }
+
+}
+
+class StudForgeViewer extends StudForgeStudio {
     constructor(containerId) {
+        super();
         this.container = document.getElementById(containerId);
         this.quality = StudForgeViewer.detectQuality();
         this.brickBuilder = new BrickBuilder({ quality: this.quality });
@@ -114,137 +255,6 @@ class StudForgeViewer {
         pmrem.dispose();
         this.scene.environment = this.environment;
         env.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-    }
-
-    // Match the trial's dark ABS and satin rubber without changing palette data, exports
-    // or the shared geometry builder. Material twins and reloaded kits share this cache.
-    finishMaterials() {
-        for (const m of this.brickBuilder.materialsCache.values()) {
-            const u = m.userData;
-            if (u.studioFinish) continue;
-            u.studioFinish = true;
-            if (u.finish === 'rubber') {
-                m.color.multiplyScalar(0.9);
-                m.roughness = 0.72;
-                u.envBase = 0.38;
-            } else if (m.transparent) {
-                m.clearcoat = this.quality === 'lite' ? 0 : 0.26;
-            } else if (!m.metalness) {
-                const c = m.color;
-                if (Math.max(c.r, c.g, c.b) < 0.055) {
-                    c.multiplyScalar(0.68);
-                    c.setRGB(Math.max(0.008, c.r), Math.max(0.008, c.g), Math.max(0.008, c.b));
-                }
-                m.clearcoat = this.quality === 'lite' ? 0 : 0.18;
-                m.clearcoatRoughness = 0.18;
-            }
-        }
-        this.setEnvIntensity(this.envIntensity ?? 1);
-    }
-
-    /** Scale the environment's contribution on every brick material (lighting moods dim it at night). */
-    setEnvIntensity(k) {
-        this.envIntensity = k;
-        for (const m of this.brickBuilder.materialsCache.values()) m.envMapIntensity = (m.userData.envBase != null ? m.userData.envBase : 1) * k;
-        if (this.pedestal) this.pedestal.material.envMapIntensity = 0.6 * k;
-    }
-
-    initLighting() {
-        // Hemisphere ambient: a cool sky over a warm floor bounce (studio.js treats it as "the ambient").
-        const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x837364, 0.29);
-        hemi.position.set(0, 30, 0);
-        this.scene.add(hemi);
-        this.hemiLight = hemi;
-
-        const key = new THREE.DirectionalLight(0xffefda, 1.48);
-        key.castShadow = true;
-        key.shadow.mapSize.width = key.shadow.mapSize.height = this.quality === 'lite' ? 1024 : 2048;
-        key.shadow.camera.near = 5; key.shadow.camera.far = 120;
-        key.shadow.bias = -0.00015;
-        key.shadow.normalBias = 0.035;   // lifts the sample off the surface: no acne on the studs, no peter-panning
-        this.scene.add(key, key.target);
-        this.keyLight = key;
-        this.fitShadow(14);
-
-        const fill = new THREE.DirectionalLight(0xd6e4ff, 0.52); fill.position.set(19, 7, -2); this.scene.add(fill);
-        this.fillLight = fill;
-        const rim = new THREE.DirectionalLight(0xc0dbff, 0.65); rim.position.set(-15, 15, -7); this.scene.add(rim);
-        this.rimLight = rim;
-    }
-
-    /** The shadow camera covers the model, so big builds keep crisp shadows. */
-    fitShadow(r, direction = [-0.45, 1.9, 1.6]) {
-        const c = this.keyLight.shadow.camera;
-        c.left = -r; c.right = r; c.top = r; c.bottom = -r;
-        c.far = Math.max(120, r * 3.5);   // the light sits ~2.5 r away: a big real set must not fall past the far plane
-        c.updateProjectionMatrix();
-        this.keyLight.target.position.set(0, this.partsTray ? 0 : this.height / 2, 0);
-        this.keyLight.position.fromArray(direction).multiplyScalar(r).add(this.keyLight.target.position);
-        this.renderer.shadowMap.needsUpdate = true;
-    }
-
-    initWorkbenchFloor() {
-        const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(14, 14.5, 0.4, 64), new THREE.MeshStandardMaterial({ color: new THREE.Color(0x161b26).convertSRGBToLinear(), roughness: 0.75, metalness: 0.15, envMapIntensity: 0.6 }));
-        pedestal.position.y = -0.21;
-        pedestal.receiveShadow = true;
-        this.scene.add(pedestal);
-        this.pedestal = pedestal;
-        const grid = new THREE.GridHelper(18, 18, 0x447296, 0x303d52);
-        grid.position.y = 0.005;
-        grid.material.transparent = true; grid.material.opacity = 0.32;
-        this.scene.add(grid);
-        this.grid = grid;
-        // A shadow catcher against the seamless Studio backdrop. Other moods use the workbench.
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: 0x0b111e, opacity: 0.16 }));
-        // The one shadow-casting light is orthographic. Fade distant casters (e.g.
-        // tree branches) and feather their projection without softening brick detail.
-        floor.material.onBeforeCompile = shader => {
-            shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmask_pars_fragment>', `
-                float getShadowMask() {
-                #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-                    vec3 coord = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w;
-                    if (any(lessThan(coord, vec3(0.))) || any(greaterThan(coord, vec3(1.)))) return 1.;
-                    float shade = 0.;
-                    vec2 offset = vec2(0., .001);
-                    for (int i = 0; i < 12; i++) {
-                        vec2 uv = coord.xy + offset;
-                        #if __VERSION__ >= 300
-                            float delta = coord.z - unpackRGBAToDepth(textureLod(directionalShadowMap[0], uv, 0.));
-                        #else
-                            float delta = coord.z - unpackRGBAToDepth(texture2D(directionalShadowMap[0], uv));
-                        #endif
-                        shade += smoothstep(.0003, .004, delta) * (1. - smoothstep(.015, .23, delta));
-                        offset = mat2(-.73737, .67549, -.67549, -.73737) * offset * 1.25;
-                    }
-                    return 1. - shade / 12.;
-                #else
-                    return 1.;
-                #endif
-                }`);
-        };
-        floor.rotation.x = -Math.PI / 2;
-        floor.position.y = -0.012;
-        floor.receiveShadow = true;
-        floor.visible = false;
-        floor.renderOrder = -2;
-        this.scene.add(floor);
-        this.studioFloor = floor;
-        this.initContactShadow();
-    }
-
-    /** A soft radial darkening under the model (ambient occlusion on the cheap); sized to the model in loadModel. */
-    initContactShadow() {
-        const c = document.createElement('canvas'); c.width = c.height = 128;
-        const g = c.getContext('2d'), grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-        grad.addColorStop(0, 'rgba(0,0,0,0.55)'); grad.addColorStop(0.55, 'rgba(0,0,0,0.3)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
-        const tex = new THREE.CanvasTexture(c);
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
-        mesh.rotation.x = -Math.PI / 2;
-        mesh.position.y = 0.003;
-        mesh.renderOrder = -1;
-        this.scene.add(mesh);
-        this.contactShadow = mesh;
     }
 
     loadModel(modelData) {

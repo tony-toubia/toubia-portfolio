@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>StudForge | Brick collection &amp; 3D kit library</title>
-    <link rel="stylesheet" href="css/collection.css?v=3">
-    <link rel="stylesheet" href="css/style.css?v=9">
+    <link rel="stylesheet" href="css/collection.css?v=4">
+    <link rel="stylesheet" href="css/style.css?v=10">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -200,7 +200,7 @@
                                 <div class="bom-header">
                                     <div>
                                         <h3 class="bom-title">PARTS LIST</h3>
-                                        <span class="bom-sub">TAP A PART TO RECOLOUR IT EVERYWHERE</span>
+                                        <span class="bom-sub">Tap the image to inspect or the name to recolour.</span>
                                     </div>
                                     <div class="bom-counts">
                                         <span id="total-unique-parts" class="sub-count">0 unique</span>
@@ -240,6 +240,11 @@
     </nav>
 
     <div class="sf-toast" id="sf-toast" role="status" aria-live="polite"></div>
+    <dialog id="piece-inspect" aria-labelledby="piece-name">
+        <form method="dialog"><h3 id="piece-name"></h3><button aria-label="Close image" autofocus>×</button></form>
+        <div id="piece-closeup"></div>
+        <p id="piece-description"></p>
+    </dialog>
 
     <!-- Three.js r128, served with the site -->
     <script src="vendor/three.min.js"></script>
@@ -250,7 +255,7 @@
     <script src="js/library-core.js?v=4"></script>
     <script src="js/articulation-core.js?v=4"></script>
     <script src="js/parts-catalog.js?v=4"></script>
-    <script src="js/brick-builder.js?v=8"></script>
+    <script src="js/brick-builder.js?v=9"></script>
     <script src="js/forge-grid.js?v=3"></script>
     <script src="js/forge-modules.js?v=3"></script>
     <script src="js/blueprint.js?v=2"></script>
@@ -262,9 +267,10 @@
     <script src="js/construction.js?v=1"></script>
     <script src="js/generator.js?v=8"></script>
     <script src="js/audio.js?v=2"></script>
-    <script src="js/contact-pass.js?v=1"></script>
-    <script src="js/viewer.js?v=13"></script>
-    <script src="js/main.js?v=12"></script>
+    <script src="js/contact-pass.js?v=2"></script>
+    <script src="js/viewer.js?v=14"></script>
+    <script src="js/piece-images.js?v=1"></script>
+    <script src="js/main.js?v=13"></script>
     <!-- Feature modules register themselves with window.studForge; load them after main.js -->
     <div id="feature-scripts">
     <script src="js/ai-gate.js?v=3"></script>
@@ -275,14 +281,14 @@
     <script src="js/gallery.js?v=6"></script>
     <script src="js/concept-core.js?v=2"></script>
     <script src="js/idea-ai.js?v=9"></script>
-    <script src="js/instructions.js?v=5"></script>
+    <script src="js/instructions.js?v=6"></script>
     <script src="js/mosaic.js?v=2"></script>
     <script src="js/omr.js?v=6"></script>
     <script src="js/realsets.js?v=5"></script>
     <script src="js/reference.js?v=14"></script>
-    <script type="module" src="js/collection.mjs?v=4"></script>
+    <script type="module" src="js/collection.mjs?v=5"></script>
     <script src="js/library-progress.js?v=4"></script>
-    <script src="js/tweaks.js?v=3"></script>
+    <script src="js/tweaks.js?v=4"></script>
     </div>
 </body>
 </html>

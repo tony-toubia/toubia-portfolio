@@ -33,6 +33,7 @@
 // 'lite' (phones): lite drops the clearcoat and the glass transmission and uses coarser studs.
 class BrickBuilder {
     constructor(options = {}) {
+        this.palette = options.palette || window.LEGO_COLORS;
         this.materialsCache = new Map();
         this.geometryCache = new Map();
         this.studRadius = 0.28;
@@ -53,7 +54,7 @@ class BrickBuilder {
     getMaterial(colorKey, finish = 'plastic') {
         const key = this.materialKey(colorKey, finish);
         if (this.materialsCache.has(key)) return this.materialsCache.get(key);
-        const colorDef = window.LEGO_COLORS[colorKey] || window.LEGO_COLORS.RED;
+        const colorDef = this.palette[colorKey] || window.LEGO_COLORS.RED;
         const lite = this.quality === 'lite';
         const isTrans = colorDef.category === 'Transparent';
         const isMetallic = colorDef.category === 'Metallic';
@@ -959,7 +960,7 @@ BrickBuilder.LDRAW_COLORS = {
  * A baked file → { geometry (main colour, studs included), details: [{ colorKey, geometry }], name, size, bbox,
  * rubber, heavy }, or null if malformed. `name` comes from the manifest (newer files carry geometry only).
  */
-BrickBuilder.buildBaked = (doc, name) => {
+BrickBuilder.buildBaked = (doc, name, {closeup = false} = {}) => {
     const v = doc && doc.v, idx = doc && doc.i;
     if (!Array.isArray(v) || !Array.isArray(idx) || v.length % 3 || idx.length % 3 || !idx.length) return null;
     const nv = v.length / 3;
@@ -986,7 +987,7 @@ BrickBuilder.buildBaked = (doc, name) => {
     const details = [];
     for (const [key, tris] of byColor) if (key && tris.length) details.push({ colorKey: key, geometry: BrickBuilder.creaseGeometry(v, idx, tris) });
     // Studs always; the underside tubes and posts only on the high tier (nobody sees them on a phone).
-    const body = BrickBuilder.withStuds(BrickBuilder.creaseGeometry(v, idx, byColor.get('')), doc.studs);
+    const body = BrickBuilder.withStuds(BrickBuilder.creaseGeometry(v, idx, byColor.get('')), doc.studs, closeup);
     const tubes = BrickBuilder.tubeGeometry(doc.tubes);
     return {
         geometry: tubes ? BrickBuilder.bounded(BrickBuilder.protos().helper.merge([body, tubes])) : body,
@@ -1013,9 +1014,24 @@ BrickBuilder.protos = () => {
     }
     return BrickBuilder.studProtos;
 };
-BrickBuilder.withStuds = (geom, studs) => {
+// A single loose piece can afford a rounded stud lip. Preserve the kit's
+// lighter 10-sided geometry when thousands of studs share the viewport.
+BrickBuilder.photoProtos = () => {
+    if (!BrickBuilder.photoStuds) {
+        const {helper} = BrickBuilder.protos();
+        const h = helper.studHeight;
+        const stud = (inner) => new THREE.LatheGeometry([
+            [.3, 0], [.3, h-.016], [.298, h-.008], [.292, h-.002],
+            [.284, h], [inner ? .21 : 0, h],
+            ...(inner ? [[.202, h-.002], [.2, h-.01], [.2, 0]] : [])
+        ].map(([r,y]) => new THREE.Vector2(r,y)), 48);
+        BrickBuilder.photoStuds = {solid: stud(false), hollow: stud(true), helper};
+    }
+    return BrickBuilder.photoStuds;
+};
+BrickBuilder.withStuds = (geom, studs, closeup = false) => {
     if (!Array.isArray(studs) || !studs.length) return geom;
-    const { solid, hollow, helper } = BrickBuilder.protos();
+    const { solid, hollow, helper } = closeup && studs.length <= 128 ? BrickBuilder.photoProtos() : BrickBuilder.protos();
     const up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3();
     const pieces = [geom];
     for (const s of studs) {

@@ -50,6 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (window.self !== window.top && !/[?&]standalone=1\b/.test(location.search)) document.body.classList.add('in-iframe');
 
     const viewer = new window.StudForgeViewer('viewport-3d');
+    const pieceImages = new window.StudForgePieceImages(viewer);
     const generator = new window.BrickGenerator();
     const $ = (id) => document.getElementById(id);
     const store = {
@@ -366,6 +367,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // A real set's flexible hose is drawn as many short segments (`segment`), but it is one piece: they are not counted.
     const pieceCount = (model) => model.bricks.reduce((n, b) => n + (b.segment ? 0 : 1), 0);
     function computeBOM(model) {
+        pieceImages.setModel(model.bricks);
         const partsMap = new Map();
         model.bricks.forEach((b) => {
             if (b.segment) return;
@@ -379,13 +381,35 @@ document.addEventListener('DOMContentLoaded', () => {
         renderBOMTable(bomParts);
     }
 
+    const inspectPiece = $('piece-inspect');
+    inspectPiece.addEventListener('keydown', e => e.stopPropagation());
+    inspectPiece.addEventListener('close', () => $('piece-closeup').replaceChildren());
+    function enlargePiece(p) {
+        $('piece-name').textContent = p.partName;
+        $('piece-description').textContent = `#${p.partId} · ${p.colorName} · ×${p.quantity}`;
+        const container = document.createElement('span');
+        container.textContent = 'Rendering…';
+        $('piece-closeup').replaceChildren(container);
+        pieceImages.prune();
+        inspectPiece.showModal();
+        pieceImages.modelImage(container, p, true);
+    }
+
     function renderBOMTable(parts) {
         bomTableBody.innerHTML = '';
+        pieceImages.prune();
         for (const p of parts) {
             const tr = document.createElement('tr');
             tr.dataset.part = p.partId; tr.dataset.color = p.colorKey;
-            tr.innerHTML = `<td><div class="part-preview-cell"><span class="color-dot" style="background-color: ${p.colorHex}"></span><div class="part-info"><span class="part-name">${p.partName}</span><span class="part-meta">ID: ${p.partId} | ${p.colorName}</span></div></div></td><td class="text-right"><span class="qty-badge">x${p.quantity}</span></td>`;
+            tr.innerHTML = `<td><div class="part-preview-cell"><button type="button" class="piece-image" title="Enlarge piece" disabled><span class="color-dot"></span></button><button type="button" class="part-info"><span class="part-name"></span><span class="part-meta"></span></button></div></td><td class="text-right"><span class="qty-badge">x${p.quantity}</span></td>`;
+            tr.querySelector('.part-name').textContent = p.partName;
+            tr.querySelector('.part-meta').textContent = `ID: ${p.partId} | ${p.colorName}`;
+            tr.querySelector('.color-dot').style.backgroundColor = p.colorHex;
+            const image = tr.querySelector('.piece-image');
+            image.setAttribute('aria-label', `Inspect ${p.colorName} ${p.partName}`);
+            image.addEventListener('click', () => enlargePiece(p));
             bomTableBody.appendChild(tr);
+            pieceImages.modelImage(image, p);
         }
         $('total-unique-parts').innerText = `${parts.length} unique elements`;
         $('total-pieces-count').innerText = `${pieceCount(currentModel)} total pieces`;
@@ -623,7 +647,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* ── the platform object, then start ──────────────────────── */
     window.studForge = {
-        viewer, generator, forge, reforge, on, emit, registerPanel, dock, widget, showPanel, showTab, goStep, state,
+        viewer, pieceImages, generator, forge, reforge, on, emit, registerPanel, dock, widget, showPanel, showTab, goStep, state,
         addSource, showSource, openMake, closeMake, openHome, closeHome, get isHome() { return homeOpen; }, registerEngine, setEngine, shareItem, headerAction, summarySlot, toast, isPhone,
         setExplode: (v) => setExplode(v, { user: true }),
         /** fn(tab) → HTML for the phone sheet's peek line, or null to pass. The first non-null answer wins; all null → the default step line. */
