@@ -9,6 +9,51 @@
 // `brickBuilder.materialsCache` and `renderer`; keep those names.
 // The model viewport and individual part photos share one lighting and material recipe.
 class StudForgeStudio {
+    static createRenderer() {
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 0.8;
+        return renderer;
+    }
+
+    /**
+     * Approximate the Blender studio's five area lights with reflection cards. Leave dark
+     * gaps between cards so the curves of black parts are readable as the camera moves.
+     */
+    initEnvironment() {
+        const env = new THREE.Scene();
+        const sky = new THREE.SphereGeometry(40, 24, 12);
+        const colors = [], p = sky.attributes.position;
+        const bottom = new THREE.Color(0x0c1019), horizon = new THREE.Color(0x07090d), top = new THREE.Color(0x626e82);
+        for (let i = 0; i < p.count; i++) {
+            const t = p.getY(i) / 40;   // -1..1
+            const c = t < 0 ? bottom.clone().lerp(horizon, t + 1) : horizon.clone().lerp(top, t);
+            colors.push(c.r, c.g, c.b);
+        }
+        sky.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        env.add(new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+        // Softboxes: emissive planes brighter than white, aimed at the origin.
+        const box = (w, h, x, y, z, brightness, tint = 0xffffff) => {
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(brightness), side: THREE.DoubleSide }));
+            m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
+        };
+        box(16, 12, -3, 18, 18, 5.2, 0xffedda);     // warm silk
+        box(21, 2.8, -15, 15, -7, 10, 0xbfdcff);    // cool rear strip
+        box(8, 14, 19, 8, -8, 3.2, 0xd8e6ff);       // side window
+        box(4, 14, -21, 6, 5, 4, 0xffcda4);         // warm edge
+        box(13, 10, 2, 23, 0, 1.7);                 // ceiling bounce
+        const pmrem = new THREE.PMREMGenerator(this.renderer);
+        pmrem.compileCubemapShader();
+        this.environmentTarget?.dispose();
+        this.environmentTarget = pmrem.fromScene(env, 0.012);
+        this.environment = this.environmentTarget.texture;
+        pmrem.dispose();
+        this.scene.environment = this.environment;
+        env.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    }
 
     // Match the trial's dark ABS and satin rubber without changing palette data, exports
     // or the shared geometry builder. Material twins and reloaded kits share this cache.
@@ -204,14 +249,9 @@ class StudForgeViewer extends StudForgeStudio {
         this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 500);
         this.updateCameraPosition();
 
-        this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+        this.renderer = StudForgeStudio.createRenderer();
         this.renderer.setSize(w, h);
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.small ? 1.5 : 2));
-        this.renderer.shadowMap.enabled = true;
-        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        this.renderer.outputEncoding = THREE.sRGBEncoding;
-        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 0.8;
         this.contactPass = window.StudForgeContactPass?.create(this.renderer, this.quality);
         this.container.appendChild(this.renderer.domElement);
         this.renderer.domElement.addEventListener('webglcontextrestored', () => {
@@ -219,42 +259,6 @@ class StudForgeViewer extends StudForgeStudio {
             this.initEnvironment();
         });
         this.scene.add(this.modelGroup);
-    }
-
-    /**
-     * Approximate the Blender studio's five area lights with reflection cards. Leave dark
-     * gaps between cards so the curves of black parts are readable as the camera moves.
-     */
-    initEnvironment() {
-        const env = new THREE.Scene();
-        const sky = new THREE.SphereGeometry(40, 24, 12);
-        const colors = [], p = sky.attributes.position;
-        const bottom = new THREE.Color(0x0c1019), horizon = new THREE.Color(0x07090d), top = new THREE.Color(0x626e82);
-        for (let i = 0; i < p.count; i++) {
-            const t = p.getY(i) / 40;   // -1..1
-            const c = t < 0 ? bottom.clone().lerp(horizon, t + 1) : horizon.clone().lerp(top, t);
-            colors.push(c.r, c.g, c.b);
-        }
-        sky.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-        env.add(new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-        // Softboxes: emissive planes brighter than white, aimed at the origin.
-        const box = (w, h, x, y, z, brightness, tint = 0xffffff) => {
-            const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(brightness), side: THREE.DoubleSide }));
-            m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
-        };
-        box(16, 12, -3, 18, 18, 5.2, 0xffedda);     // warm silk
-        box(21, 2.8, -15, 15, -7, 10, 0xbfdcff);    // cool rear strip
-        box(8, 14, 19, 8, -8, 3.2, 0xd8e6ff);       // side window
-        box(4, 14, -21, 6, 5, 4, 0xffcda4);         // warm edge
-        box(13, 10, 2, 23, 0, 1.7);                 // ceiling bounce
-        const pmrem = new THREE.PMREMGenerator(this.renderer);
-        pmrem.compileCubemapShader();
-        this.environmentTarget?.dispose();
-        this.environmentTarget = pmrem.fromScene(env, 0.012);
-        this.environment = this.environmentTarget.texture;
-        pmrem.dispose();
-        this.scene.environment = this.environment;
-        env.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
     }
 
     loadModel(modelData) {
@@ -567,7 +571,7 @@ class StudForgeViewer extends StudForgeStudio {
 
     animate() {
         requestAnimationFrame(this.animate);
-        if (this.paused) return;   // the home screen covers the canvas
+        if (this.paused || this.inspectingPiece) return;   // covered by the library or piece inspector
         // `viewShift` (px, set by the shell on phones): the control dock covers the bottom of the canvas, so the
         // picture is drawn that much higher to centre the model in what stays visible. Not while the parts tray
         // is out: it frames itself between its own overlays.

@@ -436,14 +436,54 @@ body.no-model .ctl-dock, body.no-model .view-cluster, body.no-model .viewport-hi
 button.piece-image { padding: 0; border: 0; cursor: zoom-in; }
 button.piece-image:disabled { cursor: default; }
 button.piece-image:enabled:hover, button.piece-image:focus-visible { outline: 2px solid var(--lego-yellow); }
-#piece-inspect { width: min(92vw, 480px); padding: 16px; margin: auto; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-main); border-radius: 16px; }
+#piece-inspect { width: min(94vw, 526px); max-height: 94dvh; padding: 16px; margin: auto; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-main); border-radius: 16px; }
 #piece-inspect::backdrop { background: #02040be6; }
 #piece-inspect form { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
 #piece-inspect h3 { font-size: 18px; overflow-wrap: anywhere; }
-#piece-inspect button { flex: none; width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--border-main); background: #ffffff0a; color: inherit; font-size: 22px; cursor: pointer; }
-#piece-closeup { height: min(60dvh, 84vw, 448px); display: grid; place-items: center; margin: 12px 0; background: #d1ddec; color: #111827; border-radius: 10px; overflow: hidden; }
-#piece-closeup img { display: block; max-width: 100%; height: min(60dvh, 84vw, 448px); object-fit: contain; }
+#piece-inspect form button { flex: none; width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--border-main); background: #ffffff0a; color: inherit; font-size: 22px; cursor: pointer; }
+#piece-closeup { height: min(65dvh, 104vw, 512px); position: relative; margin: 12px 0; background: #d1ddec; color: #111827; border-radius: 10px; overflow: hidden; }
+.piece-stage { position: absolute; inset: 0; display: grid; place-items: center; }
+#piece-closeup img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 #piece-description { color: var(--text-secondary); font: 13px var(--font-mono); overflow-wrap: anywhere; }
+
+/* Shared by the Parts and Collection dialogs. Keep controls off the model. */
+.piece-orbit { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0,1fr) auto; color: #15233b; background: #d1ddec; }
+.piece-surface { position: relative; overflow: hidden; display: block; }
+.piece-orbit canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; -webkit-touch-callout: none; }
+.piece-orbit canvas:active { cursor: grabbing; }
+.piece-orbit canvas:focus-visible { outline: 3px solid #255a9c; outline-offset: -3px; }
+.piece-hint { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); pointer-events: none; white-space: nowrap; border-radius: 16px; background: #f6faffdb; color: #304763; padding: 4px 10px; font: 600 12px/1.4 system-ui,sans-serif; }
+.piece-orbit.has-moved .piece-hint { display: none; }
+.piece-hint .touch-hint { display: none; }
+@media (pointer: coarse), (max-width: 500px) {
+    .piece-hint .mouse-hint { display: none; }
+    .piece-hint .touch-hint { display: inline; }
+}
+.piece-tools { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 6px; background: #e9eff7; border-top: 1px solid #bfccdc; }
+:is(#piece-inspect, #stock-inspect) .piece-tools button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    min-width: 40px; min-height: 40px; border-radius: 8px; background: #fff; border: 1px solid #bdcbe0;
+    padding: 0 11px; font: 650 13px/1 system-ui,sans-serif; color: #16273e; cursor: pointer; touch-action: manipulation;
+}
+:is(#piece-inspect, #stock-inspect) .piece-tools button:is([data-tool=in],[data-tool=out]) { font-size: 22px; font-weight: 500; padding: 0; }
+:is(#piece-inspect, #stock-inspect) .piece-tools button:enabled:hover { background: #fff1b1; color: #142135; border-color: #d4ac1a; }
+:is(#piece-inspect, #stock-inspect) .piece-tools button:focus-visible { outline: 2px solid #235b9e; }
+:is(#piece-inspect, #stock-inspect) .piece-tools button:disabled { opacity: .43; cursor: default; }
+.piece-zoom { min-width: 48px; text-align: center; font: 700 13px var(--font-mono); }
+.piece-tools svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 380px), (max-height: 500px) {
+    .piece-tools { gap: 3px; padding: 4px; }
+    .piece-tools svg { display: none; }
+    .piece-hint { font-size: 11px; bottom: 4px; padding: 3px 7px; }
+    .piece-zoom { min-width: 42px; font-size: 12px; }
+    :is(#piece-inspect, #stock-inspect) .piece-tools button[data-tool] { min-width: 34px; padding-inline: 6px; }
+}
+@media (max-height: 500px) {
+    #collection #stock-inspect .stock-photo:has(.piece-orbit) { height: min(68dvh,300px); }
+}
+@media (max-height: 500px) and (min-width: 610px) {
+    #collection #stock-inspect .stock-photo:has(.piece-orbit) { width: 44%; height: min(74dvh,300px); }
+}
 .piece-image img + .color-dot, .sfi-chip .piece-image img + i { position: absolute; right: -3px; bottom: -2px; border: 2px solid var(--bg-card, #131823); box-shadow: 0 0 0 1px #ffffff40; }
 .color-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); flex-shrink: 0; }
 .part-info { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; text-align: left; font: inherit; cursor: pointer; border: 0; background: none; }
