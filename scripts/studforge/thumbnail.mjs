@@ -2,9 +2,10 @@ import sharp from 'sharp';
 import * as THREE from '../../public/studforge/vendor/three.module.js';
 import {publishFile} from './publish-file.mjs';
 
-// A fixed-resolution depth buffer bounds memory even for detailed models.
-export async function renderThumbnail(object, id, frontAngle = 0, outputRoot = 'public/studforge', {linearColors=false} = {}) {
-    const width=640, height=500;
+// The offline comparison can request a larger raster. Library cards stay 320 × 250.
+export async function renderThumbnail(object, id, frontAngle = 0, outputRoot = 'public/studforge', {linearColors=false, multiplier=1} = {}) {
+    if (!Number.isInteger(multiplier) || multiplier<1 || multiplier>5) throw new Error('Invalid thumbnail multiplier');
+    const width=640*multiplier, height=500*multiplier;
     const pixels=new Uint8Array(width*height*4), depths=new Float32Array(width*height).fill(-Infinity);
     object.updateMatrixWorld(true);
     const meshes=[],box=new THREE.Box3();
@@ -19,9 +20,9 @@ export async function renderThumbnail(object, id, frontAngle = 0, outputRoot = '
         const p=new THREE.Vector3(x,y,z).sub(center),px=p.dot(right),py=-p.dot(up);
         minX=Math.min(minX,px);maxX=Math.max(maxX,px);minY=Math.min(minY,py);maxY=Math.max(maxY,py);
     }
-    const scale=Math.min(540/(maxX-minX),420/(maxY-minY));
+    const scale=Math.min(540*multiplier/(maxX-minX),420*multiplier/(maxY-minY));
     if(!Number.isFinite(scale)||scale<=0)throw new Error('Invalid thumbnail bounds: '+id);
-    const ox=320-(minX+maxX)*scale/2,oy=246-(minY+maxY)*scale/2;
+    const ox=320*multiplier-(minX+maxX)*scale/2,oy=246*multiplier-(minY+maxY)*scale/2;
     const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),normal=new THREE.Vector3();
     const ab=new THREE.Vector3(),ac=new THREE.Vector3(),shadeColor=new THREE.Color();let visible=0;
     const transparent=[];
@@ -76,6 +77,6 @@ export async function renderThumbnail(object, id, frontAngle = 0, outputRoot = '
     transparent.sort((a,b)=>(a[2]+a[5]+a[8])-(b[2]+b[5]+b[8]));
     for(const triangle of transparent)raster(...triangle);
     if(!visible)throw new Error('Empty thumbnail: '+id);
-    const png=await sharp(pixels,{raw:{width,height,channels:4}}).resize(320,250).png().toBuffer();
+    const png=await sharp(pixels,{raw:{width,height,channels:4}}).resize(320*multiplier,250*multiplier).png().toBuffer();
     await publishFile(outputRoot+'/thumbnails/'+id+'.png',png);
 }

@@ -52,5 +52,9 @@ test('preview rasterizer renders mirrored double-sided parts and glass, and igno
   assert.equal(info.width,320);assert.ok(visible.length>10000,'hidden geometry must not shrink the model');
   assert.ok(Math.max(...alphas)<255,'glass stays translucent');
   assert.equal(data.filter((_,i)=>i%4===0).some(r=>r>0),false,'hidden red geometry is excluded');
+  await renderThumbnail(scene,'larger',0,root,{multiplier:2});
+  const larger=await sharp(path.join(root,'thumbnails/larger.png')).metadata();
+  assert.deepEqual([larger.width,larger.height],[640,500]);
+  await assert.rejects(renderThumbnail(scene,'oversize',0,root,{multiplier:6}),/multiplier/);
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
