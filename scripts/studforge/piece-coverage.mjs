@@ -87,7 +87,7 @@ for (const [id,[,,versions]] of Object.entries(cat.index.sets)) {
         }
     }
 }
-const stats = {}, gaps = [], packs = new Set();
+const stats = {}, gaps = [], previews = [], packs = new Set();
 service.setCollectionModels(maps,cat.index.revision,async n=>{packs.add(n.slice(7));return data(n);});
 const status = new Map();
 // Visit each pack once, even when many different prints share one base.
@@ -110,6 +110,11 @@ for (const [,k] of ordered) {
     }
     const type = status.get(key);
     if (type==='missing') gaps.push([k,reference.get(k)||0,counts.get(k),item.name]);
+    if (type==='shape' && maps.notes?.[item.part]) {
+        const ref = maps.shapes[item.part];
+        previews.push([item.part,item.name,item.color,item.shade,reference.get(k)||0,counts.get(k)||0,
+            Array.isArray(ref) ? ref[1] : ref,service.previewNote(item)]);
+    }
     for (const [name,map] of [['collection',counts],['bundled',reference]]) {
         if (!map.has(k)) continue;
         const group=stats[name] ||= {};
@@ -140,5 +145,11 @@ if (process.argv.includes('--report')) {
         rows.push([field(part),field(name),field(color),field(shade),libraryQty,total].join(','));
     }
     fs.writeFileSync('.cache/studforge-missing-pieces.csv','\uFEFF'+rows.join('\r\n')+'\r\n');
+    // A useful preview is still a candidate for a better source. Keep that
+    // worklist separate from the parts with no inspection at all.
+    const header = rows[0]+',Preview source,Inspection note';
+    const review = previews.sort((a,b)=>b[4]-a[4] || b[5]-a[5]).map(row=>
+        row.map(v=>typeof v==='number'?v:field(v)).join(','));
+    fs.writeFileSync('.cache/studforge-community-previews.csv','\uFEFF'+[header,...review].join('\r\n')+'\r\n');
 }
 assert.equal(missingKitIDs.size,0);

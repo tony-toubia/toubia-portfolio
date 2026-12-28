@@ -4,6 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { gunzipSync } from 'node:zlib';
 import { inventoryCatalog } from '../../public/studforge/js/collection-core.mjs';
+import { hoseLength } from './community-previews.mjs';
 
 // Exercise the classic Three build actually served by index.html, not the
 // separately versioned module used for offline previews.
@@ -247,6 +248,74 @@ test('Collection resolves printed pieces and keeps the matched mold separate fro
     assert.equal(await service.prepare({item:{part:'fig-000001', hex:null}}), null);
     service.setCollectionModels(mapping, 'other-revision', read);
     assert.equal(service.shapeOnly(braille.item), false);
+});
+
+test('flexible templates reject ambiguous lengths, unrelated IDs and conflicting units', () => {
+    assert.equal(hoseLength('75c25','Hose Rigid 3mm D. 25L / 20.0cm'),25);
+    assert.equal(hoseLength('5102c01.875','Hose, Pneumatic 4mm D. 1.875L / 1.5cm'),1.875);
+    assert.equal(hoseLength('5102c29','Hose, Pneumatic 4mm D. 29L / 232mm'),29);
+    assert.equal(hoseLength('75c66','Hose Rigid 3mm D. 63L'),undefined);
+    assert.equal(hoseLength('5102c43','Hose, Pneumatic 4mm D. 43L / 34.6cm'),undefined);
+    assert.equal(hoseLength('75c25','Hose, Pneumatic 4mm D. 25L'),undefined);
+    assert.equal(hoseLength('75c25pr001','Hose Rigid 3mm D. 25L'),undefined);
+});
+
+test('community previews preserve IDs, checklist photos and part-specific inspection notes', async () => {
+    const read = n => JSON.parse(gunzipSync(fs.readFileSync('public/studforge/data/collection/'+n+'.json.gz')));
+    const mapping = read('pieces'), index = read('catalog'), credits = read('piece-sources');
+    const service = new Images({});
+    service.setCollectionModels(mapping,index.revision,read);
+    const item = part=>({part,shade:'Black',hex:'#05131D',color:'0',name:index.names['p:'+part]});
+    for (const [part,note] of Object.entries(mapping.notes)) {
+        const physical = item(part);
+        assert.ok(physical.name && mapping.shapes[part] && !mapping.exact[part] && note,part);
+        assert.equal(service.previewNote(physical),note);
+        assert.equal(service.previewNote({...physical,shade:'[No Color]'}),'');
+        assert.equal(await service.prepare({item:physical,large:false}),null);
+    }
+    assert.equal(service.previewNote(item('5102c10')),'');
+    assert.match(service.previewNote(item('3010apr0003')),/decoration/);
+    assert.match(service.previewNote(item('3933a')),/notch/);
+    assert.match(service.previewNote(item('71509')),/stretched/);
+    assert.match(service.previewNote(item('16542')),/Nozzle only/);
+    assert.match(service.previewNote(item('56823c50')),/0\.6 mm.*0\.5 mm/);
+    assert.match(service.previewNote(item('21478')),/Short section/);
+    assert.deepEqual(mapping.shapes['73590c03a'],mapping.exact['73590c01a']);
+    assert.deepEqual(mapping.shapes.upn0258c10,mapping.exact['5102c10']);
+    assert.equal(mapping.shapes['5306ac015'],undefined);
+    for (const id of ['76277','77','u9053','21767-f1','71533k03','56823k01','71149k02','993','6625c01']) {
+        assert.ok(credits['parts/'+id+'.dat']?.[0],id);
+    }
+    const original = Builder.loadManifest, fetch = context.fetch;
+    const local = p=>JSON.parse(fs.readFileSync('public/studforge/'+p));
+    Builder.loadManifest = async ()=>local('data/ldraw/manifest.json');
+    context.fetch = async url=>({ok:true,json:()=>local(url)});
+    try {
+        const doc = async part=>(await service.prepare({item:item(part),large:true})).doc;
+        for (const [part,id] of Object.entries({'3008b':'3008','3009b':'3009','3010a':'3010','3933a':'3933','3934a':'3934'})) {
+            assert.equal((await doc(part)).id,id);
+        }
+        assert.match((await doc('71509')).id,/10124_-_rubber/);
+        for (const [part,mm] of [['75c25',200],['5102c01.875',15],['5102c43.75',350],['5306bc015',120]]) {
+            const {bbox,tris} = await doc(part);
+            assert.ok(Math.abs((bbox[3]-bbox[0])*8-mm)<.01 && tris>0 && tris<=60000,part);
+        }
+        assert.ok((await doc('5306bc015')).c.includes('LDRAW_256'));
+        assert.equal((await doc('56823c50')).id,(await doc('56823c100')).id);
+        assert.equal((await doc('73590c02c')).c.includes('LDRAW_15'),true);
+        assert.ok((await doc('104702')).c.includes('LDRAW_0'));
+        for (const [part,diameter] of [['70012',22],['71156',25],['70158',45]]) {
+            const {v,i} = await doc(part);
+            const radii = [];
+            for (let k=0;k<v.length;k+=3) radii.push(Math.hypot(v[k],v[k+1]));
+            assert.ok(Math.abs(Math.min(...radii)*16-diameter)<.02,part);
+            assert.ok(i.length>0 && i.length%3===0 && i.every(n=>n<radii.length));
+            assert.match(service.previewNote(item(part)),/approximate thickness/);
+        }
+    } finally {
+        Builder.loadManifest = original;
+        context.fetch = fetch;
+    }
 });
 
 test('a pack load failure can be retried without accepting a different model', async () => {

@@ -248,6 +248,11 @@ class StudForgePieceImages {
         return !!this.collection?.shapes?.[item.part] && !item.shade.startsWith('[');
     }
 
+    previewNote(item) {
+        if (!this.shapeOnly(item)) return '';
+        return this.collection.notes?.[item.part] || 'Base shape only. Prints or small mold details may be missing.';
+    }
+
     // Only hydrate thumbnails that reach a visible panel. Recycled rows and dialog
     // navigation invalidate the previous callback even when a fetch is in flight.
     watch(node, request, done) {
@@ -308,8 +313,8 @@ class StudForgePieceImages {
         if (item) {
             if (!item.hex || item.shade.startsWith('[') || this.collection?.blocked?.includes(item.part)
                 || (!large && this.shapeOnly(item))) return null;
-            // Preserve catalog photos on the checklist for prints that have
-            // only a verified parent mold. Offer the shape in the dialog.
+            // Keep the actual catalog photo on checklists. Partial and
+            // approximate previews are only shown beside their inspector note.
             linked = this.collection?.exact?.[item.part] || (large && this.collection?.shapes?.[item.part]);
             if (Array.isArray(linked)) {
                 const doc = await this.packedModel(linked);
@@ -362,7 +367,7 @@ class StudForgePieceImages {
             }
             if (item && (!request.entry || (request.entry.details.length && !request.verified))) return false;
             this.inspector ||= new PieceInspector(this.viewer);
-            const label = item ? (this.shapeOnly(item) ? 'Base shape only. ' : '') + item.shade + ' ' + item.name : row.colorName + ' ' + row.partName;
+            const label = item ? [this.previewNote(item),item.shade,item.name].filter(Boolean).join(' ') : row.colorName + ' ' + row.partName;
             if (!this.inspector.open(host, request, label)) return false;
             this.viewer.inspectingPiece = true;
             return true;

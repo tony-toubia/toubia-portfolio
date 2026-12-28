@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {root, read, bake} from './piece-geometry.mjs';
+import {addCommunityPreviews} from './community-previews.mjs';
 import {inventoryCatalog} from '../../public/studforge/js/collection-core.mjs';
 
 const cache = process.argv[2] || '.cache/studforge-inventory';
@@ -170,15 +171,19 @@ for (const part of needed) {
 const encode = data=>gzipSync(JSON.stringify(data),{level:7});
 let pack = {}, bytes = 0, total = 0, count = 0, baked = 0;
 const groups = new Set();
-function flush() {
-    if (!bytes) return;
-    const file = encode(pack);
+function storePack(data) {
+    const file = encode(data);
     const hash = createHash('sha256').update(file).digest('hex').slice(0,16);
     const dest = packs+'/'+hash+'.json.gz';
     if (!fs.existsSync(dest)) fs.writeFileSync(dest,file);
+    if (!groups.has(hash)) total += file.length;
     groups.add(hash);
+    return hash;
+}
+function flush() {
+    if (!bytes) return;
+    const hash = storePack(pack);
     for (const source of Object.keys(pack)) for (const {part} of todo.get(source)) known.set(part,[hash,source]);
-    total += file.length;
     bytes = 0;
     pack = {};
 }
@@ -211,13 +216,17 @@ for (const part of names.keys()) {
         if (base && !parents.has(parent)) shapes[part] = base;
     }
 }
+// Apply reviewed display alternatives last. They never participate in exact
+// resolution, kit inventories or the inference of new parent relationships.
+const notes = addCommunityPreviews({lib, cache, credits, names, parents, parts, old, collisions,
+    exact, shapes, storePack});
 const active = new Set([...Object.values(exact),...Object.values(shapes)].filter(Array.isArray).map(([hash])=>hash));
 fs.mkdirSync(dir+'/pieces',{recursive:true});
 for (const hash of active) {
     const file = hash+'.json.gz';
     if (!fs.existsSync(dir+'/pieces/'+file)) fs.copyFileSync(path.join(packs,file),dir+'/pieces/'+file);
 }
-fs.writeFileSync(dir+'/pieces.json.gz',encode({revision:cat.index.revision, exact, shapes, blocked:[...collisions]}));
+fs.writeFileSync(dir+'/pieces.json.gz',encode({revision:cat.index.revision, exact, shapes, notes, blocked:[...collisions]}));
 fs.writeFileSync(dir+'/piece-sources.json.gz',encode(Object.fromEntries([...credits].sort())));
 // Retain superseded content in the build cache. Never move unknown assets or
 // a modified file whose content no longer agrees with its generated name.
@@ -235,5 +244,5 @@ for (const file of fs.readdirSync(published)) {
     fs.renameSync(src, fs.existsSync(dest) ? dest+'.'+Date.now() : dest);
 }
 fs.writeFileSync(path.join(cache,'piece-skips.json'),JSON.stringify(errors,null,2));
-console.log({baked, packs:groups.size,total, exact:Object.keys(exact).length,shapes:Object.keys(shapes).length, skipped: Object.values(errors).flat().length});
+console.log({baked, packs:groups.size,total, exact:Object.keys(exact).length,shapes:Object.keys(shapes).length, previews:Object.keys(notes).length, skipped: Object.values(errors).flat().length});
 console.log(Object.entries(errors).sort((a,b)=>b[1].length-a[1].length).slice(0,10).map(([k,v])=>[k,v.length,v.slice(0,3)]));
