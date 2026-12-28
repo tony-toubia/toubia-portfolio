@@ -7,14 +7,15 @@ import { inventoryCatalog } from '../../public/studforge/js/collection-core.mjs'
 
 // Exercise the classic Three build actually served by index.html, not the
 // separately versioned module used for offline previews.
-const context = vm.createContext({ console, URLSearchParams, studForgeAudio: { playBrickSnap() {} } });
+const context = vm.createContext({ console, URLSearchParams, AbortController, studForgeAudio: { playBrickSnap() {} } });
 context.self = context.window = context;
-for (const file of ['vendor/three.min.js', 'js/brick-builder.js', 'js/contact-pass.js', 'js/viewer.js', 'js/piece-images.js']) {
+for (const file of ['vendor/three.min.js', 'js/brick-builder.js', 'js/contact-pass.js', 'js/viewer.js', 'js/piece-images.js', 'js/piece-inspector.js']) {
     vm.runInContext(fs.readFileSync('public/studforge/' + file, 'utf8'), context, { filename: file });
 }
 const { THREE, StudForgeViewer: Viewer, StudForgeContactPass: Contacts } = context;
 const { StudForgePieceImages: Images, BrickBuilder: Builder } = context;
 const Studio = vm.runInContext('PieceStudio', context);
+const {PiecePose, PieceInspector} = vm.runInContext('({PiecePose, PieceInspector})', context);
 
 function renderHarness() {
     const gl = {
@@ -212,6 +213,106 @@ test('close-ups round the studs without modifying the geometry used by a large k
     assert.deepEqual(kit.bbox, image.bbox);
     assert.ok(image.geometry.attributes.position.count > kit.geometry.attributes.position.count);
     assert.equal(kit.geometry.attributes.position.count, Builder.buildBaked(doc).geometry.attributes.position.count);
+});
+
+test('piece controls cross both poles, rotate in screen space, anchor zoom and reset', () => {
+    const pose = new PiecePose(), camera = new THREE.PerspectiveCamera(28,1,.1,100);
+    camera.position.set(7,6,10);
+    camera.lookAt(0,0,0);
+    const original = camera.quaternion.clone();
+    const eye = camera.position.clone().normalize();
+    pose.rotate(0, Math.PI, camera);
+    assert.ok(eye.clone().applyQuaternion(pose.rotation).dot(eye) < -.999);
+    pose.rotate(0, Math.PI, camera);
+    assert.ok(eye.clone().applyQuaternion(pose.rotation).dot(eye) > .999);
+    pose.rotate(Math.PI/2, 0, camera);
+    const right = new THREE.Vector3(1,0,0).applyQuaternion(original);
+    assert.ok(eye.clone().applyQuaternion(pose.rotation).dot(right) > .999);
+    assert.ok(camera.quaternion.equals(original));
+    pose.magnify(2, .25, -.1);
+    assert.ok(Math.abs(pose.pan.x + .25) < 1e-8 && Math.abs(pose.pan.y - .1) < 1e-8);
+    pose.magnify(50);
+    assert.equal(pose.zoom,6);
+    pose.move(10,-10);
+    assert.ok(pose.pan.equals(new THREE.Vector2(2.5,-2.5)));
+    pose.magnify(.001);
+    assert.equal(pose.zoom,1);
+    assert.equal(pose.pan.length(),0);
+    pose.reset();
+    assert.ok(pose.rotation.equals(new THREE.Quaternion()));
+});
+
+test('two touch pointers pinch and pan, then one can resume rotation without a jump', () => {
+    const handlers = {};
+    const canvas = {
+        addEventListener: (type, handler) => { handlers[type] = handler; },
+        setPointerCapture() {},
+        getBoundingClientRect: () => ({width:400,height:300,left:0,top:0})
+    };
+    const inspector = Object.assign(Object.create(PieceInspector.prototype), {
+        view:canvas, root:{addEventListener(){}, classList:{add(){}}}, controls:{},
+        pose:new PiecePose(), camera:new THREE.PerspectiveCamera(), points:new Map(), invalidate(){}
+    });
+    inspector.bindControls();
+    const pointer = (type, pointerId, x, y) => handlers[type]({pointerId,clientX:x,clientY:y,buttons:1});
+    pointer('pointerdown',1,150,150);
+    pointer('pointerdown',2,250,150);
+    pointer('pointermove',1,100,150);
+    pointer('pointermove',2,300,150);
+    assert.equal(inspector.pose.zoom, 2);
+    assert.ok(inspector.pose.pan.length() < 1e-8);
+    pointer('pointermove',1,120,150);
+    pointer('pointermove',2,320,150);
+    assert.ok(Math.abs(inspector.pose.pan.x - .05) < 1e-8);
+    assert.ok(inspector.pose.rotation.equals(new THREE.Quaternion()));
+    pointer('pointercancel',2);
+    pointer('pointermove',1,120,150);
+    assert.ok(inspector.pose.rotation.equals(new THREE.Quaternion()));
+    pointer('pointermove',1,151,108);
+    assert.ok(!inspector.pose.rotation.equals(new THREE.Quaternion()));
+    pointer('lostpointercapture',1);
+    assert.equal(inspector.points.size,0);
+});
+
+test('switching parts cancels late geometry and closing keeps shared kit meshes intact', async () => {
+    const viewer = {paused:true}, service = new Images(viewer);
+    const shown = [], host = {isConnected:true};
+    service.inspector = {open(node, request, label) { shown.push(label); return true; }, close(){}};
+    let resume, firstSignal;
+    const entry = {details:[],geometry:{dispose() { throw Error('disposed cached mesh'); }}};
+    service.prepare = (request, signal) => {
+        request.entry = entry;
+        if (request.item.part !== '3001') return {};
+        firstSignal = signal;
+        return new Promise(resolve => { resume = resolve; });
+    };
+    const first = service.inspect(host,{item:{part:'3001',name:'Brick',shade:'Red'}});
+    assert.equal(await service.inspect(host,{item:{part:'2420',name:'Plate',shade:'Blue'}}),true);
+    assert.ok(firstSignal.aborted);
+    resume({});
+    assert.equal(await first,false);
+    assert.deepEqual(shown,['Blue Plate']);
+    assert.equal(viewer.inspectingPiece,true);
+    let disposed = 0;
+    const release = () => { disposed++; };
+    service.temporary = {geometry:{dispose:release}, details:[{geometry:{dispose:release}}]};
+    service.closeInspection();
+    service.closeInspection();
+    assert.equal(disposed,2);
+    assert.equal(viewer.inspectingPiece,false);
+    assert.equal(viewer.paused,true);
+});
+
+test('printed inventory without matching geometry falls back before creating a 3D view', async () => {
+    const viewer = {}, service = new Images(viewer);
+    const original = Builder.loadManifest;
+    Builder.loadManifest = async () => ({parts:{3001:{name:'Brick 2 x 4'}}});
+    try {
+        const item = {part:'3001pr89', name:'Brick with print', shade:'Blue', hex:'#213150'};
+        assert.equal(await service.inspect({isConnected:true}, {item}), false);
+        assert.equal(service.inspector,undefined);
+        assert.equal(viewer.inspectingPiece,false);
+    } finally { Builder.loadManifest = original; }
 });
 
 test('offscreen contact shading respects the destination and capture restores the viewport on failure', () => {
