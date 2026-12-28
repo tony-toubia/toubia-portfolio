@@ -6,7 +6,7 @@ import zlib from 'node:zlib';
 
 const MESHES = ['Bedroom', 'Track', ...['Scarlet', 'Switchback', 'Boardwalk', 'Nightfall'].flatMap(n => [n, 'Wheel' + n])];
 const SURFACES = ['wood_floor', 'rough_linen', 'wood_table_001', 'painted_plaster_wall'].flatMap(n => ['Diffuse', 'Rough', 'nor_dx'].map(k => `${n}_${k}.jpg`));
-const IMAGES = [...SURFACES, 'rug_Diffuse.webp', 'floor_light.webp', 'floor_sun.webp', 'floor_bounce.webp', 'probe.png'];
+const IMAGES = [...SURFACES, 'rug_Diffuse.webp', 'floor_light.webp', 'floor_sun.webp', 'floor_bounce.webp', 'probe.png', 'sky.webp', 'detail_paint.webp', 'detail_paper.webp'];
 const FONTS = ['display.woff2', 'body.woff2'];
 const [job, from, to] = process.argv.slice(2);
 const stem = f => f.replace(/\.\w+$/, '');
