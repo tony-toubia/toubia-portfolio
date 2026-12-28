@@ -405,6 +405,7 @@
             const state = window.StudForgeLibraryState ||= core.readState(storage);
             entries = core.combineEntries(index || [], window.INSPIRATION_MODELS || [], sf.gallery?.list() || [], sf.gallery?.recent() || [], state.favorites);
             for (const entry of entries) {
+                if (entry.ref && sf.collection?.owns(entry.ref)) entry.tags.push('In collection');
                 if (entry.ref && (entry.motionCount || window.StudForgeArticulation?.hasProfile(entry.ref))) entry.tags.push('Movable');
                 if (!entry.ref && !entry.thumb && (window.INSPIRATION_MODELS || []).some(idea => idea.id === entry.id)) entry.thumb = `thumbnails/${entry.id}.png`;
                 const theme = entry.category || String(entry.theme || '').split(' > ')[0];
@@ -413,7 +414,7 @@
             }
         }
         // Label chips, most useful first; empty ones (no saves yet, say) stay out of the way unless selected.
-        const LABELS = ['Popular picks', 'Real set', 'Starter idea', 'Saved', 'Recent', 'Favorites', 'Generated'];
+        const LABELS = ['In collection', 'Popular picks', 'Real set', 'Starter idea', 'Saved', 'Recent', 'Favorites', 'Generated'];
         const CHIP_NAMES = { 'Real set': 'Real sets', 'Starter idea': 'Starter ideas' };
         function paintChips() {
             const extra = [...new Set(entries.flatMap(e => e.tags).filter(tag => !LABELS.includes(tag)))].sort();
@@ -442,7 +443,7 @@
                 tile.appendChild(favorite);
             }
             const button = tile.querySelector(`.${PRE}-card`);
-            const shown = ['Real set', 'Starter idea', 'Generated', 'Movable', 'Saved', 'Recent'];
+            const shown = ['In collection', 'Real set', 'Starter idea', 'Generated', 'Movable', 'Saved', 'Recent'];
             button.insertAdjacentHTML('beforeend', `<span class="${PRE}-labels">${e.tags.filter(tag => shown.includes(tag) && !(tag === 'Generated' && e.tags.includes('Starter idea'))).map(tag => `<span${['Saved', 'Recent'].includes(tag) ? ' class="alt"' : ''}>${esc(tag)}</span>`).join('')}</span>`);
             if (e.savedEntry) {
                 const actions = el('div', `${PRE}-saved-actions`);

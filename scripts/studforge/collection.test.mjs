@@ -1,0 +1,207 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { addCopy, addLot, addLots, blank, checkCollection, copyNeeds, countItem, discover,
+    exportCSV, importCSV, inventoryCatalog, loosePool, physicalSet, release, reviewCount, shortageCSV, transfer } from '../../public/studforge/js/collection-core.mjs';
+import { accounts, openCollection } from '../../public/studforge/js/collection-store.mjs';
+
+const file = name => readFileSync(new URL('../../public/studforge/data/' + name,import.meta.url));
+const load = name => JSON.parse(gunzipSync(file('collection/' + name + '.json.gz')));
+const index = load('catalog'), data = load('manifests'), cat = inventoryCatalog(index,data);
+const mini = cat.manifest('22');
+const [key,required] = Object.entries(mini.requirements).find(([,qty]) => qty >= 2);
+const hash = entries => createHash('sha256').update(JSON.stringify(entries)).digest('hex').slice(0,24);
+
+test('every shipped inventory reconciles, is fingerprinted and has exact item metadata', () => {
+    assert.equal(hash([index.keys,index.sets]),data.revision);
+    assert.equal(cat.details.size,Object.keys(data.manifests).length);
+    assert.ok(cat.details.size >= 19839);
+    assert.equal(cat.known.size,index.keys.length);
+    assert.throws(() => inventoryCatalog(index,{...data,revision:'other'}));
+    for (const k of cat.known) {
+        const item = cat.item(k);
+        assert.ok(item.name && item.shade,k);
+        assert.notEqual(item.color,'-1');
+    }
+    for (const id of cat.details.keys()) {
+        const v = cat.manifest(id);
+        assert.equal(hash(Object.entries(v.requirements)),v.fingerprint,v.number);
+        assert.ok(v.units > 0);
+        // Exercise the full snapshot without pinning all expanded maps in RAM.
+        if (v !== mini) delete v.requirements;
+    }
+    for (const model of JSON.parse(file('omr/index.json')).models) {
+        assert.ok(index.sets[physicalSet(model.id)], model.id);
+    }
+});
+
+test('Central Perk includes seven intact figures, spares excluded; Tree House has separate versions', () => {
+    const perk = cat.manifest('38381');
+    assert.equal(perk.units,1049);
+    assert.equal(perk.spares,40);
+    assert.equal(Object.entries(perk.requirements).reduce((n,[k,q])=>n+(k.startsWith('f:')?q:0),0),7);
+    assert.equal(mini.units,56);
+    assert.equal(mini.spares,6);
+    const [a,b] = index.sets['21318-1'][2];
+    assert.notEqual(a.fingerprint,b.fingerprint);
+    const s = blank(), tree = addCopy(s,cat.manifest(a.id),true);
+    assert.equal(copyNeeds(s,cat,tree).short,0);
+    tree.inventory = b.id;
+    assert.throws(()=>checkCollection(s,cat),/inventory has changed/);
+});
+
+test('finish count confirms shortages, exporting preserves stock, recount invalidates the list', () => {
+    const s = blank(), copy = addCopy(s,mini);
+    countItem(s,cat,copy.id,key,2);
+    assert.throws(()=>shortageCSV(s,cat,copy,false),/Finish/);
+    const second = Object.keys(mini.requirements).find(k=>k!==key);
+    addLot(s,{key:second,qty:2,sale:1});
+    reviewCount(s,copy.id,true);
+    const snapshot = structuredClone(s);
+    const quantity = csv => importCSV(csv,cat).reduce((sum,row)=>sum+row.qty,0);
+    assert.equal(quantity(shortageCSV(s,cat,copy,false)),54);
+    assert.equal(quantity(shortageCSV(s,cat,copy,true)),53);
+    assert.deepEqual(s,snapshot);
+    copy.sale = true;
+    assert.throws(()=>reviewCount(s,copy.id,false));
+    copy.sale = false;
+    reviewCount(s,copy.id,false);
+    assert.throws(()=>shortageCSV(s,cat,copy,false));
+    reviewCount(s,copy.id,true);
+    countItem(s,cat,copy.id,key,1);
+    assert.equal(copy.reviewed,false);
+});
+
+test('a single-line transfer keeps new stock where used stock suffices', () => {
+    const s = blank(), copy = addCopy(s,mini);
+    addLot(s,{key,qty:required,condition:'new'});
+    addLot(s,{key,qty:required,condition:'used'});
+    addLot(s,{key:Object.keys(mini.requirements).find(k=>k!==key),qty:1});
+    transfer(s,cat,copy.id,key);
+    assert.deepEqual(copy.have,{[key]:required});
+    assert.equal(s.lots.length,2);
+    assert.equal(s.lots[0].condition,'new');
+});
+
+test('same set twice, one stock pool, no double spending or sale stock moved', () => {
+    const s = blank(), a = addCopy(s,mini), b = addCopy(s,mini);
+    assert.notEqual(a.id,b.id);
+    addLot(s,{key,qty:required+1,sale:1});
+    assert.equal(copyNeeds(s,cat,a).available,required);
+    assert.throws(()=>checkCollection({...s,copies:[{...a,sale:true}]},cat));
+    countItem(s,cat,a.id,key,1);
+    assert.equal(a.reviewed,false);
+    a.reviewed = true;
+    a.sale = true;
+    checkCollection(s,cat);
+    assert.throws(()=>transfer(s,cat,a.id));
+    assert.throws(()=>countItem(s,cat,a.id,key,0));
+    assert.throws(()=>release(s,a.id));
+    a.sale = false;
+    countItem(s,cat,a.id,key,0);
+    assert.equal(a.reviewed,false);
+    transfer(s,cat,a.id);
+    transfer(s,cat,a.id);
+    transfer(s,cat,b.id);
+    assert.deepEqual(a.have,{[key]:required});
+    assert.deepEqual(b.have,{});
+    assert.equal(s.lots[0].qty,1);
+    assert.equal(loosePool(s).get(key),0);
+    assert.ok(!discover(s,cat).length);
+    release(s,a.id);
+    assert.equal(loosePool(s).get(key),required);
+    assert.equal(s.lots[0].sale,1);
+    assert.equal(s.copies.length,1);
+    checkCollection(s,cat);
+});
+
+test('exact color, condition and location, whole kit transfer and part-out', () => {
+    const s = blank(), copy = addCopy(s,mini,false,'Shelf A','new');
+    const wrong = index.keys.find(k => k.split(':')[1]===key.split(':')[1] && !mini.requirements[k]);
+    assert.ok(wrong);
+    addLots(s,[{key:wrong,qty:5,condition:'new'},{key,qty:5,condition:'used'}]);
+    assert.equal(copyNeeds(s,cat,copy).available,0);
+    transfer(s,cat,copy.id);
+    assert.deepEqual(copy.have,{});
+    addLots(s,Object.entries(mini.requirements).map(([key,qty]) => ({key,qty,condition:'new'})));
+    const match = discover(s,cat).find(m => m.v.number === mini.number);
+    assert.equal(match.score,1);
+    transfer(s,cat,copy.id);
+    assert.deepEqual(copy.have,mini.requirements);
+    assert.equal(s.lots.length,2);
+    release(s,copy.id);
+    assert.equal(s.lots.filter(l=>l.condition==='new' && l.bin==='Shelf A').reduce((n,l)=>n+l.qty,0),mini.units);
+    checkCollection(s,cat);
+});
+
+test('reject malformed, out-of-range or duplicate identities and unknown IDs on restore', () => {
+    const s = blank(), copy = addCopy(s,mini,true);
+    addLot(s,{key,qty:1});
+    assert.deepEqual(checkCollection(JSON.parse(JSON.stringify(s)),cat),s);
+    for (const qty of [0,-1,1.2,'1',Number.NaN,required+1]) {
+        assert.throws(()=>checkCollection({...s,copies:[{...copy,have:{[key]:qty}}]},cat));
+    }
+    assert.throws(()=>checkCollection({...s,copies:[copy,copy]},cat));
+    assert.throws(()=>checkCollection({...s,source:'other'},cat));
+    assert.throws(()=>checkCollection({...s,copies:[{...copy,have:{constructor:1}}]},cat));
+    for (const fields of [{key:'p:NOTREAL:0'},{id:copy.id},{qty:0},{sale:2},{price:12},{condition:'refurbished'}]) {
+        assert.throws(()=>checkCollection({...s,lots:[{...s.lots[0],...fields}]},cat));
+    }
+});
+
+test('CSV handles black #0, figures, escaping and repeat rows without silently dropping mistakes', () => {
+    const figure = index.keys.find(k=>k.startsWith('f:'));
+    const rows = [{key:'p:3001:0',qty:4,condition:'new',sale:1,bin:'=1+1,"A"'},{key:figure,qty:1,condition:'used',sale:0,bin:"'A"}];
+    assert.match(exportCSV(rows), /'=1\+1/);
+    assert.deepEqual(importCSV(exportCSV(rows),cat),rows);
+    const s = blank();
+    const preamble = '\uFEFFPart,Color,Quantity\n3001,0,3\n';
+    addLots(s,importCSV(preamble+'3001,0,7\n3001,4,8',cat));
+    assert.deepEqual(s.lots.map(l=>l.qty),[10,8]);
+    for (const other of ['3001,,1','3001,-1,1','3001,0,2.5','3001,0,3,a','3001,0,-1','"3001,0,9']) {
+        assert.throws(()=>importCSV(preamble+other,cat), /Row 3|quotes/);
+    }
+});
+
+test('a failed save leaves the last known good collection intact', async () => {
+    const db = await openCollection({read:async()=>({revision:7,stock:blank()}),write:async()=>{throw new Error('disk full');}},cat);
+    await assert.rejects(db.edit(d=>addLot(d,{key,qty:1})),/disk full/);
+    await assert.rejects(db.edit(d=>addLot(d,{key:'bogus',qty:1})),/Unrecognized/);
+    assert.equal(db.revision,7);
+    assert.deepEqual(db.stock,blank());
+});
+
+test('simulated cloud login, explicit initial copy, stale writes and account changes', async () => {
+    let owner = null, revision = 0, stock = blank();
+    const api = accounts(async (url,opts) => {
+        assert.equal(opts.credentials,'same-origin');
+        assert.equal(opts.headers['X-StudForge'],'collection');
+        const input = opts.body && JSON.parse(opts.body);
+        if (opts.method==='POST') {
+            if (!input.code) return Response.json({sent:true});
+            owner = 'A';
+        }
+        if (opts.method==='DELETE') owner = null;
+        if (opts.method==='PUT') {
+            if (owner!==input.owner || input.revision!==revision) return new Response(null,{status:409});
+            revision++;
+            stock = input.stock;
+        }
+        return Response.json({owner,revision,stock});
+    });
+    assert.equal((await api.status()).owner,null);
+    assert.equal((await api.signIn('test@example.com')).sent,true);
+    const session = await api.signIn('test@example.com','123456');
+    const storage = api.storage(session.owner);
+    const a = await openCollection(storage,cat), b = await openCollection(storage,cat);
+    await a.edit(d=>addCopy(d,mini,true));
+    await assert.rejects(b.edit(d=>addLot(d,{key,qty:2})),/another tab/);
+    assert.equal(b.stock.lots.length,0);
+    assert.equal((await storage.read()).stock.copies.length,1);
+    owner = 'B';
+    await assert.rejects(storage.read(),/another tab/);
+    await assert.rejects(a.edit(d=>addLot(d,{key,qty:1})),/another tab/);
+    assert.equal((await api.signOut()).owner,null);
+});

@@ -1,0 +1,53 @@
+# StudForge collections
+
+Phase 1 · 2026-12-28 · [Product roadmap](studforge-roadmap.md)
+
+## What to try
+
+Open **Collection** in the library or **Parts → Physical collection** in a 3D model. Search for a set number such as 21318. Check the edition, name and inventory version before adding it. Different numbered sets can have the same name.
+
+- **Start counting** starts at zero. Enter the quantity you found on each line, or tap **All**. **Finish count** confirms that the rest are missing. Changing a count reopens a partial checklist. **I own all** records a separate, self-reported full copy.
+- Use **Manage copy** for location, condition, another copy, a private sale flag, removal or parting out. Removing drops the record. Parting out moves just the assigned items to loose stock. Unmark a sale copy before changing its counts. A partial set needs a finished count and at least one item to be flagged.
+- **Loose parts** tracks exact part and color, or one whole figure, by condition and bin. For sale is a subset of that quantity. Use **Duplicates** to find multiples across bins. Two copies of the same set have independent checklists.
+- **Move from loose** (or the individual line control) actually removes the assigned quantity from loose stock. New copies only accept new items. A used copy can take either condition. Once assigned, pieces inherit the copy’s condition and location, including when parted out. Check the new copy's location after building from loose.
+- **Missing CSV** is the full shortfall after counting. **Still needed CSV** subtracts currently available loose stock. Use Move first to commit that stock to this copy. Looking at several checklists never reserves it.
+- **What can I build?** considers each candidate independently, scores exact matches across inventories, and shows the closest version per set. Build from loose transfers the matching free stock into a new used copy in a single save. The result can be incomplete.
+- **Import & export** offers a full JSON backup and a loose-only CSV. A JSON restore replaces the selected collection after preview and confirmation. CSV adds quantities, including on repeated imports. Keep missing lists separate from owned stock. Back up before clearing site data, moving browsers or moving to a new domain. Browser storage is specific to that origin and profile.
+
+## Inventory contract
+
+The catalog uses [Rebrickable bulk data](https://rebrickable.com/downloads/) exclusively. Never turn rendered geometry, generated models, free text, estimated prices or LDraw color codes into physical inventory. The displayed snapshot date is the local import date. Review applicable source terms, attribution, branding and commercial redistribution rights before a public commercial launch.
+
+The initial snapshot covers **18,422** numbered sets, **19,839** versions and **89,237** distinct part/color or figure keys. All 189 bundled 3D references resolve to 188 physical set numbers. Alternate model 4917-1-bird belongs to 4917-1. Other catalog sets have numeric cards without a 3D preview.
+
+The generator accepts direct, numeric retail inventories with resolvable identifiers. It excludes bundles, unknown colors, nonpositive lines and count mismatches. 334 candidate versions failed validation in this snapshot. Required piece quantities plus the component counts of the figures must equal the source set total. Optional spares are excluded. Count an intact figure once and never also count its components. Central Perk 21319-1 has 1,049 checklist items including seven whole figures, plus 40 optional spares. Tree House 21318-1 has two supported versions with 3,025 items each and different requirements. A matching total alone cannot identify a version.
+
+- The `studforge-collection/1` document stores copies and loose lots with stable IDs. A copy pins the set number, inventory ID and fingerprint of sorted item/quantity pairs. Bin and condition are private. The optional `reviewed` flag distinguishes confirmed shortages from uncounted items.
+- Opaque identifiers `p:3001:0` and `f:fig-006447` use the Rebrickable namespace. Preserve case, printed variants and color 0 (black). Color 9999 is its own catalog value. No wildcard colors, conversions or substitutions are inferred. The loose search covers items that occur in at least one supported required inventory.
+- Each assigned quantity is positive and bounded by its exact requirement. Loose quantities are whole numbers from 1 to 1,000,000 with sale between zero and quantity. Availability equals loose quantity minus sale quantity. There is no second editable total. A copy never contributes to loose availability. The owner can correct self-reported counts, which are not evidence of ownership.
+- A write clones the current document, applies a change, validates all counts and IDs, commits against the expected revision, then updates the view. Stale writes fail. Reopen before retrying. A corrupted record or incompatible inventory blocks editing and offers a recovery download. Preserve earlier versions and provide a user-reviewed migration when refreshing the data.
+- Limits are 2,500 copies, 25,000 lots and 3,500,000 bytes of compact UTF-8 JSON. Import files are capped at 4 MiB. Rebrickable-style CSV accepts `Part,Color,Quantity` or `part_num,color_id,quantity`. Figures use their fig- ID and a blank color. StudForge loose CSV adds `Condition,Sale,Location`. The entire import fails on any invalid row. JSON preserves stable IDs. CSV groups by key, condition and location.
+- A sale flag is a private intention. A cloud collection remains owner-editable. No public endpoints, prices, listings, orders, reservations or payments are created by this feature. See the roadmap for the transaction boundary required before commerce.
+
+## Development and verification
+
+Run `npm ci` with Node 22+, then `npm run dev` and visit `/studforge`. The device implementation uses IndexedDB and needs no account configuration. Use HTTPS or localhost for secure browser APIs. Both compressed catalog files load on first collection open. Static previews also work without the optional account API.
+
+To regenerate in a review branch, put `sets`, `parts`, `colors`, `inventories`, `inventory_parts`, `inventory_minifigs`, `inventory_sets` and `minifigs` bulk CSVs with the `.csv.gz` extension in `.cache/studforge-inventory`. Keep both generated files together, check the coverage report and update the dataset cache key in `collection.mjs`. Compare retained IDs and fingerprints against the previous snapshot before replacing it.
+
+```powershell
+python scripts/studforge/collection-catalog.py .cache/studforge-inventory 2026-12-28
+npm run studforge:test
+npm run build
+```
+
+The Node suite checks all manifests, the library mapping, quantity conservation, sale exclusions, CSV/JSON validation, concurrency and the Next account route with a simulated auth provider. Run `psql -X -v ON_ERROR_STOP=1 -f scripts/studforge/collection-db-test.sql` against a fresh disposable PostgreSQL database with role creation rights. It creates test-only auth objects, exercises real policies, checks two owners and revision enforcement, then rolls back. Do not run the test harness against a hosted project.
+
+## Optional hosted accounts
+
+1. Choose a dedicated StudForge Supabase project. Leave the environment variables empty for the local-only edition. Avoid sharing another product’s authentication tenant or keys.
+2. Apply the reviewed migration under `db/studforge/supabase/migrations` to the dedicated project. Check database advisors and confirm two accounts cannot view or edit each other's rows. The project uses one owner-scoped JSONB row per collection, optimistic revisions, restricted column grants and row-level security.
+3. Enable email OTP. Use the numeric `{{ .Token }}` in the email template and configure a sender. Review [passwordless email](https://supabase.com/docs/guides/auth/auth-email-passwordless), [SMTP](https://supabase.com/docs/guides/auth/auth-smtp), signup limits, abuse controls, deletion and privacy before public use.
+4. Configure `STUDFORGE_SUPABASE_URL` and `STUDFORGE_SUPABASE_PUBLISHABLE_KEY` server-side. Use only the publishable key. The Next route scopes HttpOnly auth cookies to `/api/studforge/collection`. It validates the owner and inventory before saving. No service role is used. The designer password remains independent.
+5. Test real email delivery, two devices, sign-out, concurrent edits and session refresh in a preview. Users may explicitly copy device stock to a never-saved account once. Sign-out returns to the independent device collection. There is no background merge.
+6. For a dedicated hostname, attach the approved address to the portfolio deployment and set `STUDFORGE_HOST` to the bare hostname. The root then serves StudForge. Existing `/studforge` links remain available. Export local data before switching origins.

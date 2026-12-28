@@ -49,6 +49,12 @@ export async function middleware(req: NextRequest) {
   const host = (req.headers.get('host') ?? '').split(':')[0];
   const onSlt = SLT_HOST.test(host);
   const { pathname } = req.nextUrl;
+  // Enable a dedicated home page only after the owner connects the chosen domain.
+  if (pathname === '/' && host && host === process.env.STUDFORGE_HOST) {
+    const url = req.nextUrl.clone();
+    url.pathname = '/studforge';
+    return NextResponse.rewrite(url);
+  }
 
   // Lowercase is canonical. A 308 keeps the method, so a mis-cased POST is
   // replayed rather than turned into a GET, and only the path changes.

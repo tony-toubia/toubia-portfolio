@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'StudForge: 3D LEGO® Blueprint & Idea Maker | Tony Toubia',
-  description: 'Describe any idea or explore curated models to generate 3D LEGO blueprints with authentic bricks, 360° exploded layer views, and official BrickLink parts lists.',
+  title: 'StudForge | Brick collection & 3D kit library',
+  description: 'Track your sets and loose bricks, check missing pieces, and find builds you can make. Explore community LEGO® models in 3D and design your own.',
 };
 
 export default function StudForgePage() {

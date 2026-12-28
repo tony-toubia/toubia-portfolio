@@ -81,6 +81,7 @@ data/*
 !data/bmf-org-addresses.ndjson
 
 .cache/
+**/supabase/.temp/
 .turbo/
 turbo.json
 apps/
