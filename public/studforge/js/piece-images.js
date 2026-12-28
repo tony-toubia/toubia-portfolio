@@ -1,10 +1,10 @@
-// Single-piece studio. Borrow the viewport's WebGL context and light probes, never its
-// mesh transforms, materials, camera or canvas. A photo is a normal image after capture.
+// Still thumbnails borrow the viewport's WebGL context and light probes. The live
+// inspector supplies its own renderer. Neither changes the kit's camera or meshes.
 class PieceStudio extends StudForgeStudio {
-    constructor(viewer) {
+    constructor(viewer, renderer = viewer.renderer) {
         super();
         this.viewer = viewer;
-        this.renderer = viewer.renderer;
+        this.renderer = renderer;
         this.quality = viewer.quality;
         this.brickBuilder = new BrickBuilder({quality: this.quality, palette: Object.create(window.LEGO_COLORS)});
         this.scene = new THREE.Scene();
@@ -184,7 +184,7 @@ class StudForgePieceImages {
         }
     }
 
-    modelImage(node, row, large = false) {
+    modelRequest(row, large) {
         const brick = this.model?.get(row.partId + '_' + row.colorKey);
         if (!brick) return;
         const id = BrickBuilder.bakedId(brick.geometryId || brick.partId);
@@ -192,7 +192,13 @@ class StudForgePieceImages {
             ? BrickBuilder.bakedCache.get(id) : null;
         const plate = BrickBuilder.isBaseplate(brick) ? [brick.fp, brick.matrix] : null;
         const key = JSON.stringify([entry ? 'mesh' : 'part', id, brick.color, plate, large]);
-        this.watch(node, {key, brick, entry, large}, url => {
+        return {key, brick, entry, large};
+    }
+
+    modelImage(node, row, large = false) {
+        const request = this.modelRequest(row, large);
+        if (!request) return;
+        this.watch(node, request, url => {
             if (!url) {
                 if (large) node.textContent = 'Preview unavailable';
                 return;
@@ -262,17 +268,14 @@ class StudForgePieceImages {
         }
     }
 
-    async image(request) {
-        const {key, item, large} = request;
-        if (this.cache.has(key)) {
-            const url = this.cache.get(key);
-            this.cache.delete(key);
-            this.cache.set(key, url);
-            return url;
-        }
+    // Use the same mold checks and geometry for the interactive inspector and
+    // still photos. Entries already in the kit cache belong to the main viewer.
+    async prepare(request, signal) {
+        const {item, large, brick} = request;
         let doc, name;
-        if (item || (large && request.entry)) {
+        if (item || (large && brick && !BrickBuilder.isBaseplate(brick))) {
             const parts = (await BrickBuilder.loadManifest())?.parts;
+            if (signal?.aborted) return null;
             let id;
             if (item) {
                 if (!parts) return null;
@@ -281,17 +284,76 @@ class StudForgePieceImages {
                 if (!id || !StudForgePieceImages.matches(item, parts[id].name)) return null;
                 request.entry = BrickBuilder.bakedCache.get(id);
             } else {
-                id = BrickBuilder.bakedId(request.brick.geometryId || request.brick.partId);
+                id = BrickBuilder.bakedId(brick.geometryId || brick.partId);
             }
-            if (!request.entry || (large && parts?.[id]?.studs)) {
+            // Prefer the detailed mold (including underside tubes) for a
+            // procedural brick when its exact part number is available.
+            if (parts && Object.hasOwn(parts, id) && (!request.entry || (large && parts[id].studs))) {
                 name = parts[id].name;
                 try {
-                    const response = await fetch(BrickBuilder.bakedBase + encodeURIComponent(id) + '.json');
+                    const response = await fetch(BrickBuilder.bakedBase + encodeURIComponent(id) + '.json', {signal});
                     if (response.ok) doc = await response.json();
                 } catch { /* A cached kit mesh is still usable offline. */ }
-                if (!doc && !request.entry) return null;
+                if (item && !doc && !request.entry) return null;
             }
         }
+        return {doc, name};
+    }
+
+    async inspect(host, {item, row}) {
+        this.closeInspection();
+        const request = item ? {item, large:true} : this.modelRequest(row, true);
+        if (!request) return false;
+        const session = this.session = new AbortController();
+        host.textContent = 'Loading 3D view…';
+        try {
+            const source = await this.prepare(request, session.signal);
+            if (session.signal.aborted || !host.isConnected || !source) return false;
+            const {doc, name} = source;
+            if (doc) {
+                this.temporary = BrickBuilder.buildBaked(doc, name, {closeup:true});
+                if (this.temporary) request.entry = this.temporary;
+            }
+            if (item && (!request.entry || request.entry.details.length)) return false;
+            this.inspector ||= new PieceInspector(this.viewer);
+            const label = item ? item.shade + ' ' + item.name : row.colorName + ' ' + row.partName;
+            if (!this.inspector.open(host, request, label)) return false;
+            this.viewer.inspectingPiece = true;
+            return true;
+        } catch (error) {
+            if (!session.signal.aborted) console.warn('Piece inspection unavailable', error);
+            return false;
+        } finally {
+            if (session === this.session && !this.viewer.inspectingPiece) this.closeInspection();
+        }
+    }
+
+    closeInspection() {
+        this.session?.abort();
+        this.session = null;
+        this.inspector?.close();
+        this.viewer.inspectingPiece = false;
+        StudForgePieceImages.disposeEntry(this.temporary);
+        this.temporary = null;
+    }
+
+    static disposeEntry(entry) {
+        if (!entry) return;
+        entry.geometry.dispose();
+        for (const d of entry.details) d.geometry.dispose();
+    }
+
+    async image(request) {
+        const {key, large} = request;
+        if (this.cache.has(key)) {
+            const url = this.cache.get(key);
+            this.cache.delete(key);
+            this.cache.set(key, url);
+            return url;
+        }
+        const source = await this.prepare(request);
+        if (!source) return null;
+        const {doc, name} = source;
         // Fetch concurrently, but allow just one GPU readback per frame. Only the
         // encoded images are cached. Browsing a collection must not grow the kit cache.
         const turn = this.frame.then(() => new Promise(resolve => requestAnimationFrame(resolve)));
@@ -307,10 +369,7 @@ class StudForgePieceImages {
             }
             return url;
         } finally {
-            if (photo) {
-                photo.geometry.dispose();
-                for (const d of photo.details) d.geometry.dispose();
-            }
+            StudForgePieceImages.disposeEntry(photo);
         }
     }
 }

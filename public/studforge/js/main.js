@@ -383,16 +383,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const inspectPiece = $('piece-inspect');
     inspectPiece.addEventListener('keydown', e => e.stopPropagation());
-    inspectPiece.addEventListener('close', () => $('piece-closeup').replaceChildren());
-    function enlargePiece(p) {
+    inspectPiece.addEventListener('close', () => {
+        pieceImages.closeInspection();
+        $('piece-closeup').replaceChildren();
+    });
+    async function enlargePiece(p) {
         $('piece-name').textContent = p.partName;
         $('piece-description').textContent = `#${p.partId} · ${p.colorName} · ×${p.quantity}`;
         const container = document.createElement('span');
-        container.textContent = 'Rendering…';
+        container.className = 'piece-stage';
         $('piece-closeup').replaceChildren(container);
         pieceImages.prune();
         inspectPiece.showModal();
-        pieceImages.modelImage(container, p, true);
+        const live = await pieceImages.inspect(container, {row:p});
+        if (!live && inspectPiece.open && container.isConnected) pieceImages.modelImage(container, p, true);
     }
 
     function renderBOMTable(parts) {
@@ -401,7 +405,7 @@ document.addEventListener('DOMContentLoaded', () => {
         for (const p of parts) {
             const tr = document.createElement('tr');
             tr.dataset.part = p.partId; tr.dataset.color = p.colorKey;
-            tr.innerHTML = `<td><div class="part-preview-cell"><button type="button" class="piece-image" title="Enlarge piece" disabled><span class="color-dot"></span></button><button type="button" class="part-info"><span class="part-name"></span><span class="part-meta"></span></button></div></td><td class="text-right"><span class="qty-badge">x${p.quantity}</span></td>`;
+            tr.innerHTML = `<td><div class="part-preview-cell"><button type="button" class="piece-image" title="Inspect in 3D" disabled><span class="color-dot"></span></button><button type="button" class="part-info"><span class="part-name"></span><span class="part-meta"></span></button></div></td><td class="text-right"><span class="qty-badge">x${p.quantity}</span></td>`;
             tr.querySelector('.part-name').textContent = p.partName;
             tr.querySelector('.part-meta').textContent = `ID: ${p.partId} | ${p.colorName}`;
             tr.querySelector('.color-dot').style.backgroundColor = p.colorHex;

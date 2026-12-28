@@ -92,24 +92,43 @@ function init() {
         if (key.startsWith('p:') && sf.pieceImages && !renders.has(node)) {
             renders.set(node, null);
             node.textContent = '…';
-            sf.pieceImages.collectionImage(node, catalog.item(key), large, url => {
-                renders.set(node, url || false);
+            const show = preview => {
+                if (!node.isConnected) return;
+                renders.set(node, preview || false);
                 photoContent(node);
-            });
+            };
+            const item = catalog.item(key);
+            if (large) {
+                node.removeAttribute('aria-hidden');
+                sf.pieceImages.inspect(node, {item}).then(ok => {
+                    if (!node.isConnected) return;
+                    if (ok) show(node.firstElementChild);
+                    else sf.pieceImages.collectionImage(node, item, true, show);
+                });
+            } else sf.pieceImages.collectionImage(node, item, false, show);
             return;
         }
         if (renders.get(node) === null) return;
         const render = renders.get(node);
+        const interactive = render instanceof HTMLElement;
         if (large) {
             const toggle = inspect.querySelector('[data-step="photo"]');
             const image = photos.checked && lookup?.(key);
             toggle.hidden = !(render && [image?.src,image?.thumb].some(url => url && !broken.has(url)));
             if (toggle.hidden) delete node.dataset.catalog;
-            toggle.textContent = node.dataset.catalog ? 'Show studio render' : 'Show catalog photo';
+            toggle.textContent = node.dataset.catalog ? (interactive ? 'Show 3D view' : 'Show studio render') : 'Show catalog photo';
         }
         if (render && !node.dataset.catalog) {
             if (large) inspect.querySelector('#stock-caution').textContent = '';
-            node.title = large ? 'Studio render' : 'Enlarge studio render';
+            if (interactive) {
+                node.removeAttribute('title');
+                if (node.firstElementChild !== render) {
+                    node.replaceChildren(render);
+                    sf.pieceImages.inspector.invalidate();
+                }
+                return;
+            }
+            node.title = large ? 'Studio render' : 'Inspect in 3D';
             const img = document.createElement('img');
             img.className = 'stock-render';
             img.alt = '';
@@ -183,6 +202,7 @@ function init() {
         inspect.showModal();
     }
     function renderInspection() {
+        sf.pieceImages?.closeInspection();
         const key = inspectKeys[inspectAt], item = key.includes(':');
         const copy = current(), v = copy ? vOf(copy) : ['add','partial'].includes(page) ? catalog.manifest(selected) : null;
         const required = item && v?.requirements[key];
@@ -222,6 +242,7 @@ function init() {
         e.stopPropagation();
     });
     inspect.addEventListener('close', () => {
+        sf.pieceImages?.closeInspection();
         inspect.replaceChildren();
         const key = inspectKeys[inspectAt];
         // Defer expensive list work while stepping through a large set. Each
