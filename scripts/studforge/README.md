@@ -1,5 +1,17 @@
 # StudForge community library
 
+## Single-piece inspection
+
+Run `node scripts/studforge/piece-coverage.mjs --report` after importing kits or refreshing inventory. It checks the live resolver against the library and the Collection snapshot, then writes unserved part/color keys, quantities in the latest bundled inventories, quantities across all versions and names to `.cache/studforge-missing-pieces.json`. Add `--meshes` for the slower Three.js build, framing and disposal check on every distinct model. The check excludes generated segments and whole-figure rows. Baseplates use the viewer's own geometry.
+
+To reproduce the local geometry, use `.cache/studforge-inventory` as the input directory. Keep the [LDraw archive](https://library.ldraw.org/library/updates/complete.zip) extracted under `ldraw/` (2026-11 for this batch) alongside [Rebrickable part relationships](https://cdn.rebrickable.com/media/downloads/part_relationships.csv.gz) saved as `part_relationships.csv.gz`. Keep this export in sync with the local catalog and image snapshot.
+
+1. For a rebuild of the legacy kit repairs only, download the original MPDs from each kit's source page in the [Official Model Repository](https://library.ldraw.org/omr). Save them as `<set>.mpd` for 311-1, 5934-1, 6414-1, 6379-1, 10159-1, 112-2, 10001-1, 6678-1 and 7730-1. Run `node scripts/studforge/restore-kit-pieces.mjs`. The embedded definitions preserve the local part origins.
+2. Run `node scripts/studforge/backfill-pieces.mjs`. This reuses existing undecorated molds, converts additional geometry to content-addressed gzip packs, publishes the index and credits, and archives superseded packs in the cache. Review `piece-skips.json` for conversion failures such as unsupported texture maps or oversized parts.
+3. Run the coverage check and `npm run studforge:test`. Review ID collisions, printed details, and representative undersides in Collection before publishing. Keep the generated indexes and their packs together. Save files and inventory fingerprints are independent of this display mapping.
+
+## Kit imports
+
 Library cards are rendered offline in Blender. `node scripts/studforge/blender-library.mjs` stages changed cards for review and `--publish` installs them; see the [Blender guide](../../docs/studforge-blender/README.md) for setup. No Blender dependency is required for regular imports: a new or rebuilt kit gets a software card first, then run `blender-library.mjs --only <id> --publish` to upgrade it. The integration tests flag a Blender card that a rebuild replaced.
 
 Adding a supported community model now takes a set number, rather than set-specific application code:

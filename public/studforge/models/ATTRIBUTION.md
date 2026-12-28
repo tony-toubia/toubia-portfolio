@@ -129,3 +129,5 @@ Individual model and part files retain their !LICENSE and author headers. Offici
 Three.js 0.169.0 and its LDrawLoader are bundled under the MIT license; see [THREE-LICENSE](../vendor/THREE-LICENSE.txt). The loader's module import path was changed to resolve the local Three.js copy.
 
 Independent fan project. LEGO is a trademark of the LEGO Group, which does not sponsor, authorize or endorse StudForge.
+
+[Additional piece geometry, authors and licenses](../data/collection/credits.md)

@@ -50,7 +50,7 @@ function init() {
         <button type="button" data-act="close" aria-label="Close collection" class="stock-close">×</button></div></header>
         <nav aria-label="Collection"></nav><div id="stock-status"><div id="stock-msg" role="status"></div>
         <button type="button" hidden data-act="undo" id="stock-undo">↶ Undo</button></div>
-        <div id="stock-view"></div><footer><span><a href="models/ATTRIBUTION.md" target="_blank" rel="noopener">LDraw credits</a> · Inventory & photos via <a href="https://rebrickable.com/downloads/" target="_blank" rel="noopener">Rebrickable ↗</a>
+        <div id="stock-view"></div><footer><span><a href="models/ATTRIBUTION.md" target="_blank" rel="noopener">LDraw credits</a> · <a href="data/collection/credits.md" target="_blank" rel="noopener">Piece credits</a> · Inventory & photos via <a href="https://rebrickable.com/downloads/" target="_blank" rel="noopener">Rebrickable ↗</a>
         <span id="stock-date"></span></span>
         <label title="Allow photos from Rebrickable. Studio renders work with this off."><input id="stock-photos" type="checkbox"> Catalog photos</label></footer>
         <dialog id="stock-inspect" aria-labelledby="stock-photo-name"></dialog>`;
@@ -119,7 +119,8 @@ function init() {
             toggle.textContent = node.dataset.catalog ? (interactive ? 'Show 3D view' : 'Show studio render') : 'Show catalog photo';
         }
         if (render && !node.dataset.catalog) {
-            if (large) inspect.querySelector('#stock-caution').textContent = '';
+            if (large) inspect.querySelector('#stock-caution').textContent = sf.pieceImages.shapeOnly(catalog.item(key))
+                ? 'Base shape only. Prints or small mold details may be missing.' : '';
             if (interactive) {
                 node.removeAttribute('title');
                 if (node.firstElementChild !== render) {
@@ -154,6 +155,9 @@ function init() {
         if (src) {
             node.innerHTML = `<img alt="" ${large?'':'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" src="${escape(src)}">
                 ${warn && !large ? `<b>${warn.includes('different color')?'Check color':'Check ID'}</b>` : ''}`;
+        } else if (!large && key.startsWith('p:') && sf.pieceImages?.shapeOnly(catalog.item(key))) {
+            node.textContent = '3D shape';
+            node.title = 'Inspect the base shape in 3D';
         } else {
             node.textContent = key.includes(':') ? (photos.checked ? (loadingPhotos && !lookup ? '…' : 'No photo') : 'Photos off') : '#' + key.split('-')[0];
         }
@@ -336,8 +340,10 @@ function init() {
         try {
             login.hidden = true;
             modal.querySelector('#stock-source').textContent = '';
-            if (!loader) loader = Promise.all([dataset('catalog'), dataset('manifests'), window.FORGE.omr.list().catch(() => [])]).then(([index, data, models]) => {
+            if (!loader) loader = Promise.all([dataset('catalog'), dataset('manifests'), window.FORGE.omr.list().catch(() => []),
+                dataset('pieces').catch(() => null)]).then(([index, data, models, pieces]) => {
                 catalog = inventoryCatalog(index, data);
+                sf.pieceImages?.setCollectionModels(pieces, index.revision, dataset);
                 for (const model of models) {
                     const number = physicalSet(model.id);
                     if (!previews.has(number) || model.id === number) previews.set(number, model.id);

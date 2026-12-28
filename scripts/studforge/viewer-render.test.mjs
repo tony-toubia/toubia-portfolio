@@ -206,6 +206,64 @@ test('real inventories match common molds without substituting for prints or fig
     }
 });
 
+test('Collection resolves printed pieces and keeps the matched mold separate from the checklist photo', async () => {
+    const dir = 'public/studforge/data/collection/';
+    const read = n => JSON.parse(gunzipSync(fs.readFileSync(dir + n + '.json.gz')));
+    const mapping = read('pieces');
+    const index = read('catalog');
+    assert.equal(mapping.revision, index.revision);
+    const packs = new Set([...Object.values(mapping.exact), ...Object.values(mapping.shapes)]
+        .filter(Array.isArray).map(([hash]) => hash + '.json.gz'));
+    assert.deepEqual(packs, new Set(fs.readdirSync(dir + 'pieces')));
+    assert.ok(Object.keys(mapping.exact).length > 7500);
+    assert.ok(Object.keys(mapping.shapes).length > 9000);
+    const service = new Images({});
+    let loads = 0;
+    service.setCollectionModels(mapping, index.revision, async n => { loads++; return read(n); });
+    const request = part => ({item:{part, shade:'White', color:'15', hex:'#FFFFFF'}, large:true});
+    const keyboard = request('3069bpr0030');
+    const [first,second] = await Promise.all([service.prepare(keyboard), service.prepare(request(keyboard.item.part))]);
+    assert.equal(loads, 1);
+    assert.equal(first.doc, second.doc);
+    assert.equal(first.doc.id, '3069bpc0');
+    assert.ok(keyboard.verified && first.doc.c.some(c=>c !== 16));
+    assert.equal(service.shapeOnly(keyboard.item), false);
+    const braille = request('60228pr0001');
+    assert.equal(service.shapeOnly(braille.item), true);
+    assert.equal(await service.prepare({...braille,large:false}), null);
+    assert.equal((await service.prepare(braille)).doc.id, 'braille-29');
+    assert.equal((await service.prepare(request('2350a'))).doc.id, '2350b');
+    assert.equal((await service.prepare(request('61332'))).doc.id, '61332');
+    // The same literal LDraw ID refers to a motor, not this dolphin.
+    const dolphin = (await service.prepare(request('6228a'))).doc;
+    assert.match(dolphin.name, /Dolphin/);
+    assert.equal(dolphin.id, '6228b');
+    assert.equal(await service.prepare(request('740')), null); // Transformer vs. road sign
+    assert.equal(mapping.exact['3048c'], '3048b');
+    assert.equal((await service.prepare(request('60226pr0001'))).doc.id, 'braille-7');
+    const legs = (await service.prepare(request('970c03'))).doc;
+    assert.ok(legs.c.some(c=>/^#[0-9A-F]{6}$/.test(c)));
+    assert.equal(await service.prepare({item:{...keyboard.item, shade:'[No Color]'}}), null);
+    assert.equal(await service.prepare({item:{part:'fig-000001', hex:null}}), null);
+    service.setCollectionModels(mapping, 'other-revision', read);
+    assert.equal(service.shapeOnly(braille.item), false);
+});
+
+test('a pack load failure can be retried without accepting a different model', async () => {
+    const service = new Images({});
+    let loads = 0;
+    service.setCollectionModels({revision:'r'}, 'r', async () => {
+        if (++loads === 1) throw Error('offline');
+        return {brick:{id:'brick'}, tile:{id:'wrong'}};
+    });
+    const hash = '0123456789abcdef';
+    assert.equal(await service.packedModel([hash,'brick']), null);
+    assert.equal((await service.packedModel([hash,'brick'])).id, 'brick');
+    assert.equal(await service.packedModel([hash,'tile']), null);
+    assert.equal(await service.packedModel(['../invalid','brick']), null);
+    assert.equal(loads, 2);
+});
+
 test('close-ups round the studs without modifying the geometry used by a large kit', () => {
     const doc = JSON.parse(fs.readFileSync('public/studforge/data/ldraw/parts/2420.json'));
     const kit = Builder.buildBaked(doc, 'Corner plate');

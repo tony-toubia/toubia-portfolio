@@ -9,6 +9,16 @@ const json = path => JSON.parse(fs.readFileSync(new URL(path, root), 'utf8'));
 const catalog = json('models/catalog.json');
 const index = json('data/omr/index.json');
 const manifest = json('data/ldraw/manifest.json');
+test('each inventory part in a library kit has a local inspection mesh or a procedural baseplate', () => {
+    const files = new Set(fs.readdirSync(new URL('data/ldraw/parts/', root)));
+    for (const {id, file} of index.models) {
+        for (const [part,,,flag,geometry] of json('data/omr/' + file).parts) {
+            if (flag === 'segment' || flag === 'baseplate') continue;
+            const key = geometry || part;
+            assert.ok(Object.hasOwn(manifest.parts, key) && files.has(key + '.json'), id + ' / ' + part);
+        }
+    }
+});
 const context = { window: {} }; vm.createContext(context);
 for (const file of ['colors.js', 'ldraw-palette.js', 'omr.js']) vm.runInContext(fs.readFileSync(new URL(`js/${file}`, root), 'utf8'), context);
 test('every library kit and starter tile points to a nonempty rendered preview',()=>{
