@@ -23,7 +23,7 @@ class PieceStudio extends StudForgeStudio {
         this.canvas = document.createElement('canvas');
     }
 
-    mesh({brick, item, entry}) {
+    mesh({brick, item, entry, verified}) {
         const builder = this.brickBuilder;
         if (!entry) {
             if (!brick || !window.LEGO_COLORS[brick.color]) return null;
@@ -34,11 +34,15 @@ class PieceStudio extends StudForgeStudio {
         }
         // A catalog ID identifies the mold. Never infer a print or another fixed color
         // from an example of the part included with a different kit.
-        if (item && entry.details.length) return null;
+        if (item && entry.details.length && !verified) return null;
         let color = brick?.color;
         if (item) {
             color = 'inventory-' + item.color;
             builder.palette[color] = StudForgePieceImages.finish(item);
+            // Explicit RGB ink and molded details stay in the studio palette.
+            for (const {colorKey} of entry.details) {
+                if (/^#[A-F0-9]{6}$/.test(colorKey)) builder.palette[colorKey] = {hex: colorKey, category:'Solid'};
+            }
         }
         if (!builder.palette[color]) return null;
         const material = builder.bakedMaterial(color, entry.rubber ? 'rubber' : 'plastic');
@@ -216,6 +220,34 @@ class StudForgePieceImages {
         this.watch(node, {key: item.key + (large ? ':large' : ''), item, large}, done);
     }
 
+    // Packs contain local LDraw geometry, independent of external photo settings.
+    // Share in-flight downloads and keep only a few decoded packs on mobile.
+    setCollectionModels(data, revision, load) {
+        this.collection = data?.revision === revision ? data : null;
+        this.loadPack = load;
+        this.packs = new Map();
+    }
+
+    async packedModel([hash, id]) {
+        if (!/^[a-f0-9]{16}$/.test(hash)) return null;
+        let pending = this.packs.get(hash);
+        if (pending) this.packs.delete(hash);
+        else pending = this.loadPack('pieces/' + hash);
+        this.packs.set(hash,pending);
+        if (this.packs.size > 5) this.packs.delete(this.packs.keys().next().value);
+        try {
+            const pack = await pending;
+            return Object.hasOwn(pack,id) && pack[id]?.id === id ? pack[id] : null;
+        } catch {
+            if (this.packs.get(hash) === pending) this.packs.delete(hash);
+            return null;
+        }
+    }
+
+    shapeOnly(item) {
+        return !!this.collection?.shapes?.[item.part] && !item.shade.startsWith('[');
+    }
+
     // Only hydrate thumbnails that reach a visible panel. Recycled rows and dialog
     // navigation invalidate the previous callback even when a fetch is in flight.
     watch(node, request, done) {
@@ -272,6 +304,20 @@ class StudForgePieceImages {
     // still photos. Entries already in the kit cache belong to the main viewer.
     async prepare(request, signal) {
         const {item, large, brick} = request;
+        let linked;
+        if (item) {
+            if (!item.hex || item.shade.startsWith('[') || this.collection?.blocked?.includes(item.part)
+                || (!large && this.shapeOnly(item))) return null;
+            // Preserve catalog photos on the checklist for prints that have
+            // only a verified parent mold. Offer the shape in the dialog.
+            linked = this.collection?.exact?.[item.part] || (large && this.collection?.shapes?.[item.part]);
+            if (Array.isArray(linked)) {
+                const doc = await this.packedModel(linked);
+                if (!doc || signal?.aborted) return null;
+                request.verified = true;
+                return {doc, name:doc.name};
+            }
+        }
         let doc, name;
         if (item || (large && brick && !BrickBuilder.isBaseplate(brick))) {
             const parts = (await BrickBuilder.loadManifest())?.parts;
@@ -280,8 +326,8 @@ class StudForgePieceImages {
             if (item) {
                 if (!parts) return null;
                 this.ids ||= StudForgePieceImages.index(parts);
-                id = this.ids.get(item.part);
-                if (!id || !StudForgePieceImages.matches(item, parts[id].name)) return null;
+                id = linked || this.ids.get(item.part);
+                if (!id || !Object.hasOwn(parts,id) || (!linked && !StudForgePieceImages.matches(item, parts[id].name))) return null;
                 request.entry = BrickBuilder.bakedCache.get(id);
             } else {
                 id = BrickBuilder.bakedId(brick.geometryId || brick.partId);
@@ -311,12 +357,12 @@ class StudForgePieceImages {
             if (session.signal.aborted || !host.isConnected || !source) return false;
             const {doc, name} = source;
             if (doc) {
-                this.temporary = BrickBuilder.buildBaked(doc, name, {closeup:true});
+                this.temporary = BrickBuilder.buildBaked(doc, name, {closeup:true, directColors:request.verified});
                 if (this.temporary) request.entry = this.temporary;
             }
-            if (item && (!request.entry || request.entry.details.length)) return false;
+            if (item && (!request.entry || (request.entry.details.length && !request.verified))) return false;
             this.inspector ||= new PieceInspector(this.viewer);
-            const label = item ? item.shade + ' ' + item.name : row.colorName + ' ' + row.partName;
+            const label = item ? (this.shapeOnly(item) ? 'Base shape only. ' : '') + item.shade + ' ' + item.name : row.colorName + ' ' + row.partName;
             if (!this.inspector.open(host, request, label)) return false;
             this.viewer.inspectingPiece = true;
             return true;
@@ -359,7 +405,7 @@ class StudForgePieceImages {
         const turn = this.frame.then(() => new Promise(resolve => requestAnimationFrame(resolve)));
         this.frame = turn;
         await turn;
-        const photo = doc && BrickBuilder.buildBaked(doc, name, {closeup: large});
+        const photo = doc && BrickBuilder.buildBaked(doc, name, {closeup:large, directColors:request.verified});
         try {
             this.studio ||= new PieceStudio(this.viewer);
             const url = this.studio.capture(photo ? {...request, entry: photo} : request, large);

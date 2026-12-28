@@ -960,7 +960,7 @@ BrickBuilder.LDRAW_COLORS = {
  * A baked file → { geometry (main colour, studs included), details: [{ colorKey, geometry }], name, size, bbox,
  * rubber, heavy }, or null if malformed. `name` comes from the manifest (newer files carry geometry only).
  */
-BrickBuilder.buildBaked = (doc, name, {closeup = false} = {}) => {
+BrickBuilder.buildBaked = (doc, name, {closeup = false, directColors = false} = {}) => {
     const v = doc && doc.v, idx = doc && doc.i;
     if (!Array.isArray(v) || !Array.isArray(idx) || v.length % 3 || idx.length % 3 || !idx.length) return null;
     const nv = v.length / 3;
@@ -972,7 +972,8 @@ BrickBuilder.buildBaked = (doc, name, {closeup = false} = {}) => {
     for (let t = 0; t < T; t++) {
         let key = '';
         if (c && c[t] != null && c[t] !== 16 && c[t] !== 24 && c[t] !== '16' && c[t] !== '24') {
-            key = (typeof c[t] === 'string' && window.LEGO_COLORS && window.LEGO_COLORS[c[t]]) ? c[t] : (BrickBuilder.LDRAW_COLORS[+c[t]] || '');
+            key = (typeof c[t] === 'string' && (window.LEGO_COLORS?.[c[t]] || (directColors && /^#[A-F0-9]{6}$/.test(c[t]))))
+                ? c[t] : (BrickBuilder.LDRAW_COLORS[+c[t]] || '');
         }
         if (!byColor.has(key)) byColor.set(key, []);
         byColor.get(key).push(t);

@@ -71,7 +71,7 @@ function resolve(L, name, lowRes) {
         const sub = L.prims.get('8/' + base) || L.prims.get(base);
         if (sub) return sub;
     }
-    return L.parts.get(n) || L.parts.get('s/' + n)
+    return L.overlay?.get(n) || L.parts.get(n) || L.parts.get('s/' + n)
         || (useLow && L.prims.get('8/' + n))
         || L.prims.get(n) || null;
 }
@@ -80,7 +80,9 @@ function resolve(L, name, lowRes) {
 function parseFile(L, abs) {
     let f = L.files.get(abs);
     if (f) return f;
-    const text = fs.readFileSync(abs, 'latin1');
+    const rawText = fs.readFileSync(abs);
+    let text = rawText.toString('utf8');
+    if (text.includes('\uFFFD')) text = rawText.toString('latin1');
     const lines = text.split(/\r?\n/);
     const recs = [];
     let title = null, name = null, movedTo = null, license = null, author = null;
@@ -123,7 +125,7 @@ function parseFile(L, abs) {
         }
         // 2 (lines) and 5 (optional lines) carry no surface.
     }
-    f = { abs, title: title || '', name, movedTo, license, author, certified, recs };
+    f = { abs, title: title || '', name, movedTo, license, author, certified, recs, texture: /^0 !TEXMAP/m.test(text) };
     L.files.set(abs, f);
     return f;
 }
@@ -171,7 +173,10 @@ const inheritColour = (code, parent) => (code === '16' || code === '24') ? paren
  * points, StudForge axes). `logos`: referenced sub-files whose name mentions a logo. `title` is the description line ("Brick  2 x  4"), after following "~Moved to" redirects.
  */
 export function loadPart(id, opts = {}) {
-    const L = library(opts.lib);
+    const base = library(opts.lib);
+    // A one-off batch conversion can visit thousands of molds. Keep primitive
+    // definitions shared but release flattened triangles between parts.
+    const L = opts.onSource || opts.overlay ? { ...base, flat: new Map(), overlay: opts.overlay } : base;
     const lowRes = opts.lowRes ?? false;
     const skipStuds = !!opts.skipStuds;
     const stripLogos = !!opts.stripLogos;
@@ -186,6 +191,7 @@ export function loadPart(id, opts = {}) {
     let top = parseFile(L, abs);
     const movedChain = [];
     for (let hop = 0; top.movedTo && hop < 8; hop++) {
+        opts.onSource?.(top);
         const next = resolve(L, top.movedTo, lowRes);
         if (!next) break;
         movedChain.push(top.movedTo);
@@ -232,6 +238,7 @@ export function loadPart(id, opts = {}) {
     // Recursive walk. `inv`: accumulated INVERTNEXT parity; the determinant of M covers mirrored matrices.
     const walk = (file, M, colour, inv, depth) => {
         if (depth > 64) return;
+        opts.onSource?.(file);
         const mirrored = det(M) < 0;
         let cw = file.certified === 'CW';
         let invertNext = false;
