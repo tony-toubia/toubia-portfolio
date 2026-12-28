@@ -431,8 +431,22 @@ body.no-model .ctl-dock, body.no-model .view-cluster, body.no-model .viewport-hi
 .bom-table th { text-align: left; padding: 8px 6px; font-family: var(--font-heading); font-size: 9px; font-weight: 700; color: var(--text-muted); letter-spacing: 0.5px; border-bottom: 1px solid var(--border-main); }
 .bom-table td { padding: 8px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
 .part-preview-cell { display: flex; align-items: center; gap: 8px; }
+.piece-image { display: grid; place-items: center; flex: none; position: relative; width: 58px; height: 58px; margin-right: 4px; border-radius: 9px; background: rgba(255,255,255,.06); }
+.piece-image img { width: 100%; height: 100%; border-radius: inherit; }
+button.piece-image { padding: 0; border: 0; cursor: zoom-in; }
+button.piece-image:disabled { cursor: default; }
+button.piece-image:enabled:hover, button.piece-image:focus-visible { outline: 2px solid var(--lego-yellow); }
+#piece-inspect { width: min(92vw, 480px); padding: 16px; margin: auto; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-main); border-radius: 16px; }
+#piece-inspect::backdrop { background: #02040be6; }
+#piece-inspect form { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+#piece-inspect h3 { font-size: 18px; overflow-wrap: anywhere; }
+#piece-inspect button { flex: none; width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--border-main); background: #ffffff0a; color: inherit; font-size: 22px; cursor: pointer; }
+#piece-closeup { height: min(60dvh, 84vw, 448px); display: grid; place-items: center; margin: 12px 0; background: #d1ddec; color: #111827; border-radius: 10px; overflow: hidden; }
+#piece-closeup img { display: block; max-width: 100%; height: min(60dvh, 84vw, 448px); object-fit: contain; }
+#piece-description { color: var(--text-secondary); font: 13px var(--font-mono); overflow-wrap: anywhere; }
+.piece-image img + .color-dot, .sfi-chip .piece-image img + i { position: absolute; right: -3px; bottom: -2px; border: 2px solid var(--bg-card, #131823); box-shadow: 0 0 0 1px #ffffff40; }
 .color-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); flex-shrink: 0; }
-.part-info { display: flex; flex-direction: column; min-width: 0; }
+.part-info { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; text-align: left; font: inherit; cursor: pointer; border: 0; background: none; }
 .part-name { font-weight: 600; color: #e2e8f0; line-height: 1.2; }
 .part-meta { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); }
 .qty-badge { font-family: var(--font-mono); font-weight: 700; color: #fff; background: rgba(255, 255, 255, 0.08); padding: 2px 6px; border-radius: 4px; }

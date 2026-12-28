@@ -50,9 +50,9 @@ function init() {
         <button type="button" data-act="close" aria-label="Close collection" class="stock-close">×</button></div></header>
         <nav aria-label="Collection"></nav><div id="stock-status"><div id="stock-msg" role="status"></div>
         <button type="button" hidden data-act="undo" id="stock-undo">↶ Undo</button></div>
-        <div id="stock-view"></div><footer><span>Inventory & images via <a href="https://rebrickable.com/downloads/" target="_blank" rel="noopener">Rebrickable ↗</a>
+        <div id="stock-view"></div><footer><span><a href="models/ATTRIBUTION.md" target="_blank" rel="noopener">LDraw credits</a> · Inventory & photos via <a href="https://rebrickable.com/downloads/" target="_blank" rel="noopener">Rebrickable ↗</a>
         <span id="stock-date"></span></span>
-        <label title="Load images from Rebrickable on this device"><input id="stock-photos" type="checkbox"> Catalog photos</label></footer>
+        <label title="Allow photos from Rebrickable. Studio renders work with this off."><input id="stock-photos" type="checkbox"> Catalog photos</label></footer>
         <dialog id="stock-inspect" aria-labelledby="stock-photo-name"></dialog>`;
     document.body.append(modal);
     const view = modal.querySelector('#stock-view'), nav = modal.querySelector('nav'), msg = modal.querySelector('#stock-msg');
@@ -85,7 +85,41 @@ function init() {
         return zoom ? `<button type="button" ${attr} data-act="inspect" data-arg="${escape(key)}" aria-label="Inspect ${escape(name)}"></button>`
             : `<span ${attr} aria-hidden="true"></span>`;
     }
+    // Local studio images work independently of the third-party photo preference.
+    const renders = new WeakMap();
     function photoContent(node) {
+        const key = node.dataset.image, large = inspect.contains(node);
+        if (key.startsWith('p:') && sf.pieceImages && !renders.has(node)) {
+            renders.set(node, null);
+            node.textContent = '…';
+            sf.pieceImages.collectionImage(node, catalog.item(key), large, url => {
+                renders.set(node, url || false);
+                photoContent(node);
+            });
+            return;
+        }
+        if (renders.get(node) === null) return;
+        const render = renders.get(node);
+        if (large) {
+            const toggle = inspect.querySelector('[data-step="photo"]');
+            const image = photos.checked && lookup?.(key);
+            toggle.hidden = !(render && [image?.src,image?.thumb].some(url => url && !broken.has(url)));
+            if (toggle.hidden) delete node.dataset.catalog;
+            toggle.textContent = node.dataset.catalog ? 'Show studio render' : 'Show catalog photo';
+        }
+        if (render && !node.dataset.catalog) {
+            if (large) inspect.querySelector('#stock-caution').textContent = '';
+            node.title = large ? 'Studio render' : 'Enlarge studio render';
+            const img = document.createElement('img');
+            img.className = 'stock-render';
+            img.alt = '';
+            img.src = render;
+            node.replaceChildren(img);
+            return;
+        }
+        catalogPhoto(node);
+    }
+    function catalogPhoto(node) {
         const key = node.dataset.image, large = inspect.contains(node);
         const image = photos.checked && lookup?.(key);
         const local = previews.has(key) ? `thumbnails/${previews.get(key)}.png?v=20261013b` : null;
@@ -106,6 +140,7 @@ function init() {
         }
     }
     function showPhotos(root = modal) {
+        sf.pieceImages?.prune();
         for (const node of root.querySelectorAll('[data-image]')) photoContent(node);
     }
     function loadPhotos() {
@@ -118,7 +153,8 @@ function init() {
     modal.addEventListener('error', e => {
         const img = e.target;
         if (img.matches?.('[data-image] > img')) {
-            broken.add(img.getAttribute('src'));
+            if (img.classList.contains('stock-render')) renders.set(img.parentElement, false);
+            else broken.add(img.getAttribute('src'));
             photoContent(img.parentElement);
         }
     },true);
@@ -158,6 +194,7 @@ function init() {
             <h3 id="stock-photo-name">${item ? 'Inspect item' : 'Inspect set'}${inspectKeys.length > 1 ? ` · ${inspectAt + 1} / ${inspectKeys.length}` : ''}</h3>
             <button type="button" class="stock-close" data-step="close" aria-label="Close image">×</button></div>
             ${thumb(key)}
+            <button type="button" data-step="photo" hidden>Show catalog photo</button>
             ${item ? itemText(key) : `<h3>${escape(info(key)[0])}</h3><small>#${escape(key)} · ${info(key)[1]}</small>`}
             <p id="stock-caution"></p>
             ${editable ? `<div class="stock-adjust"><span>${missing ? 'Missing' : 'Counted'}</span>
@@ -204,6 +241,13 @@ function init() {
         e.stopPropagation();
         const step = e.target.closest('[data-step]')?.dataset.step;
         if (busy || !step) return;
+        if (step === 'photo') {
+            const node = inspect.querySelector('[data-image]');
+            if (node.dataset.catalog) delete node.dataset.catalog;
+            else node.dataset.catalog = '1';
+            photoContent(node);
+            return;
+        }
         const input = inspect.querySelector('input');
         if (step === 'commit') {
             if (!input.reportValidity()) return;

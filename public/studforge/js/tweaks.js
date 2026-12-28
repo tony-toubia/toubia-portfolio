@@ -85,8 +85,7 @@
 
 /* the core parts list: each row opens the picker */
 #bom-table-body tr[data-color] { cursor: pointer; }
-#bom-table-body tr[data-color]:hover, #bom-table-body tr[data-color]:focus-visible { background: rgba(255, 255, 255, 0.04); outline: none; }
-#bom-table-body tr[data-color]:focus-visible .color-dot { box-shadow: 0 0 0 2px var(--lego-yellow); }
+#bom-table-body tr[data-color]:hover, #bom-table-body tr[data-color]:focus-within { background: rgba(255, 255, 255, 0.04); }
 
 @media (max-width: 767px) {
     .sft-reset { height: 32px; margin: -10px 0; }
@@ -312,12 +311,16 @@
         const tbody = document.getElementById('bom-table-body');
         const rowPick = (tr) => { const from = tr.dataset.color; openPicker(tr.querySelector('.color-dot') || tr, from, (to) => recolor(from, to)); };
         if (tbody) {
-            tbody.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-color]'); if (tr) rowPick(tr); });
-            tbody.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; const tr = e.target.closest('tr[data-color]'); if (tr) { e.preventDefault(); rowPick(tr); } });
+            tbody.addEventListener('click', (e) => {
+                const tr = e.target.closest('tr[data-color]');
+                if (tr && !e.target.closest('.piece-image')) rowPick(tr);
+            });
         }
         const decorateRows = () => {
             if (!tbody) return;
-            for (const tr of tbody.querySelectorAll('tr[data-color]')) { tr.tabIndex = 0; tr.setAttribute('role', 'button'); tr.title = `${colorOf(tr.dataset.color).name}: tap to swap this colour everywhere`; }
+            for (const tr of tbody.querySelectorAll('tr[data-color]')) {
+                tr.querySelector('.part-info').title = `Swap ${colorOf(tr.dataset.color).name} everywhere`;
+            }
         };
 
         const renderAll = () => { renderSize(); renderColours(); renderShape(); decorateRows(); };

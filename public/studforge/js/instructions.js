@@ -31,6 +31,7 @@
 .sfi-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 8px 3px 6px; border-radius: 7px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-main); font-size: 13px; font-weight: 600; color: #e2e8f0; line-height: 1.3; }
 .sfi-chip i { width: 11px; height: 11px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3); flex: none; }
 .sfi-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfi-chip .piece-image { width: 36px; height: 36px; overflow: visible; border-radius: 5px; }
 .sfi-chip b { font-family: var(--font-mono); font-size: 11px; color: var(--lego-yellow); flex: none; }
 .sfi-empty { color: var(--text-muted); font-size: 13px; }
 .sfi-booklet-btn { margin: 0 0 14px; min-height: 36px; font-size: 10px; }
@@ -272,7 +273,7 @@ body.sfi-booklet-open .top-nav, body.sfi-booklet-open .app-layout { display: non
             });
             listEl.innerHTML = html;
         }
-        const chips = (rows) => rows.map((p) => `<span class="sfi-chip" title="${esc(p.partName)} · ${esc(p.colorName)} · #${esc(p.partId)}"><i style="background:${p.colorHex}"></i><span>${esc(p.partName)}</span><b>×${p.quantity}</b></span>`).join('');
+        const chips = (rows) => rows.map((p) => `<span class="sfi-chip" title="${esc(p.partName)} · ${esc(p.colorName)} · #${esc(p.partId)}"><span class="piece-image"><i style="background:${p.colorHex}"></i></span><span>${esc(p.partName)}</span><b>×${p.quantity}</b></span>`).join('');
         /** Keep the current tile in view, but only while the step list itself is on screen (never scroll the page). */
         function followTile(tile) {
             const sc = body.closest('.tab-scroll');
@@ -292,6 +293,8 @@ body.sfi-booklet-open .top-nav, body.sfi-booklet-open .app-layout { display: non
             nameEl.hidden = !name; nameEl.textContent = name ? `⚙️ ${name}` : '';
             barEl.style.width = `${Math.round(((current + 1) / n) * 100)}%`;
             partsEl.innerHTML = st.rows.length ? chips(st.rows) : '<span class="sfi-empty">Nothing in this step.</span>';
+            sf.pieceImages.prune();
+            partsEl.querySelectorAll('.piece-image').forEach((node, i) => sf.pieceImages.modelImage(node, st.rows[i]));
             let onTile = null;
             for (const r of listEl.querySelectorAll('.sfi-tile')) {
                 const i = +r.dataset.step;
