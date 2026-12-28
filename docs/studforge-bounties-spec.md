@@ -1,6 +1,6 @@
 # StudForge Brick Bounties — product spec (draft, not built)
 
-**Status:** idea, not scheduled. **Owner:** Tony. **Last edit:** 2026‑10‑12.
+**Historical draft.** The [2026-12-28 roadmap](studforge-roadmap.md) supersedes this draft wherever the two differ. Only private collections are in scope for Phase 1. Fees, timelines and policies below are hypotheses.
 
 ## 1. The idea in one paragraph
 
@@ -22,8 +22,7 @@ demand side, and StudForge gets a reason to come back.
 
 ## 3. End-to-end flow
 
-1. **Forge** a model in StudForge. The BUY panel already shows an estimated cost and lets the builder
-   mark bricks they own, so the bounty starts from the *missing* parts only.
+1. **Choose** a reviewed missing list from the physical collection. A generated model needs a verified catalog mapping before sourcing.
 2. **Post a bounty** (button in the BUY panel): the builder sets
    - the parts list (auto, editable; each line = part + colour + qty),
    - **flex rules** per line or globally: *exact colour*, *any shade of this colour*, *any colour*;
@@ -34,7 +33,7 @@ demand side, and StudForge gets a reason to come back.
    - deadline, ship-to region (country/state only is public; the full address is released to the hunter
      at claim time, and only then),
    - a photo of the forged model and its share link, so the bounty page looks like something worth building.
-   The builder pre-authorises the bounty amount (escrow) when posting.
+   The first pilot collects quotes only. Payment timing is an open design question.
 3. **Bounty board**: public list, filterable by region, size (pieces), price, deadline, flex-friendliness,
    and a "**match my stock**" filter for hunters who've uploaded their own inventory (see §7).
 4. **Claim**: a hunter claims the bounty (or a **lot** of it, see below). A claim holds the bounty for a
@@ -49,7 +48,7 @@ demand side, and StudForge gets a reason to come back.
 8. **Receive & check**: the builder walks the same checklist, marking each line *correct / short by N /
    wrong colour / wrong part / damaged*. This takes 5–10 minutes for a 200-piece build and is the heart
    of the accuracy score. A "looks good, release it" shortcut marks everything correct.
-9. **Settle**: escrow releases to the hunter minus the platform fee (§6). Partial deliveries pay per
+9. **Settle** the accepted amount after the payment flow has been validated. Partial deliveries pay per
    accepted piece. The builder leaves a short review (stars + tags: *clean*, *well packed*, *fast*,
    *great substitutions*); the hunter can review the builder (*clear list*, *quick to confirm*).
 10. **Dispute** (rare path): either side opens one within 7 days; both sides' photos are attached;
@@ -108,7 +107,7 @@ everything wrong hurts hunters; the dispute process protects both sides.
 - **Shipping**: quoted at claim time from the hunter's location, paid by the builder at label purchase
   (flat tiers: small box / medium box). Shown as an estimate on the bounty page before posting.
 - **Platform fee**: 12% from the hunter's side (10% for Brickmasters) + $0.50 per settled claim from the
-  builder. Escrow and payouts via Stripe Connect (Express accounts, so tax forms and KYC are Stripe's job).
+  builder. Evaluate Stripe Connect and review tax, verification and payout obligations separately.
 - **Partial fill**: pay per accepted piece at the bounty's per-piece rate (line value share), only if the
   builder allowed partial fills and the minimum fill was met; otherwise the hunter can ship what they have
   and the builder may accept it anyway (a "take it" button).
@@ -116,9 +115,7 @@ everything wrong hurts hunters; the dispute process protects both sides.
 
 ## 7. Hunter inventory and the reverse flow
 
-Hunters (and shops) can upload what they have, using the same lenient parser as the BUY panel's
-"I own these bricks" box, a BrickLink inventory XML export, or a photo of a sorted tray (later: photo
-recognition). Two things fall out:
+Hunters and shops could opt in to matching against validated physical inventory. XML and photo inputs need catalog mapping and owner confirmation. Two candidate features follow.
 
 - **Match my stock**: the board ranks bounties by how much of the list the hunter already holds
   ("you have 78% of this one"), so they only go bin-diving for the rest.
@@ -131,8 +128,7 @@ recognition). Two things fall out:
 
 Many shops have incomplete sets. If a hunter lists one with its missing part numbers, StudForge can show
 "what you can build with this set as-is" and builders can post bounties *for the missing parts of a set*
-(same mechanics, the parts list just comes from a set inventory instead of a forge). Set inventories come
-from the builder's own BrickLink export; we don't need to host a set database for v1.
+using the versioned inventory and confirmed counts of the actual physical copy.
 
 ## 9. Trust and safety
 
@@ -141,7 +137,7 @@ from the builder's own BrickLink export; we don't need to host a set database fo
 - Photo evidence on both ends; disputes decided by support with a 7-day window; repeat dispute losers
   are suspended.
 - Payment holdback: payouts settle 3 days after acceptance for Scouts/Pickers, instantly for Sorter+.
-- Minors: hunters must be 18+ (Stripe requirement); builders under 18 need a parent's account.
+- Start with adult buyers and sellers. Review age and eligibility requirements before launch.
 - Content rules: no counterfeit brands, no sets sold as "complete" unless verified; the bounty is for
   parts, not for StudForge models (the model is free).
 
@@ -179,7 +175,7 @@ to them with `fetch` like the Claude idea route does.
 **MVP (v0, 3–4 weeks of focused work)**
 - Post a bounty from the BUY panel (missing parts only), public board, claim, pick list with tally, mark
   shipped with tracking typed in, builder checklist, accuracy + fill, simple score and the first three
-  ranks, Stripe escrow + payout, email notifications. No lots, no photo uploads beyond one per side,
+  ranks, email notifications. No lots, no photo uploads beyond one per side,
   no inventory matching.
 
 **v1**
@@ -202,7 +198,4 @@ to them with `fetch` like the Claude idea route does.
 
 ## 14. Why it fits StudForge
 
-StudForge already produces the three artefacts a bounty needs: an exact parts list, a price estimate and a
-"this is what you're building" picture. The owned-bricks input is the missing-parts list. The share card
-is the bounty poster. The hunter pick list is the instruction booklet's parts tables, regrouped. Almost all
-the UI primitives exist today; the new work is accounts, money and the board.
+StudForge can pair a confirmed shortage with a visual reference. Future marketplace work still needs stock reservations, verified price sources, publication controls, fulfillment and buyer support.

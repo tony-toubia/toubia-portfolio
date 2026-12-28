@@ -1,0 +1,35 @@
+# StudForge product roadmap
+
+2026-12-28 · Only [Phase 1 inventory](studforge-collections.md) is in development. The rest is a backlog of proposals. No partners, fees, names or launch dates have been agreed.
+
+**Promise** — Find out what you own, what you can build, and what it would take to finish a set. Start with people rebuilding incomplete sets. Give collectors, families and local shops a reason to use the tool before buyers and sellers arrive.
+
+## Phase 1 · Private collections
+
+- Make Collection accessible from the unified library and from a model. Support multiple copies, condition, location, inventory versions, exact loose parts, minifigures, confirmed shortages, sale flags, duplicates, backups and build suggestions.
+- Tested with sample data for both Tree House inventories, Central Perk missing one figure, and bins shared by multiple sets. Verify with physical samples next. Measure count corrections and time to a usable missing list. A seller's percentage complete must never hide which pieces are missing.
+- Keep device storage for now. Roll out free cloud accounts after a project seat is available, testing real email delivery and agreeing on the public address. Retain device mode. Test sign-in and backup recovery on the devices people use while sorting.
+- Before adding transactions, validate catalog licenses and commercial use, implement export/deletion and privacy support, and measure first set added, completed counts, missing lists saved and return visits. Collect minimal aggregate data with consent.
+
+## Phase 2 · List and match locally
+
+1. Allow adults to publish a specific physical copy, loose lot or mixed bin. Begin with complete and incomplete sets. Create an explicit preview and publish step, with photos, exact shortages, condition, box, manuals, stickers, figure status, asking price, pickup area and shipping preferences. Keep bins, personal details and the rest of the collection private.
+2. Show a buyer how much they can fill from their own uncommitted stock. Compare asking price plus estimated replacement and shipping costs with complete examples. Require dated price sources, uncertainty and a breakdown. For restorers, estimate net resale proceeds after purchase, replacements, labor, fees and shipping. Check the mapping before displaying 3D owned, missing and for-sale overlays.
+3. Offer a wanted board with quotes, counteroffers and local pickup first. A seller dashboard can show demand near the shop, matching stock, saved searches, alerts and suggested bundles. Pair a mixed bin with builds it can unlock. Mark approximate inventories clearly.
+4. Pilot in Kansas City with a proposed three shops, 50 collectors and 100 requests. Potential interview leads include [KC Brick Store](https://kcbrickstore.com/faq/) and [The Sorted Brick](https://thesortedbrick.com/pages/services). No outreach has occurred. Manually observe response time, offers per request, exact fill rate, successful handoffs, repeat buyers, seller time and shipping overhead. Review economics before payments.
+
+### Required transaction design
+
+Keep private collections separate from published inventory. Add server-managed item, lot, copy and allocation records keyed by owner plus stable ID. Migrate and reconcile existing snapshots once. Use one authoritative write path before accepting claims. Require exact IDs and inventory fingerprints, authenticated ownership, server-side validation and an immutable listing snapshot. Model explicit reservations, expiry, cancellation, accepted substitutions and fulfillment. Check available quantity and reserve in a single database transaction with unique request IDs. Concurrent claims must never exceed stock. Test competing buyers, stale edits, retries, part-outs, refunds and partial shipments. Never publish or reserve based on the private sale flag alone.
+
+## Phase 3 · Bounties
+
+- Turn a reviewed missing list into **Complete my set**, **Find this part**, **Source a custom pack** or **Local pickup**. Let the requester choose quantity, exact or explicitly allowed substitutions, condition, budget, deadline, shipping and minimum fill. Require explicit selection of the requested lines and quantities. Avoid automatically deducting stock that is only being considered for another build.
+- Let suppliers see a match against free stock, quote a delivered price and propose alternatives. Start with a single supplier. Later split into lots when extra shipping still makes sense. Match by delivered cost, accuracy, availability and response time.
+- Add a mobile pick/pack list, proof photos, receipts, tracking, item-by-item acceptance and dispute handling. Show verified completions, accuracy, fill rate, timeliness and reviews before experimenting with hunter ranks or claim limits. Keep exact locations private. See [the early workflow draft](studforge-bounties-spec.md) for ideas.
+
+## Phase 4 · Payments and growth experiments
+
+- Before taking money, resolve adult account eligibility, prohibited goods, trademark and catalog rights, seller identity, refunds, taxes, fraud controls, dispute coverage, support costs, privacy and safety. Evaluate Stripe Connect and shipping labels after validating the manual pilot. [Stripe manual payouts](https://docs.stripe.com/connect/manual-payouts) do not provide escrow. Design payment timing and responsibilities with the provider and qualified advisers before promising any protection.
+- Treat 5–7% marketplace fees and 10–12% bounty fees as test ranges. Track contribution per completed order after processing, shipping support, refunds and staff time. Bundle low-value parts where shipping would dominate. Keep basic collection tracking free. Test optional $5.99/month collector features and $49–99/month shop tools only with evidence of repeat value.
+- Later experiments include camera-assisted bin counting with manual confirmation, BrickLink XML with verified identifier mappings, incomplete-set recognition, purchase suggestions ranked by newly unlocked builds, collection value history, shop imports and storefronts, creator instructions and licensed custom kits.

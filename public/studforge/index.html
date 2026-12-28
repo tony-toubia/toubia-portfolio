@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>StudForge | 3D LEGO® Blueprint & Idea Maker</title>
+    <title>StudForge | Brick collection &amp; 3D kit library</title>
+    <link rel="stylesheet" href="css/collection.css?v=2">
     <link rel="stylesheet" href="css/style.css?v=8">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,7 +23,7 @@
             </div>
             <div class="brand-text">
                 <h1 class="brand-title">STUDFORGE</h1>
-                <span class="brand-sub">3D LEGO® IDEA MAKER</span>
+                <span class="brand-sub">BRICK WORKSHOP</span>
             </div>
         </div>
         <button class="nav-btn lib-back" id="btn-library" type="button" aria-label="Back to the kit library" title="Back to the kit library"><span class="nb-ico">←</span><span class="lib-label">LIBRARY</span></button>
@@ -31,6 +32,10 @@
             <span class="summary-meta"><span id="model-piece-count">0 pcs</span><span class="dot">·</span><span id="model-step-count">0 steps</span><span id="summary-slot"></span></span>
         </button>
         <div class="nav-spacer"></div>
+        <button class="nav-btn" id="btn-collection" type="button" aria-haspopup="dialog" aria-label="My collection" title="My collection">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M3 7h18v14H3zM6 7V3h4v4m4 0V3h4v4M3 12h18m-12 4h6"/></svg>
+            <span>Collection</span>
+        </button>
         <button class="nav-btn primary" id="btn-to-kit" type="button" title="Back to the kit you were building" hidden><span class="to-kit-wide">BACK TO KIT</span><span class="to-kit-phone">KIT</span><span class="nb-ico">→</span></button>
         <div class="nav-actions" id="head-actions"></div>
         <div class="sf-menu" id="share-menu">
@@ -57,7 +62,7 @@
                     <div class="home-intro">
                         <span class="home-kicker"><span class="hk-dot"></span>KIT LIBRARY</span>
                         <h2 class="home-title">Pick a kit to build</h2>
-                        <p class="home-sub">Real LEGO® sets rebuilt part for part, starter ideas and your own builds.<span class="hs-more"> Open one in 3D, explode it, lay out its parts and build it step by step.</span></p>
+                        <p class="home-sub">Explore community 3D models, starter ideas and your own builds.<span class="hs-more"> Track physical sets and missing pieces in My collection.</span></p>
                     </div>
                     <form class="home-make" id="home-make" autocomplete="off">
                         <div class="home-make-top"><label class="home-make-h" for="home-prompt"><span>✨</span> OR MAKE YOUR OWN</label><button type="button" class="home-more" id="home-more">More ways<span class="hm-wide">: AI designer, mosaic</span> <span aria-hidden="true">→</span></button></div>
@@ -273,7 +278,8 @@
     <script src="js/mosaic.js?v=2"></script>
     <script src="js/omr.js?v=6"></script>
     <script src="js/realsets.js?v=5"></script>
-    <script src="js/reference.js?v=12"></script>
+    <script src="js/reference.js?v=13"></script>
+    <script type="module" src="js/collection.mjs?v=2"></script>
     <script src="js/library-progress.js?v=4"></script>
     <script src="js/tweaks.js?v=3"></script>
     </div>
