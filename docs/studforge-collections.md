@@ -25,6 +25,15 @@ Open **Collection** in the library or **Parts → Physical collection** in a 3D 
 - **What can I build?** considers each candidate independently, scores exact matches across inventories, and shows the closest version per set. Build from loose transfers the matching free stock into a new used copy in a single save. The result can be incomplete.
 - **Import & export** offers a full JSON backup and a loose-only CSV. A JSON restore replaces the selected collection after preview and confirmation. CSV adds quantities, including on repeated imports. Keep missing lists separate from owned stock. Back up before clearing site data, moving browsers or moving to a new domain. Browser storage is specific to that origin and profile.
 
+## Marketplace drafts
+
+Open **Marketplace** from the library header or My collection. These are private drafts stored in this browser. Nothing is published, sent to other users, reserved, sold, paid for or added to the collection. A sale flag is independent of a draft. Other people using the same browser profile can access this data.
+
+- **Create listing** uses a specific complete copy or a nonempty partial copy with a finished count. Check the version, included figures and missing lines. Add box, instructions, sticker status and a total asking price. You can also list a quantity from a loose lot or the complete contents of one named bin. Private bin names stay out of the preview. A cover photo is optional. The browser resizes it locally and stores the re-encoded JPEG with the draft.
+- **Create bounty** can start with a kit number and version, an exact part and color, a whole figure, a reviewed incomplete copy or the selected copies in Shopping list. For missing items, review the quantities across all lines, including those outside the current search. Choose **All missing**, **Still needed** to subtract free loose stock once across the selection, or **Clear all** to enter a subset. Zero skips an item. New-only quantities stay separate. No move occurs. Set a total USD budget, delivery preference and optional deadline. For pieces, choose a minimum fill and whether to consider substitutions.
+- **Preview** the details and **Save draft**. Open a saved draft to edit or delete it. A changed inventory source triggers a warning. Create a new draft from the updated stock. A conflicting edit in another tab blocks a stale save. Close and reopen the collection to reload.
+- Device drafts use the separate `market-v1` key in the inventory database. Inventory backups, restores, account copies and undo exclude drafts and cover photos. They do not transfer to another device or domain. Clearing site data removes them.
+
 ## Inventory contract
 
 The catalog uses [Rebrickable bulk data](https://rebrickable.com/downloads/) exclusively. Never turn rendered geometry, generated models, free text, estimated prices or LDraw color codes into physical inventory. The displayed snapshot date is the local import date. Review applicable source terms, attribution, branding and commercial redistribution rights before a public commercial launch.

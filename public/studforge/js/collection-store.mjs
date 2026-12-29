@@ -39,30 +39,36 @@ export function deviceStorage() {
         request.onerror = () => reject(request.error);
         request.onsuccess = () => resolve(request.result);
     });
-    async function access(expected, stock) {
+    async function access(expected, stock, market = false, stockRevision) {
         database ||= connect().catch(err => { database = null; throw err; });
         const db = await database;
         return new Promise((resolve, reject) => {
             const tx = db.transaction('collection', stock ? 'readwrite' : 'readonly');
             const store = tx.objectStore('collection');
-            const request = store.get('device');
+            // Separate device keys keep local drafts (and photos) out of
+            // inventory restores, undo, account copies and cloud sync.
+            const key = market ? 'market-v1' : 'device';
+            const inventory = market && stock ? store.get('device') : null;
+            const request = store.get(key);
             let result;
             request.onsuccess = () => {
-                result = request.result || { revision:0, stock:blank() };
+                result = request.result || { revision:0, stock:market ? [] : blank() };
                 if (!stock) return;
-                if (result.revision !== expected) {
+                if (result.revision !== expected || (inventory && (inventory.result?.revision ?? 0) !== stockRevision)) {
                     reject(conflict());
                     tx.abort();
                     return;
                 }
                 result = { revision:expected + 1, stock };
-                store.put(result, 'device');
+                store.put(result, key);
             };
             tx.oncomplete = () => resolve(result);
             tx.onabort = () => reject(tx.error || new Error('Save failed. Check browser storage.'));
         });
     }
-    return { label:'On this device', read:() => access(), write:access };
+    return { label:'On this device', read:() => access(), write:access,
+        readDrafts:() => access(undefined,undefined,true),
+        writeDrafts:(revision,drafts,stockRevision) => access(revision,drafts,true,stockRevision) };
 }
 
 export async function openCollection(storage, catalog) {
