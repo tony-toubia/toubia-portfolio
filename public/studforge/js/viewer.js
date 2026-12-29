@@ -454,7 +454,7 @@ class StudForgeViewer extends StudForgeStudio {
         const lim = Math.max(4, (this.partsExtent || this.extent) * 0.75);
         this.target.x = Math.max(-lim, Math.min(lim, this.target.x));
         this.target.z = Math.max(-lim, Math.min(lim, this.target.z));
-        this.target.y = this.partsTray && !this.partsInspecting ? floorY : Math.max(0, Math.min(Math.max(this.partsTray ? (this.partsHeight || this.height)+8 : this.height, 1), this.target.y));
+        this.target.y = this.partsTray ? floorY : Math.max(0, Math.min(Math.max(this.height, 1), this.target.y));
         this.updateCameraPosition();
     }
 
@@ -469,7 +469,7 @@ class StudForgeViewer extends StudForgeStudio {
             this.spherical.radius *= radius / (this.partsTray ? this.partsRadius : this.home.radius);
             if (this.partsTray) {
                 const offset=window.StudForgePartsTray.offsetZ(radius,this.camera,padding);
-                if (!this.partsInspecting) this.target.z+=offset-(this.partsOffsetZ||0);
+                this.target.z+=offset-(this.partsOffsetZ||0);
                 this.partsOffsetZ=offset;this.partsViewPadding=padding;this.partsRadius=radius;
             } else this.home.radius = radius;
             if (this.hasBakedModel) {
@@ -502,7 +502,7 @@ class StudForgeViewer extends StudForgeStudio {
             if (this.motionDragging) return;
             if (e.button === 0 || e.button === 1 || e.button === 2) {
                 this.isDragging = true;
-                this.isPanning = (this.partsTray && !this.partsInspecting) || e.button !== 0 || e.shiftKey;
+                this.isPanning = this.partsTray || e.button !== 0 || e.shiftKey;
                 this.previousMousePosition = { x: e.clientX, y: e.clientY };
                 if (e.button === 1) e.preventDefault();   // no autoscroll cursor
             }
@@ -523,7 +523,7 @@ class StudForgeViewer extends StudForgeStudio {
         const two = (t) => ({ dist: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), mid: { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 } });
         dom.addEventListener('touchstart', (e) => {
             if (this.motionDragging) return;
-            if (e.touches.length === 1) { this.isDragging = true; this.isPanning = !!(this.partsTray && !this.partsInspecting); this.previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }
+            if (e.touches.length === 1) { this.isDragging = true; this.isPanning = !!this.partsTray; this.previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }
             else if (e.touches.length === 2) { this.isDragging = true; this.isPanning = true; const t = two(e.touches); pinch = { dist: t.dist, radius: this.spherical.radius, mid: t.mid }; }
         }, { passive: true });
         dom.addEventListener('touchmove', (e) => {
@@ -545,7 +545,7 @@ class StudForgeViewer extends StudForgeStudio {
             }
         }, { passive: false });
         window.addEventListener('touchend', (e) => {
-            if (e.touches && e.touches.length === 1) { this.isPanning = !!(this.partsTray&&!this.partsInspecting); pinch = null; this.previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }
+            if (e.touches && e.touches.length === 1) { this.isPanning = !!this.partsTray; pinch = null; this.previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }
             else if (!e.touches || e.touches.length === 0) { this.isDragging = false; this.isPanning = false; pinch = null; }
         });
 

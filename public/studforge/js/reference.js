@@ -13,8 +13,7 @@
 //   - on the BUILD tab: a REFERENCE badge and the attribution line under #model-desc, and the step hint names
 //     the sub-assembly a step builds
 // Loading a set preloads its baked part geometry (BrickBuilder.preload) and then hands the model
-// to studForge.load, opened at step 1 so the step slider, the steps list and the booklet walk the
-// real instruction steps.
+// to studForge.load. The scrubber, list and booklet show the imported model sequence.
 //
 // A reference is not a forge, so the options that re-run the generator are rerouted while one is
 // shown: studForge.reforge() rebuilds the set from its pristine colours (so colour swaps from
@@ -524,7 +523,7 @@
             const r = model.reference, steps = sf.viewer.maxLayer + 1;
             const now = el('div', `${PRE}-now`);
             now.innerHTML = `<span class="${PRE}-badge">🏷️ REAL SET</span><h5>${esc(model.name)}</h5>`
-                + `<p>Set <b>#${esc(r.setId)}</b>${r.year ? ` · ${esc(r.year)}` : ''}${r.theme ? ` · ${esc(themeText(r.theme))}` : ''} · <b>${pieces(model)}</b> pieces · <b>${steps}</b> ${model.stepKind === 'layers' ? 'inspection layers. Use the original instructions for assembly.' : 'source-file steps.'}</p>`
+                + `<p>Set <b>#${esc(r.setId)}</b>${r.year ? ` · ${esc(r.year)}` : ''}${r.theme ? ` · ${esc(themeText(r.theme))}` : ''} · <b>${pieces(model)}</b> pieces · <b>${steps}</b> ${model.stepKind === 'layers' ? 'inspection layers. Use the original instructions for assembly.' : 'community model steps.'}</p>`
                 + `<p class="${PRE}-attr">${attribution(model)}${r.url && /^https:\/\//.test(r.url) ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">source</a>` : ''}</p>`;
             if (r.missing && r.missing.length) now.appendChild(el('p', `${PRE}-hint`, `The community author reports omitted ${esc(r.missing.join(', ').toLowerCase())}. Counts and inventories describe this recreation.`));
             const row = el('div', `${PRE}-row`);

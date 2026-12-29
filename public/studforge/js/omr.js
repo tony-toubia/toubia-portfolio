@@ -5,9 +5,9 @@
 //   FORGE.omr.load(id)             -> Promise of a model shaped like a generator model, so studForge.load(model) shows it
 //   FORGE.omr.expand(data)         -> the same, from an already fetched "studforge-omr-1" file
 //
-// The converted files (data/omr/<id>.json, built by scripts/ldraw/omr-convert.mjs) keep the real instruction steps,
-// so `layer = step` makes the viewer's step slider, the STEPS panel and the booklet follow the real build. Each brick
-// carries its LDraw part id (rendered with geometry baked from the LDraw library), our catalog id when there is one,
+// The compact models use community file steps or derived inspection layers.
+// The slider and booklet follow that sequence. It can differ from the official manual.
+// Each brick carries its LDraw part id (rendered with geometry baked from the LDraw library), our catalog id when there is one,
 // its full rotation matrix and, for grid-aligned parts, the stud/plate footprint.
 // Models: LDraw OMR authors (named per model), CC BY 2.0/4.0. Part geometry: LDraw.org Parts Library, CC BY 2.0/4.0.
 (() => {
@@ -58,16 +58,17 @@
         const mins = Math.max(10, Math.round(pieces * 0.11 / 5) * 5);
         const authors = data.source && data.source.authors || [];
         const subs = (data.submodels || []).length - 1;
-        const description = `${data.name}: community recreation of ${data.year ? `${data.year} ` : ''}${data.theme.split(' > ')[0]} set ${data.id.replace(/-[a-z].*$/, '')}, ${pieces} model pieces in ${data.steps} ${data.stepKind === 'layers' ? 'inspection layers' : 'steps'}`
+        const stepKind = data.stepKind || (data.stats?.fileSteps === 1 && data.steps > 1 ? 'layers' : 'steps');
+        const description = `${data.name}: community recreation of ${data.year ? `${data.year} ` : ''}${data.theme.split(' > ')[0]} set ${data.id.replace(/-[a-z].*$/, '')}, ${pieces} model pieces in ${data.steps} ${stepKind === 'layers' ? 'inspection layers' : 'steps'}`
             + (subs > 0 ? ` with ${subs} sub-assembl${subs === 1 ? 'y' : 'ies'}` : '')
             + `, rebuilt from the LDraw OMR file by ${authorsText(authors)}.`
             + (data.dims ? ` ${data.dims.w}×${data.dims.d} studs, ${data.dims.h} bricks tall.` : '')
             // The file's big steps (a whole sub-assembly at once) are split bottom-up by the converter: say so.
-            + (data.stats && data.stats.fileSteps && data.stats.fileSteps < data.steps ? ` The file builds some sub-assemblies in one go, so those steps are split into layers (${data.stats.fileSteps} steps in the file).` : '');
+            + (stepKind !== 'layers' && data.stats?.fileSteps && data.stats.fileSteps < data.steps ? ` The file builds some sub-assemblies in one go, so those steps are split into layers (${data.stats.fileSteps} steps in the file).` : '');
         return {
             id: data.id, name: data.name, category: data.category || CATEGORY[data.subject] || 'Custom Creation', icon: '🏷️',
             difficulty: difficultyOf(pieces), estTime: `${mins} mins`, description, kind: 'reference', prompt: '', variant: 0,
-            dims: data.dims, steps: data.steps, stepKind: data.stepKind || 'steps', subject: data.subject, submodels: data.submodels,
+            dims: data.dims, steps: data.steps, stepKind, subject: data.subject, submodels: data.submodels,
             reference: { setId: data.id, year: data.year, theme: data.theme, authors, url: data.source && data.source.url,
                 file: data.source && data.source.file, licence: data.source && data.source.licence, stats: data.stats,
                 instructionsUrl: data.source && data.source.instructionsUrl, missing: data.source && data.source.missing },
