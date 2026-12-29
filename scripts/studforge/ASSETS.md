@@ -4,6 +4,8 @@ Run from the repository root with Node 22+ and `npm ci`. The only inputs are pub
 
 ## Normal workflow
 
+A fresh clone can build and serve the app with no R2 credentials. Kit geometry, piece packs and cards come from the release pinned in `public/studforge/js/asset-release.js`. The private source MPDs, local meshes, piece packs and thumbnails are ignored by Git. For imports, Blender and the complete offline test suite, restore them first using `npm run studforge:assets -- restore` with the account settings below. Use `restore-local` if this worktree already staged the matching release. Both commands default to the ID in `docs/studforge-assets.json`. Use a fresh worktree if a previous release has different files under the same names.
+
 | Command | Result |
 | --- | --- |
 | `npm run studforge:assets -- stage` | Validate and pack the local library into the ignored `scripts/studforge/.cache/assets/` directory. No network or key needed. |
@@ -45,13 +47,14 @@ Objects have immutable SHA-256 keys below `studforge/v1/`. The gzipped release i
 
 Use a clean checkout of the matching revision for recovery. Run `restore` with the 64-character hash, then `stage` and `npm run studforge:test`. Review differences before committing. A failed or interrupted transfer can be retried. Existing files are never replaced during restore. The uploader conditionally creates objects and never deletes or replaces remote content.
 
-## Optional browser delivery
+## Browser delivery
 
-The bucket stays private. `delivery-worker.mjs` and `wrangler.jsonc` provide an optional read-only Cloudflare Worker with a private R2 binding. Review the account's [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and public access before deploying it separately. It accepts GET only, reads at most one object per request, and excludes source archives. No importer credentials belong on the Worker or site.
+The bucket stays private. The deployed Worker at `https://studforge-assets.tony-e40.workers.dev` uses `delivery-worker.mjs` and `wrangler.jsonc` with a private R2 binding. It accepts GET only, reads at most one object per request and excludes source archives. The [Workers Free daily limit](https://developers.cloudflare.com/workers/platform/limits/) is 100,000 requests shared across the account. At that limit requests can fail until the quota resets. Keep the Worker on Free and check usage before large jobs. No importer credentials belong on the Worker or site.
 
 1. After approving public delivery, bind the intended bucket to `ASSETS`. Use a dedicated HTTPS origin. A compatible CDN must serve only the allowed paths, preserve the compressed bytes without Content-Encoding, and send `Access-Control-Allow-Origin: *`. Do not enable the R2 development URL.
 2. Set `SF_ASSET_ORIGIN` to the HTTPS origin without a path or trailing slash and run `publish`. Commit the generated pointer alongside the matching indexes and receipt. Test a preview with a large kit, an individual part, Collection, and blocked remote requests before deploying.
-3. To roll back, restore a prior pointer and matching indexes or run `local` with a complete local tree and redeploy. Keep originals in Git until a fresh checkout can restore, build, serve and import successfully with remote delivery. Removing tracked files and rewriting Git history are separate decisions.
+3. For new or changed assets use `SF_ASSET_MODE=publish` on the publishing workstation. A successful import verifies the private and public release and updates the pointer. Commit the pointer, receipt, kit definitions, indexes and credits together. `stage` and `sync` alone do not change the live viewer. Vercel builds directly from Git, so ignored files on your workstation cannot fill gaps in a deployed release.
+4. To roll back, redeploy the last working Vercel deployment or restore the previous matching pointer, receipt and indexes. Use `local` only with a complete local tree for development. The Git revision before the cleanup retains the originals. Never rewrite shared history as part of a release.
 
 ## Future AWS S3 move
 
