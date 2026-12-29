@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { heldUntil, reservations } from './offers.mjs';
 import { checkCollection } from '../../../public/studforge/js/collection-core.mjs';
 import { snapshot, terms, requested } from '../../../public/studforge/js/market-core.mjs';
 
@@ -29,16 +30,21 @@ export async function bountyAction(q,owner,origin,input,getCatalog) {
     if (action==='requests') {
         const before=input.before || '';
         if (before && !uuid(before)) return invalid();
-        const rows=await q(`SELECT b.id,b.preview,b.created,b.expires,b.requester=? AS mine
+        const rows=await q(`SELECT b.id,b.preview,b.created,b.expires,b.requester=? AS mine,
+            ${heldUntil} AS held,
+            (SELECT COUNT(*) FROM sf_offers o WHERE o.bounty=b.id AND o.state='pending'
+                AND (b.requester=? OR o.supplier=?)) AS pending
             FROM sf_bounties b JOIN sf_accounts a ON a.id=b.requester
             WHERE a.origin=? AND b.expires>unixepoch()
               AND (?='' OR (b.created,b.id)<(SELECT created,id FROM sf_bounties WHERE id=?))
-            ORDER BY b.created DESC,b.id DESC LIMIT 9`,owner,origin,before,before);
-        return ok({rows:rows.slice(0,8).map(({preview,...row})=>({...row,...JSON.parse(preview)})),more:rows.length>8});
+            ORDER BY b.created DESC,b.id DESC LIMIT 9`,owner,owner,owner,origin,before,before);
+        return ok({rows:rows.slice(0,8).map(({preview,...row})=>({...row,...JSON.parse(preview)})),
+            more:rows.length>8,reserved:await reservations(q,owner)});
     }
     if (!uuid(id)) return invalid();
     if (action==='closeRequest') {
-        const closed=await q('DELETE FROM sf_bounties WHERE id=? AND requester=? RETURNING id',id,owner);
+        const closed=await q(`DELETE FROM sf_bounties WHERE id=? AND requester=? AND NOT EXISTS
+            (SELECT 1 FROM sf_offers WHERE bounty=sf_bounties.id AND until_time>unixepoch()) RETURNING id`,id,owner);
         return closed.length ? ok({id}) : stale();
     }
     if (action!=='postRequest' || input.confirm!==true || !Number.isSafeInteger(revision) ||

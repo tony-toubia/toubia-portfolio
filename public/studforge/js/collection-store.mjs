@@ -87,7 +87,7 @@ export function deviceStorage() {
 }
 
 export async function openCollection(storage, catalog) {
-    let { stock, revision } = await storage.read();
+    let { stock, revision, reserved=[] } = await storage.read();
     checkCollection(stock, catalog);
     let saving = false, previous;
     async function persist(change, undo) {
@@ -105,6 +105,8 @@ export async function openCollection(storage, catalog) {
     }
     return {
         get stock() { return stock; },
+        get reserved() { return reserved; },
+        set reserved(rows) { reserved=rows; },
         get revision() { return revision; },
         get label() { return storage.label; },
         get canUndo() { return !!previous; },

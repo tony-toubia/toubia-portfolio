@@ -269,14 +269,14 @@ function applyPicks(stock,catalog,picks) {
     stock.lots = stock.lots.filter(l => l.qty > 0);
 }
 
-export function fillSelected(stock,catalog,ids) {
-    applyPicks(stock,catalog,shoppingList(stock,catalog,ids).picks);
+export function fillSelected(stock,catalog,ids,available=stock) {
+    applyPicks(stock,catalog,shoppingList(available,catalog,ids).picks);
 }
 
-export function transfer(stock, catalog, id, onlyKey) {
+export function transfer(stock, catalog, id, onlyKey, available=stock) {
     const copy = stock.copies.find(c => c.id === id);
     assert(copy,'Copy not found.');
-    applyPicks(stock,catalog,allocate(stock,catalog,[copy],onlyKey).picks);
+    applyPicks(stock,catalog,allocate(available,catalog,[copy],onlyKey).picks);
 }
 
 export function release(stock, id) {
