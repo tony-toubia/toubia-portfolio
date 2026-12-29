@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as inventory from '../../public/studforge/js/collection-core.mjs';
+import * as d1 from '../../src/lib/studforge/market-d1.mjs';
 
 const require = createRequire(import.meta.url);
 const { NextRequest } = require('next/server');
@@ -14,7 +15,7 @@ const source = ts.transpileModule(readFileSync('src/app/api/studforge/collection
 
 // Exercise the route with Next's real cookie handling and a simulated auth
 // provider. The database's actual RLS and concurrency checks run separately.
-function setup(enabled) {
+function setup(enabled, pilot = false) {
     const owner = 'owner-a', email = 'test@example.org';
     const user = {id:owner,email};
     const signedIn = {data:{session:{user,access_token:'access',refresh_token:'refresh'}}};
@@ -54,8 +55,11 @@ function setup(enabled) {
     };
     const route = {exports:{}};
     const env = enabled ? {STUDFORGE_SUPABASE_URL:'https://test.invalid', STUDFORGE_SUPABASE_PUBLISHABLE_KEY:'fixture'} : {};
-    vm.runInNewContext(source,{module:route,exports:route.exports,process:{cwd:process.cwd,env},URL,require:id=>{
+    if (pilot) Object.assign(env,{ STUDFORGE_D1_ORIGIN:'https://test.invalid', STUDFORGE_D1_TOKEN:'fixture',
+        STUDFORGE_D1_ACCOUNT_ID:'a'.repeat(32), STUDFORGE_D1_DATABASE_ID:'de57c57e-94dc-467e-9496-30c3aaaf29ed' });
+    vm.runInNewContext(source,{module:route,exports:route.exports,process:{cwd:process.cwd,env},URL,Buffer,require:id=>{
         if (id.endsWith('collection-core.mjs')) return inventory;
+        if (id.endsWith('market-d1.mjs')) return {...d1,d1Query:()=>async()=>[]};
         if (id==='@supabase/supabase-js') return {createClient:()=>provider};
         if (id==='@/lib/studforge/gate') return {requestIsSecure:()=>true};
         return require(id);
@@ -67,6 +71,26 @@ function setup(enabled) {
     }));
     return {call,email,owner,sends:()=>sends};
 }
+
+test('D1 is pinned to one preview origin and passkey challenges use scoped cookies',async()=>{
+    const {call}=setup(true,true);
+    assert.deepEqual(await (await call('GET')).json(),{configured:true,provider:'passkey',owner:null});
+    const other={headers:{host:'other.invalid'}};
+    assert.deepEqual(await (await call('GET',undefined,other)).json(),{configured:false});
+    const begin={action:'begin',purpose:'register'};
+    assert.equal((await call('POST',begin,other)).status,503);
+    assert.equal((await call('POST',begin,{headers:{origin:'https://other.invalid'}})).status,403);
+    assert.equal((await call('POST',begin,{headers:{'x-studforge':''}})).status,403);
+    assert.equal((await call('POST',{action:'browse'},{search:'?market=1'})).status,401);
+    assert.equal((await call('POST',{...begin,extra:'x'.repeat(65536)})).status,413);
+    const result=await call('POST',begin);
+    assert.equal((await result.json()).options.rp.id,'test.invalid');
+    const cookie=result.cookies.get('sf_passkey_challenge');
+    assert.ok(cookie.secure && cookie.httpOnly);
+    assert.equal(cookie.sameSite,'strict');
+    assert.equal(cookie.path,'/api/studforge/collection');
+    assert.equal(cookie.maxAge,180);
+});
 
 test('cloud auth is optional, requires same-origin posts, and uses scoped cookies', async () => {
     const off = setup(false);

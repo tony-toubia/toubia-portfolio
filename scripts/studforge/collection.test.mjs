@@ -7,6 +7,7 @@ import { addCopy, addLot, addLots, addPartial, blank, checkCollection, compareVe
     fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList,
     exportCSV, importCSV, inventoryCatalog, loosePool, physicalSet, release, reviewCount, shortageCSV, transfer } from '../../public/studforge/js/collection-core.mjs';
 import { accounts, openCollection } from '../../public/studforge/js/collection-store.mjs';
+import { isCurrent, requested, snapshot, terms } from '../../public/studforge/js/market-core.mjs';
 import { imageLookup, inventoryColors } from '../../public/studforge/js/collection-images.mjs';
 
 const file = name => readFileSync(new URL('../../public/studforge/data/' + name,import.meta.url));
@@ -15,6 +16,94 @@ const index = load('catalog'), data = load('manifests'), cat = inventoryCatalog(
 const mini = cat.manifest('22');
 const [key,required] = Object.entries(mini.requirements).find(([,qty]) => qty >= 2);
 const hash = entries => createHash('sha256').update(JSON.stringify(entries)).digest('hex').slice(0,24);
+
+test('listing snapshots preserve a specific copy, its actual shortage and whole figures, never a bin or other stock', () => {
+    const s=blank(), v=cat.manifest(index.sets['21319-1'][2][0].id);
+    const figure='f:fig-006447';
+    const c=addPartial(s,v,{[figure]:1},'Private bedroom');
+    const full=addCopy(s,v,true);
+    addLot(s,{key:figure,qty:3,bin:'Private drawer'});
+    const before=structuredClone(s);
+    const row=snapshot(s,cat,{kind:'copy',id:c.id});
+    assert.equal(row.owned,1048);
+    assert.equal(row.figures,7);
+    assert.equal(row.included,6);
+    assert.deepEqual(row.lines,[{key:figure,qty:1}]);
+    assert.equal(row.fingerprint,v.fingerprint);
+    assert.deepEqual(snapshot(s,cat,{kind:'copy',id:full.id}).lines,[]);
+    assert.doesNotMatch(JSON.stringify(row),/Private|sale|bin/);
+    assert.deepEqual(s,before);
+    c.bin='Elsewhere';
+    assert(isCurrent(s,cat,row));
+    c.reviewed=false;
+    assert(!isCurrent(s,cat,row));
+    assert.throws(()=>snapshot(s,cat,row.ref),/Finish counting/);
+    assert.throws(()=>snapshot(s,cat,{kind:'copy',id:addCopy(s,v).id}),/Finish counting/);
+});
+
+test('bounty drafts offer all missing or remaining after a single allocation, keeping new-only requests separate', () => {
+    const s=blank();
+    const a=addPartial(s,mini,{[key]:2},'Private A','used');
+    const b=addPartial(s,mini,{[key]:2},'Private B','new');
+    addLot(s,{key,qty:2,condition:'new',sale:1});
+    addLot(s,{key,qty:2,condition:'used'});
+    const before=structuredClone(s);
+    const ref={kind:'gaps',ids:[a.id,b.id]};
+    const row=snapshot(s,cat,ref);
+    assert.equal(row.units,4);
+    assert.equal(row.short,1);
+    assert.deepEqual(row.lines,[{key,qty:2,condition:'new',short:1},{key,qty:2,condition:'any',short:0}]);
+    assert.deepEqual(requested(row,[1,0]),[{key,condition:'new',qty:1}]);
+    assert.deepEqual(requested(row,[0,2]),[{key,condition:'any',qty:2}]);
+    for (const invalid of [[],[0,0],[1],[3,1],[1,-1],[1,1.5],[1,NaN]]) assert.throws(()=>requested(row,invalid));
+    assert.doesNotMatch(JSON.stringify(row),/Private/);
+    assert.deepEqual(s,before);
+    s.lots[0].sale=0;
+    assert(!isCurrent(s,cat,row));
+    assert.equal(snapshot(s,cat,ref).short,0);
+    b.sale=true;
+    assert.throws(()=>snapshot(s,cat,ref),/finished counts/);
+    b.sale=false;
+    b.reviewed=false;
+    assert.throws(()=>snapshot(s,cat,ref),/finished counts/);
+    assert.throws(()=>snapshot(s,cat,{kind:'gaps',ids:[a.id,a.id]}));
+});
+
+test('mixed bin and loose lot drafts keep exact colors and quantities, and flag stale inventory', () => {
+    const s=blank();
+    addLot(s,{key:'p:3001:0',qty:9,bin:'Private shelf',sale:2});
+    addLot(s,{key:'p:3001:4',qty:5,bin:'Private shelf',condition:'new'});
+    addLot(s,{key:'p:3001:4',qty:1,bin:'Other'});
+    const id=s.lots[0].id;
+    const lot=snapshot(s,cat,{kind:'lot',id});
+    const bin=snapshot(s,cat,{kind:'bin',id});
+    assert.equal(lot.cover,'p:3001:0');
+    assert.equal(bin.units,14);
+    assert.deepEqual(bin.lines,[{key:'p:3001:0',condition:'used',qty:9},{key:'p:3001:4',condition:'new',qty:5}]);
+    assert.doesNotMatch(JSON.stringify([lot,bin]),/Private shelf|Other/);
+    const input={delivery:'pickup',price:'0.29',quantity:'2'};
+    assert.equal(terms(lot,input).cents,29);
+    assert.throws(()=>terms(lot,{...input,quantity:'10'}));
+    s.lots[1].qty=1;
+    assert(!isCurrent(s,cat,bin));
+    assert(isCurrent(s,cat,lot));
+    s.lots.shift();
+    assert(!isCurrent(s,cat,lot));
+});
+
+test('whole kit and exact piece bounties need no owned copy and validate proposed terms', () => {
+    const s=blank(), [v1,v2]=index.sets['21318-1'][2];
+    assert.notEqual(snapshot(s,cat,{kind:'kit',id:v1.id}).fingerprint,snapshot(s,cat,{kind:'kit',id:v2.id}).fingerprint);
+    const row=snapshot(s,cat,{kind:'piece',key:'p:3001:0'});
+    assert.equal(row.cover,'p:3001:0');
+    assert.throws(()=>snapshot(s,cat,{kind:'piece',key:'p:3001:fake'}));
+    const input={delivery:'either',price:'11.02',quantity:'6',minimum:'80',deadline:'2027-02-28',condition:'any',substitutes:'ask'};
+    const validate=patch=>terms(row,{...input,...patch},null,'2027-02-23');
+    assert.equal(validate({}).cents,1102);
+    for (const patch of [{price:'0'},{price:'1.102'},{price:'-4'},{quantity:'0'},{quantity:'1.2'},{minimum:'0'},{minimum:'101'},
+        {deadline:'2027-02-29'},{deadline:'2027-01-31'},{substitutes:'auto'},{delivery:'toString'}]) assert.throws(()=>validate(patch));
+    assert.deepEqual(s,blank());
+});
 
 test('image catalog resolves retail sets, whole figures and exact part colors and prints', () => {
     const photos = load('images'), lookup = imageLookup(index,photos);

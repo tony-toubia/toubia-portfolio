@@ -5,14 +5,14 @@ export const conflict = () => new Error('The collection changed in another tab o
 // Auth tokens stay in scoped HttpOnly cookies. Pin every operation to the
 // signed-in owner so a second tab switching accounts can't redirect an edit.
 export function accounts(request = fetch) {
-    async function call(method, body, status = false) {
-        const res = await request('/api/studforge/collection' + (status ? '?status=1' : ''), {
+    async function call(method, body, status = false, market = false) {
+        const res = await request('/api/studforge/collection' + (market ? '?market=1' : status ? '?status=1' : ''), {
             method, credentials:'same-origin', cache:'no-store',
             headers:{'X-StudForge':'collection','Content-Type':'application/json'},
             body:body && JSON.stringify(body),
         });
         if (status && res.status === 404) return {configured:false};
-        if (res.status === 409) throw conflict();
+        if (!market && res.status === 409) throw conflict();
         const result = await res.json();
         if (!res.ok) throw new Error(result.error || (res.status === 401 ? 'Sign in again to save your collection.' : 'Could not access cloud storage.'));
         return result;
@@ -27,7 +27,22 @@ export function accounts(request = fetch) {
         return { label:'Cloud collection', read:() => sync('GET'),
             write:(revision, stock) => sync('PUT',{owner,revision,stock}) };
     }
-    return { status:() => call('GET',undefined,true), signIn:(email,code) => call('POST',{email,code}),
+    async function passkey(purpose) {
+        const pk = globalThis.PublicKeyCredential;
+        if (!pk?.parseCreationOptionsFromJSON || !pk.parseRequestOptionsFromJSON || !pk.prototype.toJSON)
+            throw new Error('Use a current browser with passkey support, or keep using this device.');
+        const {options} = await call('POST',{action:'begin',purpose});
+        let key;
+        try {
+            key = purpose === 'register'
+                ? await navigator.credentials.create({publicKey:pk.parseCreationOptionsFromJSON(options)})
+                : await navigator.credentials.get({publicKey:pk.parseRequestOptionsFromJSON(options)});
+        } catch { throw new Error('Passkey prompt closed. Try again using your saved passkey.'); }
+        if (!key) throw new Error('Passkey unavailable.');
+        return call('POST',{action:'finish',purpose,response:key.toJSON()});
+    }
+    return { status:() => call('GET',undefined,true), signIn:(email,code) => call('POST',{email,code}), passkey,
+        market:(owner,action,fields) => call('POST',{...fields,owner,action},false,true),
         signOut:() => call('DELETE'), storage };
 }
 
@@ -39,30 +54,36 @@ export function deviceStorage() {
         request.onerror = () => reject(request.error);
         request.onsuccess = () => resolve(request.result);
     });
-    async function access(expected, stock) {
+    async function access(expected, stock, market = false, stockRevision, owner) {
         database ||= connect().catch(err => { database = null; throw err; });
         const db = await database;
         return new Promise((resolve, reject) => {
             const tx = db.transaction('collection', stock ? 'readwrite' : 'readonly');
             const store = tx.objectStore('collection');
-            const request = store.get('device');
+            // Separate device keys keep local drafts (and photos) out of
+            // inventory restores, undo, account copies and cloud sync.
+            const key = market ? (owner ? 'market-v1:'+owner : 'market-v1') : 'device';
+            const inventory = market && stock && !owner ? store.get('device') : null;
+            const request = store.get(key);
             let result;
             request.onsuccess = () => {
-                result = request.result || { revision:0, stock:blank() };
+                result = request.result || { revision:0, stock:market ? [] : blank() };
                 if (!stock) return;
-                if (result.revision !== expected) {
+                if (result.revision !== expected || (inventory && (inventory.result?.revision ?? 0) !== stockRevision)) {
                     reject(conflict());
                     tx.abort();
                     return;
                 }
                 result = { revision:expected + 1, stock };
-                store.put(result, 'device');
+                store.put(result, key);
             };
             tx.oncomplete = () => resolve(result);
             tx.onabort = () => reject(tx.error || new Error('Save failed. Check browser storage.'));
         });
     }
-    return { label:'On this device', read:() => access(), write:access };
+    return { label:'On this device', read:() => access(), write:access,
+        readDrafts:owner => access(undefined,undefined,true,undefined,owner),
+        writeDrafts:(revision,drafts,stockRevision,owner) => access(revision,drafts,true,stockRevision,owner) };
 }
 
 export async function openCollection(storage, catalog) {

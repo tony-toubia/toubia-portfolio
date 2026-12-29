@@ -1,7 +1,9 @@
 import { addCopy, addLot, addLots, checkCollection, countItem, copyNeeds, discover, exportCSV, importCSV,
     inventoryCatalog, loosePool, needs, physicalSet, release, reviewCount, shortageCSV, transfer,
     addPartial, compareVersions, fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList } from './collection-core.mjs?v=2';
-import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=2';
+import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=5';
+import { marketplace } from './market.mjs?v=3';
+import { listable } from './market-core.mjs?v=2';
 import { imageLookup, inventoryColors } from './collection-images.mjs?v=1';
 
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -63,7 +65,7 @@ function init() {
     document.body.append(modal);
     const view = modal.querySelector('#stock-view'), nav = modal.querySelector('nav'), msg = modal.querySelector('#stock-msg');
     const panel = sf.registerPanel({id:'collection', title:'PHYSICAL COLLECTION', group:'parts', order:10});
-    const tabs = { sets:'My sets', loose:'Loose parts', builds:'What can I build?', backup:'Import & export' };
+    const tabs = { sets:'My sets', loose:'Loose parts', market:'Marketplace', builds:'What can I build?', backup:'Import & export' };
     const api = accounts(), login = modal.querySelector('#stock-login');
     const undo = modal.querySelector('#stock-undo');
     const inspect = modal.querySelector('#stock-inspect'), photos = modal.querySelector('#stock-photos');
@@ -71,7 +73,7 @@ function init() {
     let layout = preference('layout') === 'list' ? 'list' : 'grid';
     let color = '', lookup, loadingPhotos, inspectKeys, inspectAt, inspectionRows, inspectionChanged;
     const broken = new Set();
-    let db, catalog, loader, device, cloud, email, busy = false, pending, owned = new Set();
+    let db, catalog, loader, device, cloud, provider, email, busy = false, pending, owned = new Set();
     const previews = new Map();
     let page, query, limit, filter, selected, results, previous, itemIndex;
     let partial, otherVersion, returnKey, chosen, plan, pickLimit;
@@ -85,6 +87,10 @@ function init() {
     const headline = (v, text = '') => `<div class="stock-lead">${photo(v.number,true)}<div><small>#${v.number} · ${v.year} · Inventory v${v.version}</small>
         <h3>${escape(v.name)}</h3>${text}</div></div>`;
     const thumb = key => photo(key,false);
+    const market = marketplace({view, escape, button, fmt, thumb, itemLabel, match, showPhotos, say, guarded,
+        searchParts, findSets, stock, catalog:()=>catalog, device:()=>device, revision:()=>db.revision,
+        owner:()=>cloud?.owner, pilot:()=>provider==='passkey',
+        trade:(action,fields)=>api.market(cloud.owner,action,fields)});
     function photo(key, zoom = true) {
         const name = key.includes(':') ? catalog.item(key).part : '#' + key;
         const attr = `class="stock-photo" data-image="${escape(key)}"`;
@@ -330,13 +336,14 @@ function init() {
         undo.hidden = true;
         login.hidden = !session.configured;
         login.textContent = session.owner ? 'Account' : 'Sign in';
-        cloud = session.owner ? {storage:api.storage(session.owner),email:session.email} : null;
+        provider = session.provider;
+        cloud = session.owner ? {owner:session.owner,storage:api.storage(session.owner),email:session.email} : null;
         pending = email = null;
         db = undefined;
         db = await openCollection(cloud?.storage || device, catalog);
         refresh();
     }
-    async function open(id) {
+    async function open(id, toMarket = false) {
         if (modal.open || busy) return;
         modal.showModal();
         undo.hidden = true;
@@ -362,7 +369,8 @@ function init() {
             await reconnect(session);
             const number = physicalSet(id);
             const copies = stock().copies.filter(c => c.number === number);
-            if (copies.length === 1) go('check', copies[0].id);
+            if (toMarket && (!cloud || provider==='passkey')) await enterMarket();
+            else if (copies.length === 1) go('check', copies[0].id);
             else if (copies.length) go('sets', '', number);
             else if (number && info(number)) go('add', info(number)[2][0].id);
             else go('sets');
@@ -370,6 +378,11 @@ function init() {
         } catch (e) {
             recovery(e);
         }
+    }
+    async function enterMarket(ref) {
+        if (cloud && provider!=='passkey') throw new Error('Marketplace drafts are available only in your device collection.');
+        await market.open(ref);
+        go('market');
     }
     function recovery(error) {
         login.hidden = true;
@@ -379,6 +392,7 @@ function init() {
             ${button('recover','Download saved data')} ${cloud ? button('logout','Sign out') : ''}</div>`;
     }
     function go(next, key = '', search = '') {
+        if (page === 'market' && next !== 'market') market.clear();
         if (next === 'shopping') {
             chosen = new Set(openShortages().map(c=>c.id));
             pickLimit = 60;
@@ -427,12 +441,15 @@ function init() {
             `<div class="stock-empty"><h3>Which set do you own?</h3><p>Search ${fmt(Object.keys(catalog.index.sets).length)} sets. Count from zero or record a full copy.</p>
             ${searchBox('Try 21318 or Tree House')}</div><div id="stock-list"></div>`);
     }
-    function searchSets() {
-        const needle = query.trim().replace(/^#/, '');
+    function findSets(value) {
+        const needle = value.trim().replace(/^#/, '');
         const hits = Object.entries(catalog.index.sets).filter(([n, [name]]) => needle ? match(n + ' ' + name, needle) : previews.has(n));
         const rank = n => n === needle || n === needle + '-1' ? 0 : n.startsWith(needle) && needle ? 1 : previews.has(n) ? 2 : 3;
         hits.sort(([a],[b]) => rank(a) - rank(b));
-        return list(hits, ([n,[name,year,versions]]) => `<button class="stock-tile" data-act="add" data-arg="${versions[0].id}">
+        return hits;
+    }
+    function searchSets() {
+        return list(findSets(query), ([n,[name,year,versions]]) => `<button class="stock-tile" data-act="add" data-arg="${versions[0].id}">
             ${thumb(n)}<small>#${n} · ${year}</small><strong>${escape(name)}</strong><span>${fmt(versions[0].units)} items${versions.length > 1 ? ' · ' + versions.length + ' versions' : ''}</span></button>`,
             'No reconciled inventory found. Try another set number or record your loose pieces.', true);
     }
@@ -468,7 +485,8 @@ function init() {
     function detail(v) {
         const gaps = needs(v, {}, loosePool(stock()));
         const already = stock().copies.filter(c => c.number === v.number).length;
-        return `<div class="stock-actions">${button('back','← Back')}${previews.has(v.number) ? button('show','View 3D model',v.number) : ''}</div>
+        return `<div class="stock-actions">${button('back','← Back')}${previews.has(v.number) ? button('show','View 3D model',v.number) : ''}
+            ${(!cloud || provider==='passkey') ? button('wantKit','Find this kit',v.id) : ''}</div>
             ${headline(v, `<p>${fmt(v.units)} items · ${fmt(v.spares)} optional spares excluded</p>`)}
             <p>Each complete minifigure counts as one item. Color and printed variants must match exactly.</p>
             ${versionPicker(v)}
@@ -542,7 +560,8 @@ function init() {
                 <p>Check the bins below. Moving these items updates the selected sets and deducts the quantities from loose stock.</p>
                 <div id="stock-picks">${pickRows()}</div></details>` : ''}
             <div class="stock-actions"><h3>${plan.short ? 'Still needed' : 'Everything is in your bins'}</h3>
-                ${plan.short ? button('shoppingCSV','Export all shortages','','stock-primary') : ''}</div>
+                ${plan.short ? button('shoppingCSV','Export all shortages') : ''}
+                ${(!cloud || provider==='passkey') ? button('wantList','Create bounty','','stock-primary') : ''}</div>
             ${plan.short ? toolbar('Search list',{all:'All shortages',new:'New only',figures:'Minifigures'}) : ''}`}`;
     }
     function shoppingLines() {
@@ -573,7 +592,9 @@ function init() {
             ${gap.uncounted && !copy.sale ? button('review',copy.reviewed ? 'Reopen count' : 'Finish count') : ''}
             ${gap.uncounted && copy.reviewed ? button('missing','Missing CSV') : ''}${copy.reviewed && gap.short && gap.available ? button('short','Still needed CSV') : ''}
             ${gap.uncounted && copy.reviewed && !copy.sale ? button('shopping','Shopping list') : ''}
-            ${button('editCopy','Manage copy')}</div>
+            ${button('editCopy','Manage copy')}
+            ${(!cloud || provider==='passkey') && listable(copy,v) ? button('sellCopy','Create listing',copy.id) : ''}
+            ${(!cloud || provider==='passkey') && gap.uncounted && copy.reviewed && !copy.sale ? button('wantGaps','Create bounty',copy.id,'stock-primary') : ''}</div>
             <p>${copy.sale ? 'Unmark this copy in Manage copy before changing counts.' : 'Tap a photo to count one item at a time. Figures count as one. Optional spares are excluded.'}</p>
             ${toolbar('Search items',{all:'All items',gaps:copy.reviewed?'Missing':'Left to count',covered:'Available loose',...(copy.reviewed?{short:'Still needed'}:{}),figures:'Minifigures',...(!copy.sale && done ? {return:'Return to bin'}:{})},v)}`;
     }
@@ -615,10 +636,9 @@ function init() {
             <span class="stock-meta"><strong>× ${fmt(l.qty)}${l.sale ? ' · ' + fmt(l.sale) + ' for sale' : ''}</strong><small>${escape(l.bin || 'No bin')} · ${l.condition}</small></span></button></div>`,
             'No matching loose parts.');
     }
-    function pick() {
-        if (!query.trim()) return '<div class="stock-empty">Try “3001 red”, “plate 1 x 2” or a figure name.</div>';
+    function searchParts(value) {
         const first = [], other = [];
-        const terms = query.trim().toLowerCase().split(/\s+/);
+        const terms = value.trim().toLowerCase().split(/\s+/);
         itemIndex ||= catalog.index.keys.map(k => {
             const x = catalog.item(k);
             return [x.part,x.name,x.shade,x.color].join(' ').toLowerCase();
@@ -628,12 +648,18 @@ function init() {
             if (!terms.every(term => text.includes(term))) continue;
             (text.startsWith(terms[0] + ' ') ? first : other).push(catalog.index.keys[i]);
         }
-        return list(first.concat(other), k => `<div class="stock-row">${itemLabel(k)}${button('newLot','+ Add',k)}</div>`,
+        return first.concat(other);
+    }
+    function pick() {
+        if (!query.trim()) return '<div class="stock-empty">Try “3001 red”, “plate 1 x 2” or a figure name.</div>';
+        return list(searchParts(query), k => `<div class="stock-row">${itemLabel(k)}${button('newLot','+ Add',k)}</div>`,
             'No exact catalog option found. Try a different Rebrickable ID or color.');
     }
     function editLot() {
         const l = page === 'editLot' ? stock().lots.find(row => row.id === selected) : null;
-        return `${button('loose','← Loose parts')}<form id="stock-lot">${itemLabel(l?.key || selected)}
+        return `<div class="stock-actions">${button('loose','← Loose parts')}
+            ${(!cloud || provider==='passkey') && l ? button('sellLot','Create listing',l.id) : ''}
+            ${(!cloud || provider==='passkey') ? button('wantPiece','Find more',l?.key || selected) : ''}</div><form id="stock-lot">${itemLabel(l?.key || selected)}
             <div class="stock-fields">${field('Quantity','qty',l?.qty || 1,1000000,1)}${field('For sale','sale',l?.sale || 0)}${binFields(l || {})}</div>
             <p>For sale is part of the quantity above. It stays out of build suggestions. Nothing is listed publicly.</p>
             <div class="stock-actions"><button class="stock-primary">${l ? 'Save changes' : 'Add to loose parts'}</button>${l ? button('removeLot','Remove lot','','stock-danger') : ''}</div></form>
@@ -671,11 +697,16 @@ function init() {
             'No matches yet. Add exact loose parts or change the filter.',true);
     }
     function account() {
-        if (cloud) return `<h3>Cloud collection</h3><small>${escape(cloud.email)}</small>
+        if (cloud) return `<h3>Cloud collection</h3><small>${escape(cloud.email || 'Collector '+cloud.owner.slice(0,8))}</small>
+            ${provider==='passkey'?'<p>Keep your passkey and a backup. This pilot does not support email recovery. Marketplace drafts stay in this browser for this account.</p>':''}
             <p>Changes save to this account. Signing out switches back to the separate collection on this device.</p>
             ${db.revision === 0 ? '<p>Your account is empty. You can copy this device’s sets and parts once. The original stays here.</p>' +
                 button('copyDevice','Copy device collection','','stock-primary') : ''}
             <div class="stock-actions">${button('backup','Import & export')}${button('logout','Sign out')}</div>`;
+        if (provider==='passkey') return `<h3>Take your collection with you</h3>
+            <p>Use a passkey to sign in with your device lock, fingerprint or face. Your local collection stays here until you choose to copy it.</p>
+            <div class="stock-actions">${button('passkeyLogin','Sign in with a passkey','','stock-primary')}${button('passkeyCreate','Create a passkey')}</div>
+            <p>New here? Create a passkey and save it in a synced password manager. This pilot has no email recovery. Keep a backup of your collection.</p>`;
         return `<h3>Save your collection across devices</h3>
             <p>Sign in or create a free account by email. Your device collection stays here until you choose to copy it.</p>
             <form id="stock-account">${email ? `<small>Enter the code sent to ${escape(email)}</small>
@@ -691,7 +722,7 @@ function init() {
         } catch (err) { recovery(err); }
     }
     function backup() {
-        return `<h3>Keep a copy</h3><p>Back up all sets, locations, counts and sale flags. The loose CSV includes only unassigned stock.</p>
+        return `<h3>Keep a copy</h3><p>Back up all sets, locations, counts and sale flags. The loose CSV includes only unassigned stock. Marketplace drafts and photos stay separate on this device.</p>
             <div class="stock-actions">${button('export','Download backup','','stock-primary') }${button('csv','Export loose CSV')}</div>
             <h3>Import inventory</h3>
             <p>Use a StudForge JSON backup to restore a collection, or add loose stock from a CSV with Rebrickable identifiers. Preview before saving.</p>
@@ -732,9 +763,11 @@ function init() {
     }
     function paint() {
         modal.querySelector('#stock-source').textContent = db.label;
-        undo.hidden = !db.canUndo || page === 'partial';
+        undo.hidden = !db.canUndo || page === 'partial' || page === 'market';
+        modal.querySelector('#stock-title').textContent = page === 'market' ? 'Marketplace' : 'My collection';
         const active = {check:'sets', add:'sets', partial:'sets', shopping:'sets',returnItem:'sets',editCopy:'sets', find:'sets', editLot:'loose', newLot:'loose', pick:'loose'}[page] || page;
-        nav.innerHTML = Object.entries(tabs).map(([k,label]) => button(k,label,'',active===k?'active':'')).join('');
+        nav.innerHTML = Object.entries(tabs).filter(([k])=>k!=='market'||!cloud||provider==='passkey').map(([k,label]) => button(k,label,'',active===k?'active':'')).join('');
+        if (page === 'market') return market.render();
         const screens = { sets, loose, backup, account, shopping, partial:partialView, editCopy:() => editCopy(current()), editLot, newLot:editLot,
             returnItem:() => button('check','← Checklist',selected) + headline(vOf(current())) + itemLabel(returnKey) + moveForm(current().have[returnKey],current().bin),
             find:() => button('sets','← My sets') + '<h3>Add a set</h3>' + toolbar('Set number or name'),
@@ -779,10 +812,22 @@ function init() {
     }
     async function act(action, key) {
         const copy = current();
+        if (page === 'market' && action.startsWith('mk-')) return market.act(action.slice(3),key);
+        if (page === 'market' && !market.discard()) return;
+        if (['sellLot','wantPiece'].includes(action) && [...view.querySelectorAll('#stock-lot input,#stock-lot select')].some(t =>
+            t.tagName==='SELECT' ? t.value!==(stock().lots.find(l=>l.id===selected)?.condition || 'used') : t.value!==t.defaultValue
+        ) && !confirm('Use saved inventory and discard your unsaved lot changes?')) return;
         if (page === 'partial' && partial && Object.keys(partial.missing).length &&
-            ['add','sets','loose','builds','backup','account','close'].includes(action) &&
+            ['add','sets','loose','market','builds','backup','account','close'].includes(action) &&
             !confirm('Discard this unsaved missing list?')) return;
         switch (action) {
+            case 'market': return enterMarket();
+            case 'sellCopy': return enterMarket({kind:'copy',id:key});
+            case 'sellLot': return enterMarket({kind:'lot',id:key});
+            case 'wantKit': return enterMarket({kind:'kit',id:key});
+            case 'wantPiece': return enterMarket({kind:'piece',key});
+            case 'wantGaps': return enterMarket({kind:'gaps',ids:[key]});
+            case 'wantList': return enterMarket({kind:'gaps',ids:[...chosen]});
             case 'close': modal.close(); break;
             case 'layout':
                 layout = key;
@@ -835,6 +880,9 @@ function init() {
                 await save(d => { id = addPartial(d,v,partial.missing,partial.bin,partial.condition).id; },'check',()=>id);
                 break;
             }
+            case 'passkeyLogin':
+            case 'passkeyCreate':
+                return switchAccount(await api.passkey(action==='passkeyCreate'?'register':'login'));
             case 'resetEmail': email = null; paint(); break;
             case 'logout': await switchAccount(await api.signOut()); break;
             case 'copyDevice': {
@@ -896,7 +944,7 @@ function init() {
                 break;
             default:
                 if (action === 'add' && page === 'editCopy') lastCopy = selected;
-                go(action,action === 'editCopy' ? selected : key);
+                go(action,action === 'editCopy' ? key || selected : key);
         }
     }
     let lastCopy;
@@ -908,7 +956,7 @@ function init() {
         view.scrollTop = scroll;
     }
     modal.addEventListener('cancel', e => {
-        if (busy || (page==='partial' && partial && Object.keys(partial.missing).length && !confirm('Discard this unsaved missing list?'))) e.preventDefault();
+        if (busy || (page==='market' && !market.discard()) || (page==='partial' && partial && Object.keys(partial.missing).length && !confirm('Discard this unsaved missing list?'))) e.preventDefault();
     });
     modal.addEventListener('keydown', e => {
         e.stopPropagation();
@@ -920,7 +968,7 @@ function init() {
             if (!busy) openInspection(target.dataset.arg, !!target.closest('#stock-list'));
         } else if (target) guarded(() => act(target.dataset.act,target.dataset.arg));
     });
-    modal.addEventListener('close', () => { pending = email = partial = chosen = plan = null; });
+    modal.addEventListener('close', () => { pending = email = partial = chosen = plan = null; market.clear(); });
     view.addEventListener('input', e => {
         if (e.target.id === 'stock-search') { query = e.target.value; limit = 60; paintList(); }
         const t = e.target;
@@ -979,6 +1027,7 @@ function init() {
     view.addEventListener('submit', e => {
         e.preventDefault();
         const form = e.target;
+        if (form.id === 'market-form') return guarded(() => market.preview(form));
         const f = Object.fromEntries(new FormData(form));
         const bin = f.bin?.trim(), condition = f.condition;
         guarded(async () => {
@@ -1015,6 +1064,7 @@ function init() {
     });
     sf.collection = { open, owns:id => owned.has(physicalSet(id)) };
     launcher.onclick = () => open();
+    document.getElementById('btn-market').onclick = () => open(undefined,true);
     sf.on('model', paintPanel);
     paintPanel();
     // Restore the library badges without downloading the catalog on initial load.

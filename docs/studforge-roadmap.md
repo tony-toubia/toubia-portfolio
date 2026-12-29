@@ -1,6 +1,6 @@
 # StudForge product roadmap
 
-2026-12-28 · Only [Phase 1 inventory](studforge-collections.md) is in development. The rest is a backlog of proposals. No partners, fees, names or launch dates have been agreed.
+[Private collections](studforge-collections.md), [marketplace drafts](studforge-collections.md#marketplace-drafts) and a [protected D1 pilot](studforge-collections.md#cloudflare-d1-pilot) are implemented. Public commerce remains a proposal. No partners, fees or launch dates have been agreed.
 
 **Promise** — Find out what you own, what you can build, and what it would take to finish a set. Start with people rebuilding incomplete sets. Give collectors, families and local shops a reason to use the tool before buyers and sellers arrive.
 
@@ -8,8 +8,27 @@
 
 - Make Collection accessible from the unified library and from a model. Support multiple copies, condition, location, inventory versions, exact loose parts, minifigures, confirmed shortages, sale flags, duplicates, backups and build suggestions.
 - Tested with sample data for both Tree House inventories, Central Perk missing one figure, and bins shared by multiple sets. Verify with physical samples next. Measure count corrections and time to a usable missing list. A seller's percentage complete must never hide which pieces are missing.
-- Keep device storage for now. Roll out free cloud accounts after a project seat is available, testing real email delivery and agreeing on the public address. Retain device mode. Test sign-in and backup recovery on the devices people use while sorting.
+- Keep device storage available alongside optional cloud accounts. Test passkey sign-in, multi-device access and backup recovery on the devices people use while sorting.
 - Before adding transactions, validate catalog licenses and commercial use, implement export/deletion and privacy support, and measure first set added, completed counts, missing lists saved and return visits. Collect minimal aggregate data with consent.
+
+## Marketplace Sprint 1 · Private drafts
+
+The Marketplace tab supports previewing and saving offers and requests on the same device. A draft captures the selected copy, loose lot, named bin, missing list, whole kit or exact part. Drafts are separate from member listings.
+
+## Marketplace Sprint 2 · Protected pilot
+
+- Optional passkey accounts and private, revision-checked inventory use Cloudflare D1 on one protected preview origin. Users can copy local inventory into an empty cloud account. Existing device data stays intact.
+- Members can publish a counted complete or partial set or a quantity from one loose lot for 30 days. The server checks the sale flag, catalog, stock and owner. Other members can hold an offer for 15 minutes. Active listings lock their inventory source. No money or goods change hands.
+- Next, test physical passkeys and recovery, review free-tier usage, harden abuse controls and privacy, and design deletion and moderation. Then extend the same inventory guarantees to mixed bins, public bounties, fill suggestions, seller responses and accepted allocations. Keep checkout out until the transaction design below is validated.
+
+## Camera-assisted counting · Proposed pilot
+
+Try this first on a selected set and inventory version. [Brickit](https://apps.apple.com/us/app/brickit-your-brick-collection/id1477221636) illustrates the spread-and-scan interaction. For StudForge the test is whether reviewing suggestions beats manual entry without losing exact part, print, color or figure identity.
+
+1. Start with 10–20 loose pieces separated on a matte, contrasting background under diffuse light. Show a top-down framing guide and allow a second view for ambiguous molds. Keep images local and transient. Evaluate on-device detection and matching first. Any future hosted model comparison would require a separate opt-in before uploading a photo.
+2. Mark each detected piece once. Rank candidates from the selected catalog inventory, allow unknowns and flag overlapping pieces. Compare a general vision model with a specialist part matcher on the same labeled trays. Include distractors, look-alike colors, printed tiles, nearly identical molds and figures. A plausible render alone cannot establish an exact match.
+3. Show crops, candidate catalog photos and quantities. Confirm, correct, skip or retake before changing anything. Guard against repeated shots, counts exceeding a requirement and double counting a whole figure and its components. Save accepted rows together with undo. Never automatically create or update a listing or bounty.
+4. Measure exact ID and color precision, missed and duplicate pieces, corrections, time per accepted item, latency and memory on real phones and tablets. Compare against manual counting on the same trays. Expand to unknown mixed bins only if review saves time and protects accuracy.
 
 ## Phase 2 · List and match locally
 
