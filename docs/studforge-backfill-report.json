@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-29T00:35:16.629Z",
+  "checkedAt": "2026-12-29T02:19:36.140Z",
   "rankingSource": "https://brickranker.com/hall-of-fame/sets/top",
   "method": "Exact set-number matches first; other licensed/theme community models are supplemental picks, never substitutes for exact ranked versions.",
   "targets": [
@@ -3716,6 +3716,397 @@
         "Stickers"
       ],
       "durationSeconds": 4
+    },
+    {
+      "setNumber": "10190-1",
+      "name": "Market Street",
+      "theme": "Modular Buildings",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/868",
+      "status": "imported",
+      "pieces": 1274,
+      "triangles": 747138,
+      "sourceTriangles": 747138,
+      "primitiveReplacements": 0,
+      "visualComponents": 216,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 5
+    },
+    {
+      "setNumber": "10264-1",
+      "name": "Corner Garage",
+      "theme": "Modular Buildings",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1001",
+      "status": "imported",
+      "pieces": 2604,
+      "triangles": 766415,
+      "sourceTriangles": 1222396,
+      "primitiveReplacements": 87,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 5
+    },
+    {
+      "setNumber": "10256-1",
+      "name": "Taj Mahal",
+      "theme": "Creator > Creator Expert",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1372",
+      "status": "imported",
+      "pieces": 5962,
+      "triangles": 1667372,
+      "sourceTriangles": 2869384,
+      "primitiveReplacements": 89,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 6
+    },
+    {
+      "setNumber": "10226-1",
+      "name": "Sopwith Camel",
+      "theme": "Creator > Creator Expert",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1374",
+      "status": "imported",
+      "pieces": 890,
+      "triangles": 672435,
+      "sourceTriangles": 672435,
+      "primitiveReplacements": 0,
+      "visualComponents": 31,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 4
+    },
+    {
+      "setNumber": "10271-1",
+      "name": "Fiat 500",
+      "theme": "Creator > Creator Expert",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1155",
+      "status": "imported",
+      "pieces": 969,
+      "triangles": 502855,
+      "sourceTriangles": 502855,
+      "primitiveReplacements": 0,
+      "visualComponents": 61,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Parts",
+        "Stickers"
+      ],
+      "durationSeconds": 4
+    },
+    {
+      "setNumber": "10298-1",
+      "name": "Vespa 125",
+      "theme": "Icons",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1445",
+      "status": "imported",
+      "pieces": 1103,
+      "triangles": 548726,
+      "sourceTriangles": 548726,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 5
+    },
+    {
+      "setNumber": "10295-1",
+      "name": "Porsche 911 Turbo & 911 Targa",
+      "theme": "Icons",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1384",
+      "status": "imported",
+      "pieces": 1277,
+      "triangles": 727428,
+      "sourceTriangles": 727428,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 5
+    },
+    {
+      "setNumber": "10233-1",
+      "name": "Horizon Express",
+      "theme": "Creator > Creator Expert",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1378",
+      "status": "imported",
+      "pieces": 1398,
+      "triangles": 679683,
+      "sourceTriangles": 679563,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Patterns",
+        "Stickers"
+      ],
+      "durationSeconds": 4
+    },
+    {
+      "setNumber": "10241-1",
+      "name": "Maersk Line Triple-E",
+      "theme": "Creator > Creator Expert",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1376",
+      "status": "imported",
+      "pieces": 1512,
+      "triangles": 565173,
+      "sourceTriangles": 1006293,
+      "primitiveReplacements": 59,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 4
+    },
+    {
+      "setNumber": "21034-1",
+      "name": "London",
+      "theme": "Architecture > Skylines",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/465",
+      "status": "imported",
+      "pieces": 455,
+      "triangles": 185451,
+      "sourceTriangles": 185451,
+      "primitiveReplacements": 0,
+      "visualComponents": 372,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 2
+    },
+    {
+      "setNumber": "21030-1",
+      "name": "United States Capitol Building",
+      "theme": "Architecture",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/469",
+      "status": "imported",
+      "pieces": 1031,
+      "triangles": 523314,
+      "sourceTriangles": 523314,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 3
+    },
+    {
+      "setNumber": "8448-1",
+      "name": "Super Street Sensation",
+      "theme": "Technic",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/934",
+      "status": "skipped",
+      "reason": "Model file exceeds download budget",
+      "durationSeconds": 2
+    },
+    {
+      "setNumber": "6074-1",
+      "name": "Black Falcon's Fortress",
+      "theme": "Castle > Black Falcons",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1304",
+      "status": "imported",
+      "pieces": 463,
+      "triangles": 252144,
+      "sourceTriangles": 252144,
+      "primitiveReplacements": 0,
+      "visualComponents": 1,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 2
+    },
+    {
+      "setNumber": "6980-1",
+      "name": "Galaxy Commander",
+      "theme": "Space > Classic Space",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1005",
+      "status": "imported",
+      "pieces": 490,
+      "triangles": 332353,
+      "sourceTriangles": 332353,
+      "primitiveReplacements": 0,
+      "visualComponents": 1,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 3
+    },
+    {
+      "setNumber": "6983-1",
+      "name": "Ice Station Odyssey",
+      "theme": "Space > Ice Planet 2002",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/272",
+      "status": "imported",
+      "pieces": 382,
+      "triangles": 304422,
+      "sourceTriangles": 304422,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 3
+    },
+    {
+      "setNumber": "6279-1",
+      "name": "Skull Island",
+      "theme": "Pirates > Pirates I",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/61",
+      "status": "imported",
+      "pieces": 416,
+      "triangles": 345129,
+      "sourceTriangles": 345129,
+      "primitiveReplacements": 0,
+      "visualComponents": 372,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 4
+    },
+    {
+      "setNumber": "10133-1",
+      "name": "Burlington Northern Santa Fe Locomotive",
+      "theme": "Train > 9V",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1422",
+      "status": "imported",
+      "pieces": 433,
+      "triangles": 208440,
+      "sourceTriangles": 208440,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 2
+    },
+    {
+      "setNumber": "41611-1",
+      "name": "Marty McFly & Doc Brown",
+      "theme": "Brickheadz",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1267",
+      "status": "imported",
+      "pieces": 241,
+      "triangles": 85594,
+      "sourceTriangles": 85594,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 2
+    },
+    {
+      "setNumber": "42107-1",
+      "name": "Ducati Panigale V4 R",
+      "theme": "Technic",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1222",
+      "status": "imported",
+      "pieces": 648,
+      "triangles": 797466,
+      "sourceTriangles": 797466,
+      "primitiveReplacements": 0,
+      "visualComponents": 2,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 5
+    },
+    {
+      "setNumber": "7181-1",
+      "name": "TIE Interceptor",
+      "theme": "Star Wars > Ultimate Collector Series",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/994",
+      "history": [
+        {
+          "setNumber": "7181-1",
+          "name": "TIE Interceptor",
+          "theme": "Star Wars > Ultimate Collector Series",
+          "sourceUrl": "https://library.ldraw.org/omr/sets/994",
+          "status": "imported",
+          "pieces": 694,
+          "triangles": 586350,
+          "sourceTriangles": 585714,
+          "primitiveReplacements": 0,
+          "visualComponents": 0,
+          "degenerateVisualSegments": 0,
+          "legacyColors": 0,
+          "missing": [
+            "Stickers"
+          ],
+          "durationSeconds": 3
+        }
+      ],
+      "status": "imported",
+      "pieces": 694,
+      "triangles": 586350,
+      "sourceTriangles": 585714,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 2
+    },
+    {
+      "setNumber": "7191-1",
+      "name": "X-wing Fighter",
+      "theme": "Star Wars > Ultimate Collector Series",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/995",
+      "history": [
+        {
+          "setNumber": "7191-1",
+          "name": "X-wing Fighter",
+          "theme": "Star Wars > Ultimate Collector Series",
+          "sourceUrl": "https://library.ldraw.org/omr/sets/995",
+          "status": "imported",
+          "pieces": 1302,
+          "triangles": 664849,
+          "sourceTriangles": 1054546,
+          "primitiveReplacements": 80,
+          "visualComponents": 6,
+          "degenerateVisualSegments": 0,
+          "legacyColors": 0,
+          "missing": [
+            "Parts",
+            "Stickers"
+          ],
+          "durationSeconds": 5
+        }
+      ],
+      "status": "imported",
+      "pieces": 1302,
+      "triangles": 664849,
+      "sourceTriangles": 1054546,
+      "primitiveReplacements": 80,
+      "visualComponents": 6,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Parts",
+        "Stickers"
+      ],
+      "durationSeconds": 3
     }
   ],
   "geometryRepair": {
@@ -3931,22 +4322,22 @@
     "status": "selected batch complete",
     "rankedTargets": 100,
     "exactCommunityMatches": 5,
-    "attempted": 129,
-    "imported": 120,
-    "skipped": 9,
+    "attempted": 150,
+    "imported": 140,
+    "skipped": 10,
     "initialTrialImports": 1,
-    "totalNewSets": 115,
-    "totalLibrary": 231,
-    "remainingInInitialBatch": 24
+    "totalNewSets": 135,
+    "totalLibrary": 251,
+    "remainingInInitialBatch": 22
   },
   "latestBatch": {
-    "completedAt": "2026-12-29T00:35:22.046Z",
+    "completedAt": "2026-12-29T02:19:42.210Z",
     "selected": [
-      "21028-1",
-      "42093-1"
+      "7181-1",
+      "7191-1"
     ],
     "imported": 2,
     "skipped": 0,
-    "durationSeconds": 6
+    "durationSeconds": 5
   }
 }

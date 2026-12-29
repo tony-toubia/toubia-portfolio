@@ -52,10 +52,12 @@ async function bake(piece,filename,color,own) {
   const matrix=axes.clone().multiply(inverse).multiply(mesh.matrixWorld);
   for(const group of g.groups.length?g.groups:[{start:0,count,materialIndex:0}]) {
    const material=materials[group.materialIndex||0]||materials[0];
-   const code=String(material.userData.code);
+   // Direct RGB colors (0x2RRGGBB) all load as code -1. Key each by its own value so prints
+   // keep every color and one kit cannot recolor another through a shared palette entry.
+   const raw=String(material.userData.code), code=raw==='-1' ? '0x2'+material.color.getHexString().toUpperCase() : raw;
    for(let p=group.start;p<Math.min(count,group.start+group.count);p+=3) {
     const colorKey=`LDRAW_${code}`;
-    if(!palette[colorKey])palette[colorKey]={name:`LDraw ${code}`,hex:`#${material.color.getHexString()}`,opacity:material.opacity,category:'Solid',ldrawCode:code};
+    if(!palette[colorKey])palette[colorKey]={name:raw==='-1'?`Print #${material.color.getHexString().toUpperCase()}`:`LDraw ${code}`,hex:`#${material.color.getHexString()}`,opacity:material.opacity,category:'Solid',ldrawCode:code};
     c.push(code===color?16:colorKey);
     for(let k=0;k<3;k++) {
      point.fromBufferAttribute(attr,idx?idx.getX(p+k):p+k).applyMatrix4(matrix);

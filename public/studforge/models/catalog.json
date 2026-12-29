@@ -3270,5 +3270,486 @@
     "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
     "pieceCount": 575,
     "sourceStepCount": 79
+  },
+  {
+    "id": "set-10190-1",
+    "setNumber": "10190-1",
+    "name": "Market Street",
+    "category": "Modular Buildings",
+    "theme": "Modular Buildings",
+    "subject": "house",
+    "year": 2007,
+    "format": "ldraw",
+    "modelUrl": "models/10190-1.mpd",
+    "thumbnail": "thumbnails/10190-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/868",
+    "originalUrl": "https://library.ldraw.org/library/omr/10190-1.mpd",
+    "author": "Max Martin Richter [MMR1988]",
+    "missing": [],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/10190",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 1274,
+    "sourceStepCount": 182
+  },
+  {
+    "id": "set-10264-1",
+    "setNumber": "10264-1",
+    "name": "Corner Garage",
+    "category": "Modular Buildings",
+    "theme": "Modular Buildings",
+    "subject": "house",
+    "year": 2019,
+    "format": "ldraw",
+    "modelUrl": "models/10264-1.mpd",
+    "thumbnail": "thumbnails/10264-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/1001",
+    "originalUrl": "https://library.ldraw.org/library/omr/10264-1.mpd",
+    "author": "Jaco van der Molen [Jaco van der Molen]",
+    "missing": [],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/10264",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 2604,
+    "sourceStepCount": 596
+  },
+  {
+    "id": "set-10256-1",
+    "setNumber": "10256-1",
+    "name": "Taj Mahal",
+    "category": "Creator",
+    "theme": "Creator > Creator Expert",
+    "subject": "tower",
+    "year": 2017,
+    "format": "ldraw",
+    "modelUrl": "models/10256-1.mpd",
+    "thumbnail": "thumbnails/10256-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/1372",
+    "originalUrl": "https://library.ldraw.org/library/omr/10256-1.mpd",
+    "author": "Orion Pobursky [OrionP]",
+    "missing": [],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/10256",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 5962,
+    "sourceStepCount": 766
+  },
+  {
+    "id": "set-10226-1",
+    "setNumber": "10226-1",
+    "name": "Sopwith Camel",
+    "category": "Creator",
+    "theme": "Creator > Creator Expert",
+    "subject": "plane",
+    "year": 2012,
+    "format": "ldraw",
+    "modelUrl": "models/10226-1.mpd",
+    "thumbnail": "thumbnails/10226-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/1374",
+    "originalUrl": "https://library.ldraw.org/library/omr/10226-1.mpd",
+    "author": "Orion Pobursky [OrionP]",
+    "missing": [
+      "Stickers"
+    ],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/10226",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 890,
+    "sourceStepCount": 173
+  },
+  {
+    "id": "set-10271-1",
+    "setNumber": "10271-1",
+    "name": "Fiat 500",
+    "category": "Creator",
+    "theme": "Creator > Creator Expert",
+    "subject": "car",
+    "year": 2020,
+    "format": "ldraw",
+    "modelUrl": "models/10271-1.mpd",
+    "thumbnail": "thumbnails/10271-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/1155",
+    "originalUrl": "https://library.ldraw.org/library/omr/10271-1.mpd",
+    "author": "Magnus Forsberg [MagFors]",
+    "missing": [
+      "Parts",
+      "Stickers"
+    ],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/10271",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 969,
+    "sourceStepCount": 253
+  },
+  {
+    "id": "set-10298-1",
+    "setNumber": "10298-1",
+    "name": "Vespa 125",
+    "category": "Icons",
+    "theme": "Icons",
+    "subject": "motorcycle",
+    "year": 2022,
+    "format": "ldraw",
+    "modelUrl": "models/10298-1.mpd",
+    "thumbnail": "thumbnails/10298-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/1445",
+    "originalUrl": "https://library.ldraw.org/library/omr/10298-1.mpd",
+    "author": "Philippe Hurbain [Philo]",
+    "missing": [
+      "Stickers"
+    ],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/10298",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 1103,
+    "sourceStepCount": 203
+  },
+  {
+    "id": "set-10295-1",
+    "setNumber": "10295-1",
+    "name": "Porsche 911 Turbo & 911 Targa",
+    "category": "Icons",
+    "theme": "Icons",
+    "subject": "car",
+    "year": 2021,
+    "format": "ldraw",
+    "modelUrl": "models/10295-1.mpd",
+    "thumbnail": "thumbnails/10295-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/1384",
+    "originalUrl": "https://library.ldraw.org/library/omr/10295-1.mpd",
+    "author": "Ulrich Röder {UR}",
+    "missing": [],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/10295",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 1277,
+    "sourceStepCount": 1
+  },
+  {
+    "id": "set-10233-1",
+    "setNumber": "10233-1",
+    "name": "Horizon Express",
+    "category": "Creator",
+    "theme": "Creator > Creator Expert",
+    "subject": "train",
+    "year": 2013,
+    "format": "ldraw",
+    "modelUrl": "models/10233-1.mpd",
+    "thumbnail": "thumbnails/10233-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/1378",
+    "originalUrl": "https://library.ldraw.org/library/omr/10233-1.mpd",
+    "author": "Marc Giraudet [Mad_Marc]",
+    "missing": [
+      "Patterns",
+      "Stickers"
+    ],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/10233",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 1398,
+    "sourceStepCount": 370
+  },
+  {
+    "id": "set-10241-1",
+    "setNumber": "10241-1",
+    "name": "Maersk Line Triple-E",
+    "category": "Creator",
+    "theme": "Creator > Creator Expert",
+    "subject": "ship",
+    "year": 2014,
+    "format": "ldraw",
+    "modelUrl": "models/10241-1.mpd",
+    "thumbnail": "thumbnails/10241-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/1376",
+    "originalUrl": "https://library.ldraw.org/library/omr/10241-1.mpd",
+    "author": "Orion Pobursky [OrionP]",
+    "missing": [
+      "Stickers"
+    ],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/10241",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 1512,
+    "sourceStepCount": 237
+  },
+  {
+    "id": "set-21034-1",
+    "setNumber": "21034-1",
+    "name": "London",
+    "category": "Architecture",
+    "theme": "Architecture > Skylines",
+    "subject": "tower",
+    "year": 2016,
+    "format": "ldraw",
+    "modelUrl": "models/21034-1.mpd",
+    "thumbnail": "thumbnails/21034-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/465",
+    "originalUrl": "https://library.ldraw.org/library/omr/21034-1.mpd",
+    "author": "Damien Roux [Darats]",
+    "missing": [],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/21034",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 455,
+    "sourceStepCount": 1
+  },
+  {
+    "id": "set-21030-1",
+    "setNumber": "21030-1",
+    "name": "United States Capitol Building",
+    "category": "Architecture",
+    "theme": "Architecture",
+    "subject": "tower",
+    "year": 2016,
+    "format": "ldraw",
+    "modelUrl": "models/21030-1.mpd",
+    "thumbnail": "thumbnails/21030-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/469",
+    "originalUrl": "https://library.ldraw.org/library/omr/21030-1.mpd",
+    "author": "Damien Roux [Darats]",
+    "missing": [],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/21030",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 1031,
+    "sourceStepCount": 1
+  },
+  {
+    "id": "set-6074-1",
+    "setNumber": "6074-1",
+    "name": "Black Falcon's Fortress",
+    "category": "Castle",
+    "theme": "Castle > Black Falcons",
+    "subject": "castle",
+    "year": 1986,
+    "format": "ldraw",
+    "modelUrl": "models/6074-1.mpd",
+    "thumbnail": "thumbnails/6074-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/1304",
+    "originalUrl": "https://library.ldraw.org/library/omr/6074-1.mpd",
+    "author": "Stefan Frenz [smf]",
+    "missing": [],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/6074",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 463,
+    "sourceStepCount": 51
+  },
+  {
+    "id": "set-6980-1",
+    "setNumber": "6980-1",
+    "name": "Galaxy Commander",
+    "category": "Space",
+    "theme": "Space > Classic Space",
+    "subject": "spaceship",
+    "year": 1983,
+    "format": "ldraw",
+    "modelUrl": "models/6980-1.mpd",
+    "thumbnail": "thumbnails/6980-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/1005",
+    "originalUrl": "https://library.ldraw.org/library/omr/6980-1.mpd",
+    "author": "Willy Tschager [Holly-Wood]",
+    "missing": [],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/6980",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 490,
+    "sourceStepCount": 84
+  },
+  {
+    "id": "set-6983-1",
+    "setNumber": "6983-1",
+    "name": "Ice Station Odyssey",
+    "category": "Space",
+    "theme": "Space > Ice Planet 2002",
+    "subject": "spaceship",
+    "year": 1993,
+    "format": "ldraw",
+    "modelUrl": "models/6983-1.mpd",
+    "thumbnail": "thumbnails/6983-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/272",
+    "originalUrl": "https://library.ldraw.org/library/omr/6983-1.mpd",
+    "author": "Damien Roux [Darats]",
+    "missing": [],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/6983",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 382,
+    "sourceStepCount": 1
+  },
+  {
+    "id": "set-6279-1",
+    "setNumber": "6279-1",
+    "name": "Skull Island",
+    "category": "Pirates",
+    "theme": "Pirates > Pirates I",
+    "subject": "character",
+    "year": 1995,
+    "format": "ldraw",
+    "modelUrl": "models/6279-1.mpd",
+    "thumbnail": "thumbnails/6279-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/61",
+    "originalUrl": "https://library.ldraw.org/library/omr/6279-1.mpd",
+    "author": "Stan Isachenko [angmarec]",
+    "missing": [],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/6279",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 416,
+    "sourceStepCount": 1
+  },
+  {
+    "id": "set-10133-1",
+    "setNumber": "10133-1",
+    "name": "Burlington Northern Santa Fe Locomotive",
+    "category": "Train",
+    "theme": "Train > 9V",
+    "subject": "train",
+    "year": 2004,
+    "format": "ldraw",
+    "modelUrl": "models/10133-1.mpd",
+    "thumbnail": "thumbnails/10133-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/1422",
+    "originalUrl": "https://library.ldraw.org/library/omr/10133-1.mpd",
+    "author": "TotalyWicked [TotalyWicked]",
+    "missing": [
+      "Stickers"
+    ],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/10133",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 433,
+    "sourceStepCount": 1
+  },
+  {
+    "id": "set-41611-1",
+    "setNumber": "41611-1",
+    "name": "Marty McFly & Doc Brown",
+    "category": "Brickheadz",
+    "theme": "Brickheadz",
+    "subject": "character",
+    "year": 2018,
+    "format": "ldraw",
+    "modelUrl": "models/41611-1.mpd",
+    "thumbnail": "thumbnails/41611-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/1267",
+    "originalUrl": "https://library.ldraw.org/library/omr/41611-1.mpd",
+    "author": "Vincent Messenet [Cheenzo]",
+    "missing": [],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/41611",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 241,
+    "sourceStepCount": 81
+  },
+  {
+    "id": "set-42107-1",
+    "setNumber": "42107-1",
+    "name": "Ducati Panigale V4 R",
+    "category": "Technic",
+    "theme": "Technic",
+    "subject": "motorcycle",
+    "year": 2020,
+    "format": "ldraw",
+    "modelUrl": "models/42107-1.mpd",
+    "thumbnail": "thumbnails/42107-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/1222",
+    "originalUrl": "https://library.ldraw.org/library/omr/42107-1.mpd",
+    "author": "Philippe Hurbain [Philo]",
+    "missing": [
+      "Stickers"
+    ],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/42107",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 648,
+    "sourceStepCount": 101
+  },
+  {
+    "id": "set-7181-1",
+    "setNumber": "7181-1",
+    "name": "TIE Interceptor",
+    "category": "Star Wars",
+    "theme": "Star Wars > Ultimate Collector Series",
+    "subject": "spaceship",
+    "year": 2000,
+    "format": "ldraw",
+    "modelUrl": "models/7181-1.mpd",
+    "thumbnail": "thumbnails/7181-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/994",
+    "originalUrl": "https://library.ldraw.org/library/omr/7181-1.mpd",
+    "author": "Orion Pobursky [OrionP]",
+    "missing": [
+      "Stickers"
+    ],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/7181",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 694,
+    "sourceStepCount": 9
+  },
+  {
+    "id": "set-7191-1",
+    "setNumber": "7191-1",
+    "name": "X-wing Fighter",
+    "category": "Star Wars",
+    "theme": "Star Wars > Ultimate Collector Series",
+    "subject": "spaceship",
+    "year": 2000,
+    "format": "ldraw",
+    "modelUrl": "models/7191-1.mpd",
+    "thumbnail": "thumbnails/7191-1.png",
+    "sourceUrl": "https://library.ldraw.org/omr/sets/995",
+    "originalUrl": "https://library.ldraw.org/library/omr/7191-1.mpd",
+    "author": "Orion Pobursky [OrionP]",
+    "missing": [
+      "Parts",
+      "Stickers"
+    ],
+    "instructionsUrl": "https://www.lego.com/en-us/service/building-instructions/7191",
+    "collections": [
+      "popular-picks"
+    ],
+    "license": "Redistributable under CCAL version 2.0 : see CAreadme.txt",
+    "pieceCount": 1302,
+    "sourceStepCount": 142
   }
 ]

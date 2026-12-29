@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import vm from 'node:vm';
 import {gzipSync} from 'node:zlib';
-import {stage,restore,hash,key,prefix} from './assets-build.mjs';
+import {encode,stage,restore,hash,key,prefix} from './assets-build.mjs';
 import {budget,config,expense,sync,withBudget,origin,verifyDelivery,readRelease} from './assets-store.mjs';
 import {modeForImport} from './assets.mjs';
 import worker from './delivery-worker.mjs';
@@ -72,6 +72,9 @@ test('dated free-tier guard fails closed and charges failed attempts against loc
     await assert.rejects(withBudget(settings,{...zero,reads:4_999_999},()=>{throw Error('aborted');},opts),/aborted/);
     await assert.rejects(withBudget(settings,{...zero,reads:2},()=>assert.fail(),opts),/exceeded/);
     await withBudget(settings,zero,async()=>assert.rejects(withBudget(settings,zero,()=>assert.fail(),opts),/locked/),opts);
+});
+test('packs hash the same on every operating system',()=>{
+    assert.equal(encode('studforge').subarray(0,10).toString('hex'),'1f8b080000000000000a');
 });
 test('repeatable release, changed files only, restore and no private files',async t=>{
     const {base,out,plan,put}=await fixture(t), store=memory();

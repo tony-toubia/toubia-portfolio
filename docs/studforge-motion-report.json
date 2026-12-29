@@ -55677,8 +55677,5456 @@
           "reason": "Moving groups overlap; a joint hierarchy is required"
         }
       ]
+    },
+    {
+      "id": "10190-1",
+      "name": "Market Street",
+      "joints": 0,
+      "candidates": 15,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 1168,
+          "top": 1169,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 81,
+          "top": 82,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 83,
+          "top": 310,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 207,
+          "top": 78,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 78,
+          "top": 207,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 207,
+          "top": 350,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 350,
+          "top": 207,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 208,
+          "top": 85,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 85,
+          "top": 208,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 208,
+          "top": 352,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 352,
+          "top": 208,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 366,
+          "top": 351,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 351,
+          "top": 366,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 367,
+          "top": 353,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 353,
+          "top": 367,
+          "reason": "No attached assembly found"
+        }
+      ]
+    },
+    {
+      "id": "10264-1",
+      "name": "Corner Garage",
+      "joints": 7,
+      "candidates": 48,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 172,
+          "top": 171,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 171,
+          "top": 172,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 174,
+          "top": 173,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 173,
+          "top": 174,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 355,
+          "top": 357,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 355,
+          "top": 358,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 494,
+          "top": 491,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 675,
+          "top": 672,
+          "reason": "A mixed axle/pin connection crosses the moving boundary"
+        },
+        {
+          "base": 672,
+          "top": 675,
+          "reason": "A mixed axle/pin connection crosses the moving boundary"
+        },
+        {
+          "base": 837,
+          "top": 836,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 836,
+          "top": 837,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 841,
+          "top": 840,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 840,
+          "top": 841,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 874,
+          "top": 873,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 873,
+          "top": 874,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 874,
+          "top": 876,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 876,
+          "top": 874,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 875,
+          "top": 873,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 873,
+          "top": 875,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 875,
+          "top": 876,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 876,
+          "top": 875,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1268,
+          "top": 1267,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 1267,
+          "top": 1268,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2428,
+          "top": 2437,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 2437,
+          "top": 2428,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2432,
+          "top": 2436,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 2436,
+          "top": 2432,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2547,
+          "top": 2491,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2549,
+          "top": 2490,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2562,
+          "top": 2561,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 2562,
+          "top": 2564,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 2569,
+          "top": 2571,
+          "reason": "Geared assemblies need linked gear-motion support"
+        },
+        {
+          "base": 2571,
+          "top": 2569,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 2592,
+          "top": 2449,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2592,
+          "top": 2450,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2596,
+          "top": 2436,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 2596,
+          "top": 2437,
+          "reason": "Multiple axes constrain the same assembly"
+        }
+      ]
+    },
+    {
+      "id": "10256-1",
+      "name": "Taj Mahal",
+      "joints": 0,
+      "candidates": 272,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 242,
+          "top": 243,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 246,
+          "top": 247,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 250,
+          "top": 251,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 254,
+          "top": 257,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 258,
+          "top": 261,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 262,
+          "top": 264,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 414,
+          "top": 415,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 418,
+          "top": 419,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 422,
+          "top": 423,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 427,
+          "top": 426,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 431,
+          "top": 430,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 435,
+          "top": 434,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 544,
+          "top": 543,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 548,
+          "top": 547,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 552,
+          "top": 551,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 558,
+          "top": 555,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 562,
+          "top": 559,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 565,
+          "top": 563,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 716,
+          "top": 715,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 720,
+          "top": 719,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 724,
+          "top": 723,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 727,
+          "top": 728,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 731,
+          "top": 732,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 735,
+          "top": 736,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 844,
+          "top": 845,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 848,
+          "top": 849,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 852,
+          "top": 853,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 856,
+          "top": 859,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 860,
+          "top": 863,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 864,
+          "top": 866,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 1016,
+          "top": 1017,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1020,
+          "top": 1021,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1024,
+          "top": 1025,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1029,
+          "top": 1028,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1033,
+          "top": 1032,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1037,
+          "top": 1036,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1146,
+          "top": 1145,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1150,
+          "top": 1149,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1154,
+          "top": 1153,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1160,
+          "top": 1157,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1164,
+          "top": 1161,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1167,
+          "top": 1165,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1318,
+          "top": 1317,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1322,
+          "top": 1321,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1326,
+          "top": 1325,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1329,
+          "top": 1330,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1333,
+          "top": 1334,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1337,
+          "top": 1338,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5312,
+          "top": 5294,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5313,
+          "top": 5293,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5322,
+          "top": 5329,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5323,
+          "top": 5330,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5346,
+          "top": 5328,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5347,
+          "top": 5327,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5356,
+          "top": 5363,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5357,
+          "top": 5364,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5380,
+          "top": 5362,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5381,
+          "top": 5361,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5390,
+          "top": 5397,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5391,
+          "top": 5398,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5414,
+          "top": 5396,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5415,
+          "top": 5395,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5424,
+          "top": 5295,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 5425,
+          "top": 5296,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 38,
+          "top": 37,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 37,
+          "top": 38,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 38,
+          "top": 519,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 519,
+          "top": 38,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 39,
+          "top": 37,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 37,
+          "top": 39,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 39,
+          "top": 519,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 519,
+          "top": 39,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 105,
+          "top": 104,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 104,
+          "top": 105,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 105,
+          "top": 635,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 635,
+          "top": 105,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 106,
+          "top": 104,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 104,
+          "top": 106,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 106,
+          "top": 635,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 635,
+          "top": 106,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 219,
+          "top": 40,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 40,
+          "top": 219,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 219,
+          "top": 218,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 218,
+          "top": 219,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 220,
+          "top": 40,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 40,
+          "top": 220,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 220,
+          "top": 218,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 218,
+          "top": 220,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 335,
+          "top": 99,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 99,
+          "top": 335,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 335,
+          "top": 334,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 334,
+          "top": 335,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 336,
+          "top": 99,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 99,
+          "top": 336,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 336,
+          "top": 334,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 334,
+          "top": 336,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 520,
+          "top": 522,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 522,
+          "top": 520,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 520,
+          "top": 823,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 823,
+          "top": 520,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 521,
+          "top": 522,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 522,
+          "top": 521,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 521,
+          "top": 823,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 823,
+          "top": 521,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 636,
+          "top": 642,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 642,
+          "top": 636,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 636,
+          "top": 943,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 943,
+          "top": 636,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 637,
+          "top": 642,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 642,
+          "top": 637,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 637,
+          "top": 943,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 943,
+          "top": 637,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 821,
+          "top": 820,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 820,
+          "top": 821,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 821,
+          "top": 1407,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1407,
+          "top": 821,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 822,
+          "top": 820,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 820,
+          "top": 822,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 822,
+          "top": 1407,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1407,
+          "top": 822,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 937,
+          "top": 936,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 936,
+          "top": 937,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 937,
+          "top": 1513,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1513,
+          "top": 937,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 938,
+          "top": 936,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 936,
+          "top": 938,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 938,
+          "top": 1513,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1513,
+          "top": 938,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1122,
+          "top": 221,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 221,
+          "top": 1122,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1122,
+          "top": 1124,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1124,
+          "top": 1122,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1123,
+          "top": 221,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 221,
+          "top": 1123,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1123,
+          "top": 1124,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1124,
+          "top": 1123,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1238,
+          "top": 341,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 341,
+          "top": 1238,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1238,
+          "top": 1244,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1244,
+          "top": 1238,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1239,
+          "top": 341,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 341,
+          "top": 1239,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1239,
+          "top": 1244,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1244,
+          "top": 1239,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1409,
+          "top": 1121,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1121,
+          "top": 1409,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1409,
+          "top": 1408,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1408,
+          "top": 1409,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1410,
+          "top": 1121,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1121,
+          "top": 1410,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1410,
+          "top": 1408,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1408,
+          "top": 1410,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1511,
+          "top": 1237,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1237,
+          "top": 1511,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1511,
+          "top": 1510,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1510,
+          "top": 1511,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1512,
+          "top": 1237,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1237,
+          "top": 1512,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1512,
+          "top": 1510,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1510,
+          "top": 1512,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1683,
+          "top": 1682,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1682,
+          "top": 1683,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1770,
+          "top": 1769,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1769,
+          "top": 1770,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1857,
+          "top": 1856,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1856,
+          "top": 1857,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1944,
+          "top": 1943,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1943,
+          "top": 1944,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2301,
+          "top": 2304,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2304,
+          "top": 2301,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2302,
+          "top": 2304,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2304,
+          "top": 2302,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2303,
+          "top": 2305,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2305,
+          "top": 2303,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2306,
+          "top": 2305,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2305,
+          "top": 2306,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2307,
+          "top": 2305,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2305,
+          "top": 2307,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2586,
+          "top": 2589,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2589,
+          "top": 2586,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2587,
+          "top": 2589,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2589,
+          "top": 2587,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2588,
+          "top": 2590,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2590,
+          "top": 2588,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2591,
+          "top": 2590,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2590,
+          "top": 2591,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2592,
+          "top": 2590,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 2590,
+          "top": 2592,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 3921,
+          "top": 3924,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 3924,
+          "top": 3921,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 3922,
+          "top": 3924,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 3924,
+          "top": 3922,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 3923,
+          "top": 3925,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 3925,
+          "top": 3923,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 3926,
+          "top": 3925,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 3925,
+          "top": 3926,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 3927,
+          "top": 3925,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 3925,
+          "top": 3927,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4206,
+          "top": 4209,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4209,
+          "top": 4206,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4207,
+          "top": 4209,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4209,
+          "top": 4207,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4208,
+          "top": 4210,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4210,
+          "top": 4208,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4211,
+          "top": 4210,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4210,
+          "top": 4211,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4212,
+          "top": 4210,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4210,
+          "top": 4212,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4491,
+          "top": 4495,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4495,
+          "top": 4491,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4491,
+          "top": 4516,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4516,
+          "top": 4491,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4492,
+          "top": 4498,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4498,
+          "top": 4492,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4492,
+          "top": 4516,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4516,
+          "top": 4492,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4493,
+          "top": 4496,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4496,
+          "top": 4493,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4493,
+          "top": 4515,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4515,
+          "top": 4493,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4494,
+          "top": 4497,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4497,
+          "top": 4494,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4494,
+          "top": 4515,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4515,
+          "top": 4494,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4503,
+          "top": 4496,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4496,
+          "top": 4503,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4503,
+          "top": 4515,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4515,
+          "top": 4503,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4504,
+          "top": 4496,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4496,
+          "top": 4504,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4505,
+          "top": 4497,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4497,
+          "top": 4505,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4505,
+          "top": 4515,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4515,
+          "top": 4505,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4506,
+          "top": 4497,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4497,
+          "top": 4506,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4507,
+          "top": 4497,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4497,
+          "top": 4507,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4508,
+          "top": 4496,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4496,
+          "top": 4508,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4509,
+          "top": 4495,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4495,
+          "top": 4509,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4509,
+          "top": 4516,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4516,
+          "top": 4509,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4510,
+          "top": 4495,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4495,
+          "top": 4510,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4511,
+          "top": 4498,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4498,
+          "top": 4511,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4511,
+          "top": 4516,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4516,
+          "top": 4511,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4512,
+          "top": 4498,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4498,
+          "top": 4512,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4513,
+          "top": 4498,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4498,
+          "top": 4513,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4514,
+          "top": 4495,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4495,
+          "top": 4514,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4519,
+          "top": 4529,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4529,
+          "top": 4519,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4520,
+          "top": 4529,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4529,
+          "top": 4520,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4521,
+          "top": 4530,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4530,
+          "top": 4521,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4522,
+          "top": 4530,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4530,
+          "top": 4522,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4525,
+          "top": 4532,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4532,
+          "top": 4525,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4526,
+          "top": 4532,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4532,
+          "top": 4526,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4527,
+          "top": 4531,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4531,
+          "top": 4527,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 4528,
+          "top": 4531,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 4531,
+          "top": 4528,
+          "reason": "No attached assembly found"
+        }
+      ]
+    },
+    {
+      "id": "10226-1",
+      "name": "Sopwith Camel",
+      "joints": 1,
+      "candidates": 64,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 295,
+          "top": 296,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 331,
+          "top": 330,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 339,
+          "top": 338,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 378,
+          "top": 379,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 392,
+          "top": 391,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 393,
+          "top": 394,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 396,
+          "top": 395,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 397,
+          "top": 398,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 116,
+          "top": 114,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 114,
+          "top": 116,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 117,
+          "top": 115,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 115,
+          "top": 117,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 121,
+          "top": 244,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 244,
+          "top": 121,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 122,
+          "top": 244,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 244,
+          "top": 122,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 157,
+          "top": 153,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 153,
+          "top": 157,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 157,
+          "top": 154,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 154,
+          "top": 157,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 667,
+          "top": 669,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 669,
+          "top": 667,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 668,
+          "top": 669,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 669,
+          "top": 668,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 671,
+          "top": 673,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 673,
+          "top": 671,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 672,
+          "top": 673,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 673,
+          "top": 672,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 675,
+          "top": 677,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 677,
+          "top": 675,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 676,
+          "top": 677,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 677,
+          "top": 676,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 679,
+          "top": 681,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 681,
+          "top": 679,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 680,
+          "top": 681,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 681,
+          "top": 680,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 715,
+          "top": 714,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 714,
+          "top": 715,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 716,
+          "top": 714,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 714,
+          "top": 716,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 717,
+          "top": 714,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 714,
+          "top": 717,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 718,
+          "top": 714,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 714,
+          "top": 718,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 723,
+          "top": 714,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 714,
+          "top": 723,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 724,
+          "top": 714,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 714,
+          "top": 724,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 725,
+          "top": 714,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 714,
+          "top": 725,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 726,
+          "top": 714,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 714,
+          "top": 726,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 736,
+          "top": 739,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 736,
+          "top": 744,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 860,
+          "top": 219,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 219,
+          "top": 860,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 861,
+          "top": 219,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 219,
+          "top": 861,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 732,
+          "top": 733,
+          "reason": "Moving groups overlap; a joint hierarchy is required"
+        },
+        {
+          "base": 733,
+          "top": 732,
+          "reason": "Moving groups overlap; a joint hierarchy is required"
+        },
+        {
+          "base": 750,
+          "top": 751,
+          "reason": "Moving groups overlap; a joint hierarchy is required"
+        },
+        {
+          "base": 751,
+          "top": 750,
+          "reason": "Moving groups overlap; a joint hierarchy is required"
+        }
+      ]
+    },
+    {
+      "id": "10271-1",
+      "name": "Fiat 500",
+      "joints": 3,
+      "candidates": 29,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 132,
+          "top": 131,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 138,
+          "top": 137,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 509,
+          "top": 510,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 525,
+          "top": 524,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 808,
+          "top": 421,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 815,
+          "top": 424,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1003,
+          "top": 1014,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 352,
+          "top": 348,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 348,
+          "top": 352,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 360,
+          "top": 356,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 356,
+          "top": 360,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 655,
+          "top": 654,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 654,
+          "top": 655,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 655,
+          "top": 656,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 656,
+          "top": 655,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 677,
+          "top": 678,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 678,
+          "top": 677,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 677,
+          "top": 679,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 679,
+          "top": 677,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 931,
+          "top": 929,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 929,
+          "top": 931,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 932,
+          "top": 930,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 930,
+          "top": 932,
+          "reason": "No attached assembly found"
+        }
+      ]
+    },
+    {
+      "id": "10298-1",
+      "name": "Vespa 125",
+      "joints": 4,
+      "candidates": 58,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 422,
+          "top": 423,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 553,
+          "top": 552,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 763,
+          "top": 765,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 765,
+          "top": 763,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 763,
+          "top": 766,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 766,
+          "top": 763,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 763,
+          "top": 767,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 767,
+          "top": 763,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 769,
+          "top": 771,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 769,
+          "top": 775,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 769,
+          "top": 776,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 769,
+          "top": 777,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 770,
+          "top": 772,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 770,
+          "top": 779,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 770,
+          "top": 780,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 770,
+          "top": 781,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 791,
+          "top": 788,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 791,
+          "top": 794,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 809,
+          "top": 475,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 809,
+          "top": 476,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 809,
+          "top": 477,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 809,
+          "top": 478,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 809,
+          "top": 479,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 809,
+          "top": 480,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 809,
+          "top": 481,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 809,
+          "top": 482,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 809,
+          "top": 483,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 809,
+          "top": 484,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 809,
+          "top": 485,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 809,
+          "top": 486,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 889,
+          "top": 888,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 888,
+          "top": 889,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 890,
+          "top": 888,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 888,
+          "top": 890,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 891,
+          "top": 888,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 888,
+          "top": 891,
+          "reason": "No attached assembly found"
+        }
+      ]
+    },
+    {
+      "id": "10295-1",
+      "name": "Porsche 911 Turbo & 911 Targa",
+      "joints": 5,
+      "candidates": 32,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 638,
+          "top": 900,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 639,
+          "top": 899,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 904,
+          "top": 905,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 944,
+          "top": 945,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1004,
+          "top": 1003,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 1005,
+          "top": 1006,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 130,
+          "top": 129,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 129,
+          "top": 130,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 131,
+          "top": 129,
+          "reason": "Assembly is locked by another stud connection"
+        },
+        {
+          "base": 129,
+          "top": 131,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 358,
+          "top": 356,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 356,
+          "top": 358,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 401,
+          "top": 403,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 403,
+          "top": 401,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 651,
+          "top": 118,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 118,
+          "top": 651,
+          "reason": "Geared assemblies need linked gear-motion support"
+        },
+        {
+          "base": 658,
+          "top": 653,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 653,
+          "top": 658,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 658,
+          "top": 655,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 655,
+          "top": 658,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 664,
+          "top": 660,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 665,
+          "top": 661,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 700,
+          "top": 698,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 698,
+          "top": 700,
+          "reason": "Geared assemblies need linked gear-motion support"
+        },
+        {
+          "base": 702,
+          "top": 706,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1167,
+          "top": 1158,
+          "reason": "A mixed axle/pin connection crosses the moving boundary"
+        },
+        {
+          "base": 1168,
+          "top": 1160,
+          "reason": "A mixed axle/pin connection crosses the moving boundary"
+        }
+      ]
+    },
+    {
+      "id": "10233-1",
+      "name": "Horizon Express",
+      "joints": 2,
+      "candidates": 32,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 315,
+          "top": 312,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 312,
+          "top": 315,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 316,
+          "top": 312,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 312,
+          "top": 316,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 317,
+          "top": 311,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 311,
+          "top": 317,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 318,
+          "top": 311,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 311,
+          "top": 318,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 376,
+          "top": 368,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 376,
+          "top": 369,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 377,
+          "top": 368,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 377,
+          "top": 369,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 845,
+          "top": 844,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 844,
+          "top": 845,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 846,
+          "top": 844,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 844,
+          "top": 846,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 885,
+          "top": 879,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 879,
+          "top": 885,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 886,
+          "top": 879,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 879,
+          "top": 886,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1235,
+          "top": 1234,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1234,
+          "top": 1235,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1236,
+          "top": 1234,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1234,
+          "top": 1236,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1275,
+          "top": 1269,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1269,
+          "top": 1275,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1276,
+          "top": 1269,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1269,
+          "top": 1276,
+          "reason": "No attached assembly found"
+        }
+      ]
+    },
+    {
+      "id": "10241-1",
+      "name": "Maersk Line Triple-E",
+      "joints": 1,
+      "candidates": 28,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 505,
+          "top": 508,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 506,
+          "top": 507,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 239,
+          "top": 240,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 240,
+          "top": 239,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 239,
+          "top": 241,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 241,
+          "top": 239,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 248,
+          "top": 249,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 249,
+          "top": 248,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 248,
+          "top": 250,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 250,
+          "top": 248,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 998,
+          "top": 1000,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1000,
+          "top": 998,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 999,
+          "top": 1000,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1000,
+          "top": 999,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1001,
+          "top": 1000,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1000,
+          "top": 1001,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1002,
+          "top": 1000,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1000,
+          "top": 1002,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1005,
+          "top": 1004,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1004,
+          "top": 1005,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1006,
+          "top": 1004,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1004,
+          "top": 1006,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1007,
+          "top": 1004,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1004,
+          "top": 1007,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1008,
+          "top": 1004,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1004,
+          "top": 1008,
+          "reason": "No attached assembly found"
+        }
+      ]
+    },
+    {
+      "id": "21034-1",
+      "name": "London",
+      "joints": 0,
+      "candidates": 20,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 168,
+          "top": 167,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 167,
+          "top": 168,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 168,
+          "top": 169,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 169,
+          "top": 168,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 178,
+          "top": 177,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 177,
+          "top": 178,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 178,
+          "top": 179,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 179,
+          "top": 178,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 532,
+          "top": 531,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 531,
+          "top": 532,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 532,
+          "top": 533,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 533,
+          "top": 532,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 540,
+          "top": 538,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 538,
+          "top": 540,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 541,
+          "top": 539,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 539,
+          "top": 541,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 552,
+          "top": 551,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 551,
+          "top": 552,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 552,
+          "top": 553,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 553,
+          "top": 552,
+          "reason": "No attached assembly found"
+        }
+      ]
+    },
+    {
+      "id": "6074-1",
+      "name": "Black Falcon's Fortress",
+      "joints": 0,
+      "candidates": 16,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 11,
+          "top": 12,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 47,
+          "top": 48,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 163,
+          "top": 164,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 181,
+          "top": 180,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 158,
+          "top": 6,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 6,
+          "top": 158,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 158,
+          "top": 159,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 159,
+          "top": 158,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 240,
+          "top": 239,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 239,
+          "top": 240,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 240,
+          "top": 243,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 243,
+          "top": 240,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 241,
+          "top": 238,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 238,
+          "top": 241,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 241,
+          "top": 242,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 242,
+          "top": 241,
+          "reason": "No attached assembly found"
+        }
+      ]
+    },
+    {
+      "id": "6980-1",
+      "name": "Galaxy Commander",
+      "joints": 2,
+      "candidates": 7,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 223,
+          "top": 278,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 243,
+          "top": 276,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 283,
+          "top": 242,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 285,
+          "top": 222,
+          "reason": "Multiple axes constrain the same assembly"
+        }
+      ]
+    },
+    {
+      "id": "6983-1",
+      "name": "Ice Station Odyssey",
+      "joints": 2,
+      "candidates": 13,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 13,
+          "top": 11,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 296,
+          "top": 291,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 298,
+          "top": 290,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 160,
+          "top": 165,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 165,
+          "top": 160,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 160,
+          "top": 166,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 166,
+          "top": 160,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 227,
+          "top": 232,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 232,
+          "top": 227,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 227,
+          "top": 233,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 233,
+          "top": 227,
+          "reason": "No attached assembly found"
+        }
+      ]
+    },
+    {
+      "id": "6279-1",
+      "name": "Skull Island",
+      "joints": 0,
+      "candidates": 4,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 295,
+          "top": 296,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 317,
+          "top": 328,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 232,
+          "top": 61,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 61,
+          "top": 232,
+          "reason": "No attached assembly found"
+        }
+      ]
+    },
+    {
+      "id": "42107-1",
+      "name": "Ducati Panigale V4 R",
+      "joints": 4,
+      "candidates": 268,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 5,
+          "top": 6,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 6,
+          "top": 5,
+          "reason": "A mixed axle/pin connection crosses the moving boundary"
+        },
+        {
+          "base": 10,
+          "top": 11,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 11,
+          "top": 10,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 38,
+          "top": 39,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 39,
+          "top": 38,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 43,
+          "top": 47,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 47,
+          "top": 43,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 46,
+          "top": 45,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 45,
+          "top": 46,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 46,
+          "top": 48,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 48,
+          "top": 46,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 52,
+          "top": 54,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 54,
+          "top": 52,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 52,
+          "top": 60,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 60,
+          "top": 52,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 64,
+          "top": 47,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 47,
+          "top": 64,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 66,
+          "top": 47,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 47,
+          "top": 66,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 71,
+          "top": 65,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 65,
+          "top": 71,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 71,
+          "top": 78,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 78,
+          "top": 71,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 72,
+          "top": 74,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 74,
+          "top": 72,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 72,
+          "top": 109,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 109,
+          "top": 72,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 75,
+          "top": 65,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 65,
+          "top": 75,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 75,
+          "top": 78,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 78,
+          "top": 75,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 77,
+          "top": 76,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 76,
+          "top": 77,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 80,
+          "top": 47,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 47,
+          "top": 80,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 83,
+          "top": 82,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 82,
+          "top": 83,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 84,
+          "top": 81,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 81,
+          "top": 84,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 86,
+          "top": 88,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 88,
+          "top": 86,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 86,
+          "top": 100,
+          "reason": "A mixed axle/pin connection crosses the moving boundary"
+        },
+        {
+          "base": 100,
+          "top": 86,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 87,
+          "top": 76,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 76,
+          "top": 87,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 90,
+          "top": 89,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 89,
+          "top": 90,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 90,
+          "top": 94,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 94,
+          "top": 90,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 90,
+          "top": 98,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 98,
+          "top": 90,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 91,
+          "top": 89,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 89,
+          "top": 91,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 91,
+          "top": 93,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 93,
+          "top": 91,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 91,
+          "top": 98,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 98,
+          "top": 91,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 96,
+          "top": 89,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 89,
+          "top": 96,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 96,
+          "top": 98,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 98,
+          "top": 96,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 101,
+          "top": 76,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 76,
+          "top": 101,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 115,
+          "top": 117,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 117,
+          "top": 115,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 124,
+          "top": 125,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 125,
+          "top": 124,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 128,
+          "top": 202,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 202,
+          "top": 128,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 130,
+          "top": 133,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 133,
+          "top": 130,
+          "reason": "Geared assemblies need linked gear-motion support"
+        },
+        {
+          "base": 130,
+          "top": 224,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 224,
+          "top": 130,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 130,
+          "top": 298,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 298,
+          "top": 130,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 130,
+          "top": 299,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 299,
+          "top": 130,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 139,
+          "top": 123,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 123,
+          "top": 139,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 146,
+          "top": 144,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 144,
+          "top": 146,
+          "reason": "Geared assemblies need linked gear-motion support"
+        },
+        {
+          "base": 150,
+          "top": 148,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 148,
+          "top": 150,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 154,
+          "top": 165,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 165,
+          "top": 154,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 154,
+          "top": 166,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 166,
+          "top": 154,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 160,
+          "top": 117,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 117,
+          "top": 160,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 160,
+          "top": 168,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 168,
+          "top": 160,
+          "reason": "Geared assemblies need linked gear-motion support"
+        },
+        {
+          "base": 162,
+          "top": 214,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 214,
+          "top": 162,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 164,
+          "top": 123,
+          "reason": "Assembly is locked by another stud connection"
+        },
+        {
+          "base": 123,
+          "top": 164,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 171,
+          "top": 173,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 173,
+          "top": 171,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 171,
+          "top": 220,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 220,
+          "top": 171,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 174,
+          "top": 216,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 216,
+          "top": 174,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 181,
+          "top": 214,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 214,
+          "top": 181,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 201,
+          "top": 119,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 119,
+          "top": 201,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 203,
+          "top": 214,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 214,
+          "top": 203,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 225,
+          "top": 206,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 206,
+          "top": 225,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 236,
+          "top": 76,
+          "reason": "Assembly is locked by another stud connection"
+        },
+        {
+          "base": 76,
+          "top": 236,
+          "reason": "Assembly is locked by another stud connection"
+        },
+        {
+          "base": 242,
+          "top": 239,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 239,
+          "top": 242,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 242,
+          "top": 244,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 244,
+          "top": 242,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 243,
+          "top": 239,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 239,
+          "top": 243,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 243,
+          "top": 244,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 244,
+          "top": 243,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 245,
+          "top": 246,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 246,
+          "top": 245,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 254,
+          "top": 269,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 269,
+          "top": 254,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 255,
+          "top": 256,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 256,
+          "top": 255,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 255,
+          "top": 269,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 269,
+          "top": 255,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 261,
+          "top": 262,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 262,
+          "top": 261,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 264,
+          "top": 266,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 266,
+          "top": 264,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 265,
+          "top": 266,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 266,
+          "top": 265,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 280,
+          "top": 259,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 259,
+          "top": 280,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 280,
+          "top": 281,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 281,
+          "top": 280,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 283,
+          "top": 279,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 279,
+          "top": 283,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 283,
+          "top": 282,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 282,
+          "top": 283,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 288,
+          "top": 286,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 286,
+          "top": 288,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 288,
+          "top": 327,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 327,
+          "top": 288,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 291,
+          "top": 259,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 259,
+          "top": 291,
+          "reason": "Geared assemblies need linked gear-motion support"
+        },
+        {
+          "base": 291,
+          "top": 295,
+          "reason": "A mixed axle/pin connection crosses the moving boundary"
+        },
+        {
+          "base": 295,
+          "top": 291,
+          "reason": "Geared assemblies need linked gear-motion support"
+        },
+        {
+          "base": 310,
+          "top": 307,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 307,
+          "top": 310,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 310,
+          "top": 311,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 311,
+          "top": 310,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 337,
+          "top": 341,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 344,
+          "top": 339,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 339,
+          "top": 344,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 352,
+          "top": 371,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 371,
+          "top": 352,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 354,
+          "top": 353,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 355,
+          "top": 340,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 340,
+          "top": 355,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 355,
+          "top": 351,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 351,
+          "top": 355,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 355,
+          "top": 356,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 356,
+          "top": 355,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 361,
+          "top": 343,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 343,
+          "top": 361,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 361,
+          "top": 363,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 363,
+          "top": 361,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 362,
+          "top": 364,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 364,
+          "top": 362,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 370,
+          "top": 372,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 372,
+          "top": 370,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 373,
+          "top": 371,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 371,
+          "top": 373,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 373,
+          "top": 374,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 374,
+          "top": 373,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 379,
+          "top": 375,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 379,
+          "top": 383,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 394,
+          "top": 428,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 428,
+          "top": 394,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 395,
+          "top": 65,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 65,
+          "top": 395,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 396,
+          "top": 393,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 393,
+          "top": 396,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 401,
+          "top": 346,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 346,
+          "top": 401,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 401,
+          "top": 402,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 402,
+          "top": 401,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 405,
+          "top": 78,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 78,
+          "top": 405,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 406,
+          "top": 417,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 417,
+          "top": 406,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 409,
+          "top": 410,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 410,
+          "top": 409,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 412,
+          "top": 413,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 413,
+          "top": 412,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 419,
+          "top": 421,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 421,
+          "top": 419,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 419,
+          "top": 423,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 423,
+          "top": 419,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 431,
+          "top": 434,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 434,
+          "top": 431,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 432,
+          "top": 434,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 434,
+          "top": 432,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 452,
+          "top": 116,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 116,
+          "top": 452,
+          "reason": "A mixed axle/pin connection crosses the moving boundary"
+        },
+        {
+          "base": 453,
+          "top": 443,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 443,
+          "top": 453,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 458,
+          "top": 461,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 461,
+          "top": 458,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 459,
+          "top": 460,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 460,
+          "top": 459,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 465,
+          "top": 468,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 468,
+          "top": 465,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 466,
+          "top": 468,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 468,
+          "top": 466,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 486,
+          "top": 221,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 221,
+          "top": 486,
+          "reason": "A mixed axle/pin connection crosses the moving boundary"
+        },
+        {
+          "base": 487,
+          "top": 477,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 477,
+          "top": 487,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 493,
+          "top": 497,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 497,
+          "top": 493,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 496,
+          "top": 497,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 497,
+          "top": 496,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 500,
+          "top": 51,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 51,
+          "top": 500,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 501,
+          "top": 51,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 51,
+          "top": 501,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 507,
+          "top": 511,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 511,
+          "top": 507,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 510,
+          "top": 511,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 511,
+          "top": 510,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 514,
+          "top": 42,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 42,
+          "top": 514,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 515,
+          "top": 42,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 42,
+          "top": 515,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 520,
+          "top": 523,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 523,
+          "top": 520,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 521,
+          "top": 522,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 522,
+          "top": 521,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 591,
+          "top": 594,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 594,
+          "top": 591,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 592,
+          "top": 593,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 593,
+          "top": 592,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 600,
+          "top": 598,
+          "reason": "A mixed axle/pin connection crosses the moving boundary"
+        },
+        {
+          "base": 598,
+          "top": 600,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 601,
+          "top": 600,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 600,
+          "top": 630,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 630,
+          "top": 600,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 603,
+          "top": 602,
+          "reason": "A mixed axle/pin connection crosses the moving boundary"
+        },
+        {
+          "base": 602,
+          "top": 603,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 603,
+          "top": 627,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 627,
+          "top": 603,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 615,
+          "top": 613,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 613,
+          "top": 615,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 616,
+          "top": 614,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 614,
+          "top": 616,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 624,
+          "top": 629,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 629,
+          "top": 624,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 625,
+          "top": 626,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 626,
+          "top": 625,
+          "reason": "Multiple axes constrain the same assembly"
+        }
+      ]
+    },
+    {
+      "id": "7181-1",
+      "name": "TIE Interceptor",
+      "joints": 2,
+      "candidates": 62,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 21,
+          "top": 19,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 19,
+          "top": 21,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 22,
+          "top": 20,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 20,
+          "top": 22,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 35,
+          "top": 37,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 37,
+          "top": 35,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 36,
+          "top": 37,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 37,
+          "top": 36,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 40,
+          "top": 39,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 39,
+          "top": 40,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 41,
+          "top": 39,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 39,
+          "top": 41,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 42,
+          "top": 37,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 37,
+          "top": 42,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 42,
+          "top": 39,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 39,
+          "top": 42,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 43,
+          "top": 37,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 37,
+          "top": 43,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 43,
+          "top": 39,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 39,
+          "top": 43,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 61,
+          "top": 39,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 39,
+          "top": 61,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 62,
+          "top": 37,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 37,
+          "top": 62,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 63,
+          "top": 4,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 63,
+          "top": 5,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 163,
+          "top": 161,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 161,
+          "top": 163,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 163,
+          "top": 162,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 162,
+          "top": 163,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 164,
+          "top": 161,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 161,
+          "top": 164,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 164,
+          "top": 162,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 162,
+          "top": 164,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 180,
+          "top": 178,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 178,
+          "top": 180,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 180,
+          "top": 179,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 179,
+          "top": 180,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 181,
+          "top": 178,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 178,
+          "top": 181,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 181,
+          "top": 179,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 179,
+          "top": 181,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 282,
+          "top": 280,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 280,
+          "top": 282,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 282,
+          "top": 281,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 281,
+          "top": 282,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 283,
+          "top": 280,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 280,
+          "top": 283,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 283,
+          "top": 281,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 281,
+          "top": 283,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 490,
+          "top": 488,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 488,
+          "top": 490,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 490,
+          "top": 489,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 489,
+          "top": 490,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 491,
+          "top": 488,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 488,
+          "top": 491,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 491,
+          "top": 489,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 489,
+          "top": 491,
+          "reason": "Multiple axes constrain the same assembly"
+        }
+      ]
+    },
+    {
+      "id": "7191-1",
+      "name": "X-wing Fighter",
+      "joints": 8,
+      "candidates": 170,
+      "assembliesRestored": false,
+      "skipped": [
+        {
+          "base": 185,
+          "top": 231,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 240,
+          "top": 239,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 287,
+          "top": 241,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 295,
+          "top": 296,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 195,
+          "top": 235,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 291,
+          "top": 251,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 133,
+          "top": 143,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 134,
+          "top": 144,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 21,
+          "top": 19,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 19,
+          "top": 21,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 22,
+          "top": 20,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 20,
+          "top": 22,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 35,
+          "top": 37,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 37,
+          "top": 35,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 36,
+          "top": 37,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 37,
+          "top": 36,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 40,
+          "top": 39,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 39,
+          "top": 40,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 41,
+          "top": 39,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 39,
+          "top": 41,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 42,
+          "top": 37,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 37,
+          "top": 42,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 42,
+          "top": 39,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 39,
+          "top": 42,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 43,
+          "top": 37,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 37,
+          "top": 43,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 43,
+          "top": 39,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 39,
+          "top": 43,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 61,
+          "top": 39,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 39,
+          "top": 61,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 62,
+          "top": 37,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 37,
+          "top": 62,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 63,
+          "top": 4,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 63,
+          "top": 5,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 126,
+          "top": 124,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 124,
+          "top": 126,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 127,
+          "top": 125,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 125,
+          "top": 127,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 357,
+          "top": 356,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 356,
+          "top": 357,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 357,
+          "top": 358,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 358,
+          "top": 357,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 427,
+          "top": 426,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 426,
+          "top": 427,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 427,
+          "top": 435,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 435,
+          "top": 427,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 427,
+          "top": 440,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 440,
+          "top": 427,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 427,
+          "top": 444,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 444,
+          "top": 427,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 428,
+          "top": 426,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 426,
+          "top": 428,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 428,
+          "top": 435,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 435,
+          "top": 428,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 428,
+          "top": 440,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 440,
+          "top": 428,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 428,
+          "top": 443,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 443,
+          "top": 428,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 433,
+          "top": 426,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 426,
+          "top": 433,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 434,
+          "top": 426,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 426,
+          "top": 434,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 482,
+          "top": 481,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 481,
+          "top": 482,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 482,
+          "top": 484,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 484,
+          "top": 482,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 482,
+          "top": 493,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 493,
+          "top": 482,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 482,
+          "top": 499,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 499,
+          "top": 482,
+          "reason": "Assembly is locked by another stud connection"
+        },
+        {
+          "base": 483,
+          "top": 481,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 481,
+          "top": 483,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 483,
+          "top": 484,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 484,
+          "top": 483,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 483,
+          "top": 493,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 493,
+          "top": 483,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 483,
+          "top": 500,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 500,
+          "top": 483,
+          "reason": "Assembly is locked by another stud connection"
+        },
+        {
+          "base": 487,
+          "top": 481,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 487,
+          "top": 484,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 487,
+          "top": 493,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 496,
+          "top": 481,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 481,
+          "top": 496,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 497,
+          "top": 481,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 481,
+          "top": 497,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 498,
+          "top": 546,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 546,
+          "top": 498,
+          "reason": "Assembly is locked by another stud connection"
+        },
+        {
+          "base": 507,
+          "top": 511,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 507,
+          "top": 512,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 619,
+          "top": 440,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 440,
+          "top": 619,
+          "reason": "Geared assemblies need linked gear-motion support"
+        },
+        {
+          "base": 619,
+          "top": 480,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 480,
+          "top": 619,
+          "reason": "Geared assemblies need linked gear-motion support"
+        },
+        {
+          "base": 694,
+          "top": 692,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 692,
+          "top": 694,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 694,
+          "top": 696,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 696,
+          "top": 694,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 695,
+          "top": 693,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 693,
+          "top": 695,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 695,
+          "top": 697,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 697,
+          "top": 695,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 698,
+          "top": 696,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 696,
+          "top": 698,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 698,
+          "top": 700,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 700,
+          "top": 698,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 699,
+          "top": 697,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 697,
+          "top": 699,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 699,
+          "top": 701,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 701,
+          "top": 699,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 770,
+          "top": 769,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 769,
+          "top": 770,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 771,
+          "top": 768,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 768,
+          "top": 771,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 858,
+          "top": 864,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 884,
+          "top": 882,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 882,
+          "top": 884,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 886,
+          "top": 883,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 883,
+          "top": 886,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 890,
+          "top": 889,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 889,
+          "top": 890,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 892,
+          "top": 891,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 891,
+          "top": 892,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 905,
+          "top": 904,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 904,
+          "top": 905,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 983,
+          "top": 989,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1009,
+          "top": 1007,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1007,
+          "top": 1009,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1011,
+          "top": 1008,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1008,
+          "top": 1011,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1015,
+          "top": 1014,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1014,
+          "top": 1015,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1017,
+          "top": 1016,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1016,
+          "top": 1017,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1030,
+          "top": 1029,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 1029,
+          "top": 1030,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1108,
+          "top": 1114,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1134,
+          "top": 1132,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1132,
+          "top": 1134,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1136,
+          "top": 1133,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1133,
+          "top": 1136,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1140,
+          "top": 1139,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1139,
+          "top": 1140,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1142,
+          "top": 1141,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1141,
+          "top": 1142,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1155,
+          "top": 1154,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 1154,
+          "top": 1155,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1235,
+          "top": 1241,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1261,
+          "top": 1259,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1259,
+          "top": 1261,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1263,
+          "top": 1260,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1260,
+          "top": 1263,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1267,
+          "top": 1266,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1266,
+          "top": 1267,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1269,
+          "top": 1268,
+          "reason": "Multiple axes constrain the same assembly"
+        },
+        {
+          "base": 1268,
+          "top": 1269,
+          "reason": "No attached assembly found"
+        },
+        {
+          "base": 1282,
+          "top": 1281,
+          "reason": "Attached receiver uses an unsupported connector"
+        },
+        {
+          "base": 1281,
+          "top": 1282,
+          "reason": "Multiple axes constrain the same assembly"
+        }
+      ]
     }
   ],
-  "supported": 98,
-  "joints": 556
+  "supported": 110,
+  "joints": 597
 }

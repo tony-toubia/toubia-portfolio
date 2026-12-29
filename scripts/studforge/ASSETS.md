@@ -43,7 +43,7 @@ Check the dashboard before cloud work each UTC day. Use the higher of peak and c
 
 ## Release format and recovery
 
-Objects have immutable SHA-256 keys below `studforge/v1/`. The gzipped release index maps set numbers to geometry packs, individual part IDs to the smallest matching pack, collection IDs to compressed piece packs, and IDs to PNG cards and private compressed MPD sources. Standalone molds are packed separately. Only MPDs present in the source catalog are archived. Source-only CRLF line endings normalize to LF. Kit definitions, metadata, credits, licenses, catalogs and the browser pointer remain in Git.
+Objects have immutable SHA-256 keys below `studforge/v1/`. The gzipped release index maps set numbers to geometry packs, individual part IDs to the smallest matching pack, collection IDs to compressed piece packs, and IDs to PNG cards and private compressed MPD sources. Standalone molds are packed separately. Only MPDs present in the source catalog are archived. Source-only CRLF line endings normalize to LF. The gzip header's operating system byte is pinned, so Windows, macOS and Linux builds of the same library produce the same release ID. Kit definitions, metadata, credits, licenses, catalogs and the browser pointer remain in Git.
 
 Use a clean checkout of the matching revision for recovery. Run `restore` with the 64-character hash, then `stage` and `npm run studforge:test`. Review differences before committing. A failed or interrupted transfer can be retried. Existing files are never replaced during restore. The uploader conditionally creates objects and never deletes or replaces remote content.
 

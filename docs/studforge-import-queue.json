@@ -28,22 +28,6 @@
       "models": 1
     },
     {
-      "setNumber": "7181-1",
-      "omrId": 994,
-      "name": "TIE Interceptor",
-      "theme": "Star Wars > Ultimate Collector Series",
-      "year": 2000,
-      "models": 1
-    },
-    {
-      "setNumber": "7191-1",
-      "omrId": 995,
-      "name": "X-wing Fighter",
-      "theme": "Star Wars > Ultimate Collector Series",
-      "year": 2000,
-      "models": 1
-    },
-    {
       "setNumber": "7101-1",
       "omrId": 108,
       "name": "Lightsaber Duel",
@@ -2006,7 +1990,85 @@
         "Stickers"
       ],
       "durationSeconds": 5
+    },
+    {
+      "setNumber": "7181-1",
+      "name": "TIE Interceptor",
+      "theme": "Star Wars > Ultimate Collector Series",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/994",
+      "history": [
+        {
+          "setNumber": "7181-1",
+          "name": "TIE Interceptor",
+          "theme": "Star Wars > Ultimate Collector Series",
+          "sourceUrl": "https://library.ldraw.org/omr/sets/994",
+          "status": "imported",
+          "pieces": 694,
+          "triangles": 586350,
+          "sourceTriangles": 585714,
+          "primitiveReplacements": 0,
+          "visualComponents": 0,
+          "degenerateVisualSegments": 0,
+          "legacyColors": 0,
+          "missing": [
+            "Stickers"
+          ],
+          "durationSeconds": 3
+        }
+      ],
+      "status": "imported",
+      "pieces": 694,
+      "triangles": 586350,
+      "sourceTriangles": 585714,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 2
+    },
+    {
+      "setNumber": "7191-1",
+      "name": "X-wing Fighter",
+      "theme": "Star Wars > Ultimate Collector Series",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/995",
+      "history": [
+        {
+          "setNumber": "7191-1",
+          "name": "X-wing Fighter",
+          "theme": "Star Wars > Ultimate Collector Series",
+          "sourceUrl": "https://library.ldraw.org/omr/sets/995",
+          "status": "imported",
+          "pieces": 1302,
+          "triangles": 664849,
+          "sourceTriangles": 1054546,
+          "primitiveReplacements": 80,
+          "visualComponents": 6,
+          "degenerateVisualSegments": 0,
+          "legacyColors": 0,
+          "missing": [
+            "Parts",
+            "Stickers"
+          ],
+          "durationSeconds": 5
+        }
+      ],
+      "status": "imported",
+      "pieces": 1302,
+      "triangles": 664849,
+      "sourceTriangles": 1054546,
+      "primitiveReplacements": 80,
+      "visualComponents": 6,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Parts",
+        "Stickers"
+      ],
+      "durationSeconds": 3
     }
   ],
-  "updatedAt": "2026-12-29T00:35:06.416Z"
+  "updatedAt": "2026-12-29T02:19:42.208Z"
 }
