@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-28T21:01:20.252Z",
+  "checkedAt": "2026-12-29T00:35:16.629Z",
   "rankingSource": "https://brickranker.com/hall-of-fame/sets/top",
   "method": "Exact set-number matches first; other licensed/theme community models are supplemental picks, never substitutes for exact ranked versions.",
   "targets": [
@@ -3353,6 +3353,369 @@
         "Patterns"
       ],
       "durationSeconds": 7
+    },
+    {
+      "setNumber": "10197-1",
+      "name": "Fire Brigade",
+      "theme": "Modular Buildings",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/869",
+      "status": "imported",
+      "pieces": 2258,
+      "triangles": 617703,
+      "sourceTriangles": 1006005,
+      "primitiveReplacements": 83,
+      "visualComponents": 134,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 12
+    },
+    {
+      "setNumber": "10218-1",
+      "name": "Pet Shop",
+      "theme": "Modular Buildings",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1112",
+      "status": "imported",
+      "pieces": 2075,
+      "triangles": 937704,
+      "sourceTriangles": 937704,
+      "primitiveReplacements": 0,
+      "visualComponents": 2,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 6
+    },
+    {
+      "setNumber": "10224-1",
+      "name": "Town Hall",
+      "theme": "Modular Buildings",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1199",
+      "status": "imported",
+      "pieces": 2810,
+      "triangles": 771677,
+      "sourceTriangles": 1307603,
+      "primitiveReplacements": 75,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 5
+    },
+    {
+      "setNumber": "10270-1",
+      "name": "Bookshop",
+      "theme": "Modular Buildings",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1120",
+      "status": "imported",
+      "pieces": 2456,
+      "triangles": 722548,
+      "sourceTriangles": 1153144,
+      "primitiveReplacements": 84,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Parts"
+      ],
+      "durationSeconds": 6
+    },
+    {
+      "setNumber": "10253-1",
+      "name": "Big Ben",
+      "theme": "Creator > Creator Expert",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1371",
+      "status": "imported",
+      "pieces": 4166,
+      "triangles": 854319,
+      "sourceTriangles": 1389923,
+      "primitiveReplacements": 79,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 4
+    },
+    {
+      "setNumber": "10258-1",
+      "name": "London Bus",
+      "theme": "Creator > Creator Expert",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/871",
+      "status": "imported",
+      "pieces": 1682,
+      "triangles": 847718,
+      "sourceTriangles": 847718,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 4
+    },
+    {
+      "setNumber": "10277-1",
+      "name": "Crocodile Locomotive",
+      "theme": "Icons",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1379",
+      "status": "imported",
+      "pieces": 1281,
+      "triangles": 685904,
+      "sourceTriangles": 685904,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Parts"
+      ],
+      "durationSeconds": 4
+    },
+    {
+      "setNumber": "10252-1",
+      "name": "Volkswagen Beetle",
+      "theme": "Creator > Creator Expert",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/309",
+      "status": "imported",
+      "pieces": 1165,
+      "triangles": 538120,
+      "sourceTriangles": 538094,
+      "primitiveReplacements": 0,
+      "visualComponents": 5,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 4
+    },
+    {
+      "setNumber": "10269-1",
+      "name": "Harley-Davidson Fat Boy",
+      "theme": "Creator > Creator Expert",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1373",
+      "status": "imported",
+      "pieces": 1029,
+      "triangles": 660671,
+      "sourceTriangles": 660671,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Parts",
+        "Stickers"
+      ],
+      "durationSeconds": 4
+    },
+    {
+      "setNumber": "10267-1",
+      "name": "Gingerbread House",
+      "theme": "Seasonal > Christmas > Creator",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1375",
+      "status": "imported",
+      "pieces": 1467,
+      "triangles": 618492,
+      "sourceTriangles": 618492,
+      "primitiveReplacements": 0,
+      "visualComponents": 1,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Parts",
+        "Stickers"
+      ],
+      "durationSeconds": 4
+    },
+    {
+      "setNumber": "10280-1",
+      "name": "Flower Bouquet",
+      "theme": "Botanicals",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1382",
+      "status": "imported",
+      "pieces": 750,
+      "triangles": 481389,
+      "sourceTriangles": 481389,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 3
+    },
+    {
+      "setNumber": "21042-1",
+      "name": "Statue of Liberty",
+      "theme": "Architecture",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/913",
+      "status": "imported",
+      "pieces": 1684,
+      "triangles": 542263,
+      "sourceTriangles": 542263,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Patterns"
+      ],
+      "durationSeconds": 3
+    },
+    {
+      "setNumber": "21060-1",
+      "name": "Himeji Castle",
+      "theme": "Architecture",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/5836",
+      "status": "skipped",
+      "reason": "HTTP 404: https://library.ldraw.org/library/omr/21060-1.mpd",
+      "durationSeconds": 1
+    },
+    {
+      "setNumber": "8110-1",
+      "name": "Mercedes-Benz Unimog U400",
+      "theme": "Technic",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1097",
+      "sourceTriangles": 2695390,
+      "triangles": 2021382,
+      "primitiveReplacements": 101,
+      "status": "skipped",
+      "reason": "Optimized geometry has 2,021,382 triangles (source 2,695,390); interactive limit is 2,000,000",
+      "durationSeconds": 3
+    },
+    {
+      "setNumber": "6085-1",
+      "name": "Black Monarch's Castle",
+      "theme": "Castle > Black Knights",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1305",
+      "status": "imported",
+      "pieces": 754,
+      "triangles": 487362,
+      "sourceTriangles": 487362,
+      "primitiveReplacements": 0,
+      "visualComponents": 2,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 3
+    },
+    {
+      "setNumber": "6989-1",
+      "name": "Mega Core Magnetizer",
+      "theme": "Space > M:Tron",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/197",
+      "status": "imported",
+      "pieces": 538,
+      "triangles": 378451,
+      "sourceTriangles": 378451,
+      "primitiveReplacements": 0,
+      "visualComponents": 1796,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 3
+    },
+    {
+      "setNumber": "6769-1",
+      "name": "Fort Legoredo",
+      "theme": "Western",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/296",
+      "status": "imported",
+      "pieces": 748,
+      "triangles": 627144,
+      "sourceTriangles": 627144,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 4
+    },
+    {
+      "setNumber": "10020-1",
+      "name": "Santa Fe Super Chief",
+      "theme": "Train > 9V",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1419",
+      "status": "imported",
+      "pieces": 458,
+      "triangles": 201674,
+      "sourceTriangles": 201266,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 2
+    },
+    {
+      "setNumber": "10134-1",
+      "name": "Y-wing Attack Starfighter",
+      "theme": "Star Wars > Ultimate Collector Series",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/322",
+      "status": "imported",
+      "pieces": 1494,
+      "triangles": 1290367,
+      "sourceTriangles": 1771487,
+      "primitiveReplacements": 77,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 5
+    },
+    {
+      "setNumber": "10019-1",
+      "name": "Rebel Blockade Runner",
+      "theme": "Star Wars > Ultimate Collector Series",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1109",
+      "status": "imported",
+      "pieces": 1748,
+      "triangles": 1001822,
+      "sourceTriangles": 1650058,
+      "primitiveReplacements": 92,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 5
+    },
+    {
+      "setNumber": "21028-1",
+      "name": "New York City",
+      "theme": "Architecture > Skylines",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/258",
+      "status": "imported",
+      "pieces": 597,
+      "triangles": 171761,
+      "sourceTriangles": 171761,
+      "primitiveReplacements": 0,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [],
+      "durationSeconds": 2
+    },
+    {
+      "setNumber": "42093-1",
+      "name": "Chevrolet Corvette ZR1",
+      "theme": "Technic",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/927",
+      "status": "imported",
+      "pieces": 575,
+      "triangles": 761045,
+      "sourceTriangles": 761045,
+      "primitiveReplacements": 0,
+      "visualComponents": 1,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 4
     }
   ],
   "geometryRepair": {
@@ -3568,21 +3931,22 @@
     "status": "selected batch complete",
     "rankedTargets": 100,
     "exactCommunityMatches": 5,
-    "attempted": 107,
-    "imported": 100,
-    "skipped": 7,
+    "attempted": 129,
+    "imported": 120,
+    "skipped": 9,
     "initialTrialImports": 1,
-    "totalNewSets": 95,
-    "totalLibrary": 211,
-    "remainingInInitialBatch": 26
+    "totalNewSets": 115,
+    "totalLibrary": 231,
+    "remainingInInitialBatch": 24
   },
   "latestBatch": {
-    "completedAt": "2026-12-28T21:01:27.680Z",
+    "completedAt": "2026-12-29T00:35:22.046Z",
     "selected": [
-      "10251-1"
+      "21028-1",
+      "42093-1"
     ],
-    "imported": 1,
+    "imported": 2,
     "skipped": 0,
-    "durationSeconds": 7
+    "durationSeconds": 6
   }
 }

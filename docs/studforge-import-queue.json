@@ -4,25 +4,9 @@
   "originalBatchSize": 100,
   "pending": [
     {
-      "setNumber": "10134-1",
-      "omrId": 322,
-      "name": "Y-wing Attack Starfighter",
-      "theme": "Star Wars > Ultimate Collector Series",
-      "year": 2004,
-      "models": 1
-    },
-    {
       "setNumber": "10018-1",
       "omrId": 124,
       "name": "Darth Maul",
-      "theme": "Star Wars > Ultimate Collector Series",
-      "year": 2001,
-      "models": 1
-    },
-    {
-      "setNumber": "10019-1",
-      "omrId": 1109,
-      "name": "Rebel Blockade Runner",
       "theme": "Star Wars > Ultimate Collector Series",
       "year": 2001,
       "models": 1
@@ -1986,7 +1970,43 @@
         "Stickers"
       ],
       "durationSeconds": 4
+    },
+    {
+      "setNumber": "10134-1",
+      "name": "Y-wing Attack Starfighter",
+      "theme": "Star Wars > Ultimate Collector Series",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/322",
+      "status": "imported",
+      "pieces": 1494,
+      "triangles": 1290367,
+      "sourceTriangles": 1771487,
+      "primitiveReplacements": 77,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 5
+    },
+    {
+      "setNumber": "10019-1",
+      "name": "Rebel Blockade Runner",
+      "theme": "Star Wars > Ultimate Collector Series",
+      "sourceUrl": "https://library.ldraw.org/omr/sets/1109",
+      "status": "imported",
+      "pieces": 1748,
+      "triangles": 1001822,
+      "sourceTriangles": 1650058,
+      "primitiveReplacements": 92,
+      "visualComponents": 0,
+      "degenerateVisualSegments": 0,
+      "legacyColors": 0,
+      "missing": [
+        "Stickers"
+      ],
+      "durationSeconds": 5
     }
   ],
-  "updatedAt": "2026-12-28T20:59:15.374Z"
+  "updatedAt": "2026-12-29T00:35:06.416Z"
 }

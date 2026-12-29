@@ -1,6 +1,6 @@
 # StudForge · Blender cards
 
-**Current state** — Every library card, 211 kits and 16 starter ideas, is now a Blender Cycles render of the same StudForge geometry and view. Cards stay 320 × 250 PNGs at the same paths. The interactive viewer, build steps, inventories and Rebrickable collection photos are unchanged, and nothing renders on page load or during a deployment.
+**Current state** — Every library card, 231 kits and 16 starter ideas, is now a Blender Cycles render of the same StudForge geometry and view. Cards stay 320 × 250 PNGs at the same paths. The interactive viewer, build steps, inventories and Rebrickable collection photos are unchanged, and nothing renders on page load or during a deployment.
 
 ## Refresh the library cards
 

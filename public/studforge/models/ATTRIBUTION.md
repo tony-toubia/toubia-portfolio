@@ -123,6 +123,26 @@ Modifications: embedded file names were normalized to lowercase with forward sla
 | 10248-1 | [Ferrari F40](https://library.ldraw.org/omr/sets/1187) · [original MPD](https://library.ldraw.org/library/omr/10248-1.mpd) | Magnus Forsberg [MagFors] | Redistributable under CCAL version 2.0 |
 | 42111-1 | [Dom's Dodge Charger](https://library.ldraw.org/omr/sets/1200) · [original MPD](https://library.ldraw.org/library/omr/42111-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
 | 10262-1 | [James Bond Aston Martin DB5](https://library.ldraw.org/omr/sets/1377) · [original MPD](https://library.ldraw.org/library/omr/10262-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 10197-1 | [Fire Brigade](https://library.ldraw.org/omr/sets/869) · [original MPD](https://library.ldraw.org/library/omr/10197-1.mpd) | Max Martin Richter [MMR1988] | Redistributable under CCAL version 2.0 |
+| 10218-1 | [Pet Shop](https://library.ldraw.org/omr/sets/1112) · [original MPD](https://library.ldraw.org/library/omr/10218-1.mpd) | Stefan Frenz (smf) | Redistributable under CCAL version 2.0 |
+| 10224-1 | [Town Hall](https://library.ldraw.org/omr/sets/1199) · [original MPD](https://library.ldraw.org/library/omr/10224-1.mpd) | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 |
+| 10270-1 | [Bookshop](https://library.ldraw.org/omr/sets/1120) · [original MPD](https://library.ldraw.org/library/omr/10270-1.mpd) | Ulrich Röder [UR] | Redistributable under CCAL version 2.0 |
+| 10253-1 | [Big Ben](https://library.ldraw.org/omr/sets/1371) · [original MPD](https://library.ldraw.org/library/omr/10253-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 10258-1 | [London Bus](https://library.ldraw.org/omr/sets/871) · [original MPD](https://library.ldraw.org/library/omr/10258-1.mpd) | Philippe Hurbain [Philo] | Redistributable under CCAL version 2.0 |
+| 10277-1 | [Crocodile Locomotive](https://library.ldraw.org/omr/sets/1379) · [original MPD](https://library.ldraw.org/library/omr/10277-1.mpd) | Ulrich Röder {UR} | Redistributable under CCAL version 2.0 |
+| 10252-1 | [Volkswagen Beetle](https://library.ldraw.org/omr/sets/309) · [original MPD](https://library.ldraw.org/library/omr/10252-1.mpd) | Roland Dahl [RolandD] | Redistributable under CCAL version 2.0 |
+| 10269-1 | [Harley-Davidson Fat Boy](https://library.ldraw.org/omr/sets/1373) · [original MPD](https://library.ldraw.org/library/omr/10269-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 10267-1 | [Gingerbread House](https://library.ldraw.org/omr/sets/1375) · [original MPD](https://library.ldraw.org/library/omr/10267-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 10280-1 | [Flower Bouquet](https://library.ldraw.org/omr/sets/1382) · [original MPD](https://library.ldraw.org/library/omr/10280-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 21042-1 | [Statue of Liberty](https://library.ldraw.org/omr/sets/913) · [original MPD](https://library.ldraw.org/library/omr/21042-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 6085-1 | [Black Monarch's Castle](https://library.ldraw.org/omr/sets/1305) · [original MPD](https://library.ldraw.org/library/omr/6085-1.mpd) | Stefan Frenz [smf] | Redistributable under CCAL version 2.0 |
+| 6989-1 | [Mega Core Magnetizer](https://library.ldraw.org/omr/sets/197) · [original MPD](https://library.ldraw.org/library/omr/6989-1.mpd) | Damien Roux [Darats] | Redistributable under CCAL version 2.0 |
+| 6769-1 | [Fort Legoredo](https://library.ldraw.org/omr/sets/296) · [original MPD](https://library.ldraw.org/library/omr/6769-1.mpd) | Willy Tschager [Holly-Wood] | Redistributable under CCAL version 2.0 |
+| 10020-1 | [Santa Fe Super Chief](https://library.ldraw.org/omr/sets/1419) · [original MPD](https://library.ldraw.org/library/omr/10020-1.mpd) | TotalyWicked [TotalyWicked] | Redistributable under CCAL version 2.0 |
+| 10134-1 | [Y-wing Attack Starfighter](https://library.ldraw.org/omr/sets/322) · [original MPD](https://library.ldraw.org/library/omr/10134-1.mpd) | Roland Dahl [RolandD] | Redistributable under CCAL version 2.0 |
+| 10019-1 | [Rebel Blockade Runner](https://library.ldraw.org/omr/sets/1109) · [original MPD](https://library.ldraw.org/library/omr/10019-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 21028-1 | [New York City](https://library.ldraw.org/omr/sets/258) · [original MPD](https://library.ldraw.org/library/omr/21028-1.mpd) | Damien Roux [Darats] | Redistributable under CCAL version 2.0 |
+| 42093-1 | [Chevrolet Corvette ZR1](https://library.ldraw.org/omr/sets/927) · [original MPD](https://library.ldraw.org/library/omr/42093-1.mpd) | Philippe Hurbain [Philo] | Redistributable under CCAL version 2.0 |
 
 Individual model and part files retain their !LICENSE and author headers. Official part definitions may use CC BY 2.0 or CC BY 4.0; the applicable license is identified in each embedded file. Full notices: [LDraw CAreadme](CAreadme.txt), [CC BY 2.0](CAlicense.txt), [CC BY 4.0](CAlicense4.txt). Attribution metadata for parts is also available in parts.json.
 
