@@ -2,7 +2,7 @@ import { parcels, fees } from './checkout-core.mjs?v=1';
 
 export function checkoutPanel({trade,btn,esc,money,when,thumb,mode}) {
     let rows=[], row;
-    const names={reserved:'Needs shipping quote',estimate:'Review seller proceeds',quoted:'Ready for checkout',open:'Checkout started',paid:'Test payment confirmed',
+    const names={reserved:'Needs shipping quote',estimate:'Review seller proceeds',quoted:'Ready for checkout',open:'Checkout started · Open to check payment',paid:'Test payment confirmed',
         issuing:'Checking label status',review:'Review label',label:'Test label ready',paused:'Test paused'};
     const notice=()=>`<div class="mk-test-banner"><strong>${mode()==='simulate'?'Simulation':'Sandbox'} · US only</strong>
         <span>Test data only. No money moves. Do not mail anything.</span></div>`;
@@ -78,7 +78,7 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,mode}) {
                 <div class="stock-actions">${btn('testApprove','Send test quote','','stock-primary')}${btn('testRequote','Change parcel')}</div>`:
             refresh?`<p>Checkout window closed. The seller can request a fresh quote if the reservation allows enough time.</p>
                 ${seller?btn('testRequote','Get a new quote'):''}`:
-            before?`<p>${mode()==='sandbox' && state==='quoted'?'Open Stripe by '+when(quote.expires-1830)+'. ':''}Quote expires ${when(quote.expires)}. ${seller?'Waiting for the buyer.':'Review the total before continuing.'}</p>
+            before?`<p>${state==='open'?'Refresh here to check payment directly with Stripe. ':''}${mode()==='sandbox' && state==='quoted'?'Open Stripe by '+when(quote.expires-1830)+'. ':''}Quote expires ${when(quote.expires)}. ${seller?'Waiting for the buyer.':'Review the total before continuing.'}</p>
                 ${seller?(state==='quoted'?btn('testRequote','Change parcel'):''):
                 btn('testPay',(mode()==='simulate'?'Simulate payment':'Open Stripe test checkout')+' · '+money(quote.total),'','stock-primary')}`:shipping()}
             <p>Reserved until ${esc(new Date(row.deadline*1000).toLocaleString())}.</p>

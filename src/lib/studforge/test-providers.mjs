@@ -7,7 +7,7 @@ export function sandboxMode(env, origin) {
     if (env.VERCEL_ENV==='production' || !/^(https:\/\/[a-z0-9-]+\.vercel\.app|http:\/\/localhost:\d+)$/.test(origin)) return '';
     if (env.STUDFORGE_CHECKOUT==='simulate') return 'simulate';
     if (env.STUDFORGE_CHECKOUT==='sandbox' && /^[sr]k_test_[a-zA-Z0-9]+$/.test(env.STUDFORGE_STRIPE_TEST_KEY)
-        && /^whsec_\w+$/.test(env.STUDFORGE_STRIPE_TEST_WEBHOOK)
+        && (!env.STUDFORGE_STRIPE_TEST_WEBHOOK || /^whsec_\w+$/.test(env.STUDFORGE_STRIPE_TEST_WEBHOOK))
         && /^shippo_test_\w+$/.test(env.STUDFORGE_SHIPPO_TEST_KEY)) return 'sandbox';
     return '';
 }
@@ -86,6 +86,10 @@ function connect(stripe,origin) {
             return acct.livemode===false && acct.id===id && acct.identity?.country?.toLowerCase()==='us'
                 && acct.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status==='active';
         },
+        async retrieve(session) {
+            if (!session.startsWith('cs_test_')) throw Error('Expected a sandbox session');
+            return stripe.checkout.sessions.retrieve(session);
+        },
         async checkout(id,quote) {
             const item=(name,unit_amount)=>({quantity:1,price_data:{currency:'usd',unit_amount,product_data:{name}}});
             const session=await stripe.checkout.sessions.create({
@@ -115,5 +119,5 @@ export function testServices(env,origin,{send=fetch,client}={}) {
     };
     const stripe=client||new Stripe(env.STUDFORGE_STRIPE_TEST_KEY,{maxNetworkRetries:1,timeout:10000});
     return {mode,...connect(stripe,origin),...shippo(env.STUDFORGE_SHIPPO_TEST_KEY,send),
-        verify:(body,signature)=>stripe.webhooks.constructEvent(body,signature,env.STUDFORGE_STRIPE_TEST_WEBHOOK)};
+        verify:env.STUDFORGE_STRIPE_TEST_WEBHOOK ? (body,signature)=>stripe.webhooks.constructEvent(body,signature,env.STUDFORGE_STRIPE_TEST_WEBHOOK) : null};
 }
