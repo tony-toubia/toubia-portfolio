@@ -114,6 +114,18 @@ async function issue(q,row,services) {
     return null;
 }
 
+// Raw provider errors can contain credentials, signed URLs or personal details.
+function setupError(stage,err) {
+    const name={account:'seller creation',ready:'seller verification',onboard:'onboarding link'}[stage];
+    const status=Number.isInteger(err?.statusCode)?err.statusCode:'unknown';
+    const code=/^[a-z0-9_]{1,64}$/.test(err?.code||'')?err.code:'unavailable';
+    const field=/^[a-z_][a-z0-9_.[\]]{0,84}$/.test(err?.param||'')?` · ${err.param}`:'';
+    const hint=status===403?'Check Connect permissions on the sandbox key.':
+        /signed up for connect|activate connect|connect platform|platform profile|enable connect/i.test(err?.message||'')?
+            'Check Connect setup in the Stripe sandbox.':'Check the sandbox request log.';
+    return error(503,`Stripe test ${name} failed (${status} · ${code}${field}). ${hint}`);
+}
+
 export async function testCheckout(q,owner,origin,input,services) {
     if (!services) return error(403,'Test checkout is disabled here.');
     const {action,kind,ref,id}=input;
@@ -149,16 +161,22 @@ export async function testCheckout(q,owner,origin,input,services) {
     }
     if (action==='testOrder') return ok({mode,order:present(row,owner,mode)});
     if (input.confirm!==true || input.deadline!==row.deadline || (id??null)!==row.id || (row.mode && mode!==row.mode)) return stale();
-    let result;
+    let result, stage;
     try {
         if (action==='testSetup' && seller && mode==='sandbox') {
             let [saved]=await q('SELECT account FROM sf_test_sellers WHERE seller=?',owner);
             if (!saved) {
+                stage='account';
                 const account=await services.account(owner);
+                stage=null;
                 await q('INSERT OR IGNORE INTO sf_test_sellers(seller,account) VALUES(?,?)',owner,account);
                 [saved]=await q('SELECT account FROM sf_test_sellers WHERE seller=?',owner);
             }
-            if (!await services.ready(saved.account)) return ok({url:await services.onboard(saved.account)});
+            stage='ready';
+            if (!await services.ready(saved.account)) {
+                stage='onboard';
+                return ok({url:await services.onboard(saved.account)});
+            }
             return ok({ready:true});
         }
         if (action==='testQuote' && seller) result=await createQuote(q,row,input,services);
@@ -184,7 +202,8 @@ export async function testCheckout(q,owner,origin,input,services) {
             const closed=await q(`UPDATE sf_test_orders SET state='closed' WHERE id=? AND state=? AND ${active} RETURNING id`,id,row.state);
             return closed.length?ok({closed:true}):stale();
         } else return stale();
-    } catch {
+    } catch (err) {
+        if (stage) return setupError(stage,err);
         return error(503,'Test service unavailable. Refresh the order to check its status. No live service is enabled.');
     }
     if (result) return result;

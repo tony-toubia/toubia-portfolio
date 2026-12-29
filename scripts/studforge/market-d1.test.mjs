@@ -939,3 +939,27 @@ test('private preview can confirm only its own stored test session without an in
     assert.equal((await read('seller')).deadline,paid.deadline);
     assert.equal(received.length,7);
 });
+
+test('seller can access Shippo delivery-east test labels and codes without accepting unrelated buckets',async()=>{
+    const allowed='https://shippo-delivery-east.s3.amazonaws.com/';
+    let qr=allowed+'test_qr_code.png?Expires=1700000000';
+    const send=async()=>Response.json({status:'SUCCESS',test:true,rate:'r',object_id:'tx',label_url:allowed+'test.pdf',qr_code_url:qr});
+    const provider=testServices(sandbox,'https://preview.vercel.app',{send});
+    const label=()=>provider.label('order',{rate:'r',qr:true});
+    assert.equal((await label()).pdf,allowed+'test.pdf');
+    assert.equal((await label()).qr,qr);
+    for (const other of ['https://shippo-delivery-east.fake.s3.amazonaws.com/qr','https://evil.s3.amazonaws.com/qr',
+        'https://shippo-delivery-east.s3.amazonaws.com.example.org/qr','http://deliver.goshippo.com/qr']) {
+        qr=other;
+        assert.equal((await label()).qr,'');
+    }
+});
+
+test('sandbox setup failures identify the step without exposing raw provider messages',async t=>{
+    const services={mode:'sandbox',account:async()=>{throw Object.assign(Error('secret material'),{statusCode:403,code:'permission_denied'});}};
+    const {act}=await reservation(t,services);
+    const {status,body}=await act('seller','testSetup');
+    assert.equal(status,503);
+    assert.match(body.error,/seller creation failed .*403.*permission_denied/);
+    assert.doesNotMatch(body.error,/secret material/);
+});

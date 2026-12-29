@@ -19,7 +19,7 @@ function safeLink(value) {
     try {
         const u=new URL(value);
         return u.protocol==='https:' && !u.username && !u.password &&
-            /^(?:[\w-]+\.)*(?:goshippo\.com|shippo\.com|shippo-delivery\.s3(?:\.[\w-]+)?\.amazonaws\.com)$/.test(u.hostname)
+            /^(?:(?:[\w-]+\.)*(?:goshippo\.com|shippo\.com)|shippo-delivery(?:-east)?\.s3(?:\.[\w-]+)?\.amazonaws\.com)$/.test(u.hostname)
             ?u.href:'';
     } catch { return ''; }
 }
