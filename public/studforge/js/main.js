@@ -660,7 +660,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* ── the platform object, then start ──────────────────────── */
     window.studForge = {
-        viewer, pieceImages, inspectPiece: enlargePiece, generator, forge, reforge, on, emit, registerPanel, dock, widget, showPanel, showTab, goStep, state,
+        viewer, pieceImages, inspectPiece: enlargePiece, generator, forge, reforge, on, emit, registerPanel, dock, widget, showPanel, showTab, goStep, stopPlay, state,
         addSource, showSource, openMake, closeMake, openHome, closeHome, get isHome() { return homeOpen; }, registerEngine, setEngine, shareItem, headerAction, summarySlot, toast, isPhone,
         setExplode: (v) => setExplode(v, { user: true }),
         /** fn(tab) → HTML for the phone sheet's peek line, or null to pass. The first non-null answer wins; all null → the default step line. */

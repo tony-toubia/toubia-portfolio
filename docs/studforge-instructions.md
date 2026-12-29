@@ -35,6 +35,22 @@ The [access check](../scripts/studforge/step-access.mjs) flags 20 kits. It check
 
 These are main number labels in the specified editions. Local substeps and repeated builds can change totals. This comparison establishes a numbering mismatch only. It does not validate individual placements in the manuals.
 
+## Assembly guide pilot
+
+In the Build tab, choose **Open assembly guide** for the three kits below. The guide runs in a separate dialog. It saves a local position by kit and guide revision, leaving the standard timeline, checklist and printable booklet intact. A new guide revision starts fresh. Use the assembly menu to jump to a module. Switch off the amber placement highlight to see the actual colors or isolate the current addition.
+
+| Kit | Pilot check |
+| --- | --- |
+| Tree House | Start at Cabin 1 and advance once. Turn the cabin over to fit the two 1×4 plates without the rest of the tree obstructing them. Repeat for Cabin 2. |
+| Boutique Hotel | Choose Second-floor column ×14. Build one example using the illustrated six placements, repeat it for all 14 copies and advance to see the positions on the floor. The parts list totals 84 pieces. Joining consumes zero. |
+| Brick Bank | Start at the baseplate and advance to a small central group. Jump to the vault door, first floor or roof to inspect those independently. Treat the sequence as estimated. |
+
+Run `npm run studforge:guides` after restoring the local packed MPDs. Run `node --test scripts/studforge/assembly-guide.test.mjs` to compare the generated plans with the tracked JSON and check inventory and attachment boundaries. Serve `.mjs` as JavaScript for local testing.
+
+The [source reader](../scripts/studforge/assembly-source.mjs) checks each occurrence against the compact model's part, inherited color and placement transform. The [compiler](../scripts/studforge/build-guides.mjs) preserves source groups, splits large additions into batches of up to eight and emits separate joins. Consecutive instances of the same leaf module can share a demonstration when resolved part and color sequences and handedness match. Renderer-only segments contribute no items to inventory.
+
+The [ordering heuristic](../scripts/studforge/guide-order.mjs) considers unstepped modules with more than eight placements. It checks simple upright rectangular supports, then uses height, proximity and distance from the center. It approximates other contacts and nested modules. Source turns are retained as metadata. Underside cues come from rectangular overlap. No printed steps have been matched, and insertion paths, stability, captive parts and general connector clearance remain unverified. Review these cases before extending beyond the three pilots.
+
 ## Recommended delivery order
 
 1. **Preserve assembly boundaries during import.** Capture file paths, occurrence IDs, source step ranges, local transforms and parent attachment transforms before flattening. Preserve both STEP and ROTSTEP boundaries and rotation directives. The current loader handles STEP. Four packed sources contain ROTSTEP, including 928-1. Keep a versioned plan beside the geometry. Reject mismatched mappings when leaf identity or final transforms differ.

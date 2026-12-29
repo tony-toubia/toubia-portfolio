@@ -55,6 +55,24 @@ class StudForgeStudio {
         env.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
     }
 
+    // The viewport and detached assembly guide share the same part transform.
+    createPlacement(b, layer) {
+        const pos = new THREE.Vector3(b.x || 0, b.y || 0, b.z || 0);
+        const m = Array.isArray(b.matrix) && b.matrix.length === 9 ? b.matrix : null;
+        const mesh = this.brickBuilder.createBrickMesh(b.partId, b.color, { layer, position: pos, matrix: m, fp: b.fp, baked: true, geometryId: b.geometryId, baseplate: BrickBuilder.isBaseplate(b) });
+        mesh.userData.geometryId = b.geometryId;
+        mesh.userData.segment = !!b.segment;
+        if (m) {
+            const m4 = new THREE.Matrix4().set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1);
+            m4.decompose(new THREE.Vector3(), mesh.quaternion, mesh.scale);
+        } else {
+            mesh.rotation.set(b.rotX || 0, b.rotY || 0, b.rotZ || 0);
+        }
+        mesh.position.copy(pos);
+        mesh.updateMatrix();
+        return mesh;
+    }
+
     // Match the trial's dark ABS and satin rubber without changing palette data, exports
     // or the shared geometry builder. Material twins and reloaded kits share this cache.
     finishMaterials() {
@@ -344,19 +362,7 @@ class StudForgeViewer extends StudForgeStudio {
      * keeps a mirrored part (determinant −1) as a negative scale instead of a broken rotation.
      */
     addBakedBrick(b, layer) {
-        const pos = new THREE.Vector3(b.x || 0, b.y || 0, b.z || 0);
-        const m = Array.isArray(b.matrix) && b.matrix.length === 9 ? b.matrix : null;
-        const mesh = this.brickBuilder.createBrickMesh(b.partId, b.color, { layer, position: pos, matrix: m, fp: b.fp, baked: true, geometryId: b.geometryId, baseplate: BrickBuilder.isBaseplate(b) });
-        mesh.userData.geometryId = b.geometryId;
-        mesh.userData.segment = !!b.segment;
-        if (m) {
-            const m4 = new THREE.Matrix4().set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1);
-            m4.decompose(new THREE.Vector3(), mesh.quaternion, mesh.scale);
-        } else {
-            mesh.rotation.set(b.rotX || 0, b.rotY || 0, b.rotZ || 0);
-        }
-        mesh.position.copy(pos);
-        mesh.updateMatrix();
+        const mesh = this.createPlacement(b, layer);
         this.modelGroup.add(mesh);
         this.brickMeshes.push(mesh);
         return mesh;
