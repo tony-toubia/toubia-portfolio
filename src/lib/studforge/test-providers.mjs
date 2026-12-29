@@ -1,0 +1,119 @@
+import Stripe from 'stripe';
+import QRCode from 'qrcode';
+import { createHash } from 'node:crypto';
+
+// Accept only test keys on an isolated preview or localhost. No live path.
+export function sandboxMode(env, origin) {
+    if (env.VERCEL_ENV==='production' || !/^(https:\/\/[a-z0-9-]+\.vercel\.app|http:\/\/localhost:\d+)$/.test(origin)) return '';
+    if (env.STUDFORGE_CHECKOUT==='simulate') return 'simulate';
+    if (env.STUDFORGE_CHECKOUT==='sandbox' && /^[sr]k_test_[a-zA-Z0-9]+$/.test(env.STUDFORGE_STRIPE_TEST_KEY)
+        && /^whsec_\w+$/.test(env.STUDFORGE_STRIPE_TEST_WEBHOOK)
+        && /^shippo_test_\w+$/.test(env.STUDFORGE_SHIPPO_TEST_KEY)) return 'sandbox';
+    return '';
+}
+
+// Fixed shipping fixtures, never member addresses.
+const from={name:'StudForge test sender',street1:'215 Clayton St',city:'San Francisco',state:'CA',zip:'94117',country:'US'};
+const to={name:'StudForge test buyer',street1:'1412 Main St',city:'Dallas',state:'TX',zip:'75202',country:'US'};
+function safeLink(value) {
+    try {
+        const u=new URL(value);
+        return u.protocol==='https:' && !u.username && !u.password &&
+            /^(?:[\w-]+\.)*(?:goshippo\.com|shippo\.com|shippo-delivery\.s3(?:\.[\w-]+)?\.amazonaws\.com)$/.test(u.hostname)
+            ?u.href:'';
+    } catch { return ''; }
+}
+
+function shippo(key,send) {
+    const request=async (path,data)=>{
+        const r=await send('https://api.goshippo.com/'+path+'/',{
+            method:data?'POST':'GET',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000),
+            headers:{Authorization:'ShippoToken '+key,'Content-Type':'application/json','SHIPPO-API-VERSION':'2018-02-08'},
+            body:data?JSON.stringify({...data,async:false}):undefined,
+        });
+        if (!r.ok) throw Error('Test shipment unavailable');
+        const result=await r.json();
+        if (result.test!==true || result.status!=='SUCCESS') throw Error('Test shipment incomplete');
+        return result;
+    };
+    return {
+        async rate({length,width,height,weight},qr) {
+            const shipment=await request('shipments',{address_from:from,address_to:to,
+                parcels:[{length:String(length),width:String(width),height:String(height),distance_unit:'in',weight:String(weight),mass_unit:'oz'}],
+                extra:{qr_code_requested:qr}});
+            const rates=shipment.rates.filter(r=>r.provider==='USPS' && r.currency==='USD' && r.test===true &&
+                r.object_id && /^\d{1,5}\.\d{2}$/.test(r.amount) && Number(r.amount)>0 &&
+                ['usps_ground_advantage','usps_priority'].includes(r.servicelevel?.token));
+            const best=rates.sort((a,b)=>Number(a.amount)-Number(b.amount))[0];
+            if (!best) throw Error('Missing test rate');
+            return {id:best.object_id,shipping:Number(best.amount.replace('.','')),
+                service:best.servicelevel.token==='usps_priority'?'USPS Priority Mail':'USPS Ground Advantage'};
+        },
+        async label(id,quote,transaction) {
+            if (transaction && !/^[a-z0-9_-]+$/i.test(transaction)) throw Error('Invalid transaction');
+            const tx=transaction?await request('transactions/'+transaction):
+                await request('transactions',{rate:quote.rate,label_file_type:'PDF',metadata:id});
+            const pdf=safeLink(tx.label_url);
+            if (!pdf || !tx.object_id || (transaction && tx.object_id!==transaction) ||
+                (tx.rate?.object_id??tx.rate)!==quote.rate) throw Error('Unconfirmed label');
+            return {transaction:tx.object_id,pdf,qr:quote.qr?safeLink(tx.qr_code_url):'',tracking:tx.tracking_number||''};
+        },
+    };
+}
+
+function connect(stripe,origin) {
+    const back=origin+'/studforge/index.html?market=test';
+    return {
+        async account(seller) {
+            const alias=createHash('sha256').update(origin+seller).digest('hex').slice(0,24);
+            const account=await stripe.v2.core.accounts.create({
+                contact_email:'studforge-'+alias+'@example.com',identity:{country:'us'},dashboard:'express',
+                defaults:{responsibilities:{fees_collector:'application',losses_collector:'application'}},
+                configuration:{recipient:{capabilities:{stripe_balance:{stripe_transfers:{requested:true}}}}},
+            },{idempotencyKey:'sf-test-seller-'+alias});
+            if (account.livemode!==false || !account.id) throw Error('Expected a sandbox recipient');
+            return account.id;
+        },
+        async onboard(account) {
+            const link=await stripe.v2.core.accountLinks.create({account,use_case:{
+                type:'account_onboarding',account_onboarding:{refresh_url:back,return_url:back},
+            }});
+            if (link.livemode!==false || new URL(link.url).origin!=='https://connect.stripe.com') throw Error('Invalid link');
+            return link.url;
+        },
+        async ready(id) {
+            const acct=await stripe.v2.core.accounts.retrieve(id,{include:['configuration.recipient','identity']});
+            return acct.livemode===false && acct.id===id && acct.identity?.country?.toLowerCase()==='us'
+                && acct.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status==='active';
+        },
+        async checkout(id,quote) {
+            const item=(name,unit_amount)=>({quantity:1,price_data:{currency:'usd',unit_amount,product_data:{name}}});
+            const session=await stripe.checkout.sessions.create({
+                mode:'payment',integration_identifier:'studforge_test_kmsqjvht',client_reference_id:id,
+                metadata:{order:id,recipient:quote.recipient},payment_intent_data:{transfer_group:'sf-test-'+id},
+                line_items:[item('StudForge test items',quote.items),item(quote.service+' · test shipping',quote.shipping)],
+                expires_at:quote.expires,success_url:back,cancel_url:back,
+            },{idempotencyKey:'sf-test-pay-'+id});
+            if (session.livemode!==false || !session.id.startsWith('cs_test_') || new URL(session.url).origin!=='https://checkout.stripe.com')
+                throw Error('Invalid Checkout Session');
+            return {id:session.id,url:session.url};
+        },
+    };
+}
+
+export function testServices(env,origin,{send=fetch,client}={}) {
+    const mode=sandboxMode(env,origin);
+    if (!mode) return null;
+    if (mode==='simulate') return {
+        mode,
+        async rate(parcel) { return {id:'sample',shipping:parcel.sample,service:'USPS Ground Advantage · sample'}; },
+        async label(id,quote) {
+            // Never encode tracking data or present this simulator code as postage.
+            const qr=quote.qr?await QRCode.toDataURL('STUDFORGE DEMO ONLY. NO POSTAGE. DO NOT MAIL.',{width:320}):'';
+            return {qr,pdf:'',tracking:'DEMO-'+id.slice(0,8).toUpperCase()};
+        },
+    };
+    const stripe=client||new Stripe(env.STUDFORGE_STRIPE_TEST_KEY,{maxNetworkRetries:1,timeout:10000});
+    return {mode,...connect(stripe,origin),...shippo(env.STUDFORGE_SHIPPO_TEST_KEY,send),
+        verify:(body,signature)=>stripe.webhooks.constructEvent(body,signature,env.STUDFORGE_STRIPE_TEST_WEBHOOK)};
+}

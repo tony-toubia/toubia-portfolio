@@ -37,6 +37,11 @@ The Marketplace tab supports previewing and saving offers and requests on the sa
 - In preview, members can counter the total and allowed delivery method, review earlier terms and see who needs to respond. A reservation gains a fulfillment timeline with supplier packing, shipping or pickup and requester confirmation. See the [collection guide](studforge-collections.md#sprint-5-private-negotiation-and-fulfillment).
 - Before wider access, prioritize private coordination, abuse reporting, dispute handling, recovery, stock reconciliation and a privacy review. Test partial-fill follow-up, a reviewed receipt-to-bin flow and notifications before adding fees. See the [experience review](studforge-ux-review.md).
 
+## Marketplace Sprint 6 · US test checkout
+
+- [Run the checkout demo](studforge-checkout.md) or use two private test accounts. New quotes are for items only. The seller selects a parcel and reviews proceeds, the buyer approves the total, and the paid test order unlocks the seller’s QR and print options. No production checkout or stock deduction.
+- Sprint 7 covers carrier scans, exceptions, dispute handling, delivery review and inventory reconciliation. Sprint 8 is a separately approved paid pilot after financial, privacy, support and compliance review.
+
 ## Camera-assisted counting · Proposed pilot
 
 Try this first on a selected set and inventory version. [Brickit](https://apps.apple.com/us/app/brickit-your-brick-collection/id1477221636) illustrates the spread-and-scan interaction. For StudForge the test is whether reviewing suggestions beats manual entry without losing exact part, print, color or figure identity.
@@ -46,11 +51,11 @@ Try this first on a selected set and inventory version. [Brickit](https://apps.a
 3. Show crops, candidate catalog photos and quantities. Confirm, correct, skip or retake before changing anything. Guard against repeated shots, counts exceeding a requirement and double counting a whole figure and its components. Save accepted rows together with undo. Never automatically create or update a listing or bounty.
 4. Measure exact ID and color precision, missed and duplicate pieces, corrections, time per accepted item, latency and memory on real phones and tablets. Compare against manual counting on the same trays. Expand to unknown mixed bins only if review saves time and protects accuracy.
 
-## Phase 2 · List and match locally
+## Phase 2 · Listings and matching
 
-1. Allow adults to publish a specific physical copy, loose lot or mixed bin. Begin with complete and incomplete sets. Create an explicit preview and publish step, with photos, exact shortages, condition, box, manuals, stickers, figure status, asking price, pickup area and shipping preferences. Keep bins, personal details and the rest of the collection private.
+1. Allow adults to publish a specific physical copy, loose lot or mixed bin. Begin with complete and incomplete sets. Create an explicit preview and publish step, with photos, exact shortages, condition, box, manuals, stickers, figure status, asking price and US shipping. Keep bins, personal details and the rest of the collection private.
 2. Show a buyer how much they can fill from their own uncommitted stock. Compare asking price plus estimated replacement and shipping costs with complete examples. Require dated price sources, uncertainty and a breakdown. For restorers, estimate net resale proceeds after purchase, replacements, labor, fees and shipping. Check the mapping before displaying 3D owned, missing and for-sale overlays.
-3. Offer a wanted board with quotes, counteroffers and local pickup first. A seller dashboard can show demand near the shop, matching stock, saved searches, alerts and suggested bundles. Pair a mixed bin with builds it can unlock. Mark approximate inventories clearly.
+3. Offer a wanted board with quotes, counteroffers and platform checkout with domestic shipping. A seller dashboard can show demand near the shop, matching stock, saved searches, alerts and suggested bundles. Pair a mixed bin with builds it can unlock. Mark approximate inventories clearly.
 4. Pilot in Kansas City with a proposed three shops, 50 collectors and 100 requests. Potential interview leads include [KC Brick Store](https://kcbrickstore.com/faq/) and [The Sorted Brick](https://thesortedbrick.com/pages/services). No outreach has occurred. Manually observe response time, offers per request, exact fill rate, successful handoffs, repeat buyers, seller time and shipping overhead. Review economics before payments.
 
 ### Required transaction design
@@ -59,12 +64,12 @@ Keep private collections separate from published inventory. Add server-managed i
 
 ## Phase 3 · Bounties
 
-- Turn a reviewed missing list into **Complete my set**, **Find this part**, **Source a custom pack** or **Local pickup**. Let the requester choose quantity, exact or explicitly allowed substitutions, condition, budget, deadline, shipping and minimum fill. Require explicit selection of the requested lines and quantities. Avoid automatically deducting stock that is only being considered for another build.
-- Let suppliers see a match against free stock, quote a delivered price and propose alternatives. Start with a single supplier. Later split into lots when extra shipping still makes sense. Match by delivered cost, accuracy, availability and response time.
+- Turn a reviewed missing list into **Complete my set**, **Find this part** or **Source a custom pack**. Let the requester choose quantity, exact or explicitly allowed substitutions, condition, budget, deadline, shipping and minimum fill. Require explicit selection of the requested lines and quantities. Avoid automatically deducting stock that is only being considered for another build.
+- Let suppliers see a match against free stock, quote an item price before shipping and propose alternatives. Start with a single supplier. Later split into lots when extra shipping still makes sense. Match by delivered cost, accuracy, availability and response time.
 - Add a mobile pick/pack list, proof photos, receipts, tracking, item-by-item acceptance and dispute handling. Show verified completions, accuracy, fill rate, timeliness and reviews before experimenting with hunter ranks or claim limits. Keep exact locations private. See [the early workflow draft](studforge-bounties-spec.md) for ideas.
 
 ## Phase 4 · Payments and growth experiments
 
-- Before taking money, resolve adult account eligibility, prohibited goods, trademark and catalog rights, seller identity, refunds, taxes, fraud controls, dispute coverage, support costs, privacy and safety. Evaluate Stripe Connect and shipping labels after validating the manual pilot. [Stripe manual payouts](https://docs.stripe.com/connect/manual-payouts) do not provide escrow. Design payment timing and responsibilities with the provider and qualified advisers before promising any protection.
+- Before taking money, resolve adult account eligibility, prohibited goods, trademark and catalog rights, seller identity, refunds, taxes, fraud controls, dispute coverage, support costs, privacy and safety. Verify Stripe Connect and shipping labels in test mode. [Stripe manual payouts](https://docs.stripe.com/connect/manual-payouts) do not provide escrow. Design payment timing and responsibilities with the provider and qualified advisers before promising any protection.
 - Treat 5–7% marketplace fees and 10–12% bounty fees as test ranges. Track contribution per completed order after processing, shipping support, refunds and staff time. Bundle low-value parts where shipping would dominate. Keep basic collection tracking free. Test optional $5.99/month collector features and $49–99/month shop tools only with evidence of repeat value.
 - Later experiments include camera-assisted bin counting with manual confirmation, BrickLink XML with verified identifier mappings, incomplete-set recognition, purchase suggestions ranked by newly unlocked builds, collection value history, shop imports and storefronts, creator instructions and licensed custom kits.

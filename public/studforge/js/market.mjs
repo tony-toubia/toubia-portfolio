@@ -1,6 +1,6 @@
-import { countOwned, listable, snapshot, isCurrent, selling, options, requested, terms } from './market-core.mjs?v=2';
+import { checkoutPanel } from './checkout.mjs?v=1';
+import { countOwned, listable, snapshot, isCurrent, selling, options, requested, terms } from './market-core.mjs?v=3';
 import { matchStock, demand, offerPicks } from './bounty-match.mjs?v=2';
-
 const names = {copy:'Set',lot:'Loose lot',bin:'Mixed bin',gaps:'Missing pieces',kit:'Whole kit',piece:'Piece or figure'};
 const today = () => {
     const now = new Date();
@@ -14,7 +14,6 @@ const icons = {
     sell:'<path d="M3 3h9l9 9-9 9-9-9z"/><circle cx="8" cy="8" r="1.5"/>',
     want:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>'
 };
-
 // Redraw to a bounded image, discarding camera metadata and the original file.
 async function coverPhoto(file) {
     if (!file || file.size > 20000000 || !/^image\/(jpeg|png|webp)$/.test(file.type))
@@ -31,9 +30,8 @@ async function coverPhoto(file) {
         return blob;
     } finally { image.close(); }
 }
-
 export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,showPhotos,say,guarded,
-    searchParts,findSets,stock,catalog,device,revision,owner,pilot,trade,available=stock}) {
+    searchParts,findSets,stock,catalog,device,revision,owner,pilot,checkout=()=>'',trade,available=stock}) {
     let offers=[], offerFolder, offerBounty, moreOffers, quote, selectedOffer;
     let board, stage, mode, draft, dirty, amounts, search, limit, tab, feed=[], more, publication;
     let requests=[], hasMoreRequests=false, requestFilter='all', pickLimit=30;
@@ -93,12 +91,11 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     }
     const publishable = () => owner() && pilot() && ['copy','lot'].includes(kind());
     function publishControls() {
+        if (draft.details.priceBasis!=='items') return '<p>Edit this older draft and review the item price for US shipping before posting.</p>';
         if (owner() && pilot() && !listing()) {
-            if (draft.details.delivery!=='ship' && !draft.details.area)
-                return '<p>Add a pickup city or choose shipping only to post this bounty.</p>';
             if (draft.details.deadline && draft.details.deadline<today()) return '';
             return `<section class="stock-progress"><h3>Post to the bounty board</h3>
-                <p>Members see the requested items, title, budget, delivery, area and notes. Keep personal information out of your post. Bin names and other inventory stay private.</p>
+                <p>Members see the requested items, title, budget, delivery and notes. Keep personal information out of your post. Bin names and other inventory stay private.</p>
                 <p>Your request closes after 30 days or at the end of your deadline (UTC), whichever comes first. Close it sooner if you find the items. No payment or reservation is made.</p>
                 ${btn('postRequest','Post bounty','','stock-primary')}</section>`;
         }
@@ -109,12 +106,10 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             return '<p>Set aside the quantity for sale in Loose parts or mark the copy for sale in Manage copy before publishing.</p>'+
                 (lot ? button('editLot','Review loose lot',ref.id) : button('editCopy','Manage copy',ref.id));
         }
-        if (draft.details.delivery!=='ship' && !draft.details.area) {
-            return '<p>Choose Edit details and add a pickup city or region, or select shipping only.</p>';
-        }
         return `<section class="stock-progress"><h3>Share with pilot members</h3>
-            <p>The photo, notes, area, price and item details above will be visible for 30 days. Check for personal information. Your private bin and other inventory stay hidden.</p>
-            <p>Publishing locks this inventory record until you withdraw the listing or it expires. A member can hold the whole offer for 15 minutes. No payments or contact details are exchanged.</p>
+            <p>The photo, notes, price and item details above will be visible for 30 days. Check for personal information. Your private bin and other inventory stay hidden.</p>
+            <p>Publishing locks this inventory record until you withdraw it or it expires. One member can hold the whole offer for ${minutes()} minutes.</p>
+            ${checkout()?panel.estimate('listing',draft.details.cents):''}
             ${btn('publish','Publish listing','','stock-primary')}</section>`;
     }
     async function browse(next = false) {
@@ -124,9 +119,9 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     }
     function listings() {
         return `<div class="stock-actions">${back()}<h3>Member listings</h3>${btn('browse','Refresh')}</div>
-            <p>Reserve a complete offer for 15 minutes. No payment or stock transfer takes place.</p>
+            <p>Reserve a bundle for ${minutes()} minutes. The buyer pays US shipping separately.</p>
             ${feed.length ? feed.map(row=>`<button type="button" class="mk-card stock-row" data-act="mk-detail" data-arg="${esc(row.id)}">
-                ${cover(row)}<span class="mk-name"><small class="mk-selling">${row.mine?'Your listing':row.reserved?'Held for you':row.until_time?'On hold':names[row.source.ref.kind]} · ${esc(row.details.area || options.delivery[row.details.delivery])}</small>
+                ${cover(row)}<span class="mk-name"><small class="mk-selling">${row.mine?'Your listing':row.reserved?'Held for you':row.until_time?'On hold':names[row.source.ref.kind]} · ${esc(options.delivery[row.details.delivery])}</small>
                 <strong>${heading(row.source)}</strong><small>${detail(row.source)} · ${label(row.source.condition)} · ${row.source.owned ? fmt(row.source.units-row.source.owned)+' missing' : '× '+fmt(row.details.quantity)}</small></span>
                 <span class="mk-cost">${money(row.details.cents)}</span></button>`).join('') :
                 '<div class="stock-empty">No listings yet. Open a saved set or loose lot draft to publish the first one.</div>'}
@@ -136,13 +131,16 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         const expiry = stamp => esc(new Date(stamp*1000).toLocaleString());
         return `<section class="stock-progress"><h3>${draft.mine?'Your listing':draft.reserved?'Held for you':draft.until_time?'On hold':'Available'}</h3>
             <p>${draft.until_time?'Hold ends '+expiry(draft.until_time):'Listing expires '+expiry(draft.expires)}</p>
+            ${draft.details.priceBasis!=='items'?'<p>Older terms. Withdraw and repost to enable US checkout.</p>':''}
             <div class="stock-actions">${btn('browse','Refresh listings')}
+            ${draft.details.priceBasis==='items' && checkout() && (draft.reserved || (draft.mine && draft.until_time))?
+                btn('testListing','Open test order',draft.id,'stock-primary'):''}
             ${draft.reserved ? btn('release','Release hold') : draft.until_time ? '' :
                 draft.mine ? btn('withdraw','Withdraw listing','','stock-danger') :
-                btn('reserve','Reserve for 15 minutes','','stock-primary')}</div></section>`;
+                draft.details.priceBasis==='items'?btn('reserve','Reserve for '+minutes()+' minutes','','stock-primary'):''}</div></section>`;
     }
     async function publish() {
-        if (!publishable() || !confirm('Confirm you are an adult and publish the displayed offer to other members? Your photo, notes and area will be visible.')) return;
+        if (!publishable() || !confirm('Confirm you are an adult and publish the displayed offer to other members? Your photo and notes will be visible.')) return;
         let photo='';
         if (draft.photo) {
             const bitmap=await createImageBitmap(draft.photo);
@@ -167,10 +165,12 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         stage='board'; dirty=false; draft=null;
     }
     const when = seconds => esc(new Date(seconds*1000).toLocaleString());
+    const minutes = () => checkout()==='sandbox'?60:15;
+    const panel=checkoutPanel({trade,btn,esc,money,when,thumb,mode:checkout});
     const offerLabel = row => {
         if (row.state==='pending') return row.held?'Another offer on hold':row.respond?
             (row.round?'Counteroffer · your turn':'Awaiting your reply'):'Awaiting reply';
-        if (row.state==='accepted' && row.packed) return row.delivery==='ship'?'Packed':'Ready for pickup';
+        if (row.state==='accepted' && row.packed) return row.delivery==='ship'?'Packed':'Earlier agreement';
         if (row.state==='dispatched') return row.delivery==='ship'?'Shipped':'Handed over';
         return ({accepted:'Reserved',completed:'Completed',released:'Released',declined:'Declined',withdrawn:'Withdrawn',expired:'Hold expired'})[row.state];
     };
@@ -186,7 +186,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         return `<div class="stock-actions">${back()}<h3>My offers</h3>${btn('refreshOffers','Refresh')}</div>
             ${offerBounty?`<div class="stock-actions">${btn('offers','All bounties')}${btn('requests','Bounty board')}</div>`:
                 tabs({all:'All',reply:'Your turn',fulfillment:'Fulfillment',received:'Received',sent:'Sent'},offerFolder,'folder')}
-            <p>Only the two members see the terms. Track shipments and pickups under Fulfillment for 90 days after handoff or receipt.</p>
+            <p>Only you and the other member see offer terms. Shipping is quoted separately on new orders.</p>
             ${offers.map(row=>`<button type="button" class="stock-row mk-card" data-act="mk-offer" data-arg="${esc(row.id)}">
                 ${cover(row)}<span class="mk-name"><small class="mk-wanted">${row.sent?'Sent':'Received'} · ${offerLabel(row)}</small>
                 <strong>${heading(row.source)}</strong><small>${coverage(row)} · ${options.delivery[row.delivery]}</small>
@@ -206,16 +206,14 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     }
     function offerForm() {
         const plan=matchStock(available(),draft.source,draft.details);
-        const ways=draft.details.delivery==='either'?['pickup','ship']:[draft.details.delivery];
         return `<div class="stock-actions">${btn('backRequest','← Bounty')}<h3>Make an offer</h3></div>
             ${summary()}
             <form id="offer-form" class="stock-progress">
                 <p>${kind()==='kit'?'One complete set':items(plan.found)+' available · '+fmt(plan.minimum)+' minimum'} · ${money(draft.details.cents)} budget</p>
                 <div class="stock-fields">
                 ${kind()==='piece'?`<label>Quantity<input name="quantity" type="number" inputmode="numeric" min="${plan.minimum}" max="${plan.found}" value="${quote?.quantity??plan.found}" required></label>`:''}
-                <label>Total including delivery (USD)<input name="price" type="number" min="0.01" max="9999999.99" step="0.01" inputmode="decimal" required placeholder="0.00" value="${quote?(quote.cents/100).toFixed(2):''}"></label>
-                <label>Delivery<select name="delivery">${ways.map(w=>`<option value="${w}" ${quote?.delivery===w?'selected':''}>${options.delivery[w]}</option>`).join('')}</select></label></div>
-                ${draft.details.area?`<p>Requested area · ${esc(draft.details.area)}</p>`:''}
+                <label>Item price before shipping (USD)<input name="price" type="number" min="0.01" max="9999999.99" step="0.01" inputmode="decimal" required placeholder="0.00" value="${quote?(quote.cents/100).toFixed(2):''}"></label>
+                </div><p>US shipping is quoted separately after acceptance.</p>
                 <p>Review the exact items before sending. Only acceptance reserves stock.</p>
                 <button class="stock-primary">Review offer →</button>
             </form>`;
@@ -225,21 +223,20 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         const quantity=kind()==='piece'?Number(fields.quantity):plan.found;
         if (!/^\d{1,7}(?:\.\d{1,2})?$/.test(fields.price)||Number(fields.price)<=0) throw Error('Enter a positive total in USD.');
         quote={id:crypto.randomUUID(),bounty:draft.id,revision:revision(),quantity,
-            cents:Math.round(Number(fields.price)*100),delivery:fields.delivery,picks:offerPicks(draft.source,plan,quantity)};
+            cents:Math.round(Number(fields.price)*100),delivery:'ship',priceBasis:'items',picks:offerPicks(draft.source,plan,quantity)};
         stage='reviewOffer';
     }
     function counterForm() {
         const row=selectedOffer;
-        const choices=row.details.delivery==='either'?['ship','pickup']:[row.delivery];
         return `<div class="stock-actions">${btn('offer','← Offer',row.id)}<h3>Make a counteroffer</h3></div>
             <section class="stock-progress"><h3>${heading(row.source)}</h3>
             <p>${coverage(row)} · ${money(row.cents)} · ${options.delivery[row.delivery]}</p>
-            <p>Only price and delivery can change. The pieces and conditions stay the same.</p></section>
+            <p>Only the item price changes. US shipping is quoted separately.</p></section>
             <form id="counter-form">
-            <div class="stock-fields"><label>New total including delivery (USD)
+            <div class="stock-fields"><label>New total before shipping (USD)
             <input name="price" type="number" min="0.01" step="0.01" max="9999999.99" inputmode="decimal" required value="${(row.cents/100).toFixed(2)}"></label>
-            <label>Delivery<select name="delivery">${choices.map(w=>`<option value="${w}" ${row.delivery===w?'selected':''}>${options.delivery[w]}</option>`).join('')}</select></label></div>
-            <p>Budget ${money(row.details.cents)} ${esc(row.details.area||'')}</p>
+            </div>
+            <p>Budget ${money(row.details.cents)} before shipping</p>
             <button class="stock-primary">Send counteroffer</button></form>`;
     }
     function negotiation(row) {
@@ -253,6 +250,10 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     function fulfillment(row) {
         const ship=row.delivery==='ship';
         if (row.state!=='accepted' && !row.dispatched) return '';
+        if (row.details.priceBasis==='items') return `<section class="stock-progress"><h3>US shipping</h3>
+            <p>Reserved until ${when(row.until_time)}. ${checkout()?'The seller confirms the packed parcel before checkout.':'Checkout is disabled here.'}</p>
+            ${checkout()?btn('testOffer','Open test order',row.id,'stock-primary'):''}</section>`;
+        if (!ship && !row.dispatched) return '<p>Previous agreement. Review or release this reservation. No payment was created.</p>';
         const phases=[['Reserved',row.accepted||true],[ship?'Packed':'Ready for pickup',row.packed],
             [ship?'Shipped':'Handed over',row.dispatched],['Received',row.received]];
         let next='';
@@ -262,7 +263,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             `<p>Check the items against the offer before confirming. This does not change your inventory.</p>${btn('receiveOffer','Confirm receipt','','stock-primary')}`;
         else if (!row.sent) next=`<p>Waiting for the supplier to ${row.packed?(ship?'ship the package':'hand over the items'):'prepare your items'}.</p>`;
         else if (!row.packed) next=`<p>Check the items below, then mark them ready. This holds them for seven days.</p>
-            ${btn('packOffer',ship?'Mark packed':'Mark ready for pickup','','stock-primary')}`;
+            ${btn('packOffer','Mark packed','','stock-primary')}`;
         else next=`<form id="handoff-form">
             ${ship?`<div class="stock-fields"><label>Carrier (optional)<select name="carrier"><option value="">No tracking</option>
                 ${['USPS','UPS','FedEx','DHL','Other'].map(name=>`<option>${name}</option>`).join('')}</select></label>
@@ -281,6 +282,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         if (row.state==='accepted') return btn('releaseOffer','Release reservation','','stock-danger');
         if (row.state!=='pending') return '';
         if (!row.respond) return btn('withdrawOffer',row.round?'Withdraw counteroffer':'Withdraw offer','','stock-danger');
+        if (row.details.priceBasis!=='items') return btn('declineOffer','Decline');
         return (row.held?'':btn('acceptOffer','Accept & reserve','','stock-primary')+
             (row.round<12?btn('counter','Counteroffer'):''))+btn('declineOffer','Decline');
     }
@@ -288,7 +290,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         const {id,round,cents,delivery}=selectedOffer;
         const ship=delivery==='ship';
         const message={
-            acceptOffer:'Accept '+money(cents)+' with '+options.delivery[delivery].toLowerCase()+' and reserve these items for up to 24 hours?',
+            acceptOffer:'Reserve these items at '+money(cents)+' before US shipping for up to 24 hours?',
             releaseOffer:'Release the reservation and make the items available again?',
             withdrawOffer:'Withdraw your latest terms and end this negotiation?',
             declineOffer:'Decline these terms and end this negotiation?',
@@ -298,12 +300,12 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         };
         let extra={};
         if (action==='counterOffer') {
-            const {price,delivery:way}=fields;
+            const {price}=fields, way='ship';
             if (!/^\d{1,7}(?:\.\d{1,2})?$/.test(price)||Number(price)<=0) throw Error('Enter a positive USD total.');
             const amount=Math.round(Number(price)*100);
-            if (amount===cents && way===delivery) throw Error('Change the total or delivery method first.');
+            if (amount===cents) throw Error('Change the item price first.');
             extra={cents:amount,delivery:way};
-            message.counterOffer=`Send ${money(amount)} for ${options.delivery[way].toLowerCase()} with the same items?`;
+            message.counterOffer=`Send ${money(amount)} before US shipping for the same items?`;
         }
         if (action==='dispatchOffer' && ship) {
             const {carrier,tracking}=fields;
@@ -312,7 +314,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             extra={carrier,tracking};
         }
         if (!confirm(message[action])) return false;
-        await trade(action,{id,round,confirm:true,...extra});
+        await trade(action,{id,round,confirm:true,priceBasis:'items',...extra});
         if (['acceptOffer','packOffer','dispatchOffer','receiveOffer','counterOffer'].includes(action)) {
             await loadOffers('all',selectedOffer.bounty);
             selectedOffer=offers.find(o=>o.id===id);
@@ -330,12 +332,12 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             <section class="stock-progress mk-match">
                 <small>${preview?'PRIVATE PREVIEW':row.sent?'SENT OFFER':'RECEIVED OFFER'}</small>
                 <div class="stock-lead">${cover(row)}<div><h3>${heading(row.source)}</h3><p>${detail(row.source)}</p></div></div>
-                <dl class="mk-facts"><div><dt>Total with delivery</dt><dd>${money(row.cents)}</dd></div>
+                <dl class="mk-facts"><div><dt>${row.details.priceBasis?'Items before shipping':'Previous delivered total'}</dt><dd>${money(row.cents)}</dd></div>
                     <div><dt>Budget</dt><dd>${money(row.details.cents)}</dd></div>
                     <div><dt>Included</dt><dd>${coverage(row)}</dd></div>
-                    <div><dt>Delivery</dt><dd>${options.delivery[row.delivery]}${row.details.area?' · '+esc(row.details.area):''}</dd></div></dl>
+                    <div><dt>Delivery</dt><dd>${options.delivery[row.delivery]}</dd></div></dl>
                 ${(preview||pending) && row.source.ref.kind!=='kit' && total(row.lines)<(row.source.ref.kind==='piece'?row.details.quantity:row.source.units)?
-                    '<p class="mk-alert">Partial offer. Handoff closes this bounty. You can request the remaining items in a new bounty.</p>':''}
+                    '<p class="mk-alert">Partial offer. Review the remaining items before accepting.</p>':''}
                 ${row.cents>row.details.cents?'<p class="mk-alert">This total exceeds the requested budget.</p>':''}
                 ${row.details.notes?`<p class="mk-notes">Request · ${esc(row.details.notes)}</p>`:''}
             </section>
@@ -349,7 +351,8 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             </section>
             ${preview||pending?`<p>Acceptance holds these items for 24 hours or until the bounty closes on ${when(row.expires)}, whichever comes first. One offer at a time, including partial fills.</p>`:''}
             ${pending && row.held?'<p>Another offer currently holds this bounty.</p>':''}
-            <p>StudForge does not collect payment or exchange addresses.</p>
+            ${row.details.priceBasis!=='items'?'<p>Earlier terms. Close and repost the request to get a new quote for US shipping.</p>':
+                row.sent && checkout()?panel.estimate('offer',row.cents):'<p>The buyer reviews shipping before checkout. No real payments.</p>'}
             <div class="stock-actions">${preview?btn('sendOffer','Send private offer','','stock-primary'):decision(row)+btn('refreshOffers','Refresh offers')}</div>`;
     }
     function requestBoard() {
@@ -359,7 +362,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             ${tabs({all:'All requests',matches:'I can fill',mine:'My requests'},requestFilter,'requestFilter')}
             <p>Open a match to make a private offer. Reserved items, sale stock and pieces in sets are excluded from loose matches.</p>
             ${cards.map(({row,plan})=>`<button type="button" class="stock-row mk-card" data-act="mk-request" data-arg="${esc(row.id)}">
-                ${cover(row)}<span class="mk-name"><small class="mk-wanted">${row.mine?'Your request':names[row.source.ref.kind]} · ${esc(row.details.area||options.delivery[row.details.delivery])}</small>
+                ${cover(row)}<span class="mk-name"><small class="mk-wanted">${row.mine?'Your request':names[row.source.ref.kind]} · ${esc(options.delivery[row.details.delivery])}</small>
                 <strong>${heading(row.source)}</strong><small>${detail(row.source)}</small>
                 ${row.held?'<span class="mk-fit meets">Reserved</span>':row.pending?'<span class="mk-fit meets">'+(row.mine?fmt(row.pending)+' pending':'Offer sent')+'</span>':''}
                 ${plan?`<span class="mk-fit ${plan.meets?'meets':''}">${fmt(plan.found)} of ${fmt(plan.total)} available · ${plan.meets?'Meets minimum':fmt(plan.minimum)+' needed'}</span>`:''}</span>
@@ -378,7 +381,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             <progress value="${plan.found}" max="${plan.total}" aria-label="Inventory coverage"></progress>
             <p>${kit?'Checks version, completeness and condition.':(left?items(left)+' still needed.':'All requested pieces available.')+' '+(draft.details.minimum?'Minimum fill is '+items(plan.minimum)+'.':'')}
             Reserved and for-sale items are excluded.</p>
-            ${stage==='request' && plan.meets && !draft.pending && !draft.held?btn('makeOffer','Make an offer','','stock-primary'):''}
+            ${stage==='request' && draft.details.priceBasis==='items' && plan.meets && !draft.pending && !draft.held?btn('makeOffer','Make an offer','','stock-primary'):''}
             ${plan.picks.length?`<details><summary>Where to find them · ${fmt(plan.picks.length)} picks</summary>
                 ${plan.picks.slice(0,pickLimit).map(p=>`<div class="stock-row">${kit?heading(draft.source):itemLabel(p.key)}
                 <span class="mk-cost">${esc(p.bin||'No bin')}<small>${label(p.condition)} × ${fmt(p.qty)}</small></span></div>`).join('')}
@@ -394,7 +397,8 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round">${icons[name]}</svg>
             <span><b>${title}</b><small>${hint}</small></span><span aria-hidden="true">→</span></button>`;
         return `${pilot()&&owner()?`<div class="stock-actions">${btn('requests','Bounty board','','stock-primary')}${btn('browse','Member listings')}${btn('offers','My offers')}${btn('folder','Track fulfillment','fulfillment')}</div>
-            <p>Find a request you can fill, follow up on offers or track a handoff. Payments and addresses stay outside StudForge.</p>`:
+            ${checkout()?panel.notice()+'<div class="stock-actions">'+btn('testOrders','Test orders →','','stock-primary')+'</div>':''}
+            <p>US shipping only. Keep contact and payment details private. No real payments or postage.</p>`:
             `<section class="stock-progress"><h3>Try Marketplace as a guest</h3>
             <p>Prepare a private listing or a request for missing pieces here. Only signed-in members can publish, respond and track handoffs.</p>
             ${pilot()?button('account','Sign in to Marketplace','','stock-primary'):'<p>Member tools are unavailable here. Your drafts stay in this browser.</p>'}</section>`}
@@ -532,8 +536,8 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
                 ${['kit','piece'].includes(type)?select('condition','Condition'):''}
                 ${!listing()? `<label>Deadline (optional)<input type="date" name="deadline" min="${today()}" value="${esc(d.deadline || '')}"></label>`:''}
                 ${type==='piece'||type==='gaps'?select('substitutes','Substitutions')+`<label>Minimum fill (%)<input type="number" name="minimum" min="1" max="100" required inputmode="numeric" value="${d.minimum || 100}"></label>`:''}
-                ${select('delivery','Delivery')}
-                <label>Area ${publishable()?'(required to publish for pickup)':'(optional)'}<input name="area" maxlength="60" placeholder="City or region only" value="${esc(d.area || '')}"></label>
+                <input type="hidden" name="delivery" value="ship"><input type="hidden" name="priceBasis" value="items">
+                <p>US shipping only. Enter the price of the items. The seller quotes shipping separately.</p>
             </div>
             ${type==='kit'?'<p>Request one complete set, including all required figures.</p>':''}
             <label>Notes (optional)<textarea name="notes" maxlength="500" rows="2" placeholder="Condition details or special requests. Leave out contact details.">${esc(d.notes || '')}</textarea></label>
@@ -565,7 +569,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
                 ${kind()==='gaps'?detailRow('Requested',items(total(lines))):''}
                 ${Object.entries({condition:'Condition',box:'Box',manual:'Instructions',stickers:'Stickers',delivery:'Delivery',substitutes:'Substitutions'})
                     .map(([k,name])=>d[k]?detailRow(name,options[k][d[k]]):'').join('')}
-                ${d.area?detailRow('Area',d.area):''}
+                ${!d.priceBasis?'<div><dt>Previous terms</dt><dd>New quote required</dd></div>':''}
                 ${d.minimum?detailRow('Minimum fill',d.minimum+'%'):''}
                 ${d.deadline?detailRow('Deadline',d.deadline):''}
             </dl>${d.notes?`<p class="mk-notes">${esc(d.notes)}</p>`:''}</div>
@@ -586,7 +590,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     function render() {
         clear();
         say();
-        view.innerHTML=({home:dashboard,pick:picker,edit:editor,preview:review,saved:review,browse:listings,detail:review,board:requestBoard,request:review,offers:inbox,offer:offerDetail,counter:counterForm,makeOffer:offerForm,reviewOffer:offerDetail})[stage]();
+        view.innerHTML=({orders:panel.list,checkout:panel.detail,home:dashboard,pick:picker,edit:editor,preview:review,saved:review,browse:listings,detail:review,board:requestBoard,request:review,offers:inbox,offer:offerDetail,counter:counterForm,makeOffer:offerForm,reviewOffer:offerDetail})[stage]();
         const form = view.querySelector('#market-form');
         if (form) {
             if (kind()==='gaps') form.insertAdjacentHTML('afterbegin',choices());
@@ -638,6 +642,11 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         say(blob?'Cover photo ready. Save the draft to keep it.':'Photo removed from this draft.');
     }
     async function act(action,key) {
+        if (checkout() && (action.startsWith('test') || action==='openTest' || action==='zoomQR')) {
+            const next=await panel.act(action,key);
+            if (next) { stage=next; render(); }
+            return;
+        }
         if (!['morePicks','moreNeeds','moreOfferLines'].includes(action)) pickLimit=30;
         switch (action) {
             case 'home': if (!discard()) return; home(); break;
@@ -692,7 +701,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
                 return;
             }
             case 'postRequest':
-                if (!confirm('Confirm you are an adult and post these requested items, budget, area and notes to pilot members?')) return;
+                if (!confirm('Confirm you are an adult and post these requested items, budget and notes to pilot members?')) return;
                 publication ??= crypto.randomUUID();
                 await trade('postRequest',{id:publication,ref:draft.source.ref,revision:revision(),details:draft.details,confirm:true});
                 publication=null; requestFilter='mine'; await loadRequests(); break;
@@ -703,7 +712,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             case 'release':
             case 'reserve': {
                 if (action==='withdraw' && !confirm('Withdraw this offer? The inventory stays marked for sale.')) return;
-                if (action==='reserve' && !confirm('Confirm you are an adult and hold this offer for 15 minutes? No payment is taken.')) return;
+                if (action==='reserve' && !confirm('Confirm you are an adult and hold this offer for '+minutes()+' minutes? No payment is taken.')) return;
                 const result=await trade(action,{id:draft.id,until:draft.until_time});
                 if (action==='reserve') {
                     draft={...draft,reserved:1,until_time:result.hold_until};

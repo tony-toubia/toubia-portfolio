@@ -82,8 +82,8 @@ Use the stable address for the environment. Production signups require a one-tim
 
 1. Open **My collection → Sign in** in a current browser. Enter your invitation code if prompted and choose **Create a passkey**. Save the passkey with a synced manager. Sign in with that passkey on another device at the same address. The device lock stays on your device. This pilot has no email recovery or second credential. Keep a separate backup.
 2. Start with an empty cloud collection or choose **Copy device collection** once before the first save. Only stock is copied. Sign out to switch back. There is no automatic merge between local data, accounts or origins.
-3. Mark a counted copy or a loose quantity for sale. Save and reopen its listing draft. Check the photo, area, notes and shortages, then choose **Publish listing** and confirm. Anyone with a signed-in account on this hostname can see those details for 30 days. Keep names, addresses and contact details out of the photo and text. Other stock, private bins and account IDs are excluded.
-4. Use **Marketplace → Browse member listings** in a second account to place or release a 15-minute hold on the entire offer. Refresh to see other members' changes. A seller can withdraw when there is no current hold. Deleting a local draft does not withdraw a listing. After withdrawal, adjust the sale flag separately. Mixed bins remain private drafts. This pilot has no checkout, messaging or inventory transfer.
+3. Mark a counted copy or a loose quantity for sale. Save and reopen its listing draft. Check the photo, notes and shortages, then choose **Publish listing** and confirm. Anyone with a signed-in account on this hostname can see those details for 30 days. Keep names, addresses and contact details out of the photo and text. Other stock, private bins and account IDs are excluded.
+4. Use **Marketplace → Browse member listings** in a second account to place or release a 15-minute hold on the entire offer. Refresh to see other members' changes. A seller can withdraw when there is no current hold. Deleting a local draft does not withdraw a listing. After withdrawal, adjust the sale flag separately. Mixed bins remain private drafts. Test checkout is optional on an isolated test database.
 
 ### Sprint 3 bounty board
 
@@ -95,7 +95,7 @@ Use the stable address for the environment. Production signups require a one-tim
 
 ### Sprint 4 private offers and reservations
 
-- In **Marketplace → Bounty board → I can fill**, open a request and choose **Make an offer**. Enter the total in USD including delivery. Select pickup or shipping if the requester allows both. Check each quantity, condition and private bin before sending. Single-part requests allow smaller quantities down to the stated minimum. Missing lists offer all matching pieces up to the requested counts. Kit offers cover one exact complete copy.
+- In **Marketplace → Bounty board → I can fill**, open a request and choose **Make an offer**. Enter the item price in USD. New requests use US shipping with a separate quote. Check each quantity, condition and private bin before sending. Single-part requests allow smaller quantities down to the stated minimum. Missing lists offer all matching pieces up to the requested counts. Kit offers cover one exact complete copy.
 - **My offers** has Received, Sent and Reserved views. Refresh to pick up changes from another member. Requesters can accept or decline. Suppliers can withdraw a pending offer and send a revised one. One pending offer is allowed per supplier per bounty. Only the two members can see its terms. The requester sees combined item totals by part, color and condition. Bin names and stock IDs stay private.
 - **Accept & reserve** checks the offered sources again. One offer can hold the bounty at a time, including a partial fill. Other offers remain pending. The hold ends after 24 hours or at bounty expiry, whichever comes first. Either member can release it. A released or expired offer cannot be accepted again. Closing a bounty removes its offers and is blocked during an active reservation.
 - Held pieces still belong to the supplier and remain in their counts. Build suggestions, pick lists and new matches skip held units. The server rejects conflicting changes even from older tabs or backup restores. Refresh My offers or reopen the collection after another member makes changes. No payment, address sharing, substitution or transfer is included.
@@ -103,20 +103,24 @@ Use the stable address for the environment. Production signups require a one-tim
 
 ### Sprint 5 private negotiation and fulfillment
 
-Open **Marketplace → My offers → Your turn** to see incoming proposals and replies. Open **Previous terms** for the history. The person receiving the current terms can accept, counter or decline. The last sender can withdraw. Each of up to 12 counters can change the whole USD total including delivery and any delivery choice the bounty allows. A different quantity, item or condition needs a new offer. An old tab cannot accept a price it has never shown.
+Open **Marketplace → My offers → Your turn** to see incoming proposals and replies. Open **Previous terms** for the history. The person receiving the current terms can accept, counter or decline. The last sender can withdraw. Each of up to 12 counters can change the item price. A different quantity, item or condition needs a new offer. An old tab cannot accept a price it has never shown.
 
-Open **Marketplace → Track fulfillment** after acceptance. Refresh for updates from the other member. Ordinary listing holds still last 15 minutes and have a separate flow.
+The following describes earlier shipping agreements. New reservations use [Sprint 6 test checkout](studforge-checkout.md) when enabled. Old pickup holds can be reviewed or released.
 
 | Action | Who | Inventory and timing |
 | --- | --- | --- |
 | Accept & reserve | Recipient of the latest terms | One accepted offer per bounty. Reserve for up to 24 hours, capped by bounty expiry. |
-| Mark packed or ready for pickup | Supplier | Holds the same stock for seven days from this step, even past the public deadline. Either member can release before handoff. |
+| Mark packed | Supplier | Holds the same stock for seven days from this step, even past the public deadline. Either member can release before handoff. |
 | Confirm shipment or handoff | Supplier | Deducts the exact pieces or copy once and closes the whole bounty. A partial fill needs a new bounty for the remainder. A listing that locks the same lot must be withdrawn first. |
 | Confirm receipt | Requester | Check the items before confirming. Add them to the correct copy or bin manually to prevent double counting. |
 
 The supplier may enter a carrier and tracking number together for shipping. Only the two participants see this information. The timeline records what members confirmed. It does not query carriers. No checkout, shipping addresses, contact exchange or dispute resolution is included. The private history is visible for 90 days from handoff or receipt. Expired rows are eligible for cleanup on subsequent bounty creation, so this is a visibility period, not a scheduled deletion guarantee.
 
 Apply `db/studforge/d1/0004_fulfillment.sql` after `0003_offers.sql` in each target database before deploying this server. Active old holds keep their deadlines and have an unknown acceptance time. Verify two accounts can negotiate, reject stale terms, pack, dispatch once and confirm receipt. Check the supplier revision, private tracking and unaffected bins. Keep the additive schema on rollback. Reconcile any active or handed-off offers first. Older clients cannot finish these orders.
+
+### Sprint 6 US test checkout
+
+See the [test checkout guide](studforge-checkout.md) for a local role-switching demo, the optional test database migration, seller fee examples, and provider sandbox setup. New offers and counters exclude shipping. Review old drafts before posting. No production payments or real labels are enabled.
 
 ### Operator notes
 

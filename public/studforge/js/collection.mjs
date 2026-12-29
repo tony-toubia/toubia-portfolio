@@ -2,9 +2,9 @@ import { addCopy, addLot, addLots, checkCollection, countItem, copyNeeds, discov
     inventoryCatalog, loosePool, needs, physicalSet, release, reviewCount, shortageCSV, transfer,
     addPartial, compareVersions, fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList } from './collection-core.mjs?v=3';
 import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=7';
-import { marketplace } from './market.mjs?v=7';
+import { marketplace } from './market.mjs?v=8';
 import { forPlanning } from './bounty-match.mjs?v=2';
-import { listable } from './market-core.mjs?v=2';
+import { listable } from './market-core.mjs?v=3';
 import { imageLookup, inventoryColors } from './collection-images.mjs?v=1';
 
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -92,7 +92,7 @@ function init() {
     const thumb = key => photo(key,false);
     const market = marketplace({view, escape, button, fmt, thumb, itemLabel, match, showPhotos, say, guarded,
         searchParts, findSets, stock, catalog:()=>catalog, device:()=>device, revision:()=>db.revision,
-        owner:()=>cloud?.owner, pilot:()=>provider==='passkey',
+        owner:()=>cloud?.owner, pilot:()=>provider==='passkey',checkout:()=>cloud?.checkout,
         available, trade:async(action,fields)=>{
             const result=await api.market(cloud.owner,action,fields);
             if (action==='dispatchOffer') {
@@ -361,7 +361,7 @@ function init() {
         login.textContent = session.owner ? 'Account' : 'Sign in';
         provider = session.provider;
         inviteOnly = session.inviteOnly;
-        cloud = session.owner ? {owner:session.owner,storage:api.storage(session.owner),email:session.email} : null;
+        cloud = session.owner ? {owner:session.owner,checkout:session.checkout,storage:api.storage(session.owner),email:session.email} : null;
         pending = email = null;
         db = undefined;
         db = await openCollection(cloud?.storage || device, catalog);
@@ -1065,6 +1065,7 @@ function init() {
         const form = e.target;
         if (form.id==='handoff-form' || form.id==='counter-form') return guarded(() =>
             market.act(form.id==='handoff-form'?'dispatchOffer':'counterOffer',Object.fromEntries(new FormData(form))));
+        if (form.id === 'test-parcel') return guarded(() => market.act('testQuote',Object.fromEntries(new FormData(form))));
         if (form.id === 'offer-form') return guarded(() => market.act('reviewOffer',Object.fromEntries(new FormData(form))));
         if (form.id === 'market-form') return guarded(() => market.preview(form));
         const f = Object.fromEntries(new FormData(form));
@@ -1110,6 +1111,7 @@ function init() {
     paintPanel();
     // Restore the library badges without downloading the catalog on initial load.
     device = deviceStorage();
+    if (new URLSearchParams(location.search).get('market')==='test') open(undefined,true);
     api.status().then(session => {
         if (!db) accessLabel(session);
         return session.owner ? api.storage(session.owner).read() : device.read();

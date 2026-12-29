@@ -74,7 +74,7 @@ export function requested(source, amounts) {
 }
 
 export const options = {
-    delivery:{either:'Pickup or shipping',pickup:'Local pickup',ship:'Shipping'},
+    delivery:{either:'Pickup or shipping',pickup:'Local pickup',ship:'US shipping'},
     condition:{any:'New or used',new:'New only'},
     substitutes:{exact:'Exact match only',ask:'Ask before substituting'},
     box:{unknown:'Unspecified',yes:'Included',no:'Missing'},
@@ -101,9 +101,13 @@ export function terms(source, input, amounts, today) {
     }
     check(/^\d{1,7}(?:\.\d{1,2})?$/.test(input.price) && Number(input.price)>0, 'Enter a positive USD amount with up to two decimal places.');
     data.cents = Math.round(Number(input.price)*100);
-    choice('delivery');
-    text('area',60);
+    check(input.delivery==='ship' && !input.area && input.priceBasis==='items',
+        'Review the item price for US shipping. Shipping is quoted separately.');
+    data.delivery='ship';
+    data.priceBasis='items';
     text('notes',500);
+    check(!/(?:\b(?:venmo|zelle|paypal|cash\s*app|meet[\s-]?up|local pickup|cash only)\b|https?:\/\/|[^\s@]+@[^\s@]+\.[^\s@]+|(?:\d[\s.()-]*){10})/i.test(data.notes),
+        'Keep contact, pickup and payment details out of marketplace notes.');
     if (kind === 'copy') ['box','manual','stickers'].forEach(choice);
     if (kind === 'lot' || kind === 'piece') number('quantity',kind==='lot' ? source.units : 1000000);
     if (!selling(kind)) {

@@ -1,0 +1,170 @@
+import { randomUUID } from 'node:crypto';
+import { fees, parcels } from '../../../public/studforge/js/checkout-core.mjs';
+
+const ok=body=>({status:200,body});
+const error=(status,message)=>({status,body:{error:message}});
+const stale=()=>error(409,'This reservation or quote changed. Refresh test orders.');
+const invalid=()=>error(400,'Check the parcel and review the current US test terms.');
+const active=`EXISTS (SELECT 1 FROM sf_test_holds h WHERE h.kind=sf_test_orders.kind AND h.ref=sf_test_orders.ref
+    AND h.buyer=sf_test_orders.buyer AND h.seller=sf_test_orders.seller AND h.deadline=sf_test_orders.deadline
+    AND h.cents=json_extract(sf_test_orders.quote,'$.items'))`;
+const scope=`JOIN sf_accounts a ON a.id=h.buyer JOIN sf_accounts s ON s.id=h.seller
+    LEFT JOIN sf_test_orders t ON t.kind=h.kind AND t.ref=h.ref AND t.deadline=h.deadline
+        AND t.buyer=h.buyer AND t.seller=h.seller AND t.state NOT IN ('closed','void')
+    WHERE a.origin=? AND s.origin=? AND (h.buyer=? OR h.seller=?)`;
+
+async function find(q,owner,origin,kind,ref) {
+    return q(`SELECT h.*,t.id,t.mode,t.quote,t.state,t.session,t.label FROM sf_test_holds h ${scope}
+        ${ref?'AND h.kind=? AND h.ref=?':''} ORDER BY h.deadline LIMIT 100`,origin,origin,owner,owner,...(ref?[kind,ref]:[]));
+}
+function present(row,owner,mode) {
+    const {kind,ref,deadline,cents,id,state}=row;
+    const seller=row.seller===owner;
+    const {title,cover}=JSON.parse(row.preview).source;
+    const result={kind,ref,deadline,cents,id,state:state||'reserved',seller,title,cover};
+    if (id && row.mode!==mode) return {...result,state:'paused'};
+    if (state==='estimate' && !seller) return {...result,state:'reserved',id:null};
+    if (row.quote) {
+        const {rate,recipient,monthly,payout,processing,proceeds,commission,singleSale,...publicQuote}=JSON.parse(row.quote);
+        result.quote=seller?{...publicQuote,monthly,payout,processing,proceeds,commission,singleSale}:publicQuote;
+    }
+    if (row.label) {
+        const label=JSON.parse(row.label);
+        result.label=seller?{pdf:label.pdf,qr:label.qr,tracking:label.tracking}:{tracking:label.tracking};
+    }
+    return result;
+}
+
+async function createQuote(q,row,input,services) {
+    const {parcel,qr}=input;
+    if (row.id || typeof parcel!=='string' || !Object.hasOwn(parcels,parcel) || typeof qr!=='boolean' ||
+        input.packed!==true || input.unrestricted!==true || input.country!=='US') return invalid();
+    const now=Math.floor(Date.now()/1000);
+    const expires=Math.min(row.deadline,now+2400);
+    if (expires-now<(services.mode==='sandbox'?1900:30)) return error(409,'Too little time remains. Release this hold and reserve again.');
+    let recipient='simulated';
+    if (services.mode==='sandbox') {
+        const [account]=await q('SELECT account FROM sf_test_sellers WHERE seller=?',row.seller);
+        if (!account || !await services.ready(account.account)) return error(409,'Finish Stripe test seller setup before quoting.');
+        recipient=account.account;
+    }
+    const rate=await services.rate(parcels[parcel],qr);
+    const costs=fees(row.kind,row.cents,rate.shipping);
+    if (costs.singleSale<1 || costs.total>99999999)
+        return error(400,'Outside the test price range. Bundle small sales to cover fees or split large orders.');
+    const quote={...costs,recipient,parcel,qr,rate:rate.id,service:rate.service,expires};
+    const result=await q(`INSERT OR IGNORE INTO sf_test_orders(id,kind,ref,buyer,seller,mode,deadline,state,quote)
+        SELECT ?,kind,ref,buyer,seller,?,deadline,'estimate',? FROM sf_test_holds
+        WHERE kind=? AND ref=? AND buyer=? AND seller=? AND deadline=CAST(? AS INTEGER) AND cents=CAST(? AS INTEGER)
+        RETURNING id`,randomUUID(),services.mode,JSON.stringify(quote),row.kind,row.ref,row.buyer,row.seller,row.deadline,row.cents);
+    return result.length?null:stale();
+}
+
+// Only called after signature verification, or in isolated simulation mode.
+async function settle(q,id,mode,session) {
+    const result=await q(`UPDATE sf_test_orders SET state='paid',paid=unixepoch(),deadline=unixepoch()+604800
+        WHERE id=? AND mode=? AND session=? AND state='open'
+        AND json_extract(quote,'$.expires')>unixepoch() AND ${active} RETURNING id`,id,mode,session);
+    return result.length>0;
+}
+
+export async function confirmTestEvent(q,origin,event) {
+    if (event?.livemode!==false || !['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)) return false;
+    const s=event.data?.object;
+    if (s?.livemode!==false || s.mode!=='payment' || s.payment_status!=='paid' || s.currency!=='usd' ||
+        !s.id?.startsWith('cs_test_') || !s.client_reference_id || s.metadata?.order!==s.client_reference_id) return false;
+    const [row]=await q(`SELECT t.id,t.quote,t.paid FROM sf_test_orders t JOIN sf_accounts a ON a.id=t.buyer
+        JOIN sf_accounts b ON b.id=t.seller WHERE t.id=? AND t.session=? AND t.mode='sandbox' AND a.origin=? AND b.origin=?`,
+        s.client_reference_id,s.id,origin,origin);
+    if (!row) return false;
+    const quote=JSON.parse(row.quote);
+    if (quote.total!==s.amount_total || quote.recipient!==s.metadata.recipient) return false;
+    return !!row.paid || await settle(q,row.id,'sandbox',s.id);
+}
+
+async function pay(q,row,services) {
+    const quote=JSON.parse(row.quote);
+    if (quote.expires<=Date.now()/1000) return stale();
+    const simulation=services.mode==='simulate';
+    if (!simulation && !await services.ready(quote.recipient)) return error(409,'Seller setup needs review.');
+    if (!simulation && !row.session && quote.expires<Date.now()/1000+1830)
+        return error(409,'Ask the seller to refresh the quote before opening Stripe.');
+    const session=simulation?{id:'sample-'+row.id}:await services.checkout(row.id,quote);
+    const result=await q(`UPDATE sf_test_orders SET state='open',session=? WHERE id=? AND
+        (state='quoted' OR (state='open' AND session=?)) AND ${active} RETURNING id`,session.id,row.id,session.id);
+    if (!result.length) return stale();
+    if (simulation) return await settle(q,row.id,services.mode,session.id)?null:stale();
+    return ok({url:session.url});
+}
+
+async function issue(q,row,services) {
+    // Claim first. A timeout may mean a successful transaction. Never auto-retry.
+    const claimed=await q(`UPDATE sf_test_orders SET state='issuing' WHERE id=? AND state='paid' AND ${active} RETURNING id`,row.id);
+    if (!claimed.length) return stale();
+    let label;
+    try { label=await services.label(row.id,JSON.parse(row.quote)); }
+    catch {
+        await q("UPDATE sf_test_orders SET state='review' WHERE id=? AND state='issuing'",row.id);
+        return error(409,'Label status is uncertain. Review the test transaction before trying another order.');
+    }
+    await q(`UPDATE sf_test_orders SET state='label',label=? WHERE id=? AND state='issuing'`,JSON.stringify(label),row.id);
+    return null;
+}
+
+export async function testCheckout(q,owner,origin,input,services) {
+    if (!services) return error(403,'Test checkout is disabled here.');
+    const {action,kind,ref,id}=input;
+    const {mode}=services;
+    if (action==='testOrders') {
+        const rows=await find(q,owner,origin);
+        return ok({mode,rows:rows.map(r=>present(r,owner,mode))});
+    }
+    if (typeof ref!=='string' || !['listing','offer'].includes(kind)) return invalid();
+    const read=async()=> (await find(q,owner,origin,kind,ref))[0];
+    const row=await read();
+    if (!row) return stale();
+    const seller=owner===row.seller;
+    if (action==='testOrder') return ok({mode,order:present(row,owner,mode)});
+    if (input.confirm!==true || input.deadline!==row.deadline || (id??null)!==row.id || (row.mode && mode!==row.mode)) return stale();
+    let result;
+    try {
+        if (action==='testSetup' && seller && mode==='sandbox') {
+            let [saved]=await q('SELECT account FROM sf_test_sellers WHERE seller=?',owner);
+            if (!saved) {
+                const account=await services.account(owner);
+                await q('INSERT OR IGNORE INTO sf_test_sellers(seller,account) VALUES(?,?)',owner,account);
+                [saved]=await q('SELECT account FROM sf_test_sellers WHERE seller=?',owner);
+            }
+            if (!await services.ready(saved.account)) return ok({url:await services.onboard(saved.account)});
+            return ok({ready:true});
+        }
+        if (action==='testQuote' && seller) result=await createQuote(q,row,input,services);
+        else if (!row.id) return stale();
+        else if (action==='testApprove' && seller && row.state==='estimate') {
+            const result=await q(`UPDATE sf_test_orders SET state='quoted' WHERE id=? AND state='estimate'
+                AND json_extract(quote,'$.expires')>unixepoch()+${mode==='sandbox'?1830:0} AND ${active} RETURNING id`,id);
+            if (!result.length) return error(409,'This estimate expired. Change the parcel to request fresh pricing.');
+        }
+        else if (action==='testPay' && !seller && ['quoted','open'].includes(row.state)
+            && input.total===JSON.parse(row.quote).total) result=await pay(q,row,services);
+        else if (action==='testLabel' && seller && row.state==='paid') result=await issue(q,row,services);
+        else if (action==='testLinks' && seller && row.state==='label' && mode==='sandbox') {
+            const {transaction}=JSON.parse(row.label);
+            if (!transaction) return stale();
+            const label=await services.label(id,JSON.parse(row.quote),transaction);
+            await q("UPDATE sf_test_orders SET label=? WHERE id=? AND state='label'",JSON.stringify(label),id);
+        }
+        else if (action==='testRequote' && seller && ['estimate','quoted','open'].includes(row.state)) {
+            if (!(await q(`UPDATE sf_test_orders SET state='void' WHERE id=? AND state=?
+                AND (state<>'open' OR json_extract(quote,'$.expires')<=unixepoch()) RETURNING id`,id,row.state)).length) return stale();
+        } else if (action==='testEnd' && ['label','paid','review'].includes(row.state)) {
+            const closed=await q(`UPDATE sf_test_orders SET state='closed' WHERE id=? AND state=? AND ${active} RETURNING id`,id,row.state);
+            return closed.length?ok({closed:true}):stale();
+        } else return stale();
+    } catch {
+        return error(503,'Test service unavailable. Refresh the order to check its status. No live service is enabled.');
+    }
+    if (result) return result;
+    const saved=await read();
+    return saved?ok({mode,order:present(saved,owner,mode)}):stale();
+}
