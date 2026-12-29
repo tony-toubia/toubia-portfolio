@@ -168,7 +168,7 @@ inventories     user_id, part_id, color_id, qty, source (manual/xml/photo), upda
 
 Postgres (Neon or Supabase, same as the rest of the site), auth via magic-link email, Stripe Connect for
 money, Vercel Blob for photos, EasyPost for labels. Next.js route handlers; the StudForge static app talks
-to them with `fetch` like the Claude idea route does.
+to them with `fetch` like the OpenAI idea route does.
 
 ## 12. MVP vs later
 

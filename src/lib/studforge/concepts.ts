@@ -7,7 +7,7 @@ export type ConceptSelection = { prompt: string; concept: Concept; sources: Refe
 
 export const isFlatMosaic = (concept: Concept) => concept.sketch.ops.length > 0 && concept.sketch.ops.every(op => op.op === 'box' && op.y0 === 1 && op.y1 === 1);
 
-/** Anthropic's supported JSON Schema subset: no maxItems/range constraints or open objects. */
+/** Closed objects and required properties for strict Responses API output. */
 export function conceptSchema(colors: string[], shaped = false) {
   const object = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
   const string = { type: 'string' }, coord = { type: 'integer', description: 'Integer grid coordinate; x/z within base, y 1–48 plates.' }, color = { type: 'string', enum: [...new Set(colors)] };

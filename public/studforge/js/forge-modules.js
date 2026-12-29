@@ -638,7 +638,7 @@ window.FORGE.modules = window.FORGE.modules || {};
         return { feats: ['rounded corners'] };
     };
 
-    /* ── the module registry (for blueprints and the Claude route) ── */
+    /* ── the module registry for blueprints and the designer ── */
     const place = (id, title, describe, params, fn) => { M[id] = { id, title, describe, params, build: fn }; };
     const base = [{ id: 'x', type: 'int' }, { id: 'z', type: 'int' }, { id: 'y', type: 'int', note: 'plates' }];
     const faced = [{ id: 'face', type: 'choice', choices: ['front', 'back', 'left', 'right'], default: 'front' }];

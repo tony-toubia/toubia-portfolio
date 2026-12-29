@@ -1,7 +1,7 @@
-// StudForge blueprints: a model DESIGNED by Claude (or by hand), assembled by the engine.
+// StudForge blueprints describe a custom model for the local engine to assemble.
 //
 // A brief only picks an existing builder and some colours. A blueprint is the design itself: a short list of
-// operations on the same primitives and modules the builders use, so Claude can lay out a fire truck or a dragon
+// operations on the same primitives and modules the builders use, so the designer can lay out a fire truck or a dragon
 // that no builder knows. The engine executes the ops on a fresh ForgeGrid, tiles the cells into bricks and plates,
 // then anchors the result (generator.js `assemble`), so nothing floats even when the geometry is a little off; the
 // anchor stats (`model.anchor.struts`) say how much the engine had to prop up.
@@ -215,7 +215,7 @@ window.FORGE = window.FORGE || { builders: [], helpers: {} };
         return { g, feats, warnings };
     }
 
-    /* ── the vocabulary the route teaches Claude ────────────── */
+    /* ── the vocabulary used by the designer ────────────── */
     function vocab() {
         const M = window.FORGE.modules || {}, parts = window.LEGO_PARTS || {};
         return {

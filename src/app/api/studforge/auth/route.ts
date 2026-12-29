@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { AI_COOKIE, cookieAttributes, gateConfigured, issueToken, passwordMatches, requestIsSecure, tokenValid } from '@/lib/studforge/gate';
 
 /**
- * Unlocks the StudForge Claude routes with the shared password.
+ * Unlocks the StudForge designer with the shared password.
  *
  *   GET            { configured, unlocked }          is this browser already in?
  *   POST { password }  200 { ok, expires } + cookie    or 401 wrong / 429 too many tries / 503 not configured
@@ -34,7 +34,7 @@ const ipOf = (req: NextRequest) => (req.headers.get('x-forwarded-for') ?? '').sp
 
 export async function GET(req: NextRequest) {
   const unlocked = tokenValid(req.cookies.get(AI_COOKIE)?.value);
-  return NextResponse.json({ configured: gateConfigured(), unlocked }, { headers: NO_STORE });
+  return NextResponse.json({ configured: gateConfigured() && !!process.env.STUDFORGE_OPENAI_API_KEY, unlocked }, { headers: NO_STORE });
 }
 
 export async function POST(req: NextRequest) {

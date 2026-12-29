@@ -394,7 +394,7 @@
         sb.innerHTML = `<div class="${PRE}-browser">
   <button type="button" class="${PRE}-resume" hidden></button>
   <div class="${PRE}-toolbar">
-    <div class="${PRE}-searchwrap"><input type="search" class="${PRE}-search" placeholder="Search kits, themes, set numbers or ideas" aria-label="Search the kit library" enterkeyhint="search" autocomplete="off" spellcheck="false"></div>
+    <div class="${PRE}-searchwrap"><input type="search" class="${PRE}-search" placeholder="Search existing kits by name, theme or set number" aria-label="Search the kit library" enterkeyhint="search" autocomplete="off" spellcheck="false"></div>
     <div class="${PRE}-chips" role="group" aria-label="Filter library by labels"></div>
     <details class="${PRE}-filter-more"><summary>Themes & more labels</summary><div class="${PRE}-chips ${PRE}-themes" role="group" aria-label="Filter library by theme"></div></details>
   </div>
@@ -461,7 +461,12 @@
             const hits = core.searchEntries(entries, query, selectedTags);
             grid.innerHTML = '';
             if (!hits.length) {
-                const empty = el('div', `${PRE}-empty`, 'No kits match these labels and search.');
+                const empty = el('div', `${PRE}-empty`, 'No matching kits. Try fewer filters or start a new design.');
+                if (query.trim() && sf.ai?.start) {
+                    const create=el('button','tool-chip','Design this with AI'); create.type='button';
+                    create.addEventListener('click',()=>sf.ai.start('custom',query.trim().slice(0,200)));
+                    empty.appendChild(create);
+                }
                 const reset = el('button', 'tool-chip', 'Clear filters'); reset.type = 'button';
                 reset.addEventListener('click', () => { selectedTags = []; query = ''; search.value = ''; paintBrowser(); }); empty.appendChild(reset); grid.appendChild(empty);
             }

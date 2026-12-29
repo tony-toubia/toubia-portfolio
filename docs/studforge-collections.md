@@ -101,6 +101,23 @@ Use the stable address for the environment. Production signups require a one-tim
 - Held pieces still belong to the supplier and remain in their counts. Build suggestions, pick lists and new matches skip held units. The server rejects conflicting changes even from older tabs or backup restores. Refresh My offers or reopen the collection after another member makes changes. No payment, address sharing, substitution or transfer is included.
 - Before deploying the new server, apply `db/studforge/d1/0003_offers.sql` to the target D1 database after `0002_bounties.sql`. Verify two separate accounts can send, review, accept and release an offer. Check that the supplier cannot remove held stock or accept their own offer. To roll back the app, release active holds first and keep the additive schema in place.
 
+### Sprint 5 private negotiation and fulfillment
+
+Open **Marketplace → My offers → Your turn** to see incoming proposals and replies. Open **Previous terms** for the history. The person receiving the current terms can accept, counter or decline. The last sender can withdraw. Each of up to 12 counters can change the whole USD total including delivery and any delivery choice the bounty allows. A different quantity, item or condition needs a new offer. An old tab cannot accept a price it has never shown.
+
+Open **Marketplace → Track fulfillment** after acceptance. Refresh for updates from the other member. Ordinary listing holds still last 15 minutes and have a separate flow.
+
+| Action | Who | Inventory and timing |
+| --- | --- | --- |
+| Accept & reserve | Recipient of the latest terms | One accepted offer per bounty. Reserve for up to 24 hours, capped by bounty expiry. |
+| Mark packed or ready for pickup | Supplier | Holds the same stock for seven days from this step, even past the public deadline. Either member can release before handoff. |
+| Confirm shipment or handoff | Supplier | Deducts the exact pieces or copy once and closes the whole bounty. A partial fill needs a new bounty for the remainder. A listing that locks the same lot must be withdrawn first. |
+| Confirm receipt | Requester | Check the items before confirming. Add them to the correct copy or bin manually to prevent double counting. |
+
+The supplier may enter a carrier and tracking number together for shipping. Only the two participants see this information. The timeline records what members confirmed. It does not query carriers. No checkout, shipping addresses, contact exchange or dispute resolution is included. The private history is visible for 90 days from handoff or receipt. Expired rows are eligible for cleanup on subsequent bounty creation, so this is a visibility period, not a scheduled deletion guarantee.
+
+Apply `db/studforge/d1/0004_fulfillment.sql` after `0003_offers.sql` in each target database before deploying this server. Active old holds keep their deadlines and have an unknown acceptance time. Verify two accounts can negotiate, reject stale terms, pack, dispatch once and confirm receipt. Check the supplier revision, private tracking and unaffected bins. Keep the additive schema on rollback. Reconcile any active or handed-off offers first. Older clients cannot finish these orders.
+
 ### Operator notes
 
 - Apply `db/studforge/d1/0001_market.sql` and `db/studforge/d1/0001_invites.sql` to a dedicated D1 database for each environment. Configure server-side `STUDFORGE_D1_ACCOUNT_ID`, `STUDFORGE_D1_DATABASE_ID`, `STUDFORGE_D1_ORIGIN` (exact HTTPS origin without trailing slash) and sensitive `STUDFORGE_D1_TOKEN` separately in Production and on the protected preview branch. Use distinct tokens and databases. Use Account → D1 → Edit for the single account. The permission covers that account's D1 databases. Rotate before token expiry and redeploy. No Worker or R2 credentials are needed.

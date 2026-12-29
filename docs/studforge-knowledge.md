@@ -1,6 +1,6 @@
 # StudForge design knowledge base
 
-**What it is.** `public/studforge/data/knowledge.json` (≈140 KB) tells the generator and the Claude idea route what
+**What it is.** `public/studforge/data/knowledge.json` (≈140 KB) tells the generator and the OpenAI idea route what
 *real* sets of a given subject are made of: which parts, in which colours, how many pieces, and which parts go
 together. It is **real data**, mined from the open Rebrickable database dumps (set inventories, parts, colours,
 themes; CC BY 4.0, https://rebrickable.com/downloads/). No instructions or images were read; only "set X contains

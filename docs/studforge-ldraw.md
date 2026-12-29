@@ -4,7 +4,7 @@
 Official Model Repository (OMR, https://library.ldraw.org/omr), converted into StudForge's `studforge-omr-1` format:
 every part with its world position and rotation, its real instruction step, the sub-assembly it belongs to, its
 StudForge catalog id when we stock it, and a stud/plate grid footprint when it sits on the grid. They feed the
-"build a real set" viewer, the per-subject construction analysis and the real-example prompts for Claude.
+"build a real set" viewer, the per-subject construction analysis and the real-example prompts for the AI designer.
 
 - Data: `public/studforge/data/omr/<id>.json` (100 files, 1.8 MB in all, largest 97 KB, compact JSON) and
   `public/studforge/data/omr/index.json` (28 KB).

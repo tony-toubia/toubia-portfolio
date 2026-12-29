@@ -43,7 +43,7 @@ export async function bountyAction(q,owner,origin,input,getCatalog) {
     }
     if (!uuid(id)) return invalid();
     if (action==='closeRequest') {
-        const closed=await q(`DELETE FROM sf_bounties WHERE id=? AND requester=? AND NOT EXISTS
+        const closed=await q(`DELETE FROM sf_bounties WHERE id=? AND requester=? AND expires>unixepoch() AND NOT EXISTS
             (SELECT 1 FROM sf_offers WHERE bounty=sf_bounties.id AND until_time>unixepoch()) RETURNING id`,id,owner);
         return closed.length ? ok({id}) : stale();
     }

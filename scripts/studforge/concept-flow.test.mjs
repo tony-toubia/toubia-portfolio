@@ -18,19 +18,22 @@ const prompt = 'Highlands Hawks mascot for Highlands Elementary in Fairway KS';
 function moduleFrom(file, fetcher, modules = {}) {
     const source = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
     const module = { exports: {} };
-    vm.runInNewContext(source, { module, exports: module.exports, require: id => modules[id] || require(id), process: { cwd: () => root, env: { ANTHROPIC_API_KEY: 'fixture-secret', NODE_ENV: 'test' } }, fetch: fetcher, Buffer, URL, AbortSignal, AbortController, setTimeout, clearTimeout, console });
+    vm.runInNewContext(source, { module, exports: module.exports, require: id => modules[id] || require(id), process: { cwd: () => root, env: { STUDFORGE_OPENAI_API_KEY: 'fixture-secret', NODE_ENV: 'test' } }, fetch: fetcher, Buffer, URL, AbortSignal, AbortController, setTimeout, clearTimeout, console });
     return module.exports;
 }
 function endpoint(answers) {
     const calls = [];
     const fetcher = async (url, options) => {
         if (url.includes('resources.finalsite.net')) return new Response('<svg xmlns="http://www.w3.org/2000/svg" width="226" height="50"><rect x="10" y="5" width="24" height="40" fill="red"/></svg>');
-        assert.equal(url, 'https://api.anthropic.com/v1/messages');
+        assert.equal(url, 'https://api.openai.com/v1/responses');
+        assert.equal(options.headers.authorization,'Bearer fixture-secret');
         calls.push(JSON.parse(options.body));
         const answer = answers.shift();
         assert.ok(answer, 'unexpected extra AI request');
         if (answer.response) return Response.json(answer.response);
-        return Response.json({ content: [{ type: 'text', text: JSON.stringify(answer.raw || answer) }, ...(answer.sources ? [{ type: 'web_search_tool_result', content: answer.sources.map(s => ({ ...s, type: 'web_search_result' })) }] : [])] });
+        return Response.json({status:'completed',output:[
+            ...(answer.sources?[{type:'web_search_call',action:{sources:answer.sources}}]:[]),
+            {type:'message',content:[{type:'output_text',text:JSON.stringify(answer.raw||answer)}]}]});
     };
     const support = moduleFrom('src/lib/studforge/concepts.ts', fetcher);
     const route = moduleFrom('src/app/api/studforge/idea/route.ts', fetcher, { '@/lib/studforge/concepts': support, '@/lib/studforge/gate': { AI_COOKIE: 'test', tokenValid: () => true }, '@/lib/studforge/omr-examples': { exampleFor: () => null, blueprintUserMessage: p => p, withCredit: p => p } });
@@ -56,12 +59,18 @@ test('shape-aware custom designs append details to the verified draft without re
     const png=Buffer.from(planned.data.referenceImage.split(',')[1],'base64');
     assert.equal(png.readUInt32BE(16),720);
     assert.equal(png.readUInt32BE(20),720);
-    assert.match(e.calls[0].messages[0].content[1].text,/right-pointing/);
+    assert.match(e.calls[0].input[0].content[1].text,/right-pointing/);
     const selected={...request,mode:'blueprint',detailOnly:true,selection:planned.data.concepts[0].selection};
     const built=await e.post(selected);
     assert.deepEqual(built.data.blueprint.ops,[...design.sketch.ops,extra]);
     assert.deepEqual(built.data.blueprint.base,sketch.base);
-    assert.match(e.calls[1].messages[0].content[1].text,/only additional detailing/);
+    assert.match(e.calls[1].input[0].content[1].text,/only additional detailing/);
+    assert.match(e.calls[1].input[0].content[1].text,/JSON/);
+    const { format }=e.calls[1].text;
+    assert.equal(format.type,'json_schema');
+    assert.equal(format.strict,true);
+    assert.equal(format.schema.properties.base,undefined,'approved geometry cannot be replaced');
+    assert.ok(format.schema.properties.ops.items.anyOf.some(branch=>branch.properties.op.const==='part'));
     assert.equal((await e.post(selected)).data.reason,'concept-drift');
 });
 
@@ -72,18 +81,34 @@ test('official named mascot is imaged; approved sketch is bound into the subsequ
     assert.match(planned.data.identity, /Highlands Hawks/);
     assert.ok(planned.data.sources.every(s => s.url.startsWith('https://highlands.smsd.org/')));
     assert.equal(e.calls.length, 1, 'planning must not request the full build yet');
-    assert.equal(e.calls[0].messages[0].content[0].source.media_type, 'image/png');
-    const format = e.calls[0].output_config.format;
+    assert.ok(e.calls[0].input[0].content[0].image_url.startsWith('data:image/png;base64,'));
+    assert.equal(e.calls[0].model,'gpt-6.3-astra');
+    assert.equal(e.calls[0].store,false);
+    assert.equal(e.calls[0].tools,undefined);
+    const format = e.calls[0].text.format;
     assert.equal(format.type, 'json_schema');
     assert.deepEqual(format.schema.properties.concepts.items.properties.sketch.properties.ops.items.anyOf.map(s => s.properties.op.const), ['box', 'slab']);
     assert.deepEqual(format.schema.properties.concepts.items.properties.sketch.properties.base.properties.color.enum, vocab.colors);
     assert.equal(format.schema.additionalProperties, false);
-    assert.equal(e.calls[0].thinking.type, 'between_tools');
-    assert.match(e.calls[0].messages[0].content[1].text, /red shirt with white H/);
+    assert.equal(format.strict,true);
+    assert.match(e.calls[0].input[0].content[1].text, /red shirt with white H/);
     const built = await e.post({ mode: 'blueprint', prompt, ...vocab, selection: planned.data.concepts[0].selection });
-    assert.equal(built.data.source, 'claude');
-    assert.match(e.calls[1].messages[0].content[1].text, /APPROVED CONCEPT/);
+    assert.equal(built.data.source, 'openai');
+    assert.match(e.calls[1].input[0].content[1].text, /APPROVED CONCEPT/);
     assert.deepEqual(built.data.blueprint.ops, sketch.ops);
+});
+
+test('structured module options become validated engine params, with no arbitrary fields', async () => {
+    const e=endpoint([{name:'A tower',base:sketch.base,ops:[{
+        op:'module',id:'example',x:2,z:2,y:1,
+        options:[{name:'width',value:4},{name:'arbitrary',value:'no'}],
+    }]}]);
+    const modules=[{id:'example',params:['x','z','y','width'].map(id=>({id,type:'int'}))}];
+    const response=await e.post({mode:'blueprint',prompt:'a tower',...vocab,modules});
+    assert.deepEqual(response.data.blueprint.ops,[{op:'module',id:'example',params:{x:2,z:2,y:1,width:4}}]);
+    const format=e.calls[0].text.format;
+    assert.equal(format.type,'json_schema');
+    assert.ok(format.schema.properties.base);
 });
 
 test('named subject never quietly substitutes a generic model; fabricated sources are dropped', async () => {
@@ -91,8 +116,8 @@ test('named subject never quietly substitutes a generic model; fabricated source
     const result = await e.post({ mode: 'concepts', prompt: 'Westchester School mascot in Ohio', ...vocab });
     assert.equal(result.data.referenceStatus, 'unresolved');
     assert.deepEqual(result.data.concepts, []);
-    assert.ok(e.calls[0].tools.some(t => t.name === 'web_search'));
-    assert.equal(e.calls[0].output_config.format, undefined, 'web search citations must not conflict with strict JSON output');
+    assert.ok(e.calls[0].tools.some(t => t.type === 'web_search'));
+    assert.deepEqual(e.calls[0].include,['web_search_call.action.sources']);
 });
 
 test('concept drift and forged/reused approvals are rejected', async () => {
@@ -132,8 +157,9 @@ test('user-uploaded mascot image takes priority without claiming it is the offic
     const e = endpoint([{ concepts: [concept] }]);
     const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==';
     const result = await e.post({ mode: 'concepts', prompt, referenceImage: image, ...vocab });
-    const content = e.calls[0].messages[0].content;
-    assert.equal(content[0].source.data, image.split(',')[1]);
+    const content = e.calls[0].input[0].content;
+    assert.equal(content[0].image_url, image);
+    assert.equal(content[0].type, 'input_image');
     assert.match(content[1].text, /user-selected real visual reference/);
     assert.doesNotMatch(content[1].text, /attached image is rasterized/);
     assert.doesNotMatch(content[1].text, /red shirt with white H/);
@@ -142,9 +168,9 @@ test('user-uploaded mascot image takes priority without claiming it is the offic
 
 test('malformed, truncated, refused and invalid concept answers produce distinct safe errors', async () => {
     const responses = [
-        { response: { stop_reason: 'end_turn', content: [{ type: 'text', text: 'This is not JSON.' }] } },
-        { response: { stop_reason: 'max_tokens', content: [{ type: 'text', text: '{"concepts":[' }] } },
-        { response: { stop_reason: 'refusal', content: [{ type: 'text', text: 'No.' }] } },
+        {response:{status:'completed',output:[{type:'message',content:[{type:'output_text',text:'Not JSON'}]}]}},
+        {response:{status:'incomplete',incomplete_details:{reason:'max_output_tokens'},output:[]}},
+        {response:{status:'completed',output:[{type:'message',content:[{type:'refusal',refusal:'Declined'}]}]}},
         { concepts: [{ ...concept, sketch: { ...sketch, ops: sketch.ops.map(o => ({ ...o, color: 'UNKNOWN_COLOR' })) } }] },
     ];
     const total = responses.length, e = endpoint(responses);
@@ -188,6 +214,8 @@ test('flat mosaic refinement preserves every exposed approved color, including r
 test('signed flat mascot mosaic builds its exact approved recipe without another upstream call', async () => {
     const rect=(x0,x1,z0,z1,color)=>({op:'box',x0,x1,z0,z1,y0:1,y1:1,color});
     const flat={...concept,name:'Approved Hawks mosaic',sketch:{base:{w:10,d:10,color:'LIGHT_GREY'},ops:[rect(0,9,0,9,'WHITE'),rect(2,7,2,8,'RED'),rect(3,3,3,7,'WHITE'),rect(6,6,3,7,'WHITE'),rect(3,6,5,5,'WHITE')]}};
+    const dimensional=await endpoint([{concepts:[flat]}]).post({mode:'concepts',shaped:true,prompt,...vocab});
+    assert.equal(dimensional.data.reason,'concept-invalid');
     const e=endpoint([{concepts:[flat]}]),plan=await e.post({mode:'concepts',prompt,...vocab});
     assert.equal(e.calls.length,1);
     const built=await e.post({mode:'blueprint',prompt,...vocab,selection:plan.data.concepts[0].selection});
@@ -200,7 +228,7 @@ test('signed flat mascot mosaic builds its exact approved recipe without another
     assert.equal(e.calls.length,1,'missing or forged approvals cannot reach upstream generation');
 });
 
-function client(mode, answers, faults = [], draftFaults = []) {
+function client(mode, answers, faults = [], draftFaults = [], photo = false) {
     class Element {
         constructor(tag) { this.tag = tag; this.children = []; this.listeners = {}; this.attributes = {}; this.value = ''; this.open = false; this.classList = { add() {}, remove() {} }; }
         setAttribute(k, v) { this.attributes[k] = v; }
@@ -211,6 +239,8 @@ function client(mode, answers, faults = [], draftFaults = []) {
         querySelector(s) { this.selectors ||= {}; if (!this.selectors[s]) { this.selectors[s] = new Element(s); this.appendChild(this.selectors[s]); } return this.selectors[s]; }
         querySelectorAll(s) { return s === 'button' ? this.children.filter(c => c.tag === 'button') : []; }
         get childElementCount() { return this.children.length; }
+        getContext() { return {putImageData() {}}; }
+        toDataURL() { return "data:image/png;base64,UkVGRVJFTkNF"; }
         showModal() { this.open = true; }
         close() { this.open = false; }
         focus() {}
@@ -221,6 +251,11 @@ function client(mode, answers, faults = [], draftFaults = []) {
     const sf = { engine: 'quick', state: { prompt: 'existing kit', variant: 0 }, promptInput: input, model: {}, generator: { generateFromPrompt: (_prompt, _variant, opts) => ({ kind: 'blueprint', bricks: Array(80).fill({}), anchor: (opts.previewConcept ? draftFaults.shift() : faults.shift()) || {}, warnings: [] }) }, forge: (...args) => { forged.push(args); return {}; }, setPrompt: p => input.value = p, setEngine(id) { this.engine = id; }, registerEngine: () => ({ setLocked() {} }), on() {}, toast() {} };
     const document = { head, body, createElement: tag => new Element(tag), createTextNode: s => s, getElementById: id => id === 'btn-generate' ? btn : id === 'model-desc' ? null : new Element(id), addEventListener: (name, cb) => events[name] = cb };
     const context = { document, console, setTimeout, clearTimeout, AbortController, localStorage: { getItem: () => mode, setItem() {} }, fetch: async (url, options) => { requests.push(JSON.parse(options.body)); return { ok: true, status: 200, json: async () => answers.shift() }; }, window: { studForge: sf, LEGO_COLORS: { RED: { hex: '#ff0000' }, WHITE: { hex: '#ffffff' }, LIGHT_GREY: { hex: '#aabbcc' } }, FORGE: { blueprint: { validate: bp => ({ ok: true, bp }), vocab: () => vocab } } } };
+    if (photo) {
+        context.URL={createObjectURL:()=> 'blob:photo',revokeObjectURL(){}};
+        context.window.StudForgeArt={decode:async()=>({width:1,height:1}),school:()=>false,artwork:()=>false,concepts:()=>[]};
+        context.window.StudForgeDesign={canSuggest:()=>false};
+    }
     vm.createContext(context);
     vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js/concept-core.js'), 'utf8'), context);
     vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js/idea-ai.js'), 'utf8'), context);
@@ -228,8 +263,33 @@ function client(mode, answers, faults = [], draftFaults = []) {
 }
 const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)); };
 function clickGenerate(c) { let stopped = false; c.events.click({ target: { closest: () => true }, stopImmediatePropagation() { stopped = true; }, preventDefault() {} }); return stopped; }
-const planAnswer = { source: 'claude', identity: 'Highlands Hawks', referenceStatus: 'image', concepts: [{ ...concept, selection: 'signed-fixture' }], sources: [] };
-const buildAnswer = { source: 'claude', blueprint: { name: concept.name, ...sketch } };
+const planAnswer = { source: 'openai', identity: 'Highlands Hawks', referenceStatus: 'image', concepts: [{ ...concept, selection: 'signed-fixture' }], sources: [] };
+const buildAnswer = { source: 'openai', blueprint: { name: concept.name, ...sketch } };
+
+test('a photo stays local through selection and mosaic preview, and only goes to a requested 3D design', async () => {
+    const c=client('off',[planAnswer,buildAnswer],[],[],true);
+    c.sf.ai.start('photo');
+    const field=c.dialog.querySelector('input'), local=c.dialog.querySelector('.sfconcept-instant');
+    assert.ok(local.disabled);
+    field.files=[{type:'image/png',size:128}];
+    await field.listeners.change();
+    assert.equal(local.disabled,false);
+    assert.equal(c.requests.length,0);
+    local.listeners.click(); await settle();
+    assert.equal(c.requests.length,0);
+    c.dialog.querySelector('.sfconcept-custom').listeners.click(); await settle();
+    assert.equal(c.requests.length,1);
+    assert.equal(c.requests[0].mode,'concepts');
+    assert.equal(c.requests[0].shaped,true);
+    assert.equal(c.requests[0].referenceImage,'data:image/png;base64,UkVGRVJFTkNF');
+    c.dialog.querySelector('.sfconcept-cards').children[0].listeners.click();
+    await c.dialog.querySelector('.sfconcept-build').listeners.click();
+    assert.equal(c.requests[1].referenceImage,c.requests[0].referenceImage);
+    assert.equal(c.forged.length,1);
+    c.sf.ai.start('local','no local match');
+    assert.equal(c.requests.length,2);
+    assert.equal(c.dialog.querySelector('input').value,'');
+});
 
 test('client waits for concept selection, then builds exactly that choice; Quick remains accessible', async () => {
     const c = client('design', [planAnswer, buildAnswer]);

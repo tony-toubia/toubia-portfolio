@@ -1,4 +1,13 @@
 #btn-market { text-transform:uppercase; }
+.mk-negotiation summary { cursor:pointer; }
+#collection .mk-fulfill ol { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:16px 0; list-style:none; padding:0; }
+#collection .mk-fulfill li { border-top:3px solid var(--edge); padding-top:8px; color:var(--soft); }
+#collection .mk-fulfill li.done { border-color:var(--mint); color:var(--mint); }
+#collection .mk-fulfill strong { overflow-wrap:anywhere; }
+#collection .mk-fulfill > * + * { margin-top:12px; }
+@media(max-width:650px) {
+    #collection .mk-fulfill ol { grid-template-columns:1fr 1fr; }
+}
 .mk-fit { display:inline-block; font-size:13px; color:var(--soft); margin-top:5px; }
 #collection .mk-fit.meets, #collection .mk-match > small { color:var(--mint); }
 #collection .mk-match { background:linear-gradient(115deg,#81e1b70d,transparent 75%),var(--bg-card); }

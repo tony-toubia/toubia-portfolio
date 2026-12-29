@@ -70,54 +70,118 @@ function visible({preview,picks,...row}) {
         if (!lines.has(group)) lines.set(group,{...(row.sent?{item}:{}),...(key?{key}:{}),condition,qty:0});
         lines.get(group).qty+=qty;
     }
-    return {...row,...JSON.parse(preview),lines:[...lines.values()]};
+    const history=JSON.parse(row.history).sort((a,b)=>a.round-b.round);
+    return {...row,history,round:history.length,respond:!!row.sent===!!(history.length%2),
+        ...JSON.parse(preview),lines:[...lines.values()]};
+}
+
+// Each counter changes whose turn it is to respond. Old clients implicitly
+// target round zero and cannot accidentally accept new terms.
+const roundOf=o=>`(SELECT COUNT(*) FROM sf_counters c WHERE c.offer=${o}.id)`;
+async function counter(q,owner,origin,{id,round,cents,delivery,confirm}) {
+    if (confirm!==true || !Number.isSafeInteger(round) || round<0 || round>=12 ||
+        !Number.isSafeInteger(cents) || cents<1 || cents>999999999 || !['pickup','ship'].includes(delivery)) return invalid();
+    const rows=await q(`INSERT INTO sf_counters(offer,round,previous_cents,previous_delivery,cents,delivery)
+        SELECT o.id,?,o.cents,o.delivery,?,? FROM sf_offers o JOIN sf_bounties b ON b.id=o.bounty
+        JOIN sf_accounts a ON a.id=b.requester JOIN sf_accounts s ON s.id=o.supplier
+        WHERE o.id=? AND o.state='pending' AND b.expires>unixepoch() AND a.origin=? AND s.origin=?
+          AND b.requester<>o.supplier AND ${round%2?'o.supplier':'b.requester'}=?
+          AND ${roundOf('o')}=CAST(? AS INTEGER) AND ${heldUntil} IS NULL
+          AND json_extract(b.preview,'$.details.delivery') IN ('either',?)
+          AND (o.cents<>? OR o.delivery<>?) RETURNING round`,round+1,cents,delivery,id,origin,origin,owner,round,delivery,cents,delivery);
+    return rows.length?ok({id,round:round+1}):stale();
+}
+
+async function fulfill(q,owner,origin,{action,id,confirm,carrier='',tracking=''}) {
+    if (confirm!==true) return invalid();
+    const pack=action==='packOffer', receive=action==='receiveOffer';
+    const scope=`offer=? AND EXISTS (SELECT 1 FROM sf_offers o JOIN sf_bounties b ON b.id=o.bounty
+        JOIN sf_accounts a ON a.id=b.requester JOIN sf_accounts s ON s.id=o.supplier
+        WHERE o.id=sf_fulfillment.offer AND o.state='accepted' AND b.requester<>o.supplier
+          AND a.origin=? AND s.origin=? AND ${receive?'b.requester':'o.supplier'}=?`;
+    const args=[id,origin,origin,owner];
+    let rows;
+    if (pack) {
+        rows=await q(`UPDATE sf_fulfillment SET packed=unixepoch()
+            WHERE ${scope} AND o.until_time>unixepoch()) AND packed IS NULL RETURNING packed`,...args);
+    } else if (receive) {
+        rows=await q(`UPDATE sf_fulfillment SET received=unixepoch()
+            WHERE ${scope}) AND dispatched>unixepoch()-7776000 AND received IS NULL RETURNING received`,...args);
+    } else {
+        if (!['','USPS','UPS','FedEx','DHL','Other'].includes(carrier) || typeof tracking!=='string' ||
+            (!!carrier!==!!tracking) || (tracking && !/^[a-zA-Z0-9-]{5,48}$/.test(tracking))) return invalid();
+        try {
+            rows=await q(`UPDATE sf_fulfillment SET dispatched=unixepoch(),carrier=NULLIF(?,''),tracking=NULLIF(?,'')
+                WHERE ${scope} AND o.until_time>unixepoch() AND (o.delivery='ship' OR ?=''))
+                  AND packed IS NOT NULL AND dispatched IS NULL RETURNING dispatched`,carrier,tracking,...args,carrier);
+        } catch (e) {
+            if (e.message==='locked') return {status:423,body:{error:'Withdraw the listing on this lot before handing it off.'}};
+            if (e.message==='reserved') return stale();
+            throw e;
+        }
+    }
+    return rows.length?ok({id,...rows[0]}):stale();
 }
 
 async function inbox(q,owner,origin,{before='',bounty='',folder='all'}) {
     if ((before && !uuid(before)) || (bounty && !uuid(bounty)) ||
-        !['all','received','sent','reserved'].includes(folder)) return invalid();
+        !['all','received','sent','reserved','fulfillment','reply'].includes(folder)) return invalid();
     const rows=await q(`SELECT o.id,o.bounty,o.created,o.cents,o.delivery,o.picks,o.until_time,
             o.supplier=? AS sent,b.preview,b.expires,${heldUntil} AS held,
-            CASE WHEN o.until_time<=unixepoch() THEN 'expired' ELSE o.state END AS state
+            f.accepted,f.packed,f.dispatched,f.received,f.carrier,f.tracking,
+            (SELECT json_group_array(json_object('round',c.round,'cents',c.previous_cents,
+                'delivery',c.previous_delivery,'changed',c.created)) FROM sf_counters c WHERE c.offer=o.id) AS history,
+            CASE WHEN f.received IS NOT NULL THEN 'completed' WHEN f.dispatched IS NOT NULL THEN 'dispatched'
+                 WHEN o.until_time<=unixepoch() THEN 'expired' ELSE o.state END AS state
         FROM sf_offers o JOIN sf_bounties b ON b.id=o.bounty
         JOIN sf_accounts a ON a.id=b.requester JOIN sf_accounts s ON s.id=o.supplier
-        WHERE (b.requester=? OR o.supplier=?) AND a.origin=? AND s.origin=? AND b.expires>unixepoch()
+        LEFT JOIN sf_fulfillment f ON f.offer=o.id
+        WHERE (b.requester=? OR o.supplier=?) AND a.origin=? AND s.origin=?
+          AND (b.expires>unixepoch() OR o.until_time>unixepoch() OR COALESCE(f.received,f.dispatched)>unixepoch()-7776000)
           AND (?='' OR b.id=?) AND (?<>'sent' OR o.supplier=?) AND (?<>'received' OR b.requester=?)
           AND (?<>'reserved' OR o.until_time>unixepoch())
+          AND (?<>'fulfillment' OR o.until_time>unixepoch() OR f.dispatched IS NOT NULL)
+          AND (?<>'reply' OR (o.state='pending' AND ${heldUntil} IS NULL AND
+            CASE WHEN ${roundOf('o')}%2=1 THEN o.supplier ELSE b.requester END=?))
           AND (?='' OR (o.created,o.id)<(SELECT created,id FROM sf_offers WHERE id=?))
         ORDER BY o.created DESC,o.id DESC LIMIT 9`,
-        owner,owner,owner,origin,origin,bounty,bounty,folder,owner,folder,owner,folder,before,before);
+        owner,owner,owner,origin,origin,bounty,bounty,folder,owner,folder,owner,folder,folder,folder,owner,before,before);
     return ok({rows:rows.slice(0,8).map(visible),more:rows.length>8,reserved:await reservations(q,owner)});
 }
 
 export async function offerAction(q,owner,origin,input,getCatalog) {
-    const {action,id}=input;
+    const {action,id,round=0}=input;
     if (action==='offers') return inbox(q,owner,origin,input);
     if (!uuid(id)) return invalid();
     if (action==='sendOffer') return submit(q,owner,origin,input,getCatalog);
-    const member=`id=? AND EXISTS (SELECT 1 FROM sf_bounties b JOIN sf_accounts a ON a.id=b.requester
-        JOIN sf_accounts s ON s.id=sf_offers.supplier
-        WHERE b.id=sf_offers.bounty AND b.expires>unixepoch() AND a.origin=? AND s.origin=?
-          AND b.requester<>sf_offers.supplier`;
-    const requester=member+' AND b.requester=?)';
-    const args=[id,origin,origin,owner];
+    if (action==='counterOffer') return counter(q,owner,origin,input);
+    if (['packOffer','dispatchOffer','receiveOffer'].includes(action)) return fulfill(q,owner,origin,input);
+    if (!Number.isSafeInteger(round)||round<0||round>12) return invalid();
+    const member=`id=? AND ${roundOf('sf_offers')}=CAST(? AS INTEGER) AND EXISTS (
+        SELECT 1 FROM sf_bounties b JOIN sf_accounts a ON a.id=b.requester JOIN sf_accounts s ON s.id=sf_offers.supplier
+        WHERE b.id=sf_offers.bounty AND a.origin=? AND s.origin=? AND b.requester<>sf_offers.supplier`;
+    const party=responding=>member+` AND b.expires>unixepoch() AND ${
+        !!(round%2)===responding?'sf_offers.supplier':'b.requester'}=?)`;
+    const args=[id,round,origin,origin,owner];
     let rows;
     if (action==='acceptOffer') {
         if (input.confirm!==true) return invalid();
         rows=await q(`UPDATE sf_offers SET state='accepted',until_time=MIN(unixepoch()+86400,
                 (SELECT expires FROM sf_bounties WHERE id=sf_offers.bounty))
-            WHERE ${requester} AND state='pending'
+            WHERE ${party(true)} AND state='pending'
               AND NOT EXISTS (SELECT 1 FROM sf_offers h WHERE h.bounty=sf_offers.bounty AND h.until_time>unixepoch())
               AND ${available('sf_offers.supplier','sf_offers.picks')} RETURNING id,until_time`,...args);
         // A response lost in transit must never extend or renew the hold.
         if (!rows.length) rows=await q(`SELECT id,until_time FROM sf_offers
-            WHERE ${requester} AND until_time>unixepoch()`,...args);
+            WHERE ${party(true)} AND until_time>unixepoch()`,...args);
     } else if (action==='releaseOffer') {
         rows=await q(`UPDATE sf_offers SET state='released',until_time=NULL
-            WHERE ${member} AND (b.requester=? OR sf_offers.supplier=?)) AND until_time>unixepoch() RETURNING id`,...args,owner);
+            WHERE ${member} AND (b.requester=? OR sf_offers.supplier=?)) AND until_time>unixepoch()
+            AND NOT EXISTS (SELECT 1 FROM sf_fulfillment f WHERE f.offer=sf_offers.id AND f.dispatched IS NOT NULL)
+            RETURNING id`,...args,owner);
     } else if (action==='withdrawOffer' || action==='declineOffer') {
         const withdraw=action==='withdrawOffer';
-        rows=await q(`UPDATE sf_offers SET state=? WHERE ${withdraw?member+' AND sf_offers.supplier=?)':requester}
+        rows=await q(`UPDATE sf_offers SET state=? WHERE ${party(!withdraw)}
             AND state='pending' RETURNING id`,withdraw?'withdrawn':'declined',...args);
     } else return invalid();
     return rows.length ? ok(rows[0]) : stale();

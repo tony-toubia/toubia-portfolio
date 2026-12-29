@@ -141,7 +141,8 @@ async function publish(q, owner, input, getCatalog) {
 export async function marketAction(q, owner, origin, input, catalog) {
     if (input.owner !== owner) return retry();
     if (input.action === 'publish') return publish(q, owner, input, catalog);
-    if (['offers','sendOffer','acceptOffer','withdrawOffer','declineOffer','releaseOffer'].includes(input.action))
+    if (['offers','sendOffer','acceptOffer','withdrawOffer','declineOffer','releaseOffer',
+        'counterOffer','packOffer','dispatchOffer','receiveOffer'].includes(input.action))
         return offerAction(q,owner,origin,input,catalog);
     if (['postRequest','requests','closeRequest'].includes(input.action))
         return bountyAction(q,owner,origin,input,catalog);
