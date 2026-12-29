@@ -27,11 +27,11 @@ export function accounts(request = fetch) {
         return { label:'Cloud collection', read:() => sync('GET'),
             write:(revision, stock) => sync('PUT',{owner,revision,stock}) };
     }
-    async function passkey(purpose) {
+    async function passkey(purpose,invite) {
         const pk = globalThis.PublicKeyCredential;
         if (!pk?.parseCreationOptionsFromJSON || !pk.parseRequestOptionsFromJSON || !pk.prototype.toJSON)
             throw new Error('Use a current browser with passkey support, or keep using this device.');
-        const {options} = await call('POST',{action:'begin',purpose});
+        const {options} = await call('POST',{action:'begin',purpose,invite});
         let key;
         try {
             key = purpose === 'register'

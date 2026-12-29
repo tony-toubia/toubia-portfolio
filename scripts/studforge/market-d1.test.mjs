@@ -24,6 +24,7 @@ function setup(t) {
     t.after(()=>db.close());
     db.exec(schema);
     db.exec(schema);
+    db.exec(read('db/studforge/d1/0001_invites.sql').toString());
     async function q(sql,...params) {
         try { return db.prepare(sql).all(...params.map(String)); }
         catch(e) { if (e.message.includes('listed stock is locked')) throw Error('locked'); throw e; }
@@ -180,15 +181,24 @@ test('D1 transport binds values and fails closed on incomplete API responses',as
 });
 
 // Exercise the real WebAuthn verifier with a disposable software credential.
-test('registration and login verify the browser origin and consume each challenge once',async t=>{
+for (const inviteOnly of [false,true]) test('registration, verified origin and single-use challenges with invites '+inviteOnly,async t=>{
     const {call,db}=setup(t);
+    const invite=randomBytes(24).toString('base64url');
+    const owner=randomUUID();
+    const begin=code=>call(null,'POST',{action:'begin',purpose:'register',invite:code},{inviteOnly});
+    if (inviteOnly) {
+        assert.equal((await begin('')).status,403);
+        assert.equal((await begin(invite)).status,403);
+        db.prepare('INSERT INTO sf_invites(token_hash,owner,origin,expires) VALUES(?,?,?,unixepoch()+1200)')
+            .run(hash(invite).toString('hex'),owner,origin);
+    }
     const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'P-256'});
     const {x,y}=publicKey.export({format:'jwk'});
     const cose=isoCBOR.encode(new Map([[1,2],[3,-7],[-1,1],[-2,Buffer.from(x,'base64url')],[-3,Buffer.from(y,'base64url')]]));
     const id=randomBytes(32), rpID=new URL(origin).hostname;
     const b64 = value=>Buffer.from(value).toString('base64url');
     async function ceremony(purpose,site=origin) {
-        const start=await call(null,'POST',{action:'begin',purpose});
+        const start=await call(null,'POST',{action:'begin',purpose,invite},{inviteOnly});
         const registration=purpose==='register', {options}=start.body;
         assert.equal(registration?options.rp.id:options.rpId,rpID);
         const client=Buffer.from(JSON.stringify({type:registration?'webauthn.create':'webauthn.get',
@@ -203,10 +213,17 @@ test('registration and login verify the browser origin and consume each challeng
             response.signature=b64(sign('sha256',Buffer.concat([data,hash(client)]),privateKey));
         }
         return ()=>call(null,'POST',{action:'finish',purpose,response:{id:b64(id),rawId:b64(id),type:'public-key',
-            response,clientExtensionResults:{}}},{cookies:new Map([[start.cookie.name,start.cookie]])});
+            response,clientExtensionResults:{}}},{inviteOnly,cookies:new Map([[start.cookie.name,start.cookie]])});
     }
+    const pending=inviteOnly?await ceremony('register'):null;
     const register=await ceremony('register'), created=await register();
     assert.equal(created.status,200);
+    if (inviteOnly) {
+        assert.equal(created.body.owner,owner);
+        assert.equal((await begin(invite)).status,403);
+        assert.equal((await pending()).status,401);
+        assert.equal(db.prepare('SELECT COUNT(*) n FROM sf_invites').get().n,0);
+    }
     assert.equal((await register()).status,401);
     assert.equal((await call(created.cookie.value,'GET')).body.owner,created.body.owner);
     const invalid=await ceremony('login','https://other.example.org');

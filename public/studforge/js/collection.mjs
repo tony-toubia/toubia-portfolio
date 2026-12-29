@@ -1,7 +1,7 @@
 import { addCopy, addLot, addLots, checkCollection, countItem, copyNeeds, discover, exportCSV, importCSV,
     inventoryCatalog, loosePool, needs, physicalSet, release, reviewCount, shortageCSV, transfer,
     addPartial, compareVersions, fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList } from './collection-core.mjs?v=2';
-import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=5';
+import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=6';
 import { marketplace } from './market.mjs?v=3';
 import { listable } from './market-core.mjs?v=2';
 import { imageLookup, inventoryColors } from './collection-images.mjs?v=1';
@@ -73,7 +73,7 @@ function init() {
     let layout = preference('layout') === 'list' ? 'list' : 'grid';
     let color = '', lookup, loadingPhotos, inspectKeys, inspectAt, inspectionRows, inspectionChanged;
     const broken = new Set();
-    let db, catalog, loader, device, cloud, provider, email, busy = false, pending, owned = new Set();
+    let db, catalog, loader, device, cloud, provider, inviteOnly, email, busy = false, pending, owned = new Set();
     const previews = new Map();
     let page, query, limit, filter, selected, results, previous, itemIndex;
     let partial, otherVersion, returnKey, chosen, plan, pickLimit;
@@ -337,6 +337,7 @@ function init() {
         login.hidden = !session.configured;
         login.textContent = session.owner ? 'Account' : 'Sign in';
         provider = session.provider;
+        inviteOnly = session.inviteOnly;
         cloud = session.owner ? {owner:session.owner,storage:api.storage(session.owner),email:session.email} : null;
         pending = email = null;
         db = undefined;
@@ -705,7 +706,9 @@ function init() {
             <div class="stock-actions">${button('backup','Import & export')}${button('logout','Sign out')}</div>`;
         if (provider==='passkey') return `<h3>Take your collection with you</h3>
             <p>Use a passkey to sign in with your device lock, fingerprint or face. Your local collection stays here until you choose to copy it.</p>
-            <div class="stock-actions">${button('passkeyLogin','Sign in with a passkey','','stock-primary')}${button('passkeyCreate','Create a passkey')}</div>
+            <div class="stock-actions">${button('passkeyLogin','Sign in with a passkey','','stock-primary')}</div>
+            ${inviteOnly?'<h3>Invited to the pilot?</h3><label>One-time invitation code<input id="stock-invite" type="password" maxlength="32" autocomplete="off" spellcheck="false"></label>':''}
+            <div class="stock-actions">${button('passkeyCreate','Create a passkey')}</div>
             <p>New here? Create a passkey and save it in a synced password manager. This pilot has no email recovery. Keep a backup of your collection.</p>`;
         return `<h3>Save your collection across devices</h3>
             <p>Sign in or create a free account by email. Your device collection stays here until you choose to copy it.</p>
@@ -882,7 +885,9 @@ function init() {
             }
             case 'passkeyLogin':
             case 'passkeyCreate':
-                return switchAccount(await api.passkey(action==='passkeyCreate'?'register':'login'));
+                return switchAccount(action==='passkeyCreate'
+                    ? await api.passkey('register',view.querySelector('#stock-invite')?.value.trim())
+                    : await api.passkey('login'));
             case 'resetEmail': email = null; paint(); break;
             case 'logout': await switchAccount(await api.signOut()); break;
             case 'copyDevice': {

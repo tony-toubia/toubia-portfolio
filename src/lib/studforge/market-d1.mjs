@@ -35,11 +35,20 @@ export function d1Query(account, database, secret, send = fetch) {
     };
 }
 
-async function passkey(q, origin, body, challengeCookie) {
+async function passkey(q, origin, body, challengeCookie, inviteOnly) {
     const {action, purpose} = body, rpID = new URL(origin).hostname;
     if (!['register','login'].includes(purpose)) return signIn();
     if (action === 'begin') {
-        const owner = randomUUID(), nonce = token();
+        let owner = randomUUID();
+        const nonce = token();
+        if (inviteOnly && purpose==='register') {
+            const denied = fail(403,'Enter a valid, unused StudForge invitation code.');
+            if (typeof body.invite!=='string' || !/^[a-zA-Z0-9_-]{32}$/.test(body.invite)) return denied;
+            const [invite] = await q('SELECT owner FROM sf_invites WHERE token_hash=? AND origin=? AND expires>unixepoch()',
+                digest(body.invite),origin);
+            if (!invite) return denied;
+            owner=invite.owner;
+        }
         const options = purpose === 'register' ? await generateRegistrationOptions({
             rpName:'StudForge', rpID, userName:'Collector '+owner.slice(0,8), userID:Buffer.from(owner),
             authenticatorSelection:{residentKey:'required', userVerification:'required'},
@@ -60,8 +69,12 @@ async function passkey(q, origin, body, challengeCookie) {
         const result = await verifyRegistrationResponse(expected).catch(()=>null);
         if (!result?.verified) return signIn();
         const key = result.registrationInfo.credential;
+        // The invite pins the account ID at begin. Recheck it at finish and
+        // consume it in the same statement via the sf_redeem_invite trigger.
+        const gate = inviteOnly ? ' FROM sf_invites WHERE owner=? AND origin=? AND expires>unixepoch()' : '';
         const added = await q(`INSERT OR IGNORE INTO sf_accounts(id,origin,credential,public_key,counter)
-            VALUES (?,?,?,?,?) RETURNING id`,owner,origin,key.id,Buffer.from(key.publicKey).toString('base64url'),key.counter);
+            SELECT ?,?,?,?,?${gate} RETURNING id`,owner,origin,key.id,Buffer.from(key.publicKey).toString('base64url'),
+            key.counter,...(inviteOnly?[owner,origin]:[]));
         if (!added.length) return signIn();
     } else {
         const [row] = await q('SELECT * FROM sf_accounts WHERE origin=? AND credential=?',origin,body.response.id);
@@ -159,9 +172,9 @@ export async function marketAction(q, owner, origin, input, catalog) {
 }
 
 /** @returns {Promise<{status:number, body:object, cookie?:{name:string,value:string,seconds:number}}>} */
-export async function d1Request(q, {method, origin, cookies, body, status, market}, catalog) {
+export async function d1Request(q, {method, origin, cookies, body, status, market, inviteOnly=false}, catalog) {
     const sid = cookies.get(SESSION)?.value;
-    if (method === 'POST' && !market) return passkey(q, origin, body, cookies.get(CHALLENGE)?.value);
+    if (method === 'POST' && !market) return passkey(q, origin, body, cookies.get(CHALLENGE)?.value, inviteOnly);
     if (method === 'DELETE') {
         if (sid) await q('DELETE FROM sf_sessions WHERE token_hash=?',digest(sid));
         return {...ok({owner:null}),cookie:authCookie(SESSION,'',0)};

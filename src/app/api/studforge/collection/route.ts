@@ -31,7 +31,8 @@ async function handle(req: NextRequest) {
     if (!account || !db || !token || !origin || origin !== here || (!secure && !here.startsWith('http://localhost:'))) {
       return NextResponse.json({configured:false},{headers,status:req.method === 'GET' ? 200 : 503});
     }
-    const reply = (status:number, body:object) => NextResponse.json({configured:true,provider:'passkey',...body},{headers,status});
+    const inviteOnly = process.env.VERCEL_ENV === 'production' || origin === 'https://www.tonytoubia.com';
+    const reply = (status:number, body:object) => NextResponse.json({configured:true,provider:'passkey',inviteOnly,...body},{headers,status});
     const {method,nextUrl,cookies} = req;
     const market = nextUrl.searchParams.has('market');
     if (method !== 'GET' && (req.headers.get('origin') !== origin || req.headers.get('x-studforge') !== 'collection')) {
@@ -47,7 +48,7 @@ async function handle(req: NextRequest) {
       try { body = JSON.parse(text); } catch { return reply(400,{}); }
       if (!body || typeof body !== 'object' || Array.isArray(body)) return reply(400,{});
       const result = await d1Request(d1Query(account,db,token), {
-        method, origin, cookies, body, market, status:nextUrl.searchParams.has('status'),
+        method, origin, cookies, body, market, inviteOnly, status:nextUrl.searchParams.has('status'),
       }, getCatalog);
       const res = reply(result.status,result.body);
       if (result.cookie) {
