@@ -1,8 +1,8 @@
 import { addCopy, addLot, addLots, checkCollection, countItem, copyNeeds, discover, exportCSV, importCSV,
     inventoryCatalog, loosePool, needs, physicalSet, release, reviewCount, shortageCSV, transfer,
     addPartial, compareVersions, fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList } from './collection-core.mjs?v=2';
-import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=3';
-import { marketplace } from './market.mjs?v=1';
+import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=5';
+import { marketplace } from './market.mjs?v=3';
 import { listable } from './market-core.mjs?v=1';
 import { imageLookup, inventoryColors } from './collection-images.mjs?v=1';
 
@@ -73,7 +73,7 @@ function init() {
     let layout = preference('layout') === 'list' ? 'list' : 'grid';
     let color = '', lookup, loadingPhotos, inspectKeys, inspectAt, inspectionRows, inspectionChanged;
     const broken = new Set();
-    let db, catalog, loader, device, cloud, email, busy = false, pending, owned = new Set();
+    let db, catalog, loader, device, cloud, provider, email, busy = false, pending, owned = new Set();
     const previews = new Map();
     let page, query, limit, filter, selected, results, previous, itemIndex;
     let partial, otherVersion, returnKey, chosen, plan, pickLimit;
@@ -88,7 +88,9 @@ function init() {
         <h3>${escape(v.name)}</h3>${text}</div></div>`;
     const thumb = key => photo(key,false);
     const market = marketplace({view, escape, button, fmt, thumb, itemLabel, match, showPhotos, say, guarded,
-        searchParts, findSets, stock, catalog:()=>catalog, device:()=>device, revision:()=>db.revision});
+        searchParts, findSets, stock, catalog:()=>catalog, device:()=>device, revision:()=>db.revision,
+        owner:()=>cloud?.owner, pilot:()=>provider==='passkey',
+        trade:(action,fields)=>api.market(cloud.owner,action,fields)});
     function photo(key, zoom = true) {
         const name = key.includes(':') ? catalog.item(key).part : '#' + key;
         const attr = `class="stock-photo" data-image="${escape(key)}"`;
@@ -334,7 +336,8 @@ function init() {
         undo.hidden = true;
         login.hidden = !session.configured;
         login.textContent = session.owner ? 'Account' : 'Sign in';
-        cloud = session.owner ? {storage:api.storage(session.owner),email:session.email} : null;
+        provider = session.provider;
+        cloud = session.owner ? {owner:session.owner,storage:api.storage(session.owner),email:session.email} : null;
         pending = email = null;
         db = undefined;
         db = await openCollection(cloud?.storage || device, catalog);
@@ -366,7 +369,7 @@ function init() {
             await reconnect(session);
             const number = physicalSet(id);
             const copies = stock().copies.filter(c => c.number === number);
-            if (toMarket && !cloud) await enterMarket();
+            if (toMarket && (!cloud || provider==='passkey')) await enterMarket();
             else if (copies.length === 1) go('check', copies[0].id);
             else if (copies.length) go('sets', '', number);
             else if (number && info(number)) go('add', info(number)[2][0].id);
@@ -377,7 +380,7 @@ function init() {
         }
     }
     async function enterMarket(ref) {
-        if (cloud) throw new Error('Marketplace drafts are available only in your device collection.');
+        if (cloud && provider!=='passkey') throw new Error('Marketplace drafts are available only in your device collection.');
         await market.open(ref);
         go('market');
     }
@@ -483,7 +486,7 @@ function init() {
         const gaps = needs(v, {}, loosePool(stock()));
         const already = stock().copies.filter(c => c.number === v.number).length;
         return `<div class="stock-actions">${button('back','← Back')}${previews.has(v.number) ? button('show','View 3D model',v.number) : ''}
-            ${!cloud ? button('wantKit','Find this kit',v.id) : ''}</div>
+            ${(!cloud || provider==='passkey') ? button('wantKit','Find this kit',v.id) : ''}</div>
             ${headline(v, `<p>${fmt(v.units)} items · ${fmt(v.spares)} optional spares excluded</p>`)}
             <p>Each complete minifigure counts as one item. Color and printed variants must match exactly.</p>
             ${versionPicker(v)}
@@ -558,7 +561,7 @@ function init() {
                 <div id="stock-picks">${pickRows()}</div></details>` : ''}
             <div class="stock-actions"><h3>${plan.short ? 'Still needed' : 'Everything is in your bins'}</h3>
                 ${plan.short ? button('shoppingCSV','Export all shortages') : ''}
-                ${!cloud ? button('wantList','Create bounty','','stock-primary') : ''}</div>
+                ${(!cloud || provider==='passkey') ? button('wantList','Create bounty','','stock-primary') : ''}</div>
             ${plan.short ? toolbar('Search list',{all:'All shortages',new:'New only',figures:'Minifigures'}) : ''}`}`;
     }
     function shoppingLines() {
@@ -590,8 +593,8 @@ function init() {
             ${gap.uncounted && copy.reviewed ? button('missing','Missing CSV') : ''}${copy.reviewed && gap.short && gap.available ? button('short','Still needed CSV') : ''}
             ${gap.uncounted && copy.reviewed && !copy.sale ? button('shopping','Shopping list') : ''}
             ${button('editCopy','Manage copy')}
-            ${!cloud && listable(copy,v) ? button('sellCopy','Create listing',copy.id) : ''}
-            ${!cloud && gap.uncounted && copy.reviewed && !copy.sale ? button('wantGaps','Create bounty',copy.id,'stock-primary') : ''}</div>
+            ${(!cloud || provider==='passkey') && listable(copy,v) ? button('sellCopy','Create listing',copy.id) : ''}
+            ${(!cloud || provider==='passkey') && gap.uncounted && copy.reviewed && !copy.sale ? button('wantGaps','Create bounty',copy.id,'stock-primary') : ''}</div>
             <p>${copy.sale ? 'Unmark this copy in Manage copy before changing counts.' : 'Tap a photo to count one item at a time. Figures count as one. Optional spares are excluded.'}</p>
             ${toolbar('Search items',{all:'All items',gaps:copy.reviewed?'Missing':'Left to count',covered:'Available loose',...(copy.reviewed?{short:'Still needed'}:{}),figures:'Minifigures',...(!copy.sale && done ? {return:'Return to bin'}:{})},v)}`;
     }
@@ -655,8 +658,8 @@ function init() {
     function editLot() {
         const l = page === 'editLot' ? stock().lots.find(row => row.id === selected) : null;
         return `<div class="stock-actions">${button('loose','← Loose parts')}
-            ${!cloud && l ? button('sellLot','Create listing',l.id) : ''}
-            ${!cloud ? button('wantPiece','Find more',l?.key || selected) : ''}</div><form id="stock-lot">${itemLabel(l?.key || selected)}
+            ${(!cloud || provider==='passkey') && l ? button('sellLot','Create listing',l.id) : ''}
+            ${(!cloud || provider==='passkey') ? button('wantPiece','Find more',l?.key || selected) : ''}</div><form id="stock-lot">${itemLabel(l?.key || selected)}
             <div class="stock-fields">${field('Quantity','qty',l?.qty || 1,1000000,1)}${field('For sale','sale',l?.sale || 0)}${binFields(l || {})}</div>
             <p>For sale is part of the quantity above. It stays out of build suggestions. Nothing is listed publicly.</p>
             <div class="stock-actions"><button class="stock-primary">${l ? 'Save changes' : 'Add to loose parts'}</button>${l ? button('removeLot','Remove lot','','stock-danger') : ''}</div></form>
@@ -694,11 +697,16 @@ function init() {
             'No matches yet. Add exact loose parts or change the filter.',true);
     }
     function account() {
-        if (cloud) return `<h3>Cloud collection</h3><small>${escape(cloud.email)}</small>
+        if (cloud) return `<h3>Cloud collection</h3><small>${escape(cloud.email || 'Collector '+cloud.owner.slice(0,8))}</small>
+            ${provider==='passkey'?'<p>Keep your passkey and a backup. This pilot does not support email recovery. Marketplace drafts stay in this browser for this account.</p>':''}
             <p>Changes save to this account. Signing out switches back to the separate collection on this device.</p>
             ${db.revision === 0 ? '<p>Your account is empty. You can copy this device’s sets and parts once. The original stays here.</p>' +
                 button('copyDevice','Copy device collection','','stock-primary') : ''}
             <div class="stock-actions">${button('backup','Import & export')}${button('logout','Sign out')}</div>`;
+        if (provider==='passkey') return `<h3>Take your collection with you</h3>
+            <p>Use a passkey to sign in with your device lock, fingerprint or face. Your local collection stays here until you choose to copy it.</p>
+            <div class="stock-actions">${button('passkeyLogin','Sign in with a passkey','','stock-primary')}${button('passkeyCreate','Create a passkey')}</div>
+            <p>New here? Create a passkey and save it in a synced password manager. This pilot has no email recovery. Keep a backup of your collection.</p>`;
         return `<h3>Save your collection across devices</h3>
             <p>Sign in or create a free account by email. Your device collection stays here until you choose to copy it.</p>
             <form id="stock-account">${email ? `<small>Enter the code sent to ${escape(email)}</small>
@@ -758,7 +766,7 @@ function init() {
         undo.hidden = !db.canUndo || page === 'partial' || page === 'market';
         modal.querySelector('#stock-title').textContent = page === 'market' ? 'Marketplace' : 'My collection';
         const active = {check:'sets', add:'sets', partial:'sets', shopping:'sets',returnItem:'sets',editCopy:'sets', find:'sets', editLot:'loose', newLot:'loose', pick:'loose'}[page] || page;
-        nav.innerHTML = Object.entries(tabs).filter(([k])=>k!=='market'||!cloud).map(([k,label]) => button(k,label,'',active===k?'active':'')).join('');
+        nav.innerHTML = Object.entries(tabs).filter(([k])=>k!=='market'||!cloud||provider==='passkey').map(([k,label]) => button(k,label,'',active===k?'active':'')).join('');
         if (page === 'market') return market.render();
         const screens = { sets, loose, backup, account, shopping, partial:partialView, editCopy:() => editCopy(current()), editLot, newLot:editLot,
             returnItem:() => button('check','← Checklist',selected) + headline(vOf(current())) + itemLabel(returnKey) + moveForm(current().have[returnKey],current().bin),
@@ -872,6 +880,9 @@ function init() {
                 await save(d => { id = addPartial(d,v,partial.missing,partial.bin,partial.condition).id; },'check',()=>id);
                 break;
             }
+            case 'passkeyLogin':
+            case 'passkeyCreate':
+                return switchAccount(await api.passkey(action==='passkeyCreate'?'register':'login'));
             case 'resetEmail': email = null; paint(); break;
             case 'logout': await switchAccount(await api.signOut()); break;
             case 'copyDevice': {
@@ -933,7 +944,7 @@ function init() {
                 break;
             default:
                 if (action === 'add' && page === 'editCopy') lastCopy = selected;
-                go(action,action === 'editCopy' ? selected : key);
+                go(action,action === 'editCopy' ? key || selected : key);
         }
     }
     let lastCopy;

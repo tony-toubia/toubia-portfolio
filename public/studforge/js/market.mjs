@@ -1,4 +1,4 @@
-import { countOwned, listable, snapshot, isCurrent, selling, options, requested, terms } from './market-core.mjs?v=1';
+import { countOwned, listable, snapshot, isCurrent, selling, options, requested, terms } from './market-core.mjs?v=2';
 
 const names = {copy:'Set',lot:'Loose lot',bin:'Mixed bin',gaps:'Missing pieces',kit:'Whole kit',piece:'Piece or figure'};
 const today = () => {
@@ -32,8 +32,8 @@ async function coverPhoto(file) {
 }
 
 export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,showPhotos,say,guarded,
-    searchParts,findSets,stock,catalog,device,revision}) {
-    let board, stage, mode, draft, dirty, amounts, search, limit, tab;
+    searchParts,findSets,stock,catalog,device,revision,owner,pilot,trade}) {
+    let board, stage, mode, draft, dirty, amounts, search, limit, tab, feed=[], more;
     const urls = [];
     const btn = (act,text,key='',cls='') => button('mk-'+act,text,key,cls);
     const tabs = (choices,active,act) => `<div class="mk-tabs">${Object.entries(choices).map(([k,title]) =>
@@ -52,6 +52,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     };
     function cover(row) {
         if (!row.photo) return thumb(row.source.cover);
+        if (typeof row.photo==='string') return `<span class="stock-photo mk-photo"><img src="${esc(row.photo)}" alt="Listing photo"></span>`;
         const url = URL.createObjectURL(row.photo);
         urls.push(url);
         return `<span class="stock-photo mk-photo"><img src="${url}" alt="Listing photo"></span>`;
@@ -76,22 +77,76 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         stage='home'; dirty=false; draft=null; amounts=null; tab='all'; search=''; limit=40;
     }
     async function open(ref) {
-        board = await device().readDrafts();
+        board = await device().readDrafts(owner());
         home();
         if (ref) start(ref);
     }
     async function persist(rows,message) {
-        board = await device().writeDrafts(board.revision,rows,revision());
+        board = await device().writeDrafts(board.revision,rows,revision(),owner());
         home();
         render();
         say(message);
+    }
+    const publishable = () => owner() && pilot() && ['copy','lot'].includes(kind());
+    function publishControls() {
+        if (!publishable()) return '';
+        const ref=draft.source.ref, lot=ref.kind==='lot';
+        const row=(lot ? stock().lots : stock().copies).find(r=>r.id===ref.id);
+        if (!row || +row.sale < (draft.details.quantity || 1)) {
+            return '<p>Set aside the quantity for sale in Loose parts or mark the copy for sale in Manage copy before publishing.</p>'+
+                (lot ? button('editLot','Review loose lot',ref.id) : button('editCopy','Manage copy',ref.id));
+        }
+        return `<section class="stock-progress"><h3>Share with pilot members</h3>
+            <p>The photo, notes, area, price and item details above will be visible for 30 days. Check for personal information. Your private bin and other inventory stay hidden.</p>
+            <p>Members can hold the whole listing for 15 minutes. This locks the source until you withdraw the listing or it expires. No payments or contact details are exchanged.</p>
+            ${btn('publish','Publish listing','','stock-primary')}</section>`;
+    }
+    async function browse(next = false) {
+        const page = await trade('browse',{before:next ? feed.at(-1)?.id : ''});
+        feed=next ? feed.concat(page.rows) : page.rows;
+        more=page.more; stage='browse'; dirty=false; draft=null; limit=40;
+    }
+    function listings() {
+        return `<div class="stock-actions">${back()}<h3>Member listings</h3>${btn('browse','Refresh')}</div>
+            <p>Reserve a complete offer for 15 minutes. No payment or stock transfer takes place.</p>
+            ${feed.length ? feed.map(row=>`<button type="button" class="mk-card stock-row" data-act="mk-detail" data-arg="${esc(row.id)}">
+                ${cover(row)}<span class="mk-name"><small class="mk-selling">${row.mine?'Your listing':row.reserved?'Held for you':row.until_time?'On hold':names[row.source.ref.kind]} · ${esc(row.details.area || options.delivery[row.details.delivery])}</small>
+                <strong>${heading(row.source)}</strong><small>${detail(row.source)} · ${label(row.source.condition)} · ${row.source.owned ? fmt(row.source.units-row.source.owned)+' missing' : '× '+fmt(row.details.quantity)}</small></span>
+                <span class="mk-cost">${money(row.details.cents)}</span></button>`).join('') :
+                '<div class="stock-empty">No listings yet. Open a saved set or loose lot draft to publish the first one.</div>'}
+            ${more?btn('next','Load more','','stock-more'):''}`;
+    }
+    function controls() {
+        const expiry = stamp => esc(new Date(stamp*1000).toLocaleString());
+        return `<section class="stock-progress"><h3>${draft.mine?'Your listing':draft.reserved?'Held for you':draft.until_time?'On hold':'Available'}</h3>
+            <p>${draft.until_time?'Hold ends '+expiry(draft.until_time):'Listing expires '+expiry(draft.expires)}</p>
+            <div class="stock-actions">${btn('browse','Refresh listings')}
+            ${draft.reserved ? btn('release','Release hold') : draft.until_time ? '' :
+                draft.mine ? btn('withdraw','Withdraw listing','','stock-danger') :
+                btn('reserve','Reserve for 15 minutes','','stock-primary')}</div></section>`;
+    }
+    async function publish() {
+        if (!publishable() || !confirm('Confirm you are an adult and publish the displayed offer to other members? Your photo, notes and area will be visible.')) return;
+        let photo='';
+        if (draft.photo) {
+            const bitmap=await createImageBitmap(draft.photo);
+            try {
+                const canvas=document.createElement('canvas'), scale=Math.min(1,640/Math.max(bitmap.width,bitmap.height));
+                canvas.width=Math.max(1,Math.round(bitmap.width*scale)); canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+                canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+                photo=canvas.toDataURL('image/jpeg',0.8);
+            } finally { bitmap.close(); }
+        }
+        await trade('publish',{id:draft.id,ref:draft.source.ref,revision:revision(),details:draft.details,photo,confirm:true});
+        await browse();
     }
     function dashboard() {
         const count = board.stock.length;
         const action = (name,title,hint) => `<button class="mk-action mk-${name}" type="button" data-act="mk-${name}">
             <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round">${icons[name]}</svg>
             <span><b>${title}</b><small>${hint}</small></span><span aria-hidden="true">→</span></button>`;
-        return `<div class="mk-intro"><strong>Private drafts</strong> Saved in this browser. Nothing is posted, reserved or deducted.</div>
+        return `<div class="mk-intro"><strong>Private drafts</strong> Saved in this browser. Only an explicit publish shares a listing.</div>
+            ${pilot()?'<div class="stock-actions">'+(owner()?btn('browse','Browse member listings →','','stock-primary'):button('account','Sign in to browse member listings'))+'</div>':''}
             <div class="mk-options">${action('sell','Create listing','Sell a set, loose pieces or a bin')}${action('want','Create bounty','Find a kit, part or missing pieces')}</div>
             <div class="stock-actions"><h3>My drafts · ${count}</h3>${count ? tabs({all:'All',sell:'Listings',want:'Bounties'},tab,'tab') : ''}</div>
             ${count ? '<div id="mk-cards"></div>' :
@@ -243,11 +298,11 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         render();
     }
     function review() {
-        const s=draft.source, d=draft.details, saved=stage==='saved';
-        const current=isCurrent(stock(),catalog(),s);
+        const s=draft.source, d=draft.details, saved=stage==='saved', live=stage==='detail';
+        const current=live || isCurrent(stock(),catalog(),s);
         const lines=kind()==='gaps'?requested(s,d.amounts):s.lines;
         const detailRow=(label,value)=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`;
-        return `<div class="stock-actions">${back()}<h3>${saved?'Saved draft':'Preview'}</h3></div>
+        return `<div class="stock-actions">${live?btn('browse','← Listings'):back()}<h3>${live?'Member listing':saved?'Saved draft':'Preview'}</h3></div>
             ${!current ? '<p class="mk-alert">Your inventory changed. This snapshot is out of date. Create a fresh draft from your collection.</p>' : ''}
             ${d.deadline && d.deadline<today()?'<p class="mk-alert">The deadline has passed. Edit the draft to change it.</p>':''}
             <div class="stock-progress">${summary()}
@@ -263,9 +318,9 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
                 ${d.deadline?detailRow('Deadline',d.deadline):''}
             </dl>${d.notes?`<p class="mk-notes">${esc(d.notes)}</p>`:''}</div>
             ${lines ? lineTable(lines,({gaps:'Requested pieces',copy:'Missing from this copy',bin:'Included lots'})[kind()]) : ''}
-            <p>Private to this browser. Saving doesn’t change your inventory.</p>
+            ${live ? controls() : `<p>Private to this browser. Saving doesn’t change your inventory.</p>
             <div class="stock-actions">${current ? btn('edit','Edit details') : ''}
-            ${saved ? btn('delete','Delete draft','','stock-danger') : current ? btn('save','Save draft','','stock-primary') : ''}</div>`;
+            ${saved ? btn('delete','Delete draft','','stock-danger') : current ? btn('save','Save draft','','stock-primary') : ''}</div>${saved && current ? publishControls() : ''}`}`;
     }
     function populate() {
         const target=view.querySelector('#mk-results,#mk-cards,#mk-lines,#mk-amounts');
@@ -278,7 +333,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     function render() {
         clear();
         say();
-        view.innerHTML=({home:dashboard,pick:picker,edit:editor,preview:review,saved:review})[stage]();
+        view.innerHTML=({home:dashboard,pick:picker,edit:editor,preview:review,saved:review,browse:listings,detail:review})[stage]();
         const form = view.querySelector('#market-form');
         if (form) {
             if (kind()==='gaps') form.insertAdjacentHTML('afterbegin',choices());
@@ -332,6 +387,21 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     async function act(action,key) {
         switch (action) {
             case 'home': if (!discard()) return; home(); break;
+            case 'browse': await browse(); break;
+            case 'next': await browse(true); break;
+            case 'detail': draft=feed.find(row=>row.id===key); stage='detail'; limit=40; break;
+            case 'publish': await publish(); break;
+            case 'withdraw':
+            case 'release':
+            case 'reserve': {
+                if (action==='withdraw' && !confirm('Withdraw this offer? The inventory stays marked for sale.')) return;
+                if (action==='reserve' && !confirm('Confirm you are an adult and hold this offer for 15 minutes? No payment is taken.')) return;
+                const result=await trade(action,{id:draft.id,until:draft.until_time});
+                if (action==='reserve') {
+                    draft={...draft,reserved:1,until_time:result.hold_until};
+                } else await browse();
+                break;
+            }
             case 'tab': tab=key; limit=40; break;
             case 'sell':
             case 'want':

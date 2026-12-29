@@ -86,7 +86,7 @@ export function terms(source, input, amounts, today) {
     const kind = source.ref.kind;
     const data = {};
     function choice(name) {
-        check(Object.hasOwn(options[name],input[name]), 'Choose a valid option.');
+        check(typeof input[name] === 'string' && Object.hasOwn(options[name],input[name]), 'Choose a valid option.');
         data[name] = input[name];
     }
     function number(name, max) {

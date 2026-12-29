@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import path from 'node:path';
 import { inventoryCatalog, checkCollection, blank } from '../../../../../public/studforge/js/collection-core.mjs';
 import { requestIsSecure } from '@/lib/studforge/gate';
+import { d1Query, d1Request } from '@/lib/studforge/market-d1.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,45 @@ function getCatalog() {
 }
 
 async function handle(req: NextRequest) {
+  const account = process.env.STUDFORGE_D1_ACCOUNT_ID;
+  const db = process.env.STUDFORGE_D1_DATABASE_ID;
+  const token = process.env.STUDFORGE_D1_TOKEN;
+  const origin = process.env.STUDFORGE_D1_ORIGIN;
+  if (account || db || token || origin) {
+    const headers = {'Cache-Control':'private, no-store'};
+    const secure = requestIsSecure(req.headers,req.url);
+    const here = (secure ? 'https://' : 'http://') + req.headers.get('host');
+    if (!account || !db || !token || !origin || origin !== here || (!secure && !here.startsWith('http://localhost:'))) {
+      return NextResponse.json({configured:false},{headers,status:req.method === 'GET' ? 200 : 503});
+    }
+    const reply = (status:number, body:object) => NextResponse.json({configured:true,provider:'passkey',...body},{headers,status});
+    const {method,nextUrl,cookies} = req;
+    const market = nextUrl.searchParams.has('market');
+    if (method !== 'GET' && (req.headers.get('origin') !== origin || req.headers.get('x-studforge') !== 'collection')) {
+      return reply(403,{});
+    }
+    try {
+      const size = method === 'PUT' ? 3600000 : market ? 760000 : 65536;
+      const write = method === 'POST' || method === 'PUT';
+      if (write && Number(req.headers.get('content-length')) > size) return reply(413,{error:'Request is too large.'});
+      const text = write ? await req.text() : '{}';
+      if (Buffer.byteLength(text) > size) return reply(413,{error:'Request is too large.'});
+      let body;
+      try { body = JSON.parse(text); } catch { return reply(400,{}); }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return reply(400,{});
+      const result = await d1Request(d1Query(account,db,token), {
+        method, origin, cookies, body, market, status:nextUrl.searchParams.has('status'),
+      }, getCatalog);
+      const res = reply(result.status,result.body);
+      if (result.cookie) {
+        const {name,value,seconds} = result.cookie;
+        res.cookies.set(name,value,{path:'/api/studforge/collection',httpOnly:true,secure,sameSite:'strict',maxAge:seconds});
+      }
+      return res;
+    } catch {
+      return reply(503,{error:'Cloud inventory unavailable. Reopen your collection before retrying.'});
+    }
+  }
   const url = process.env.STUDFORGE_SUPABASE_URL;
   const key = process.env.STUDFORGE_SUPABASE_PUBLISHABLE_KEY;
   const configured = !!url && !!key;
