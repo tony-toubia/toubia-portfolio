@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { fees, parcels } from '../../../public/studforge/js/checkout-core.mjs';
 
 const ok=body=>({status:200,body});
@@ -14,7 +14,7 @@ const scope=`JOIN sf_accounts a ON a.id=h.buyer JOIN sf_accounts s ON s.id=h.sel
     WHERE a.origin=? AND s.origin=? AND (h.buyer=? OR h.seller=?)`;
 
 async function find(q,owner,origin,kind,ref) {
-    return q(`SELECT h.*,t.id,t.mode,t.quote,t.state,t.session,t.label FROM sf_test_holds h ${scope}
+    return q(`SELECT h.*,t.id,t.mode,t.quote,t.state,t.session,t.label,t.paid FROM sf_test_holds h ${scope}
         ${ref?'AND h.kind=? AND h.ref=?':''} ORDER BY h.deadline LIMIT 100`,origin,origin,owner,owner,...(ref?[kind,ref]:[]));
 }
 function present(row,owner,mode) {
@@ -35,17 +35,6 @@ function present(row,owner,mode) {
     return result;
 }
 
-
-// Temporary platform-only provider smoke run for one synthetic buyer/seller pair.
-// No Connect registration or transfer. Never applies to a real member or production.
-function platformFixture(row,services) {
-    return services.mode==='sandbox' && process.env.VERCEL_ENV==='preview'
-        && process.env.VERCEL_GIT_COMMIT_REF==='codex/studforge-marketplace-foundation'
-        && Date.now()<Date.parse('2026-12-29T16:00:00Z')
-        && row.kind==='listing' && row.cents===2500
-        && createHash('sha256').update(row.seller+':'+row.buyer).digest('hex')==='bb328d18ebeff8a3350560d6a8800a73abb2f4182a2dd9ebefb4fe9248cefd84';
-}
-
 async function createQuote(q,row,input,services) {
     const {parcel,qr}=input;
     if (row.id || typeof parcel!=='string' || !Object.hasOwn(parcels,parcel) || typeof qr!=='boolean' ||
@@ -54,8 +43,7 @@ async function createQuote(q,row,input,services) {
     const expires=Math.min(row.deadline,now+2400);
     if (expires-now<(services.mode==='sandbox'?1900:30)) return error(409,'Too little time remains. Release this hold and reserve again.');
     let recipient='simulated';
-    if (platformFixture(row,services)) recipient='platform-test-only';
-    else if (services.mode==='sandbox') {
+    if (services.mode==='sandbox') {
         const [account]=await q('SELECT account FROM sf_test_sellers WHERE seller=?',row.seller);
         if (!account || !await services.ready(account.account)) return error(409,'Finish Stripe test seller setup before quoting.');
         recipient=account.account;
@@ -101,7 +89,7 @@ async function pay(q,row,services) {
     const quote=JSON.parse(row.quote);
     if (quote.expires<=Date.now()/1000) return stale();
     const simulation=services.mode==='simulate';
-    if (!simulation && !(quote.recipient==='platform-test-only' && platformFixture(row,services)) && !await services.ready(quote.recipient)) return error(409,'Seller setup needs review.');
+    if (!simulation && !await services.ready(quote.recipient)) return error(409,'Seller setup needs review.');
     if (!simulation && !row.session && quote.expires<Date.now()/1000+1830)
         return error(409,'Ask the seller to refresh the quote before opening Stripe.');
     const session=simulation?{id:'sample-'+row.id}:await services.checkout(row.id,quote);
@@ -179,6 +167,19 @@ export async function testCheckout(q,owner,origin,input,services) {
                 return error(409,'Payment is still unconfirmed. Refresh the order before trying again.');
         } catch {
             return error(503,'Stripe could not confirm the test payment. Refresh to check again.');
+        }
+    }
+    if (action==='testOrder' && seller && mode==='sandbox' && row.mode===mode && row.paid &&
+        ['review','issuing'].includes(row.state) && services.recover) {
+        try {
+            const label=await services.recover(row.id,JSON.parse(row.quote),row.paid);
+            await q(`UPDATE sf_test_orders SET state='label',label=? WHERE id=? AND state IN ('review','issuing')
+                AND paid IS NOT NULL AND ${active}`,JSON.stringify(label),row.id);
+            row=await read();
+            if (!row) return stale();
+        } catch (err) {
+            const reason=/^(?:missing|multiple|rate|pending|no PDF|host [a-z0-9.-]{1,96}|rejected [a-zA-Z, ]*)$/.test(err.message)?err.message:'unavailable';
+            return {status:200,body:{mode,order:present(row,owner,mode),error:'Shippo review: '+reason}};
         }
     }
     if (action==='testOrder') return ok({mode,order:present(row,owner,mode)});

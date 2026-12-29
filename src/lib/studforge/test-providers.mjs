@@ -24,15 +24,27 @@ function safeLink(value) {
     } catch { return ''; }
 }
 
+function shipmentLabel(tx,quote) {
+    if (!tx.object_id || (tx.rate?.object_id??tx.rate)!==quote.rate) throw Error('Unconfirmed label');
+    if (!tx.label_url) throw Error('no PDF');
+    const pdf=safeLink(tx.label_url);
+    if (!pdf) {
+        const host=new URL(tx.label_url).hostname;
+        throw Error('host '+(/^[a-z0-9.-]{1,95}\.(?:amazonaws\.com|goshippo\.com|shippo\.com)$/.test(host)?host:'unrecognized'));
+    }
+    return {transaction:tx.object_id,pdf,qr:quote.qr?safeLink(tx.qr_code_url):'',tracking:tx.tracking_number||''};
+}
+
 function shippo(key,send) {
-    const request=async (path,data)=>{
-        const r=await send('https://api.goshippo.com/'+path+'/',{
+    const request=async (path,data,query='')=>{
+        const r=await send('https://api.goshippo.com/'+path+'/'+query,{
             method:data?'POST':'GET',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000),
             headers:{Authorization:'ShippoToken '+key,'Content-Type':'application/json','SHIPPO-API-VERSION':'2018-02-08'},
             body:data?JSON.stringify({...data,async:false}):undefined,
         });
         if (!r.ok) throw Error('Test shipment unavailable');
         const result=await r.json();
+        if (query) return result;
         if (result.test!==true || result.status!=='SUCCESS') throw Error('Test shipment incomplete');
         return result;
     };
@@ -53,10 +65,29 @@ function shippo(key,send) {
             if (transaction && !/^[a-z0-9_-]+$/i.test(transaction)) throw Error('Invalid transaction');
             const tx=transaction?await request('transactions/'+transaction):
                 await request('transactions',{rate:quote.rate,label_file_type:'PDF',metadata:id});
-            const pdf=safeLink(tx.label_url);
-            if (!pdf || !tx.object_id || (transaction && tx.object_id!==transaction) ||
-                (tx.rate?.object_id??tx.rate)!==quote.rate) throw Error('Unconfirmed label');
-            return {transaction:tx.object_id,pdf,qr:quote.qr?safeLink(tx.qr_code_url):'',tracking:tx.tracking_number||''};
+            if (transaction && tx.object_id!==transaction) throw Error('Unconfirmed label');
+            return shipmentLabel(tx,quote);
+        },
+        // Read back a single matching test transaction after an interrupted
+        // issuance. This path must never place another label order.
+        async recover(id,quote,paid) {
+            const since=new Date((paid-60)*1000).toISOString().slice(0,19);
+            const page=await request('transactions',null,'?object_created_gte='+since+'&results=100');
+            const matches=page.results.filter(tx=>tx.test===true && tx.metadata===id &&
+                (tx.rate?.object_id??tx.rate)===quote.rate);
+            if (page.next || matches.length!==1) {
+                if (page.next || matches.length) throw Error('multiple');
+                if (page.results.some(tx=>tx.test===true && tx.metadata===id)) throw Error('rate');
+                throw Error('missing');
+            }
+            const tx=matches[0];
+            if (tx.status==='ERROR') {
+                const reasons=['phone','email','address','weight','dimensions','customs','account','qr','label','billing','zip','carrier','parcel','service','verification','USPS','test mode'];
+                const details=JSON.stringify(tx.messages||[]).toLowerCase();
+                throw Error('rejected '+reasons.filter(k=>details.includes(k.toLowerCase())).join(', '));
+            }
+            if (tx.status!=='SUCCESS') throw Error('pending');
+            return shipmentLabel(tx,quote);
         },
     };
 }
