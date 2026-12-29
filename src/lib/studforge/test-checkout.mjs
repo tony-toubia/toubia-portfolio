@@ -60,7 +60,7 @@ async function createQuote(q,row,input,services) {
     return result.length?null:stale();
 }
 
-// Only called after signature verification, or in isolated simulation mode.
+// Called after verified Stripe delivery or retrieval, or in isolated simulation mode.
 async function settle(q,id,mode,session) {
     const result=await q(`UPDATE sf_test_orders SET state='paid',paid=unixepoch(),deadline=unixepoch()+604800
         WHERE id=? AND mode=? AND session=? AND state='open'
@@ -70,7 +70,10 @@ async function settle(q,id,mode,session) {
 
 export async function confirmTestEvent(q,origin,event) {
     if (event?.livemode!==false || !['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)) return false;
-    const s=event.data?.object;
+    return confirmSession(q,origin,event.data?.object);
+}
+
+async function confirmSession(q,origin,s) {
     if (s?.livemode!==false || s.mode!=='payment' || s.payment_status!=='paid' || s.currency!=='usd' ||
         !s.id?.startsWith('cs_test_') || !s.client_reference_id || s.metadata?.order!==s.client_reference_id) return false;
     const [row]=await q(`SELECT t.id,t.quote,t.paid FROM sf_test_orders t JOIN sf_accounts a ON a.id=t.buyer
@@ -121,9 +124,29 @@ export async function testCheckout(q,owner,origin,input,services) {
     }
     if (typeof ref!=='string' || !['listing','offer'].includes(kind)) return invalid();
     const read=async()=> (await find(q,owner,origin,kind,ref))[0];
-    const row=await read();
+    let row=await read();
     if (!row) return stale();
     const seller=owner===row.seller;
+    // Vercel authentication protects every preview route, including webhooks.
+    // Read only the stored session after checking membership. The return URL
+    // never accepts an amount, a session identifier, or a claim of payment.
+    if (row.state==='open' && row.mode==='sandbox' && mode==='sandbox' &&
+        (action==='testOrder' || action==='testPay')) {
+        try {
+            const session=await services.retrieve(row.session);
+            if (session.id!==row.session || session.client_reference_id!==row.id || session.livemode!==false) return stale();
+            if (session.payment_status==='paid') {
+                if (!await confirmSession(q,origin,session)) return stale();
+                row=await read();
+                if (!row) return stale();
+                return ok({mode,order:present(row,owner,mode)});
+            }
+            if (action==='testPay' && session.status!=='open')
+                return error(409,'Payment is still unconfirmed. Refresh the order before trying again.');
+        } catch {
+            return error(503,'Stripe could not confirm the test payment. Refresh to check again.');
+        }
+    }
     if (action==='testOrder') return ok({mode,order:present(row,owner,mode)});
     if (input.confirm!==true || input.deadline!==row.deadline || (id??null)!==row.id || (row.mode && mode!==row.mode)) return stale();
     let result;

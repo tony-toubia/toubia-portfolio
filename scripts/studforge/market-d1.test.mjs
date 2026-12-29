@@ -717,7 +717,7 @@ async function reservation(t,services=sim,kind='listing') {
 test('test-only configuration fails closed and preserves unpriced history',async t=>{
     const host='https://preview.vercel.app';
     for (const override of [{STUDFORGE_CHECKOUT:'live'},{STUDFORGE_STRIPE_TEST_KEY:'sk_live_no'},
-        {STUDFORGE_SHIPPO_TEST_KEY:'shippo_live_no'},{VERCEL_ENV:'production'},{STUDFORGE_STRIPE_TEST_WEBHOOK:''}])
+        {STUDFORGE_SHIPPO_TEST_KEY:'shippo_live_no'},{VERCEL_ENV:'production'},{STUDFORGE_STRIPE_TEST_WEBHOOK:'invalid'}])
         assert.equal(testServices({...sandbox,...override},host),null);
     assert.equal(testServices(sandbox,'https://www.tonytoubia.com'),null);
     assert.equal(testServices({...sandbox,STUDFORGE_CHECKOUT:'simulate',VERCEL_ENV:'production'},host),null);
@@ -808,7 +808,7 @@ test('Connect and Shippo test contracts, signed webhooks, duplicate events, PDF 
         accounts:{create:async body=>{assert.equal(body.dashboard,'express');return account;},
             retrieve:async()=>ready?account:{...account,configuration:{}}},
         accountLinks:{create:async()=>({livemode:false,url:'https://connect.stripe.com/test'})}}},
-        checkout:{sessions:{create:async body=>{
+        checkout:{sessions:{retrieve:async id=>({id,livemode:false,client_reference_id:checkout.client_reference_id,payment_status:'unpaid',status:'open'}),create:async body=>{
             checkout=body;
             return {id:'cs_test_dummy',livemode:false,url:'https://checkout.stripe.com/test'};
         }}}};
@@ -904,4 +904,38 @@ test('earlier pickup terms stay visible but cannot become a payable reservation'
     assert.equal((await trade('first','counterOffer',{...input,delivery:'ship',cents:2000})).status,409);
     assert.equal((await trade('first','acceptOffer',input)).status,409);
     assert.equal((await trade('first','declineOffer',input)).status,200);
+});
+
+test('private preview can confirm only its own stored test session without an incoming webhook',async t=>{
+    const cfg={...sandbox,STUDFORGE_STRIPE_TEST_WEBHOOK:''};
+    const host='https://preview.vercel.app';
+    const received=[];
+    let session={id:'cs_test_preview',livemode:false,mode:'payment',currency:'usd',payment_status:'unpaid',
+        amount_total:3000,status:'open'};
+    const client={checkout:{sessions:{retrieve:async id=>{received.push(id);return session;}}}};
+    const provider=testServices(cfg,host,{client});
+    assert.equal(provider.verify,null);
+    const services={...provider,account:async()=>'acct_test',ready:async()=>true,rate:sim.rate,
+        checkout:async()=>({id:session.id,url:'https://checkout.stripe.com/test'})};
+    const {input,act,read,db}=await reservation(t,services);
+    await act('seller','testSetup');
+    input.id=(await act('seller','testQuote',parcel)).body.order.id;
+    assert.equal((await act('seller','testApprove')).status,200);
+    assert.equal((await act('first','testPay',{total:3000})).status,200);
+    session={...session,client_reference_id:input.id,metadata:{order:input.id,recipient:'acct_test'}};
+    assert.equal((await act('second','testOrder')).status,409);
+    assert.deepEqual(received,[]);
+    assert.equal((await act('first','testOrder',{session:'cs_test_fake',paid:true})).body.order.state,'open');
+    assert.deepEqual(received,['cs_test_preview']);
+    const valid={...session,status:'complete',payment_status:'paid'};
+    for (const patch of [{id:'cs_test_other'},{amount_total:42},{livemode:true},{metadata:{}},{client_reference_id:'other'}]) {
+        session={...valid,...patch};
+        assert.equal((await act('seller','testOrder')).status,409);
+        assert.equal(db.prepare('SELECT state FROM sf_test_orders').get().state,'open');
+    }
+    session=valid;
+    const paid=await read('first');
+    assert.equal(paid.state,'paid');
+    assert.equal((await read('seller')).deadline,paid.deadline);
+    assert.equal(received.length,7);
 });
