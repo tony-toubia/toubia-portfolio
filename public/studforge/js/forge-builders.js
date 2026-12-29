@@ -740,6 +740,8 @@ window.FORGE = window.FORGE || { builders: [], helpers: {} };
                     g.part('54200', P.roof, -1, 4, y + 8, { rotY: -PI * 0.25 }); g.part('54200', P.roof, 4, 4, y + 8, { rotY: PI * 0.25 });
                     y += 8;
                 }
+                // Fill the centre between the eaves under the finial.
+                g.part('3022', P.roof, 1, 1, y - 1);
                 g.box(1, 2, 1, 2, y, y, 'GOLD', { noBrick: true });
                 g.part('3062', 'GOLD', 1, 1, y + 1); g.part('59900', 'GOLD', 1, 1, y + 4);
                 H.tree(ctx, -3, 5, 1, 'round'); g.part('3005', 'LIGHT_GREY', 6, -3, 1); g.part('4073', 'TRANS_ORANGE', 6, -3, 4);
@@ -1379,22 +1381,23 @@ window.FORGE = window.FORGE || { builders: [], helpers: {} };
                 g.box(0, 1, 0, L - 1, Y + 2, Y + 2, body, { noBrick: true });
                 g.box(0, 1, 0, L - 1, Y + 3, Y + 3, body, { noBrick: true });
             }
+            const wing = P.wing || body;
             if (swept) {
                 // Swept wings: plates stepping back from root to tip, a wedge plate at each tip, each rooting one stud into the fuselage wall.
                 const last = span - 1 - ((span - 1) % 2);
                 for (let i = 0; i < span; i += 2) {
                     const yy = Y + 3 + (i % 4 === 2 ? 1 : 0), off = i === 0 ? 0 : i - 1, tip = i === last && i > 0;
-                    g.part(tip ? '41769' : '3020', body, -3 - off, wz - i / 2, yy, { rotY: tip ? -PI / 2 : PI / 2, w: 4, l: 2 }); g.part(tip ? '41770' : '3020', body, W - 1 + off, wz - i / 2, yy, { rotY: PI / 2, w: 4, l: 2 });
+                    g.part(tip ? '41769' : '3020', wing, -3 - off, wz - i / 2, yy, { rotY: tip ? -PI / 2 : PI / 2, w: 4, l: 2 }); g.part(tip ? '41770' : '3020', wing, W - 1 + off, wz - i / 2, yy, { rotY: PI / 2, w: 4, l: 2 });
                 }
                 g.part('3062', 'DARK_GREY', -1, wz - 1, Y + 5, { rotX: PI / 2, w: 1, l: 2, hp: 3, lie: true }); g.part('3062', 'DARK_GREY', W, wz - 1, Y + 5, { rotX: PI / 2, w: 1, l: 2, hp: 3, lie: true });
                 feats.push('swept wings with wedge-plate tips', 'twin engine pods');
             } else {
                 // Wings are real 2x4 / 2x6 / 2x8 plates, rooted one stud into the fuselage.
                 const wl = span >= 8 ? 8 : span >= 6 ? 6 : 4, wid = { 8: '3034', 6: '3795', 4: '3020' }[wl];
-                g.part(wid, body, -wl + 1, wz, Y + 3, { rotY: PI / 2, w: wl, l: 2 }); g.part(wid, body, W - 1, wz, Y + 3, { rotY: PI / 2, w: wl, l: 2 });
+                g.part(wid, wing, -wl + 1, wz, Y + 3, { rotY: PI / 2, w: wl, l: 2 }); g.part(wid, wing, W - 1, wz, Y + 3, { rotY: PI / 2, w: wl, l: 2 });
                 if (match === 'biplane') {
                     // The upper wing on round-brick struts at the tips and a cabane plate over the fuselage.
-                    g.part(wid, body, -wl, wz, Y + 9, { rotY: PI / 2, w: wl, l: 2 }); g.part(wid, body, W - 1, wz, Y + 9, { rotY: PI / 2, w: wl, l: 2 });
+                    g.part(wid, wing, -wl, wz, Y + 9, { rotY: PI / 2, w: wl, l: 2 }); g.part(wid, wing, W - 1, wz, Y + 9, { rotY: PI / 2, w: wl, l: 2 });
                     g.part('3062', P.metal, -wl + 1, wz, Y + 4); g.part('3062', P.metal, W - 2 + wl, wz, Y + 4); for (const yy of [Y + 7, Y + 8]) { g.part('4073', P.metal, -wl + 1, wz, yy); g.part('4073', P.metal, W - 2 + wl, wz, yy); }
                     g.part('4073', P.metal, 0, wz, Y + 8); g.part('3023', body, 0, wz, Y + 9, { rotY: 0 });
                     feats.push('double wings with struts');
@@ -1538,7 +1541,7 @@ window.FORGE = window.FORGE || { builders: [], helpers: {} };
             /** Leave two deck rows open over the hold as a hatch with a barrel and a crate inside; returns the rows or null. */
             const hatch = (z0) => { if (z0 < 2 || z0 + 1 > L - 4 || open.has(z0) || open.has(z0 + 1)) return null; open.add(z0); open.add(z0 + 1); g.part('3062', P.wood === hull ? 'TAN' : P.wood, 1, z0, yW); g.part('3005', 'TAN', W - 2, z0 + 1, yW); return [z0, z0 + 1]; };
             if (sail) {
-                const sails = P.explicit && ctx.explicitColors.length > 1 ? P.secondary : match === 'pirate ship' ? 'DARK_RED' : match === 'viking ship' || match === 'longship' ? 'RED' : 'WHITE';
+                const sails = P.sail || (P.explicit && ctx.explicitColors.length > 1 ? P.secondary : match === 'pirate ship' ? 'DARK_RED' : match === 'viking ship' || match === 'longship' ? 'RED' : 'WHITE');
                 const mastsDflt = match === 'galleon' || match === 'frigate' || match === 'schooner' || match === 'pirate ship' ? 2 : 1;
                 const masts = parseInt(ctx.declare({ id: 'masts', label: 'Masts', type: 'choice', choices: ['1', '2'], default: String(mastsDflt) }), 10) === 2 ? 2 : 1;
                 const sternFlag = ctx.declare({ id: 'flag', label: 'Stern flag', type: 'bool', default: true });
@@ -1778,7 +1781,13 @@ window.FORGE = window.FORGE || { builders: [], helpers: {} };
             const legX = big ? [0, T - 2] : [0, T - 2];
             g.box(-4, T + 3, -3, 5, 0, 0, 'DARK_GREY', { noBrick: true });
             // Feet, legs with piston detail, hips.
-            for (const x of legX) { g.part('3021', P.dark, x, -1, 1, { rotY: 0, w: 2, l: 3 }); g.box(x, x + 1, 0, 1, 2, 7, P.secondary); g.part('3062', P.metal, x - 1, 0, 2); g.part('3062', P.metal, x + 2, 0, 2); g.part('3062', P.metal, x - 1, 0, 5); g.part('3062', P.metal, x + 2, 0, 5); }
+            for (const x of legX) {
+                // Extend the foot under each piston. Small mechs have no gap between legs.
+                g.part(big ? '3020' : '3021', P.dark, x === 0 || big ? x - 1 : x, 0, 1, { rotY: PI / 2, w: big ? 4 : 3, l: 2 });
+                g.box(x, x + 1, 0, 1, 2, 7, P.secondary);
+                for (const piston of big ? [x - 1, x + 2] : [x ? x + 2 : x - 1])
+                    for (const y of [2,5]) g.part('3062', P.metal, piston, 0, y);
+            }
             g.box(0, T - 1, 0, 1, 8, 8, P.dark, { noBrick: true });
             // Torso with a chest plate, head with visor, shoulders.
             g.box(0, T - 1, 0, 1, 9, 14, P.primary);

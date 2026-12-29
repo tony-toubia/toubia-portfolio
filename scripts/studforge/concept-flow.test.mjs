@@ -44,6 +44,27 @@ function endpoint(answers) {
 }
 const vocab = { colors: ['LIGHT_GREY', 'RED', 'WHITE'], modules: [{ id: 'example', params: [] }], parts: [{ id: '3001', name: 'Brick', w: 2, l: 4, hp: 3 }] };
 
+test('shape-aware custom designs append details to the verified draft without regenerating the structure', async () => {
+    const design={...concept,sketch:{...sketch,ops:[{...sketch.ops[0],op:'oval'},{...sketch.ops[1],op:'taper'},sketch.ops[2]]}};
+    const extra={...sketch.ops[0],x0:4,x1:4,z0:4,z1:4,y0:13,y1:13};
+    const e=endpoint([{concepts:[design]}, {name:'Hawk',description:'Raised',ops:[extra]},
+        {name:'Repaint',ops:[{...sketch.ops[0],x0:0,x1:9,z0:0,z1:7,y1:20}]}]);
+    assert.ok(!e.support.schoolReference('Highlands Hawks in Arizona'));
+    const request={prompt:'Highlands mascot collage', ...vocab};
+    const planned=await e.post({...request,mode:'concepts',shaped:true});
+    assert.match(planned.data.referenceImage,/^data:image\/png;base64,/);
+    const png=Buffer.from(planned.data.referenceImage.split(',')[1],'base64');
+    assert.equal(png.readUInt32BE(16),720);
+    assert.equal(png.readUInt32BE(20),720);
+    assert.match(e.calls[0].messages[0].content[1].text,/right-pointing/);
+    const selected={...request,mode:'blueprint',detailOnly:true,selection:planned.data.concepts[0].selection};
+    const built=await e.post(selected);
+    assert.deepEqual(built.data.blueprint.ops,[...design.sketch.ops,extra]);
+    assert.deepEqual(built.data.blueprint.base,sketch.base);
+    assert.match(e.calls[1].messages[0].content[1].text,/only additional detailing/);
+    assert.equal((await e.post(selected)).data.reason,'concept-drift');
+});
+
 test('official named mascot is imaged; approved sketch is bound into the subsequent design request', async () => {
     const e = endpoint([{ identity: 'Generic eagle', referenceStatus: 'imagined', concepts: [concept] }, { name: concept.name, description: concept.description, ...sketch }]);
     const planned = await e.post({ mode: 'concepts', prompt, ...vocab });
@@ -220,10 +241,25 @@ test('client waits for concept selection, then builds exactly that choice; Quick
     await build.listeners.click();
     assert.equal(c.forged.length, 1);
     assert.equal(c.requests[1].selection, 'signed-fixture');
+    assert.equal(c.requests[1].detailOnly,true);
     assert.equal(c.forged[0][2].concept.identity, 'Highlands Hawks');
     assert.equal(c.dialog.open, false);
     const quick = client('off', []); assert.equal(clickGenerate(quick), false); assert.equal(quick.requests.length, 0);
     assert.equal(quick.button.textContent, 'QUICK BUILD');
+});
+
+test('a failed detail request offers the approved draft only after a second click', async () => {
+    const c=client('design',[planAnswer,{source:'local',reason:'timeout'}]);
+    clickGenerate(c); await settle();
+    c.dialog.querySelector('.sfconcept-cards').children[0].listeners.click();
+    const build=c.dialog.querySelector('.sfconcept-build');
+    await build.listeners.click();
+    assert.equal(c.forged.length,0);
+    assert.equal(build.textContent,'Build draft as shown');
+    await build.listeners.click();
+    assert.equal(c.requests.length,2);
+    assert.equal(c.forged.length,1);
+    assert.deepEqual(c.forged[0][2].blueprint.ops,sketch.ops);
 });
 
 test('client keeps current kit on AI failure and attempts one measured assembly repair', async () => {

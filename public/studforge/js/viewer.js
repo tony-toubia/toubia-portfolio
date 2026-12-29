@@ -287,6 +287,12 @@ class StudForgeViewer extends StudForgeStudio {
     }
 
     loadModel(modelData) {
+        const wasArt = this.artwork;
+        this.artwork = modelData.blueprint?.ops?.[0]?.op==='art' || modelData.kind==='mosaic';
+        if (this.artwork || wasArt) {
+            this.spherical.theta = this.home.theta = this.artwork ? 0 : Math.PI/4;
+            this.spherical.phi = this.home.phi = this.artwork ? .05 : Math.PI/3;
+        }
         this.brickBuilder.heavyLeft = window.BrickBuilder.HEAVY_BUDGET;   // each model gets the lite tier's full heavy-part budget
         this.activeModel = modelData;
         this.clearModel();
@@ -337,7 +343,7 @@ class StudForgeViewer extends StudForgeStudio {
         this.modelGroup.position.set(-cx, lift, -cz);
         this.centre = { x: cx, z: cz };
         this.height = maxY - minY;
-        this.extent = Math.max(maxX - minX, maxZ - minZ, (maxY - minY) * 1.1, 8);
+        this.extent = this.artwork ? Math.max(modelData.dims.w,modelData.dims.d) : Math.max(maxX - minX, maxZ - minZ, (maxY - minY) * 1.1, 8);
         this.target.set(0, Math.min(cy + lift, this.height * 0.42), 0);
         this.homeTarget.copy(this.target);
         this.fitShadow(Math.max(14, this.extent * 0.9));
@@ -353,7 +359,7 @@ class StudForgeViewer extends StudForgeStudio {
         this.camera.updateProjectionMatrix();
         // The studio fog starts at 60; a big real set (a 77-stud ship) is viewed from further than that, so its fog
         // moves out with the camera. Generator models keep the original fog.
-        const fogNear = bakedBox.isEmpty() ? 60 : Math.max(60, this.home.radius * 1.3);
+        const fogNear = bakedBox.isEmpty() && !this.artwork ? 60 : Math.max(60, this.home.radius * 1.3);
         this.scene.fog.near = fogNear; this.scene.fog.far = fogNear + 80;
         this.updateCameraPosition();
 
@@ -485,7 +491,7 @@ class StudForgeViewer extends StudForgeStudio {
                 this.target.z+=offset-(this.partsOffsetZ||0);
                 this.partsOffsetZ=offset;this.partsViewPadding=padding;this.partsRadius=radius;
             } else this.home.radius = radius;
-            if (this.hasBakedModel) {
+            if (this.hasBakedModel || this.artwork) {
                 this.scene.fog.near = Math.max(60, radius * (this.partsTray?2:1.3));
                 this.scene.fog.far = this.scene.fog.near + 80;
             }
@@ -504,6 +510,7 @@ class StudForgeViewer extends StudForgeStudio {
         // Leave vertical clearance for the dock under tall builds on short displays.
         const h = this.container.clientHeight || 1;
         const usable = Math.max(0.55, 1 - ((this.bottomPad || 72) + (this.viewShift ? 0 : 48)) / h);
+        if (this.artwork) return this.extent*1.04/(2*Math.tan(this.camera.fov*Math.PI/360)*Math.min(usable,aspect)) + this.height;
         const vertical = (this.height + this.extent * 0.30) / (2 * Math.tan(this.camera.fov * Math.PI / 360) * usable);
         return Math.max(fit, fit / aspect, vertical);
     }
@@ -594,7 +601,7 @@ class StudForgeViewer extends StudForgeStudio {
             const w = this.container.clientWidth || 1, h = this.container.clientHeight || 1;
             if (shift) this.camera.setViewOffset(w, h, 0, shift, w, h); else this.camera.clearViewOffset();
         }
-        if (!this.partsTray && !this.poseActive && !this.motionHover && !this.isDragging && this.explodeProgress === 0 && !this.isStepMode) { this.spherical.theta += 0.0018; this.updateCameraPosition(); }
+        if (!this.artwork && !this.partsTray && !this.poseActive && !this.motionHover && !this.isDragging && this.explodeProgress === 0 && !this.isStepMode) { this.spherical.theta += 0.0018; this.updateCameraPosition(); }
         this.renderFrame();
     }
 }

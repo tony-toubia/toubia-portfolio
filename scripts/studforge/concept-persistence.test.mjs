@@ -24,7 +24,7 @@ function gallery(storage = new Map(), search = '') {
         localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
         document: { head: new Node('head'), body: new Node('body'), createElement: tag => new Node(tag), addEventListener() {} }, navigator: { clipboard: { writeText: async s => clipboard.push(s) } } };
     context.window = context; vm.createContext(context);
-    for (const file of ['colors','parts-catalog','forge-grid','forge-modules','blueprint','forge-builders','forge-builders-2','forge-builders-3','models-db','generator','library-core','concept-core']) vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js', `${file}.js`), 'utf8'), context);
+    for (const file of ['colors','parts-catalog','forge-grid','forge-modules','brick-art','design-options','blueprint','forge-builders','forge-builders-2','forge-builders-3','models-db','generator','library-core','concept-core']) vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js', `${file}.js`), 'utf8'), context);
     vm.runInContext('window.testGenerator = new BrickGenerator()', context);
     const sf = { state: { prompt: '', variant: 0, opts: {} }, model: null, viewer: {}, on: (key, fn) => (events[key] ||= []).push(fn), emit: key => (events[key] || []).forEach(fn => fn()), toast: msg => notices.push(msg), headerAction() {}, shareItem() {}, setPrompt: p => sf.state.prompt = p, closeMake() {},
         forge(prompt, variant, opts) { sf.state = { prompt, variant, opts }; sf.model = context.testGenerator.generateFromPrompt(prompt, variant, opts); sf.emit('model'); return sf.model; } };
@@ -32,6 +32,94 @@ function gallery(storage = new Map(), search = '') {
     vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js/gallery.js'), 'utf8'), context);
     return { sf, storage, notices, historyWrites, clipboard, context };
 }
+
+test('reference builds preserve the palette, orientation and steps and reopen without the original file', () => {
+    const app=gallery(), {StudForgeArt:art,FORGE}=app.context;
+    assert.ok(art.school('Highlands mascot collage'));
+    assert.ok(!art.school('Highlands Hawks in Arizona'));
+    const width=288, height=192, data=new Uint8ClampedArray(width*height*4);
+    for(let z=20;z<172;z++) for(let x=28;x<260;x++)
+        data.set(z<63 ? [255,255,255,255] : x<170 ? [240,0,0,255] : [0,0,0,255],(z*width+x)*4);
+    const choices=art.concepts({width,height,data},false);
+    assert.equal(choices.length,3);
+    for(const c of choices) {
+        const bp=c.recipe, {rows,finish}=bp.ops[0], n=bp.base.w;
+        assert.equal(rows[0],'.'.repeat(n));
+        assert.equal(rows[Math.floor(n*.3)][n/2],'1');
+        assert.equal(rows[n/2][n/2],'2');
+        assert.equal(rows[n/2][n-4],'0');
+        assert.equal(FORGE.blueprint.validate({...bp,ops:[...bp.ops,...bp.ops]}).ok,false);
+        assert.equal(FORGE.blueprint.validate({...bp,ops:[{op:'art',rows:rows.map(l=>'!'+l.slice(1)),finish}]}).ok,false);
+        const original=app.sf.forge('my reference',0,{blueprint:bp,concept});
+        assert.deepEqual([...app.context.StudForgeConcept.quality(original)],[]);
+        const cells=new Map(), steps=new Map();
+        for(const b of original.bricks) {
+            const {x0,z0,y0,w,l,hp}=b.fp;
+            steps.set(b.layer,(steps.get(b.layer)||0)+1);
+            for(let z=z0;z<z0+l;z++) for(let x=x0;x<x0+w;x++) for(let y=y0;y<y0+hp;y++) {
+                const key=[x,z,y].join();
+                assert.ok(!cells.has(key),'no double occupancy at '+key);
+                cells.set(key,b);
+            }
+        }
+        assert.equal(steps.size,original.steps);
+        assert.ok(Math.max(...steps.values())<=14);
+        for(let z=0;z<n;z++) for(let x=0;x<n;x++) {
+            const id=rows[z][x], y=finish!=='relief'||id==='.' ? 2 : id==='0'?3:4;
+            const tile=cells.get([x,z,y].join());
+            assert.equal(tile?.color,id==='.'?bp.base.color:art.ids[parseInt(id,17)]);
+            assert.ok(cells.get([x,z,y-1].join()).layer<tile.layer);
+        }
+        app.sf.gallery.save();
+        const entry=app.sf.gallery.list().find(e=>e.opts.blueprint.ops[0].finish===finish);
+        assert.doesNotMatch(JSON.stringify(entry),/data:image|must-not-persist/);
+        app.sf.gallery.open(entry);
+        assert.equal(JSON.stringify(app.sf.model.bricks),JSON.stringify(original.bricks));
+    }
+    assert.throws(()=>art.concepts({width:2,height:2,data:new Uint8ClampedArray(16)},false),/transparent/);
+});
+
+test('ready models honor part colors, counts and exclusions, reject named stand-ins and replay the preview', () => {
+    const {context}=gallery(), {testGenerator:g,StudForgeDesign:d}=context;
+    for(const p of ['Highlands Hawks mascot','Millennium Falcon','a cowboy riding a dragon','North Elementary school logo'])
+        assert.equal(d.canSuggest(g,p),false);
+    for(const [p,k,v] of [['five-tier pagoda','tiers','5'],['house with no chimney','chimney',false],['dragon without wings','wings',false],['race car without a spoiler','spoiler',false]])
+        assert.equal(d.interpret(g,g.parse(p)).features[k],v);
+    for(const [p,role,accent,main] of [['yellow race car with black racing stripe','secondary','BLACK','YELLOW'],
+        ['red dragon with gold wings','wing','GOLD','RED'],['red cottage with a green roof','roof','GREEN','RED'],
+        ['black pirate ship with dark red sails','sail','DARK_RED','BLACK']]) {
+        const options=d.options(g,p,0);
+        assert.ok(options.length>0 && options.length<=3,p);
+        for(const {model,seed,opts} of options) {
+            assert.equal(context.StudForgeConcept.overlaps(model),false,p);
+            assert.equal(model.palette[role],accent,p);
+            assert.equal(model.palette.primary,main,p);
+            assert.ok(model.bricks.some(b=>b.color===accent),p);
+            assert.equal(JSON.stringify(model.bricks),JSON.stringify(g.generateFromPrompt(p,seed,opts).bricks));
+        }
+    }
+});
+
+test('all built-in prompt examples have supported options with no near-duplicate brick placements', () => {
+    const {context}=gallery();
+    for(const file of ['knowledge','construction']) vm.runInContext(fs.readFileSync(path.join(root,'public/studforge/js',file+'.js'),'utf8'),context);
+    context.STUDFORGE_KNOWLEDGE=JSON.parse(fs.readFileSync(path.join(root,'public/studforge/data/knowledge.json'),'utf8'));
+    for(const {prompt} of context.INSPIRATION_MODELS) {
+        const choices=context.StudForgeDesign.options(context.testGenerator,prompt,0);
+        assert.ok(choices.length>=1 && choices.length<=3,prompt);
+        const shapes=[];
+        for(const {model} of choices) {
+            assert.equal(model.anchor.stuck+model.anchor.struts+model.anchor.dropped,0,prompt);
+            assert.equal(context.StudForgeConcept.overlaps(model),false,prompt);
+            const shape=new Set(model.bricks.filter(b=>b.fp.y0>0 && (b.fp.y0>1 || b.fp.w*b.fp.l>1)).map(b=>[b.partId,b.x,b.y,b.z,b.rotY].join()));
+            for(const other of shapes) {
+                const n=[...shape].filter(p=>other.has(p)).length;
+                assert.ok(n/(shape.size+other.size-n)<=.8,prompt);
+            }
+            shapes.push(shape);
+        }
+    }
+});
 
 test('approved blueprint saves and reopens with identical pieces and safe concept metadata', () => {
     const app = gallery(), original = app.sf.forge('Highlands Hawks mascot', 2, { blueprint, concept });

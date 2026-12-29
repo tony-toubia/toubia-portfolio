@@ -8,18 +8,19 @@ export type ConceptSelection = { prompt: string; concept: Concept; sources: Refe
 export const isFlatMosaic = (concept: Concept) => concept.sketch.ops.length > 0 && concept.sketch.ops.every(op => op.op === 'box' && op.y0 === 1 && op.y1 === 1);
 
 /** Anthropic's supported JSON Schema subset: no maxItems/range constraints or open objects. */
-export function conceptSchema(colors: string[]) {
+export function conceptSchema(colors: string[], shaped = false) {
   const object = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
   const string = { type: 'string' }, coord = { type: 'integer', description: 'Integer grid coordinate; x/z within base, y 1–48 plates.' }, color = { type: 'string', enum: [...new Set(colors)] };
   const base = object({ w: { type: 'integer', description: '6–32 studs wide' }, d: { type: 'integer', description: '6–32 studs deep' }, color });
   const box = object({ op: { type: 'string', const: 'box' }, x0: coord, x1: coord, z0: coord, z1: coord, y0: coord, y1: coord, color });
+  const forms = ['oval','taper'].map(kind => object({ op: { type: 'string', const: kind }, x0: coord, x1: coord, z0: coord, z1: coord, y0: coord, y1: coord, color }));
   const slab = object({ op: { type: 'string', const: 'slab' }, x0: coord, x1: coord, z0: coord, z1: coord, y: coord, color });
   return object({
     identity: string, requiresReference: { type: 'boolean' }, referenceStatus: { type: 'string', enum: ['image', 'sources', 'imagined', 'unresolved'] }, message: string,
     sources: { type: 'array', items: object({ title: string, url: string }) },
     concepts: { type: 'array', description: 'Return 1–3 recognizable options, or empty only for an unresolved reference.', items: object({
       id: string, name: string, description: string, features: { type: 'array', items: string, description: '3–5 visible distinguishing features' },
-      sketch: object({ base, ops: { type: 'array', description: '12–32 operations, never more than 32. Preserve room for details within the final 60-operation limit.', items: { anyOf: [box, slab] } } }),
+      sketch: object({ base, ops: { type: 'array', description: '12–32 operations, never more than 32. Preserve room for details within the final 60-operation limit.', items: { anyOf: shaped ? [box, slab, ...forms] : [box, slab] } } }),
     }) },
   });
 }
@@ -27,7 +28,9 @@ export function conceptSchema(colors: string[]) {
 // This is the school identified by the user, not the similarly named schools in other states.
 // Both assets are linked by the school's official homepage, checked 13 October 2026.
 export function schoolReference(prompt: string) {
-  if (!/highlands?\b/i.test(prompt) || !/hawks?|mascot|elementary/i.test(prompt) || !/fairway|kansas|\bks\b|shawnee|smsd/i.test(prompt)) return null;
+  if (!(/\bhighlands?\b/i.test(prompt) && /\b(hawks?|mascot|elementary)\b/i.test(prompt) &&
+        (/\b(fairway|kansas|ks|shawnee|smsd)\b/i.test(prompt) ||
+         /\bhighlands? (?:elementary (?:school )?)?(?:hawks?|mascot)(?: (?:school|mascot|collage|logo|plaque|mosaic|crest|emblem|portrait|brick art))*[.!? ]*$/i.test(prompt)))) return null;
   return {
     identity: 'Highlands Hawks — Highlands Elementary, Shawnee Mission School District, Kansas',
     image: 'https://resources.finalsite.net/images/v1528228146/smsdorg/yvxlmn6p4ngmplcxqr2o/logo-highlands-elementary.svg',
@@ -45,11 +48,17 @@ export async function schoolReferenceImage(prompt: string): Promise<NonNullable<
   if (!reference) return null;
   if (officialLogo && Date.now() - officialLogo.at < 3600000) return officialLogo.image;
   try {
-    const response = await fetch(reference.image, { signal: AbortSignal.timeout(6000) });
+    const response = await fetch(reference.image, { redirect: 'error', signal: AbortSignal.timeout(6000) });
     if (!response.ok) return null;
     const svg = Buffer.from(await response.arrayBuffer());
     if (svg.length > 150000) return null;
-    const png = await sharp(svg, { density: 288 }).resize({ width: 1200 }).png().toBuffer();
+    // The school's 226 × 49.8 lockup includes a much larger wordmark.
+    // The square before the transparent gap contains the complete mascot.
+    const imageSource = sharp(svg, { density: 1152 });
+    const { width, height } = await imageSource.metadata();
+    if (!width || !height || Math.abs(width / height - 226 / 49.8) > .05) return null;
+    const png = await imageSource.extract({ left: 0, top: 0, width: height, height })
+      .resize(720, 720).png().toBuffer();
     const image = { type: 'base64' as const, media_type: 'image/png' as const, data: png.toString('base64') };
     officialLogo = { at: Date.now(), image };
     return image;
@@ -107,10 +116,16 @@ export function followsSelection(bp: Concept['sketch'], concept: Concept): boole
   if (!same(bp.base, concept.sketch.base)) return false;
   if (!concept.sketch.ops.every((op, i) => same(op, bp.ops[i]))) return false;
   const cells = (op: Record<string, unknown>) => {
-    if (op.op !== 'box' && op.op !== 'slab') return [];
+    if (!['box','slab','oval','taper'].includes(String(op.op))) return [];
     const y0 = Number(op.op === 'slab' ? op.y : op.y0), y1 = Number(op.op === 'slab' ? Number(op.y) + 1 : op.y1);
     const result: string[] = [];
-    for (let x = Number(op.x0); x <= Number(op.x1); x++) for (let z = Number(op.z0); z <= Number(op.z1); z++) for (let y = y0; y <= y1; y++) result.push(`${x},${y},${z}`);
+    const x0=Number(op.x0), x1=Number(op.x1), z0=Number(op.z0), z1=Number(op.z1);
+    for (let x=x0;x<=x1;x++) for (let z=z0;z<=z1;z++) for (let y=y0;y<=y1;y++) {
+      const u=(2*x-x0-x1)/(x1-x0+1), v=(2*z-z0-z1)/(z1-z0+1);
+      if (op.op==='oval' && u*u+v*v>1) continue;
+      if (op.op==='taper' && Math.max(Math.abs(u),Math.abs(v))>1-.65*(y-y0)/Math.max(1,y1-y0)) continue;
+      result.push(`${x},${y},${z}`);
+    }
     return result;
   };
   const structure = new Map<string, unknown>();
