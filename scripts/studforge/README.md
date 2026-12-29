@@ -1,5 +1,7 @@
 # StudForge community library
 
+Kit imports, collection geometry backfills and published Blender renders now stage a portable asset release. See [private R2 sync, restoration, delivery and S3 migration](ASSETS.md) for setup and rollback.
+
 ## Single-piece inspection
 
 Run `node scripts/studforge/piece-coverage.mjs --report` after importing kits or refreshing inventory. It checks the live resolver against the library and the Collection snapshot, then writes unserved part/color keys, quantities in the latest bundled inventories, quantities across all versions and names to `.cache/studforge-missing-pieces.json`. Add `--meshes` for the slower Three.js build, framing and disposal check on every distinct model. The check excludes generated segments and whole-figure rows. Baseplates use the viewer's own geometry.

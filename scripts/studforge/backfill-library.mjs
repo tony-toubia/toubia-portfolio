@@ -2,6 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {publishFile} from './publish-file.mjs';
+import {afterImport} from './assets.mjs';
 import {spawn,spawnSync} from 'node:child_process';
 import {parseRanking,parseSetPage,plain,selectQueuedSets} from './pipeline-core.mjs';
 const args=process.argv.slice(2),arg=(name,fallback)=>{const i=args.indexOf(`--${name}`);return i<0?fallback:args[i+1];};
@@ -120,3 +121,6 @@ const credits=spawnSync(process.execPath,['scripts/studforge/prepare-models.mjs'
 if(credits.error)throw credits.error;
 if(credits.status)throw new Error('Model credits could not be regenerated');
 console.log(JSON.stringify(report.summary));
+// Only after all local files and credits are ready. Upload failures fail
+// the batch without treating an imported model as a conversion failure.
+if(report.latestBatch.imported) await afterImport();

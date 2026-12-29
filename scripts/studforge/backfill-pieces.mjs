@@ -8,6 +8,7 @@ import {gunzipSync,gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {root, read, bake} from './piece-geometry.mjs';
 import {addCommunityPreviews} from './community-previews.mjs';
+import {afterImport} from './assets.mjs';
 import {inventoryCatalog} from '../../public/studforge/js/collection-core.mjs';
 
 const cache = process.argv[2] || '.cache/studforge-inventory';
@@ -246,3 +247,4 @@ for (const file of fs.readdirSync(published)) {
 fs.writeFileSync(path.join(cache,'piece-skips.json'),JSON.stringify(errors,null,2));
 console.log({baked, packs:groups.size,total, exact:Object.keys(exact).length,shapes:Object.keys(shapes).length, previews:Object.keys(notes).length, skipped: Object.values(errors).flat().length});
 console.log(Object.entries(errors).sort((a,b)=>b[1].length-a[1].length).slice(0,10).map(([k,v])=>[k,v.length,v.slice(0,3)]));
+await afterImport();

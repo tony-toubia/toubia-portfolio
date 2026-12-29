@@ -1,0 +1,1 @@
+window.StudForgeRelease = null;

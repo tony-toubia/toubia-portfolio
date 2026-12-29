@@ -1,0 +1,8 @@
+{
+    "name": "studforge-assets",
+    "main": "delivery-worker.mjs",
+    "compatibility_date": "2026-05-01",
+    "r2_buckets": [
+        { "binding": "ASSETS", "bucket_name": "studforge-assets" }
+    ]
+}

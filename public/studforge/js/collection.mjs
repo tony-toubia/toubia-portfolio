@@ -22,6 +22,11 @@ function preference(key, value) {
 }
 
 async function dataset(name) {
+    if (name.startsWith('pieces/') && window.StudForgeAssets)
+        return window.StudForgeAssets.piece(name.slice(7),()=>localDataset(name));
+    return localDataset(name);
+}
+async function localDataset(name) {
     const version = name === 'pieces' ? '20261228-2' : '20261228';
     const res = await fetch('data/collection/' + name + '.json.gz?v=' + version);
     if (!res.ok) throw new Error('Catalog unavailable. Check your connection and try again.');
@@ -142,7 +147,8 @@ function init() {
     function catalogPhoto(node) {
         const key = node.dataset.image, large = inspect.contains(node);
         const image = photos.checked && lookup?.(key);
-        const local = previews.has(key) ? `thumbnails/${previews.get(key)}.png?v=20261228` : null;
+        const path = previews.has(key) ? `thumbnails/${previews.get(key)}.png?v=20261228` : null;
+        const local = path && !broken.has(path) ? window.StudForgeAssets?.thumbnail(path) || path : null;
         const src = (large ? [image?.src,image?.thumb,local] : [image?.thumb,image?.src,local]).find(url => url && !broken.has(url));
         node.classList.toggle('stock-local', !!src && src === local);
         const warn = src && image?.caution;

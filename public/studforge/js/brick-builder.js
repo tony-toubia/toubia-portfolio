@@ -931,15 +931,25 @@ BrickBuilder.loadManifest = () => BrickBuilder.manifestP || (BrickBuilder.manife
     .then((m) => { BrickBuilder.manifest = m && m.parts && typeof m.parts === 'object' ? m : null; return BrickBuilder.manifest; }));
 
 /** Fetch and build the baked geometry of these parts; resolves (never rejects) once every one is ready or known missing. */
-BrickBuilder.preload = (partIds) => {
+BrickBuilder.readMesh = (id,signal,pack) => {
+    const local = () => fetch(BrickBuilder.bakedBase+encodeURIComponent(id)+'.json',{signal})
+        .then(r=>r.ok?r.json():null);
+    if (pack && Object.hasOwn(pack,id)) {
+        try { return Promise.resolve(JSON.parse(pack[id])); } catch { return local(); }
+    }
+    // A failed kit bundle falls back to local files, not hundreds of remote packs.
+    return pack===undefined && window.StudForgeAssets ? window.StudForgeAssets.part(id,local,signal) : local();
+};
+BrickBuilder.preload = (partIds,kitId) => {
     const ids = [...new Set((partIds || []).map(BrickBuilder.bakedId))];
-    return BrickBuilder.loadManifest().then((manifest) => Promise.all(ids.map((id) => {
+    const bundle = kitId && window.StudForgeAssets && ids.some(id=>!BrickBuilder.bakedCache.has(id))
+        ? window.StudForgeAssets.kit(kitId) : undefined;
+    return Promise.all([BrickBuilder.loadManifest(),bundle]).then(([manifest,pack]) => Promise.all(ids.map((id) => {
         if (BrickBuilder.bakedCache.has(id)) return null;
         if (BrickBuilder.bakedPending.has(id)) return BrickBuilder.bakedPending.get(id);
         const known = manifest ? manifest.parts[id] : undefined;
         if (!/^[a-z0-9][a-z0-9_.-]*$/.test(id) || typeof fetch !== 'function' || (manifest && !known)) { BrickBuilder.bakedCache.set(id, null); return null; }
-        const p = fetch(`${BrickBuilder.bakedBase}${encodeURIComponent(id)}.json`)
-            .then((r) => (r.ok ? r.json() : null))
+        const p = BrickBuilder.readMesh(id,undefined,pack)
             .then((doc) => { BrickBuilder.bakedCache.set(id, doc ? BrickBuilder.buildBaked(doc, known && known.name) : null); })
             .catch(() => { BrickBuilder.bakedCache.set(id, null); })
             .then(() => { BrickBuilder.bakedPending.delete(id); });
