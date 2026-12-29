@@ -10,7 +10,9 @@ export const cache = path.resolve('scripts/studforge/.cache/assets');
 export const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 export const prefix = 'studforge/v1/';
 const sorted = items => [...items].sort();
-const encode = data => gzipSync(data,{level:6});
+// zlib stamps the operating system into gzip byte 9. Pin the value used by the first
+// release (Windows) so every machine builds the same hashes and uploads no duplicates.
+export const encode = data => { const bytes=gzipSync(data,{level:6}); bytes[9]=0x0a; return bytes; };
 const name = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 function valid(id) {
     if (!name.test(id) || id.includes('..')) throw Error('Invalid asset ID: '+id);

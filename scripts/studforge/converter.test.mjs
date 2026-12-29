@@ -40,3 +40,21 @@ test('a fresh community import discovers both Hulk arm hinges without a kit-spec
   await fs.rm(output,{recursive:true,force:true});
  }
 });
+
+test('direct RGB print colors keep separate palette entries',async()=>{
+ const cache=path.resolve('scripts/studforge/.cache'),output=await fs.mkdtemp(path.join(cache,'print-color-test-'));
+ const license='Redistributable under CCAL version 2.0 : see CAreadme.txt';
+ const header=(file,type)=>`0 FILE ${file}\n0 ${file}\n0 !LDRAW_ORG ${type}\n0 !LICENSE ${license}\n0 BFC CERTIFY CCW\n`;
+ const text=header('main.ldr','Model')+'1 4 0 0 0 1 0 0 0 1 0 0 0 1 print.dat\n'+header('print.dat','Part')+'3 16 0 0 0 10 0 0 0 10 0\n3 0x2995220 0 0 0 0 0 10 10 0 0\n3 0x2B0AEA1 0 0 0 0 10 0 0 0 10\n';
+ try{
+  const result=await convertModel({entry:{setNumber:'fixture-2',name:'Print',category:'Test',license,missing:[]},text,config:await fs.readFile('public/studforge/models/LDConfig.ldr','utf8'),metadata:{},outputRoot:output});
+  assert.equal(result.palette['LDRAW_0x2995220'].hex,'#995220');
+  assert.equal(result.palette['LDRAW_0x2B0AEA1'].hex,'#b0aea1');
+  assert.equal(result.palette['LDRAW_-1'],undefined);
+  const [file]=await fs.readdir(path.join(output,'parts'));
+  assert.deepEqual(new Set(JSON.parse(await fs.readFile(path.join(output,'parts',file))).c),new Set([16,'LDRAW_0x2995220','LDRAW_0x2B0AEA1']));
+ }finally{
+  assert.ok(path.resolve(output).startsWith(cache+path.sep));
+  await fs.rm(output,{recursive:true,force:true});
+ }
+});

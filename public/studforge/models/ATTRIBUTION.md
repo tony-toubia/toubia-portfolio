@@ -143,6 +143,26 @@ Modifications: embedded file names were normalized to lowercase with forward sla
 | 10019-1 | [Rebel Blockade Runner](https://library.ldraw.org/omr/sets/1109) · [original MPD](https://library.ldraw.org/library/omr/10019-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
 | 21028-1 | [New York City](https://library.ldraw.org/omr/sets/258) · [original MPD](https://library.ldraw.org/library/omr/21028-1.mpd) | Damien Roux [Darats] | Redistributable under CCAL version 2.0 |
 | 42093-1 | [Chevrolet Corvette ZR1](https://library.ldraw.org/omr/sets/927) · [original MPD](https://library.ldraw.org/library/omr/42093-1.mpd) | Philippe Hurbain [Philo] | Redistributable under CCAL version 2.0 |
+| 10190-1 | [Market Street](https://library.ldraw.org/omr/sets/868) · [original MPD](https://library.ldraw.org/library/omr/10190-1.mpd) | Max Martin Richter [MMR1988] | Redistributable under CCAL version 2.0 |
+| 10264-1 | [Corner Garage](https://library.ldraw.org/omr/sets/1001) · [original MPD](https://library.ldraw.org/library/omr/10264-1.mpd) | Jaco van der Molen [Jaco van der Molen] | Redistributable under CCAL version 2.0 |
+| 10256-1 | [Taj Mahal](https://library.ldraw.org/omr/sets/1372) · [original MPD](https://library.ldraw.org/library/omr/10256-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 10226-1 | [Sopwith Camel](https://library.ldraw.org/omr/sets/1374) · [original MPD](https://library.ldraw.org/library/omr/10226-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 10271-1 | [Fiat 500](https://library.ldraw.org/omr/sets/1155) · [original MPD](https://library.ldraw.org/library/omr/10271-1.mpd) | Magnus Forsberg [MagFors] | Redistributable under CCAL version 2.0 |
+| 10298-1 | [Vespa 125](https://library.ldraw.org/omr/sets/1445) · [original MPD](https://library.ldraw.org/library/omr/10298-1.mpd) | Philippe Hurbain [Philo] | Redistributable under CCAL version 2.0 |
+| 10295-1 | [Porsche 911 Turbo & 911 Targa](https://library.ldraw.org/omr/sets/1384) · [original MPD](https://library.ldraw.org/library/omr/10295-1.mpd) | Ulrich Röder {UR} | Redistributable under CCAL version 2.0 |
+| 10233-1 | [Horizon Express](https://library.ldraw.org/omr/sets/1378) · [original MPD](https://library.ldraw.org/library/omr/10233-1.mpd) | Marc Giraudet [Mad_Marc] | Redistributable under CCAL version 2.0 |
+| 10241-1 | [Maersk Line Triple-E](https://library.ldraw.org/omr/sets/1376) · [original MPD](https://library.ldraw.org/library/omr/10241-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 21034-1 | [London](https://library.ldraw.org/omr/sets/465) · [original MPD](https://library.ldraw.org/library/omr/21034-1.mpd) | Damien Roux [Darats] | Redistributable under CCAL version 2.0 |
+| 21030-1 | [United States Capitol Building](https://library.ldraw.org/omr/sets/469) · [original MPD](https://library.ldraw.org/library/omr/21030-1.mpd) | Damien Roux [Darats] | Redistributable under CCAL version 2.0 |
+| 6074-1 | [Black Falcon's Fortress](https://library.ldraw.org/omr/sets/1304) · [original MPD](https://library.ldraw.org/library/omr/6074-1.mpd) | Stefan Frenz [smf] | Redistributable under CCAL version 2.0 |
+| 6980-1 | [Galaxy Commander](https://library.ldraw.org/omr/sets/1005) · [original MPD](https://library.ldraw.org/library/omr/6980-1.mpd) | Willy Tschager [Holly-Wood] | Redistributable under CCAL version 2.0 |
+| 6983-1 | [Ice Station Odyssey](https://library.ldraw.org/omr/sets/272) · [original MPD](https://library.ldraw.org/library/omr/6983-1.mpd) | Damien Roux [Darats] | Redistributable under CCAL version 2.0 |
+| 6279-1 | [Skull Island](https://library.ldraw.org/omr/sets/61) · [original MPD](https://library.ldraw.org/library/omr/6279-1.mpd) | Stan Isachenko [angmarec] | Redistributable under CCAL version 2.0 |
+| 10133-1 | [Burlington Northern Santa Fe Locomotive](https://library.ldraw.org/omr/sets/1422) · [original MPD](https://library.ldraw.org/library/omr/10133-1.mpd) | TotalyWicked [TotalyWicked] | Redistributable under CCAL version 2.0 |
+| 41611-1 | [Marty McFly & Doc Brown](https://library.ldraw.org/omr/sets/1267) · [original MPD](https://library.ldraw.org/library/omr/41611-1.mpd) | Vincent Messenet [Cheenzo] | Redistributable under CCAL version 2.0 |
+| 42107-1 | [Ducati Panigale V4 R](https://library.ldraw.org/omr/sets/1222) · [original MPD](https://library.ldraw.org/library/omr/42107-1.mpd) | Philippe Hurbain [Philo] | Redistributable under CCAL version 2.0 |
+| 7181-1 | [TIE Interceptor](https://library.ldraw.org/omr/sets/994) · [original MPD](https://library.ldraw.org/library/omr/7181-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
+| 7191-1 | [X-wing Fighter](https://library.ldraw.org/omr/sets/995) · [original MPD](https://library.ldraw.org/library/omr/7191-1.mpd) | Orion Pobursky [OrionP] | Redistributable under CCAL version 2.0 |
 
 Individual model and part files retain their !LICENSE and author headers. Official part definitions may use CC BY 2.0 or CC BY 4.0; the applicable license is identified in each embedded file. Full notices: [LDraw CAreadme](CAreadme.txt), [CC BY 2.0](CAlicense.txt), [CC BY 4.0](CAlicense4.txt). Attribution metadata for parts is also available in parts.json.
 
