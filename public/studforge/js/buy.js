@@ -397,7 +397,7 @@
             return { ...o, colors: colorsOpt };
         };
         // Only a model the generator made from the current idea can be re-forged with other colours
-        // (a real set, a mosaic or a Claude design is not the prompt in the bar).
+        // A real set, mosaic or custom build can differ from the text in the prompt bar.
         const swappable = (m) => m && m.palette && m.kind !== 'reference' && m.kind !== 'mosaic' && (m.prompt || '') === (sf.state.prompt || '') && (m.variant | 0) === (sf.state.variant | 0);
         function findSwaps() {
             const box = $('swaps'); box.innerHTML = '';

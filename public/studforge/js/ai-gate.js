@@ -4,7 +4,7 @@
 // browser has unlocked with the shared password (a 30-day HttpOnly cookie; see /api/studforge/auth).
 // This module wraps fetch: when the idea route answers 401 { reason: 'locked' } it asks for the
 // password in a small dialog, and on success repeats the original request. The OpenAI client
-// (idea-ai.js) never needs to know; a cancelled dialog hands back the 401 and it forges locally.
+// (idea-ai.js) also checks the gate before uploading. Cancel keeps the current kit.
 (() => {
     const ROUTE = /\/api\/studforge\/idea(\?|$)/, AUTH = '/api/studforge/auth';
     const origFetch = window.fetch.bind(window);

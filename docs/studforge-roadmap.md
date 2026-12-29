@@ -30,7 +30,12 @@ The Marketplace tab supports previewing and saving offers and requests on the sa
 ## Marketplace Sprint 4 · Private offers and reservations
 
 - A supplier can review exact matches and quote a total with delivery. The requester can accept an offer, reserve that bundle for up to 24 hours or decline it. Either party can end a reservation. See the [collection guide](studforge-collections.md) for pilot and migration instructions.
-- Pilot one active offer per bounty. Check how often partial fills need multiple suppliers before adding split orders. Next steps include counteroffers, anti-abuse controls, tracked fulfillment, reporting and privacy review before wider access. No payment or transfer happens on acceptance.
+- Pilot one active offer per bounty. Check how often partial fills need multiple suppliers before adding split orders. No payment or transfer happens on acceptance.
+
+## Marketplace Sprint 5 · Negotiation and fulfillment
+
+- In preview, members can counter the total and allowed delivery method, review earlier terms and see who needs to respond. A reservation gains a fulfillment timeline with supplier packing, shipping or pickup and requester confirmation. See the [collection guide](studforge-collections.md#sprint-5-private-negotiation-and-fulfillment).
+- Before wider access, prioritize private coordination, abuse reporting, dispute handling, recovery, stock reconciliation and a privacy review. Test partial-fill follow-up, a reviewed receipt-to-bin flow and notifications before adding fees. See the [experience review](studforge-ux-review.md).
 
 ## Camera-assisted counting · Proposed pilot
 

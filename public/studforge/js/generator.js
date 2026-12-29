@@ -277,7 +277,7 @@ class BrickGenerator {
      * The model reports the options the builder declared in `model.options`.
      */
     generateFromPrompt(promptText, variant = 0, opts = {}) {
-        // A blueprint (a design Claude wrote, see blueprint.js) is assembled as it is; an invalid one falls through
+        // The engine assembles a validated blueprint as written. An invalid one falls through
         // to the ordinary paths, so the caller always gets a model.
         if (opts.blueprint && window.FORGE.blueprint) { const designed = this.forgeBlueprint(promptText, variant, opts); if (designed) return designed; }
         const brief = opts.brief || null;

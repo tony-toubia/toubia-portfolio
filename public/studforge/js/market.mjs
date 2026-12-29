@@ -256,7 +256,8 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         const phases=[['Reserved',row.accepted||true],[ship?'Packed':'Ready for pickup',row.packed],
             [ship?'Shipped':'Handed over',row.dispatched],['Received',row.received]];
         let next='';
-        if (row.received) next='<p>Receipt confirmed. To count the pieces in your collection, add them after checking your items.</p>';
+        if (row.received) next=row.sent?'<p>The requester confirmed receipt. Your inventory was updated at handoff.</p>':
+            '<p>Receipt confirmed. Add the items to your collection after checking them.</p>';
         else if (row.dispatched) next=row.sent?'<p>Waiting for the requester to confirm receipt.</p>':
             `<p>Check the items against the offer before confirming. This does not change your inventory.</p>${btn('receiveOffer','Confirm receipt','','stock-primary')}`;
         else if (!row.sent) next=`<p>Waiting for the supplier to ${row.packed?(ship?'ship the package':'hand over the items'):'prepare your items'}.</p>`;
@@ -332,7 +333,9 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
                 <dl class="mk-facts"><div><dt>Total with delivery</dt><dd>${money(row.cents)}</dd></div>
                     <div><dt>Budget</dt><dd>${money(row.details.cents)}</dd></div>
                     <div><dt>Included</dt><dd>${coverage(row)}</dd></div>
-                    <div><dt>Delivery</dt><dd>${options.delivery[row.delivery]} ${esc(row.details.area||'')}</dd></div></dl>
+                    <div><dt>Delivery</dt><dd>${options.delivery[row.delivery]}${row.details.area?' · '+esc(row.details.area):''}</dd></div></dl>
+                ${(preview||pending) && row.source.ref.kind!=='kit' && total(row.lines)<(row.source.ref.kind==='piece'?row.details.quantity:row.source.units)?
+                    '<p class="mk-alert">Partial offer. Handoff closes this bounty. You can request the remaining items in a new bounty.</p>':''}
                 ${row.cents>row.details.cents?'<p class="mk-alert">This total exceeds the requested budget.</p>':''}
                 ${row.details.notes?`<p class="mk-notes">Request · ${esc(row.details.notes)}</p>`:''}
             </section>

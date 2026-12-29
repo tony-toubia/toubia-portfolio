@@ -20,7 +20,7 @@
 @keyframes sfai-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: 0.55; } }
 @media (max-width: 600px) { .sfai-take { font-size: 10px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sfai-take.designed strong { display: inline; margin-right: 4px; } }
 @media (max-height: 640px) { .sfai-take { display: none; } }
-.sfconcept { color: #e8eef7; background: #101a2c; border: 1px solid #40516d; border-radius: 18px; width: min(1000px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 24px; box-sizing: border-box; }
+.sfconcept { margin:auto; color: #e8eef7; background: #101a2c; border: 1px solid #40516d; border-radius: 18px; width: min(1000px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 24px; box-sizing: border-box; }
 .sfconcept::backdrop { background: #030917bd; }
 .sfconcept h2 { margin: 0 0 8px; font-size: 24px; }
 .sfconcept p { font-size: 14px; line-height: 1.5; }
@@ -43,6 +43,9 @@
 .sfconcept .sfconcept-paths { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:12px 0 0; }
 .sfconcept-paths small { flex:1 1 245px; color:#b0bfd5; font-size:12px; line-height:1.35; padding:0 8px; }
 .sfconcept-paths button { font-size:14px; padding:9px 12px; }
+.sfconcept-paths button:not([disabled]) { min-height:44px; }
+.sfconcept-paths button.sfconcept-custom:not([aria-pressed=true]) { color:#ffdf59; border-color:#8c7732; }
+.sfconcept .sfconcept-actions:not(:has(> button:not([hidden]))) { display:none; }
 .sfconcept-paths button[aria-pressed=true] { color:#ffe477; border-color:#d1ad38; background:#322d24; }
 .sfconcept .sfconcept-actions { position:sticky; bottom:-24px; background:#101a2cf7; padding:13px 0; border-top:1px solid #2d415d; }
 .sfconcept .sfconcept-reference:empty { display:none; }
@@ -173,7 +176,7 @@
         const restore = () => { btn.disabled = false; previewButton.disabled = false; btn.classList.remove('sfai-asking'); sf.setPrompt(input.value); paintGenerate(); };
         const wait = (label) => { busy = true; btn.disabled = true; btn.classList.add('sfai-asking'); btn.innerHTML = `<span class="sfai-spark">✨</span> ${label}`; };
         const dialog = document.createElement('dialog'); dialog.className = 'sfconcept'; dialog.setAttribute('aria-labelledby', 'sfconcept-title');
-        dialog.innerHTML = `<button type="button" class="sfconcept-close" aria-label="Close idea previews">✕</button><h2 id="sfconcept-title">Choose your build</h2><p>Make a tiled or raised mosaic here, or use OpenAI to design a freestanding model. A single photo leaves the sides and back to interpretation.</p><div class="sfconcept-fields"><div><label for="sfconcept-prompt">Your idea</label><textarea id="sfconcept-prompt" placeholder="Describe the subject or add details for your photo" maxlength="200"></textarea></div><div><label for="sfconcept-image">Reference image · optional</label><input id="sfconcept-image" type="file" accept="image/png,image/jpeg,image/webp"></div></div><div class="sfconcept-paths"><button type="button" class="sfconcept-instant">Ready builds</button><button type="button" class="sfconcept-custom">Custom 3D · AI</button><small>Mosaics stay on this device. AI uses a separate designer password and sends your description and selected image to OpenAI. Named subjects may use web search.</small></div><p class="sfconcept-status" role="status" aria-live="polite"></p><div class="sfconcept-reference"></div><div class="sfconcept-cards"></div><div class="sfconcept-actions"><button type="button" class="sfconcept-other">Custom 3D · AI</button><button type="button" class="sfconcept-revise">Try different looks</button><button type="button" class="sfconcept-build" disabled>Build selected</button></div>`;
+        dialog.innerHTML = `<button type="button" class="sfconcept-close" aria-label="Close idea previews">✕</button><h2 id="sfconcept-title">Choose your build</h2><p class="sfconcept-intro"></p><div class="sfconcept-fields"><div><label for="sfconcept-prompt">Your idea</label><textarea id="sfconcept-prompt" placeholder="Describe the subject or add details for your photo" maxlength="200"></textarea></div><div><label for="sfconcept-image">Reference image · optional</label><input id="sfconcept-image" type="file" accept="image/png,image/jpeg,image/webp"></div></div><div class="sfconcept-paths"><button type="button" class="sfconcept-instant">Ready builds</button><button type="button" class="sfconcept-custom">Custom 3D · AI</button><small>Mosaics stay on this device. AI uses a separate designer password and sends your description and selected image to OpenAI. Named subjects may use web search.</small></div><p class="sfconcept-status" role="status" aria-live="polite"></p><div class="sfconcept-reference"></div><div class="sfconcept-cards"></div><div class="sfconcept-actions"><button type="button" class="sfconcept-other">Custom 3D · AI</button><button type="button" class="sfconcept-revise">Try different looks</button><button type="button" class="sfconcept-build" disabled>Build selected</button></div>`;
         document.body.appendChild(dialog);
         const edit = dialog.querySelector('textarea'), upload = dialog.querySelector('input'), cards = dialog.querySelector('.sfconcept-cards'), reference = dialog.querySelector('.sfconcept-reference'), status = dialog.querySelector('.sfconcept-status'), build = dialog.querySelector('.sfconcept-build'), revise = dialog.querySelector('.sfconcept-revise');
         const checks = document.createElement('details'); checks.className = 'sfconcept-checks'; checks.hidden = true;
@@ -475,9 +478,18 @@
             finally { if (mine === revision) { busy = false; restore(); controls(false); } }
         });
         // Opening a designer or choosing a file is never consent to upload.
+        function explain(kind) {
+            const photo=kind==='photo', customMode=kind==='custom';
+            dialog.querySelector('#sfconcept-title').textContent=photo?'Build from a photo':customMode?'Design a custom model':'Choose your build';
+            dialog.querySelector('.sfconcept-intro').textContent=photo?
+                'Make a tiled or raised mosaic here, or use OpenAI for a freestanding model. A single photo leaves the sides and back to interpretation.':
+                customMode?'Describe the shape, colors and features you want. Add a photo for a closer match. You’ll review the designs first.':
+                'Preview built-in designs on this device. Choose a build or ask the AI designer for a custom version.';
+        }
         function setupChoices(kind) {
             const path=pathFor(edit.value.trim());
             const photo=kind==='photo';
+            explain(kind);
             local.hidden=!photo && path==='custom';
             local.disabled=photo && !referenceImage;
             local.textContent=photo || path==='art' ? 'Make a mosaic' : 'Preview local builds';
@@ -504,6 +516,7 @@
             dialog.scrollTop=0;
             const path=pathFor(edit.value.trim());
             if (kind==='local' && path!=='custom' && prompt.trim()) {
+                explain(path==='art'?'photo':'local');
                 sf.setPrompt(edit.value.trim());
                 previewConcepts(edit.value.trim(),0,'',path);
                 return;
@@ -517,6 +530,7 @@
             open:()=>start('custom',input.value.trim())});
         function chooseConcepts(prompt, variant) {
             referenceImage = ''; upload.value = ''; edit.value = prompt;
+            explain(pathFor(prompt)==='art'?'photo':'local');
             if (!dialog.open) dialog.showModal();
             if (Design && Art && pathFor(prompt)==='custom') { start('custom',prompt); return; }
             previewConcepts(prompt, variant);

@@ -255,7 +255,7 @@ document.addEventListener('DOMContentLoaded', () => {
     promptInput.addEventListener('input', () => { if (!isPhone() && !activeSource) createBar.classList.toggle('pop-open', !promptInput.value.trim()); });
     document.addEventListener('pointerdown', (e) => { if (!isPhone() && createBar.classList.contains('pop-open') && !e.target.closest('#create-bar, .sfg-toast')) closeCreatePop(); });
 
-    // Engines: who builds the idea. The core builds locally; the Claude client adds its own.
+    // The built-in generator runs locally. The OpenAI designer adds custom builds.
     const engines = {};
     let engine = store.get('studforge.engine') || 'quick';
     const paintEngine = () => {
