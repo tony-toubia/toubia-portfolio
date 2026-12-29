@@ -1,4 +1,4 @@
-import {pilots, frame, inventory, validateGuide} from './assembly-core.mjs';
+import {hasGuide, displayGuide, frame, inventory, validateGuide} from './assembly-core.mjs?v=2';
 
 function init() {
     const sf = window.studForge;
@@ -28,7 +28,7 @@ function init() {
     function update(m) {
         if (dialog.open) dialog.close();
         model = m;
-        panel.section.hidden = !pilots.includes(m?.reference?.setId);
+        panel.section.hidden = !hasGuide(m?.reference);
     }
     sf.on('model',update);
     update(sf.model);
@@ -118,7 +118,7 @@ function init() {
                 const row = document.createElement('div');
                 const icon = document.createElement('span'), name = document.createElement('div');
                 const shade = document.createElement('small');
-                name.textContent = b.quantity + ' × ' + b.partName;
+                name.textContent = b.quantity + ' × ' + (BrickBuilder.partInfo(b.geometryId || b.partId)?.name || b.partName || b.partId);
                 shade.textContent = (window.LEGO_COLORS[b.color]?.name || b.color) + ' · #' + b.partId;
                 name.appendChild(shade);
                 row.append(icon,name);
@@ -136,7 +136,7 @@ function init() {
             isolate.setAttribute('aria-pressed',String(isolated));
             isolate.textContent = isolated ? 'Show in place' : child ? 'Show assembly only' : 'Show new pieces only';
             draw(f);
-            try { localStorage.setItem(key,String(index)); } catch { /* Browsing without storage */ }
+            try { localStorage.setItem(key,String(plan.original[index])); } catch { /* Browsing without storage */ }
         } catch (error) {
             console.warn('Assembly guide',error);
             dialog.close();
@@ -153,11 +153,12 @@ function init() {
         const request = model, id = request.reference.setId;
         launch.disabled = true;
         try {
-            const response = await fetch('data/guides/'+id+'.json');
+            const response = await fetch('data/guides/'+id+'.json?v='+request.reference.guide);
             if (!response.ok) throw Error('Guide unavailable');
             const data = await response.json();
             if (request !== model) return;
-            plan = validateGuide(data,id,model.bricks);
+            if (data.revision !== request.reference.guide) throw Error('Guide revision changed');
+            plan = displayGuide(validateGuide(data,id,model.bricks),model.bricks);
             key = 'studforge.guide.v1:'+id+':'+plan.revision;
             let start = 0;
             try { start = parseInt(localStorage.getItem(key),10) || 0; } catch {}
@@ -178,7 +179,7 @@ function init() {
             studio.brickBuilder.heavyLeft = BrickBuilder.HEAVY_BUDGET;
             sf.viewer.inspectingPiece = true;
             dialog.showModal();
-            go(start);
+            go(plan.original.findLastIndex(i => i<=start));
         } catch (error) {
             console.warn('Assembly guide',error);
             if (studio) release();

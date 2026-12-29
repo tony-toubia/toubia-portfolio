@@ -288,7 +288,11 @@ document.addEventListener('DOMContentLoaded', () => {
         inspoContainer.innerHTML = '';
         window.INSPIRATION_MODELS.forEach((m) => {
             const pill = el('button', 'inspo-pill', `<span>${m.icon}</span> <span>${esc(m.name)}</span>`); pill.type = 'button';
-            pill.addEventListener('click', () => { promptInput.value = m.prompt; forge(m.prompt, 0, {}); pill.classList.add('active'); forgeLabel(); closeMake(); });
+            pill.addEventListener('click', () => {
+                promptInput.value = m.prompt;
+                if(window.studForge.ai?.previewLocal?.(m.prompt)) return;
+                forge(m.prompt, 0, {}); pill.classList.add('active'); forgeLabel(); closeMake();
+            });
             inspoContainer.appendChild(pill);
         });
         const surprise = el('button', 'inspo-pill surprise-pill', '<span>🎲</span> <span>Surprise me</span>'); surprise.type = 'button';
@@ -453,6 +457,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btnSurprise.addEventListener('click', () => {
         const pick = SURPRISES[Math.floor(Math.random() * SURPRISES.length)];
         promptInput.value = pick;
+        if(window.studForge.ai?.previewLocal?.(pick)) return;
         forge(pick, Math.floor(Math.random() * 4), {});
         forgeLabel();
     });

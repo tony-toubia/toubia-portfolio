@@ -48,6 +48,23 @@ window.StudForgeContactPass = class StudForgeContactPass {
                     return abs(a.z) < abs(b.z) ? a : b;
                 }
 
+                // Restore fine detail after MSAA without a second scene pass.
+                // Only adjust local luminance, bounded by the actual neighbours.
+                // Fade to zero on hard silhouettes, lettering and high contrast edges.
+                float luma(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
+                vec3 detail(vec3 color) {
+                    vec2 dx = vec2(texel.x,0.), dy = vec2(0.,texel.y);
+                    float a = luma(texture2D(colorMap,vUv+dx).rgb);
+                    float b = luma(texture2D(colorMap,vUv-dx).rgb);
+                    float c = luma(texture2D(colorMap,vUv+dy).rgb);
+                    float d = luma(texture2D(colorMap,vUv-dy).rgb);
+                    float y = luma(color);
+                    float low = min(y,min(min(a,b),min(c,d)));
+                    float high = max(y,max(max(a,b),max(c,d)));
+                    float gain = .36 * (1. - smoothstep(.16,.42,high-low));
+                    float delta = clamp((y-.25*(a+b+c+d))*gain,-.024,.024);
+                    return clamp(color + clamp(delta,low-y,high-y),0.,1.);
+                }
                 void main() {
                     // r128 writes tone-mapped sRGB to the colour target. Pass it through once.
                     vec4 base = texture2D(colorMap, vUv);
@@ -72,7 +89,7 @@ window.StudForgeContactPass = class StudForgeContactPass {
                         shade += max(0., angle - .11) * (1. - smoothstep(.18 * radius, radius, dist));
                         axis = mat2(-.73737, .67549, -.67549, -.73737) * axis;
                     }
-                    gl_FragColor = vec4(base.rgb * (1. - min(.42, shade * .12)), base.a);
+                    gl_FragColor = vec4(detail(base.rgb) * (1. - min(.42, shade * .12)), base.a);
                 }`,
         }));
         this.quad.frustumCulled = false;

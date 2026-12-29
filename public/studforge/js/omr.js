@@ -81,12 +81,16 @@
             const p = index().then((ix) => {
                 const entry = ix.models.find((m) => m.id === id);
                 if (!entry) throw new Error(`unknown OMR model ${id}`);
-                return fetchJSON(BASE + entry.file);
+                return fetchJSON(BASE + entry.file).then(data => ({data,guide:entry.guide}));
             }).catch((e) => { modelCache.delete(id); throw e; });
             modelCache.set(id, p);
         }
         // A fresh expansion each time: the viewer and features may annotate the model they are given.
-        return modelCache.get(id).then(expand);
+        return modelCache.get(id).then(({data,guide}) => {
+            const model = expand(data);
+            model.reference.guide = guide;
+            return model;
+        });
     }
 
     window.FORGE.omr = { list, forSubject, load, expand, index };

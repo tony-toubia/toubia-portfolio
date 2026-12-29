@@ -293,8 +293,8 @@ class BrickGenerator {
         const features = Object.assign({}, brief && brief.features, opts.features);
         const options = [];
         const one = this.forgeOne(parsed, promptText, variant, opts, features, options);
-        if (one.builder) window.FORGE.helpers.dress(one.ctx);
-        const name = brief && brief.name ? String(brief.name).slice(0, 60) : this.name(parsed, one.result.title, variant);
+        if (one.builder && one.kind!=='creature') window.FORGE.helpers.dress(one.ctx);
+        const name = brief && brief.name ? String(brief.name).slice(0, 60) : this.name({...parsed,colors:one.ctx.explicitColors}, one.result.title, variant);
         return this.assemble(one.g, {
             id: `forge-${one.seed.toString(36)}`, name, category: one.category, icon: one.icon, kind: one.kind, prompt: promptText, variant, seed: one.seed,
             title: one.result.title, features: one.result.features, lead: brief && brief.description ? String(brief.description).slice(0, 220) + ' ' : null,
@@ -314,7 +314,8 @@ class BrickGenerator {
         const v = B.validate(opts.blueprint);
         if (!v.ok) { console.warn('StudForge: blueprint rejected:', v.errors.join('; ')); return null; }
         const bp = v.bp, parsed = this.parse(promptText);
-        const seed = (this.hash(parsed.text + '|' + bp.name) + variant * 7919) >>> 0;
+        const art = bp.ops[0].op === 'art';
+        const seed = (this.hash(parsed.text + '|' + bp.name + (art ? JSON.stringify(bp) : '')) + variant * 7919) >>> 0;
         const rnd = this.rng(seed || 1);
         // The design's own colours become the palette roles the modules fall back to.
         const P = this.palette(parsed), used = [];
@@ -330,13 +331,14 @@ class BrickGenerator {
         const built = B.build(bp, ctx);
         if (built.warnings.length) console.warn('StudForge: blueprint ops skipped:', built.warnings.join('; '));
         // An approved visual should not acquire random flowers or scenery after selection.
-        if (!opts.concept) H.dress({ g: built.g, P, rnd, chance: ctx.chance, pick: ctx.pick });
+        if (!opts.concept && !art) H.dress({ g: built.g, P, rnd, chance: ctx.chance, pick: ctx.pick });
         const model = this.assemble(built.g, {
             id: `forge-${seed.toString(36)}`, name: bp.name, category: bp.category || 'Custom Creation', icon: '✨', kind: 'blueprint', prompt: promptText, variant, seed,
             title: bp.name, features: built.feats, lead: bp.description ? bp.description + ' ' : null,
             options: [], palette: P, opts: { colors: opts.colors || {}, scale: opts.scale || null, features: opts.features || {} }, brief: opts.brief || null, matchKey: 'blueprint',
         });
         model.blueprint = bp;
+        if (art) window.StudForgeArt.steps(model);
         if (opts.concept) model.concept = opts.concept;
         model.warnings = built.warnings;
         return model;
@@ -358,7 +360,19 @@ class BrickGenerator {
             if (forced) { builder = forced; key = forced.keys.find((k) => parsed.has(k)) || forced.keys[0]; }
         }
         const g = new window.ForgeGrid();
+        // A red roof does not make all of the walls red. Apply feature-specific
+        // colors independently and let explicit adjustments win over the text.
+        const intent = !opts.brief && window.StudForgeDesign?.interpret(this,parsed);
+        if (intent) {
+            parsed = {...parsed,colors:intent.general};
+            for(const [id,value] of Object.entries(intent.features))
+                if(features[id]===undefined) features[id]=value;
+        }
         const P = this.palette(parsed);
+        if (intent) {
+            Object.assign(P,intent.colors);
+            if (intent.colors.primary) P.explicit=true;
+        }
         if (opts.colors) {
             // Accept colour ids ("DARK_RED") as well as plain words ("crimson", "dark red").
             for (const [k, v] of Object.entries(opts.colors)) { const id = this.colorId(v); if (id) P[k] = id; }
@@ -540,7 +554,7 @@ class BrickGenerator {
             parts.push({ parsed: p, pick: pb });
         }
         const features = Object.assign({}, opts.features), options = [];
-        const built = parts.map((pt) => this.forgeOne(pt.parsed, promptText, variant, opts, features, options));
+        const built = parts.map((pt) => this.forgeOne(pt.parsed, promptText, variant, opts, {...features}, options));
         const ground = built[0].P.ground;
         const short = (t) => t.replace(/ (on|with|in|&) .*$/, '');   // "Lighthouse on a Rocky Shore" -> "Lighthouse"
         let g = built[0].g, title = short(built[0].result.title);

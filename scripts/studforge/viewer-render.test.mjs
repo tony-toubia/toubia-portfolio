@@ -14,6 +14,21 @@ for (const file of ['vendor/three.min.js', 'js/brick-builder.js', 'js/contact-pa
     vm.runInContext(fs.readFileSync('public/studforge/' + file, 'utf8'), context, { filename: file });
 }
 const { THREE, StudForgeViewer: Viewer, StudForgeContactPass: Contacts } = context;
+
+test('curved plastic highlights ignore triangulation and stay off flat end caps',()=>{
+    // Two 30-degree wall facets meet on a vertical edge. Retriangulating
+    // either side must leave both ends of that edge with the same normal.
+    const c = Math.cos(Math.PI/12), z = -Math.sin(Math.PI/12);
+    const vertices = [-c,0,z, 0,0,0, c,0,z, -c,1,z, 0,1,0, c,1,z, 0,1,-1];
+    for (const triangles of [[0,1,4,0,4,3,1,2,5,1,5,4],[0,1,3,1,4,3,1,2,4,2,5,4]]) {
+        const g = context.BrickBuilder.creaseGeometry(vertices,[...triangles,3,4,6],[0,1,2,3,4]);
+        const n = g.attributes.normal;
+        for (const [j,vertex] of triangles.entries()) if (vertex===1 || vertex===4) {
+            assert.ok(Math.abs(n.getX(j))<1e-5 && Math.abs(n.getZ(j)-1)<1e-5);
+        }
+        assert.ok(Math.abs(n.getY(13)-1)<1e-5);
+    }
+});
 const { StudForgePieceImages: Images, BrickBuilder: Builder } = context;
 const Studio = vm.runInContext('PieceStudio', context);
 const {PiecePose, PieceInspector} = vm.runInContext('({PiecePose, PieceInspector})', context);

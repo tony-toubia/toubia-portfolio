@@ -9,25 +9,31 @@
 // `brickBuilder.materialsCache` and `renderer`; keep those names.
 // The model viewport and individual part photos share one lighting and material recipe.
 class StudForgeStudio {
+    // Leave headroom for reflections on light gray and white plastic.
+    static get exposure() { return .76; }
+
     static createRenderer() {
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.outputEncoding = THREE.sRGBEncoding;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 0.8;
+        renderer.toneMappingExposure = StudForgeStudio.exposure;
         return renderer;
     }
 
     /**
-     * Approximate the Blender studio's five area lights with reflection cards. Leave dark
+     * Approximate the Blender studio's area lights with reflection cards. Leave dark
      * gaps between cards so the curves of black parts are readable as the camera moves.
      */
     initEnvironment() {
         const env = new THREE.Scene();
         const sky = new THREE.SphereGeometry(40, 24, 12);
         const colors = [], p = sky.attributes.position;
-        const bottom = new THREE.Color(0x0c1019), horizon = new THREE.Color(0x07090d), top = new THREE.Color(0x626e82);
+        // The environment stores linear colors. Preserve dark areas between
+        // softboxes so moving highlights define the contours of glossy parts.
+        const linear = hex => new THREE.Color(hex).convertSRGBToLinear();
+        const bottom = linear(0x364054), horizon = linear(0x171c27), top = linear(0x99a8c0);
         for (let i = 0; i < p.count; i++) {
             const t = p.getY(i) / 40;   // -1..1
             const c = t < 0 ? bottom.clone().lerp(horizon, t + 1) : horizon.clone().lerp(top, t);
@@ -40,11 +46,12 @@ class StudForgeStudio {
             const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(brightness), side: THREE.DoubleSide }));
             m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
         };
-        box(16, 12, -3, 18, 18, 5.2, 0xffedda);     // warm silk
+        box(15, 10, -3, 18, 18, 4.8, 0xffedda);     // warm silk
         box(21, 2.8, -15, 15, -7, 10, 0xbfdcff);    // cool rear strip
         box(8, 14, 19, 8, -8, 3.2, 0xd8e6ff);       // side window
         box(4, 14, -21, 6, 5, 4, 0xffcda4);         // warm edge
-        box(13, 10, 2, 23, 0, 1.7);                 // ceiling bounce
+        box(13, 10, 2, 23, 0, 1.4);                 // ceiling bounce
+        box(1.65, 17, 17, 4, 13, 6.5, 0xe8f4ff);    // narrow reflection on curved edges
         const pmrem = new THREE.PMREMGenerator(this.renderer);
         pmrem.compileCubemapShader();
         this.environmentTarget?.dispose();
@@ -92,8 +99,8 @@ class StudForgeStudio {
                     c.multiplyScalar(0.68);
                     c.setRGB(Math.max(0.008, c.r), Math.max(0.008, c.g), Math.max(0.008, c.b));
                 }
-                m.clearcoat = this.quality === 'lite' ? 0 : 0.18;
-                m.clearcoatRoughness = 0.18;
+                m.clearcoat = this.quality === 'lite' ? 0 : 0.20;
+                m.clearcoatRoughness = 0.21;
             }
         }
         this.setEnvIntensity(this.envIntensity ?? 1);
@@ -123,9 +130,9 @@ class StudForgeStudio {
         this.keyLight = key;
         this.fitShadow(14);
 
-        const fill = new THREE.DirectionalLight(0xd6e4ff, 0.52); fill.position.set(19, 7, -2); this.scene.add(fill);
+        const fill = new THREE.DirectionalLight(0xd6e4ff, 0.40); fill.position.set(19, 7, -2); this.scene.add(fill);
         this.fillLight = fill;
-        const rim = new THREE.DirectionalLight(0xc0dbff, 0.65); rim.position.set(-15, 15, -7); this.scene.add(rim);
+        const rim = new THREE.DirectionalLight(0xc0dbff, 0.72); rim.position.set(-15, 15, -7); this.scene.add(rim);
         this.rimLight = rim;
     }
 
@@ -280,6 +287,12 @@ class StudForgeViewer extends StudForgeStudio {
     }
 
     loadModel(modelData) {
+        const wasArt = this.artwork;
+        this.artwork = modelData.blueprint?.ops?.[0]?.op==='art' || modelData.kind==='mosaic';
+        if (this.artwork || wasArt) {
+            this.spherical.theta = this.home.theta = this.artwork ? 0 : Math.PI/4;
+            this.spherical.phi = this.home.phi = this.artwork ? .05 : Math.PI/3;
+        }
         this.brickBuilder.heavyLeft = window.BrickBuilder.HEAVY_BUDGET;   // each model gets the lite tier's full heavy-part budget
         this.activeModel = modelData;
         this.clearModel();
@@ -330,7 +343,7 @@ class StudForgeViewer extends StudForgeStudio {
         this.modelGroup.position.set(-cx, lift, -cz);
         this.centre = { x: cx, z: cz };
         this.height = maxY - minY;
-        this.extent = Math.max(maxX - minX, maxZ - minZ, (maxY - minY) * 1.1, 8);
+        this.extent = this.artwork ? Math.max(modelData.dims.w,modelData.dims.d) : Math.max(maxX - minX, maxZ - minZ, (maxY - minY) * 1.1, 8);
         this.target.set(0, Math.min(cy + lift, this.height * 0.42), 0);
         this.homeTarget.copy(this.target);
         this.fitShadow(Math.max(14, this.extent * 0.9));
@@ -346,7 +359,7 @@ class StudForgeViewer extends StudForgeStudio {
         this.camera.updateProjectionMatrix();
         // The studio fog starts at 60; a big real set (a 77-stud ship) is viewed from further than that, so its fog
         // moves out with the camera. Generator models keep the original fog.
-        const fogNear = bakedBox.isEmpty() ? 60 : Math.max(60, this.home.radius * 1.3);
+        const fogNear = bakedBox.isEmpty() && !this.artwork ? 60 : Math.max(60, this.home.radius * 1.3);
         this.scene.fog.near = fogNear; this.scene.fog.far = fogNear + 80;
         this.updateCameraPosition();
 
@@ -478,7 +491,7 @@ class StudForgeViewer extends StudForgeStudio {
                 this.target.z+=offset-(this.partsOffsetZ||0);
                 this.partsOffsetZ=offset;this.partsViewPadding=padding;this.partsRadius=radius;
             } else this.home.radius = radius;
-            if (this.hasBakedModel) {
+            if (this.hasBakedModel || this.artwork) {
                 this.scene.fog.near = Math.max(60, radius * (this.partsTray?2:1.3));
                 this.scene.fog.far = this.scene.fog.near + 80;
             }
@@ -497,6 +510,7 @@ class StudForgeViewer extends StudForgeStudio {
         // Leave vertical clearance for the dock under tall builds on short displays.
         const h = this.container.clientHeight || 1;
         const usable = Math.max(0.55, 1 - ((this.bottomPad || 72) + (this.viewShift ? 0 : 48)) / h);
+        if (this.artwork) return this.extent*1.04/(2*Math.tan(this.camera.fov*Math.PI/360)*Math.min(usable,aspect)) + this.height;
         const vertical = (this.height + this.extent * 0.30) / (2 * Math.tan(this.camera.fov * Math.PI / 360) * usable);
         return Math.max(fit, fit / aspect, vertical);
     }
@@ -587,7 +601,7 @@ class StudForgeViewer extends StudForgeStudio {
             const w = this.container.clientWidth || 1, h = this.container.clientHeight || 1;
             if (shift) this.camera.setViewOffset(w, h, 0, shift, w, h); else this.camera.clearViewOffset();
         }
-        if (!this.partsTray && !this.poseActive && !this.motionHover && !this.isDragging && this.explodeProgress === 0 && !this.isStepMode) { this.spherical.theta += 0.0018; this.updateCameraPosition(); }
+        if (!this.artwork && !this.partsTray && !this.poseActive && !this.motionHover && !this.isDragging && this.explodeProgress === 0 && !this.isStepMode) { this.spherical.theta += 0.0018; this.updateCameraPosition(); }
         this.renderFrame();
     }
 }

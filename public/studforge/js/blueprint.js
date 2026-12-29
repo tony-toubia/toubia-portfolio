@@ -19,6 +19,7 @@
 // above and below them (studs into tubes), so stack things: every block on a slab, a plate or a block below.
 //
 //   { op: 'box',  x0, x1, z0, z1, y0, y1, color, hollow?: true }   a solid block of cells, or just its walls (a shell)
+//   { op: 'oval'|'taper', x0, x1, z0, z1, y0, y1, color } elliptical column or tapered stack
 //   { op: 'slab', x0, x1, z0, z1, y, color }                       two cross-bonded plate layers at y and y+1: the
 //                                                                  floor every tiled block, cantilever or roof
 //                                                                  should stand on (it never splits)
@@ -54,9 +55,22 @@ window.FORGE = window.FORGE || { builders: [], helpers: {} };
 
 (() => {
     const LIMITS = { base: 48, ops: 60, y: 60, xz: [-16, 63], minOps: 1 };
-    const OPS = ['box', 'slab', 'roof', 'part', 'module'];
+    const OPS = ['box', 'slab', 'roof', 'part', 'module', 'oval', 'taper'];
     const ROOFS = ['gable', 'flat', 'curved'];
     const PI = Math.PI;
+
+    // Use the same occupied cells for assembly, preview and comparison with AI refinements.
+    window.StudForgeShape = {
+        cells(op, visit) {
+            const w=op.x1-op.x0+1, d=op.z1-op.z0+1;
+            for(let y=op.y0;y<=op.y1;y++) for(let z=op.z0;z<=op.z1;z++) for(let x=op.x0;x<=op.x1;x++) {
+                const u=(2*x-op.x0-op.x1)/w, v=(2*z-op.z0-op.z1)/d;
+                const h=(y-op.y0)/Math.max(1,op.y1-op.y0);
+                if(op.op==='oval' ? u*u+v*v<=1 : Math.max(Math.abs(u),Math.abs(v))<=1-.65*h)
+                    visit(x,y,z);
+            }
+        },
+    };
 
     /* ── validation ─────────────────────────────────────────── */
     const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -85,14 +99,14 @@ window.FORGE = window.FORGE || { builders: [], helpers: {} };
     function validateOp(raw, i, errors) {
         if (!raw || typeof raw !== 'object' || !OPS.includes(raw.op)) { errors.push(`op ${i}: unknown op ${raw && raw.op}`); return null; }
         const bad = (m) => { errors.push(`op ${i} (${raw.op}): ${m}`); return null; };
-        if (raw.op === 'box' || raw.op === 'slab' || raw.op === 'roof') {
+        if (['box','oval','taper','slab','roof'].includes(raw.op)) {
             const xs = range(raw.x0, raw.x1, XZ0, XZ1), zs = range(raw.z0, raw.z1, XZ0, XZ1);
             if (!xs || !zs) return bad('x0/x1/z0/z1 must be numbers');
             if (!colorOk(raw.color)) return bad(`unknown colour ${raw.color}`);
             const op = { op: raw.op, x0: xs[0], x1: xs[1], z0: zs[0], z1: zs[1], color: raw.color };
-            if (raw.op === 'box') {
+            if (['box','oval','taper'].includes(raw.op)) {
                 const ys = range(raw.y0, raw.y1, 0, LIMITS.y); if (!ys) return bad('y0/y1 must be numbers');
-                op.y0 = ys[0]; op.y1 = ys[1]; if (raw.hollow === true) op.hollow = true;
+                op.y0 = ys[0]; op.y1 = ys[1]; if (raw.op==='box' && raw.hollow === true) op.hollow = true;
             } else {
                 const y = int(raw.y, 0, LIMITS.y, null); if (y === null) return bad('y must be a number');
                 op.y = y;
@@ -146,7 +160,10 @@ window.FORGE = window.FORGE || { builders: [], helpers: {} };
         else if (rawOps.length < LIMITS.minOps) errors.push('ops is empty');
         if (errors.length) return { ok: false, errors, bp: null };
         const ops = [];
-        rawOps.forEach((o, i) => { const v = validateOp(o, i, errors); if (v) ops.push(v); });
+        const art = rawOps[0];
+        if (rawOps.length===1 && art?.op==='art' && window.StudForgeArt?.valid(art,{w,d}))
+            ops.push({op:'art', finish:art.finish, rows:art.rows.slice()});
+        else rawOps.forEach((o, i) => { const v = validateOp(o, i, errors); if (v) ops.push(v); });
         if (errors.length) return { ok: false, errors, bp: null };
         const bp = { name: str(raw.name, 60) || 'Custom Creation', description: str(raw.description, 220), base: { w, d, color: base.color }, ops };
         const tagline = str(raw.tagline, 120); if (tagline) bp.tagline = tagline;
@@ -184,6 +201,10 @@ window.FORGE = window.FORGE || { builders: [], helpers: {} };
             try {
                 let r = null;
                 if (op.op === 'box') { if (op.hollow) g.shell(op.x0, op.x1, op.z0, op.z1, op.y0, op.y1, op.color); else g.box(op.x0, op.x1, op.z0, op.z1, op.y0, op.y1, op.color); }
+                else if (op.op === 'art') window.StudForgeArt.build(g,bp.base,op);
+                else if (op.op === 'oval' || op.op === 'taper') {
+                    window.StudForgeShape.cells(op,(x,y,z)=>g.set(x,y,z,op.color));
+                }
                 else if (op.op === 'slab') H.slab(c, op.x0, op.x1, op.z0, op.z1, op.y, op.color);
                 else if (op.op === 'roof') { r = roof(c, op); if (op.kind !== 'curved') feats.push(op.kind === 'gable' ? 'a gabled slope roof' : 'a flat tiled roof'); }
                 else if (op.op === 'part') g.part(op.id, op.color, op.x, op.z, op.y, { rotY: (op.rotY || 0) * PI / 2, links: op.links });

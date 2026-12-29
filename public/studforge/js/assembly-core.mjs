@@ -1,5 +1,5 @@
 // Shared by the offline MPD compiler, tests and the opt-in assembly viewer.
-export const pilots = ['21318-1', '10297-1', '10251-1'];
+export const hasGuide = ref => /^[\w-]+$/.test(ref?.setId || '') && /^[0-9a-f]{12}$/.test(ref?.guide || '');
 
 // Cache invalidation only. Bind each occurrence to its original order and pose,
 // independently of the viewer's renumbered layers, joint angles and tray state.
@@ -27,6 +27,28 @@ export function inventory(plan, step) {
         for (const i of step.add) out.push(i + shift);
     }
     return out;
+}
+
+// Keep the authored indexes for existing bookmarks. Consecutive fragments
+// of one string or hose should appear as a single visual change.
+export function displayGuide(plan, bricks) {
+    const steps = [], original = [];
+    let fragments;
+    for (const [i,step] of plan.steps.entries()) {
+        if (step.add?.every(j=>bricks[j].segment)) {
+            if (fragments?.at === step.at) {
+                fragments.add.push(...step.add);
+                continue;
+            }
+            fragments = {...step,add:step.add.slice()};
+            steps.push(fragments);
+        } else {
+            fragments = null;
+            steps.push(step);
+        }
+        original.push(i);
+    }
+    return {...plan,steps,original};
 }
 
 export function frame(plan, index) {
@@ -59,6 +81,10 @@ export function validateGuide(plan, id, bricks) {
                 const m = modules[k];
                 check(m.parent === s.at && !joined.has(k) && m.start >= scope.start && m.end <= scope.end);
                 check(m.end - m.start === child.end - child.start);
+                if (k !== id) for (let j = 0; j < m.end - m.start; j++) {
+                    const a = bricks[child.start+j], b = bricks[m.start+j];
+                    check(a.partId === b.partId && a.color === b.color && a.geometryId === b.geometryId && !!a.segment === !!b.segment);
+                }
                 joined.add(k);
                 n += m.end - m.start;
             }

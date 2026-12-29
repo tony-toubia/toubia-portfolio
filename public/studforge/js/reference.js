@@ -248,6 +248,7 @@
                 if (my !== token) return;   // the user forged something else meanwhile
                 model.kind = 'reference';
                 model.reference = Object.assign({ setId: id }, model.reference || {});
+                if (entry.guide) model.reference.guide = entry.guide;
                 model.reference.subject = model.reference.subject || model.subject || entry.subject || null;
                 if (!model.reference.authors && entry.authors) model.reference.authors = entry.authors;
                 model.prompt = `ref:${id}`;   // the tweaks colour patches and the gallery key off the prompt

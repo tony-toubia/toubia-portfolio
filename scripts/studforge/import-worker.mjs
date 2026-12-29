@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {packModel,optimizeBundle,countBundleTriangles,prepareVisualReferences,completeLegacyColors} from './pipeline-core.mjs';
 import {convertModel} from './convert-model.mjs';
+import {prepareGuide} from './build-guides.mjs';
 const task = JSON.parse(await fs.readFile(process.argv[2], 'utf8'));
 let geometryStats={};
 try {
@@ -31,6 +32,7 @@ try {
     Object.assign(converted.model.stats,{sourceTriangles,primitiveReplacements:renderBundle.replacements||0,degenerateVisualSegments:prepared.degenerateVisualSegments,legacyColors:colors.legacyColors});
     await fs.writeFile(`${task.output}/model.json`,JSON.stringify(converted.model));
     await fs.writeFile(`${task.output}/packed.mpd`,bundle.packed);
+    converted.guide = prepareGuide(converted.model,bundle.packed,entry.frontAngle);
     await fs.writeFile(task.result,JSON.stringify({status:'imported',...converted,entry:{...entry,pieceCount:converted.pieceCount,sourceStepCount:converted.sourceStepCount},metadata:bundle.metadata}));
 } catch (error) {
     await fs.writeFile(task.result,JSON.stringify({status:'skipped',reason:error.message,...geometryStats}));

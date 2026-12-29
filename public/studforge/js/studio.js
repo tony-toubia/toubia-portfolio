@@ -325,7 +325,7 @@ ${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</butt
                 viewer.home.radius=radius;
                 if (trayCamera) restoreCamera(trayCamera);
                 trayCamera = null; viewer.partsRadius = null; viewer.partsExtent = null; viewer.partsHeight = null;
-                scene.fog.near=viewer.hasBakedModel?Math.max(60,viewer.home.radius*1.3):60;scene.fog.far=scene.fog.near+80;
+                scene.fog.near=viewer.hasBakedModel||viewer.artwork?Math.max(60,viewer.home.radius*1.3):60;scene.fog.far=scene.fog.near+80;
             }
             trayTools.hidden=!on;
             spinBtn.disabled=on;spinBtn.title=on?'Automatic spin is off in parts view':'Spin the model round';
@@ -653,6 +653,7 @@ ${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</butt
         });
         const originalLoad = viewer.loadModel.bind(viewer);
         viewer.loadModel = model => {
+            if (model.blueprint?.ops?.[0]?.op==='art' || model.kind==='mosaic') setSpin(false);
             closeCard();
             if (activeTween) frameTasks.delete(activeTween);activeTween=null;
             if (zoomTask) frameTasks.delete(zoomTask);zoomTask=null;
