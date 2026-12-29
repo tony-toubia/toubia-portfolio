@@ -14,7 +14,7 @@ const scope=`JOIN sf_accounts a ON a.id=h.buyer JOIN sf_accounts s ON s.id=h.sel
     WHERE a.origin=? AND s.origin=? AND (h.buyer=? OR h.seller=?)`;
 
 async function find(q,owner,origin,kind,ref) {
-    return q(`SELECT h.*,t.id,t.mode,t.quote,t.state,t.session,t.label FROM sf_test_holds h ${scope}
+    return q(`SELECT h.*,t.id,t.mode,t.quote,t.state,t.session,t.label,t.paid FROM sf_test_holds h ${scope}
         ${ref?'AND h.kind=? AND h.ref=?':''} ORDER BY h.deadline LIMIT 100`,origin,origin,owner,owner,...(ref?[kind,ref]:[]));
 }
 function present(row,owner,mode) {
@@ -27,6 +27,7 @@ function present(row,owner,mode) {
     if (row.quote) {
         const {rate,recipient,monthly,payout,processing,proceeds,commission,singleSale,...publicQuote}=JSON.parse(row.quote);
         result.quote=seller?{...publicQuote,monthly,payout,processing,proceeds,commission,singleSale}:publicQuote;
+        if (!seller || state!=='paid') delete result.quote.requoted;
     }
     if (row.label) {
         const label=JSON.parse(row.label);
@@ -108,10 +109,30 @@ async function issue(q,row,services) {
     try { label=await services.label(row.id,JSON.parse(row.quote)); }
     catch {
         await q("UPDATE sf_test_orders SET state='review' WHERE id=? AND state='issuing'",row.id);
-        return error(409,'Label status is uncertain. Review the test transaction before trying another order.');
+        return error(409,'Label status is uncertain. Refresh the order to check the original Shippo transaction.');
     }
     await q(`UPDATE sf_test_orders SET state='label',label=? WHERE id=? AND state='issuing'`,JSON.stringify(label),row.id);
     return null;
+}
+
+// Raw provider errors can contain credentials, signed URLs or personal details.
+function setupError(stage,err) {
+    const name={account:'seller creation',ready:'seller verification',onboard:'onboarding link'}[stage];
+    const status=Number.isInteger(err?.statusCode)?err.statusCode:'unknown';
+    const codes=['invalid_fields','permission_denied','account_invalid','account_invalid_configuration','resource_missing',
+        'idempotency_error','configs_must_match_to_use_account_links','invalid_request','account_link_invalid'];
+    const code=codes.includes(err?.code)?err.code:'unavailable';
+    const details=JSON.stringify({message:err?.message,fields:err?.raw?.invalid_fields,errors:err?.raw?.errors,
+        field:err?.param,detail:err?.raw?.detail});
+    const names=['display_name','contact_email','country','identity','dashboard','fees_collector','losses_collector',
+        'defaults','configuration','merchant','recipient','stripe_balance','stripe_transfers','capabilities','requested',
+        'idempotency','onboarding','account_link','testmode','field_required','unsupported','invalid_value','unsupported_field_for_configs'];
+    const fields=names.filter(key=>details.toLowerCase().includes(key));
+    const field=fields.length?' · '+fields.join(', '):'';
+    const hint=status===403?'Check Connect permissions on the sandbox key.':
+        /signed up for connect|activate connect|connect platform|platform profile|enable.{0,60}connect|connect.{0,100}enable/i.test(details)?
+            'Check Connect setup in the Stripe sandbox.':'Check the sandbox request log.';
+    return error(503,`Stripe test ${name} failed (${status} · ${code}${field}). ${hint}`);
 }
 
 export async function testCheckout(q,owner,origin,input,services) {
@@ -147,18 +168,50 @@ export async function testCheckout(q,owner,origin,input,services) {
             return error(503,'Stripe could not confirm the test payment. Refresh to check again.');
         }
     }
+    // Only the seller can reconcile a previous attempt. Reading an order
+    // never buys another label, even if the provider reports a failure.
+    if (action==='testOrder' && seller && mode==='sandbox' && row.mode===mode && row.paid &&
+        ['review','issuing'].includes(row.state) && services.recover) {
+        try {
+            const quote=JSON.parse(row.quote);
+            const label=await services.recover(row.id,quote,row.paid);
+            if (label) {
+                await q(`UPDATE sf_test_orders SET state='label',label=? WHERE id=? AND state IN ('review','issuing')
+                    AND paid IS NOT NULL AND ${active}`,JSON.stringify(label),row.id);
+            } else if (label===null && row.state==='review' && !quote.requoted) {
+                // A confirmed rejection without postage permits one fresh rate.
+                // Price, service, parcel and the paid checkout must stay unchanged.
+                const rate=await services.rate(parcels[quote.parcel],quote.qr);
+                if (rate.shipping===quote.shipping && rate.service===quote.service && rate.id && rate.id!==quote.rate) {
+                    const fresh={...quote,rate:rate.id,requoted:true};
+                    await q(`UPDATE sf_test_orders SET state='paid',quote=? WHERE id=? AND state='review'
+                        AND paid IS NOT NULL AND label IS NULL AND quote=? AND ${active}`,JSON.stringify(fresh),row.id,row.quote);
+                }
+            }
+            row=await read();
+            if (!row) return stale();
+        } catch {
+            // A failed lookup never clears the duplicate guard.
+        }
+    }
     if (action==='testOrder') return ok({mode,order:present(row,owner,mode)});
     if (input.confirm!==true || input.deadline!==row.deadline || (id??null)!==row.id || (row.mode && mode!==row.mode)) return stale();
-    let result;
+    let result, stage;
     try {
         if (action==='testSetup' && seller && mode==='sandbox') {
             let [saved]=await q('SELECT account FROM sf_test_sellers WHERE seller=?',owner);
             if (!saved) {
+                stage='account';
                 const account=await services.account(owner);
+                stage=null;
                 await q('INSERT OR IGNORE INTO sf_test_sellers(seller,account) VALUES(?,?)',owner,account);
                 [saved]=await q('SELECT account FROM sf_test_sellers WHERE seller=?',owner);
             }
-            if (!await services.ready(saved.account)) return ok({url:await services.onboard(saved.account)});
+            stage='ready';
+            if (!await services.ready(saved.account)) {
+                stage='onboard';
+                return ok({url:await services.onboard(saved.account)});
+            }
             return ok({ready:true});
         }
         if (action==='testQuote' && seller) result=await createQuote(q,row,input,services);
@@ -184,7 +237,8 @@ export async function testCheckout(q,owner,origin,input,services) {
             const closed=await q(`UPDATE sf_test_orders SET state='closed' WHERE id=? AND state=? AND ${active} RETURNING id`,id,row.state);
             return closed.length?ok({closed:true}):stale();
         } else return stale();
-    } catch {
+    } catch (err) {
+        if (stage) return setupError(stage,err);
         return error(503,'Test service unavailable. Refresh the order to check its status. No live service is enabled.');
     }
     if (result) return result;

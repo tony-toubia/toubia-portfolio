@@ -13,26 +13,36 @@ export function sandboxMode(env, origin) {
 }
 
 // Fixed shipping fixtures, never member addresses.
-const from={name:'StudForge test sender',street1:'215 Clayton St',city:'San Francisco',state:'CA',zip:'94117',country:'US'};
-const to={name:'StudForge test buyer',street1:'1412 Main St',city:'Dallas',state:'TX',zip:'75202',country:'US'};
+const from={name:'StudForge test sender',phone:'+14155550123',email:'studforge-sender@example.com',
+    street1:'215 Clayton St',city:'San Francisco',state:'CA',zip:'94117',country:'US'};
+const to={name:'StudForge test buyer',phone:'+12145550124',email:'studforge-buyer@example.com',
+    street1:'1412 Main St',city:'Dallas',state:'TX',zip:'75202',country:'US'};
 function safeLink(value) {
     try {
         const u=new URL(value);
         return u.protocol==='https:' && !u.username && !u.password &&
-            /^(?:[\w-]+\.)*(?:goshippo\.com|shippo\.com|shippo-delivery\.s3(?:\.[\w-]+)?\.amazonaws\.com)$/.test(u.hostname)
+            /^(?:(?:[\w-]+\.)*(?:goshippo\.com|shippo\.com)|shippo-delivery(?:-east)?\.s3(?:\.[\w-]+)?\.amazonaws\.com)$/.test(u.hostname)
             ?u.href:'';
     } catch { return ''; }
 }
 
+function shipmentLabel(tx,quote) {
+    if (!tx.object_id || (tx.rate?.object_id??tx.rate)!==quote.rate) throw Error('Unconfirmed label');
+    const pdf=safeLink(tx.label_url);
+    if (!pdf) throw Error('Unconfirmed label');
+    return {transaction:tx.object_id,pdf,qr:quote.qr?safeLink(tx.qr_code_url):'',tracking:tx.tracking_number||''};
+}
+
 function shippo(key,send) {
-    const request=async (path,data)=>{
-        const r=await send('https://api.goshippo.com/'+path+'/',{
+    const request=async (path,data,query='')=>{
+        const r=await send('https://api.goshippo.com/'+path+'/'+query,{
             method:data?'POST':'GET',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000),
             headers:{Authorization:'ShippoToken '+key,'Content-Type':'application/json','SHIPPO-API-VERSION':'2018-02-08'},
             body:data?JSON.stringify({...data,async:false}):undefined,
         });
         if (!r.ok) throw Error('Test shipment unavailable');
         const result=await r.json();
+        if (query) return result;
         if (result.test!==true || result.status!=='SUCCESS') throw Error('Test shipment incomplete');
         return result;
     };
@@ -53,10 +63,21 @@ function shippo(key,send) {
             if (transaction && !/^[a-z0-9_-]+$/i.test(transaction)) throw Error('Invalid transaction');
             const tx=transaction?await request('transactions/'+transaction):
                 await request('transactions',{rate:quote.rate,label_file_type:'PDF',metadata:id});
-            const pdf=safeLink(tx.label_url);
-            if (!pdf || !tx.object_id || (transaction && tx.object_id!==transaction) ||
-                (tx.rate?.object_id??tx.rate)!==quote.rate) throw Error('Unconfirmed label');
-            return {transaction:tx.object_id,pdf,qr:quote.qr?safeLink(tx.qr_code_url):'',tracking:tx.tracking_number||''};
+            if (transaction && tx.object_id!==transaction) throw Error('Unconfirmed label');
+            return shipmentLabel(tx,quote);
+        },
+        // Read back a single matching test transaction after an interrupted
+        // issuance. This path must never place another label order.
+        async recover(id,quote,paid) {
+            const since=new Date((paid-60)*1000).toISOString().slice(0,19);
+            const page=await request('transactions',null,'?object_created_gte='+since+'&results=100');
+            const matches=page.results.filter(tx=>tx.test===true && tx.metadata===id &&
+                (tx.rate?.object_id??tx.rate)===quote.rate);
+            if (page.next || matches.length!==1) throw Error('Ambiguous test transaction');
+            const tx=matches[0];
+            if (tx.status==='ERROR' && tx.object_id && !tx.label_url && !tx.qr_code_url && !tx.tracking_number) return null;
+            if (tx.status!=='SUCCESS') throw Error('pending');
+            return shipmentLabel(tx,quote);
         },
     };
 }
@@ -67,10 +88,12 @@ function connect(stripe,origin) {
         async account(seller) {
             const alias=createHash('sha256').update(origin+seller).digest('hex').slice(0,24);
             const account=await stripe.v2.core.accounts.create({
-                contact_email:'studforge-'+alias+'@example.com',identity:{country:'us'},dashboard:'express',
+                contact_email:'studforge-'+alias+'@example.com',display_name:'StudForge test seller',
+                identity:{country:'us'},dashboard:'express',
                 defaults:{responsibilities:{fees_collector:'application',losses_collector:'application'}},
                 configuration:{recipient:{capabilities:{stripe_balance:{stripe_transfers:{requested:true}}}}},
-            },{idempotencyKey:'sf-test-seller-'+alias});
+                include:['configuration.recipient','identity','requirements'],
+            },{idempotencyKey:'sf-test-recipient-v4-'+alias});
             if (account.livemode!==false || !account.id) throw Error('Expected a sandbox recipient');
             return account.id;
         },

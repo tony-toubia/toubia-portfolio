@@ -47,9 +47,9 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,mode}) {
     }
     function shipping() {
         if (!row.seller) return `<p>${row.state==='label'?'Your seller has a test label. A label alone does not confirm shipment.':'Waiting for the seller to prepare a test label.'}</p>`;
-        if (row.state==='paid') return `<p>Prepare the sealed parcel. ${row.quote.qr?'We’ll request counter printing and a printable label together.':'You chose to print at home.'}</p>
+        if (row.state==='paid') return `${row.quote.requoted?'<p>Shippo rejected the first attempt. The shipping price is unchanged. You can request a new test label.</p>':''}<p>Prepare the sealed parcel. ${row.quote.qr?'We’ll request counter printing and a printable label together.':'You chose to print at home.'}</p>
             ${btn('testLabel','Create test label','','stock-primary')}`;
-        if (row.state==='review' || row.state==='issuing') return '<p>Check the transaction in Shippo test mode. A second label request is blocked.</p>';
+        if (row.state==='review' || row.state==='issuing') return '<p>Refresh to check the original Shippo transaction. Another label request is blocked until its status is confirmed.</p>';
         const {qr,pdf,tracking}=row.label;
         return `<div class="mk-shipping"><h3>Test label · no postage</h3>
             ${qr?`<p>Print at drop-off · In a real shipment, bring a sealed parcel to a staffed USPS Label Broker counter. The clerk scans your screen and prints the label. Keep your receipt.</p>

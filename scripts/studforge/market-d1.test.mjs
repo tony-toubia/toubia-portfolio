@@ -805,7 +805,13 @@ test('Connect and Shippo test contracts, signed webhooks, duplicate events, PDF 
     const account={id:'acct_seller',livemode:false,identity:{country:'us'},
         configuration:{recipient:{capabilities:{stripe_balance:{stripe_transfers:{status:'active'}}}}}};
     const client={webhooks:stripe.webhooks,v2:{core:{
-        accounts:{create:async body=>{assert.equal(body.dashboard,'express');return account;},
+        accounts:{create:async (body,options)=>{
+                assert.match(options.idempotencyKey,/^sf-test-recipient-/);
+                assert.equal(body.dashboard,'express');
+                assert.equal(body.display_name,'StudForge test seller');
+                assert.equal(body.configuration.recipient.capabilities.stripe_balance.stripe_transfers.requested,true);
+                return account;
+            },
             retrieve:async()=>ready?account:{...account,configuration:{}}},
         accountLinks:{create:async()=>({livemode:false,url:'https://connect.stripe.com/test'})}}},
         checkout:{sessions:{retrieve:async id=>({id,livemode:false,client_reference_id:checkout.client_reference_id,payment_status:'unpaid',status:'open'}),create:async body=>{
@@ -852,6 +858,10 @@ test('Connect and Shippo test contracts, signed webhooks, duplicate events, PDF 
     assert.equal(requests.length,2);
     assert.equal(requests[0].address_to.country,'US');
     assert.equal(requests[0].address_from.country,'US');
+    for (const addr of [requests[0].address_from,requests[0].address_to]) {
+        assert.match(addr.phone,/^\+1\d{3}55501\d{2}$/);
+        assert.match(addr.email,/@example\.com$/);
+    }
     assert.equal(requests[0].extra.qr_code_requested,true);
     assert.equal(requests[1].rate,'rate1');
     assert.equal(requests[1].label_file_type,'PDF');
@@ -938,4 +948,108 @@ test('private preview can confirm only its own stored test session without an in
     assert.equal(paid.state,'paid');
     assert.equal((await read('seller')).deadline,paid.deadline);
     assert.equal(received.length,7);
+});
+
+test('seller can access Shippo delivery-east test labels and codes without accepting unrelated buckets',async()=>{
+    const allowed='https://shippo-delivery-east.s3.amazonaws.com/';
+    let qr=allowed+'test_qr_code.png?Expires=1700000000';
+    const send=async()=>Response.json({status:'SUCCESS',test:true,rate:'r',object_id:'tx',label_url:allowed+'test.pdf',qr_code_url:qr});
+    const provider=testServices(sandbox,'https://preview.vercel.app',{send});
+    const label=()=>provider.label('order',{rate:'r',qr:true});
+    assert.equal((await label()).pdf,allowed+'test.pdf');
+    assert.equal((await label()).qr,qr);
+    for (const other of ['https://shippo-delivery-east.fake.s3.amazonaws.com/qr','https://evil.s3.amazonaws.com/qr',
+        'https://shippo-delivery-east.s3.amazonaws.com.example.org/qr','http://deliver.goshippo.com/qr']) {
+        qr=other;
+        assert.equal((await label()).qr,'');
+    }
+});
+
+test('sandbox setup failures identify the step without exposing raw provider messages',async t=>{
+    const services={mode:'sandbox',account:async()=>{throw Object.assign(Error('secret material'),{statusCode:403,code:'permission_denied',raw:{invalid_fields:[{field:'identity.country'}]}});}};
+    const {act}=await reservation(t,services);
+    const {status,body}=await act('seller','testSetup');
+    assert.equal(status,503);
+    assert.match(body.error,/seller creation failed .*403.*permission_denied/);
+    assert.match(body.error,/country/);
+    assert.doesNotMatch(body.error,/secret material/);
+});
+
+test('seller recovers only a matching Shippo test transaction with a GET and cannot buy a duplicate',async t=>{
+    const requests=[];
+    const page={results:[]};
+    const send=async(url,init)=>{
+        requests.push([url,init.method]);
+        if (init.method==='POST') throw Error('network interrupted');
+        return Response.json(page);
+    };
+    let session;
+    const provider=testServices(sandbox,'https://preview.vercel.app',{send});
+    const services={...provider,account:async()=>'acct_test',ready:async()=>true,rate:sim.rate,
+        checkout:async id=>{session={id:'cs_test_label',livemode:false,mode:'payment',currency:'usd',payment_status:'paid',
+            amount_total:3000,client_reference_id:id,metadata:{order:id,recipient:'acct_test'}};
+            return {id:session.id,url:'https://checkout.stripe.com/test'};},
+        retrieve:async()=>session};
+    const {act,input,read}=await reservation(t,services);
+    await act('seller','testSetup');
+    input.id=(await act('seller','testQuote',parcel)).body.order.id;
+    assert.equal((await act('seller','testApprove')).status,200);
+    assert.equal((await act('first','testPay',{total:3000})).status,200);
+    input.deadline=(await read('seller')).deadline;
+    assert.equal((await act('seller','testLabel')).status,409);
+    assert.equal((await read('first')).state,'review');
+    assert.equal(requests.length,1);
+    const tx={status:'SUCCESS',test:true,metadata:input.id,rate:{object_id:'sample'},object_id:'one',
+        label_url:'https://deliver.goshippo.com/test.pdf',qr_code_url:'https://deliver.goshippo.com/qr.png'};
+    for (const results of [[],[{...tx,test:false}],[{...tx,metadata:'another'}],[{...tx,rate:'other'}],
+        [{...tx,status:'ERROR'}],[tx,tx],[{...tx,status:'QUEUED'}],[{...tx,label_url:'https://unknown.example/doc'}]]) {
+        page.results=results;
+        assert.equal((await read('seller')).state,'review');
+    }
+    page.results=[tx];
+    const order=await read('seller');
+    assert.equal(order.state,'label');
+    assert.equal(order.label.pdf,tx.label_url);
+    assert.equal(order.label.qr,tx.qr_code_url);
+    assert.equal((await read('first')).label.qr,undefined);
+    assert.equal((await act('seller','testLabel')).status,409);
+    assert.equal(requests.filter(([,method])=>method==='POST').length,1);
+    assert.ok(requests.slice(1).every(([url,m])=>m==='GET' && url.includes('/transactions/?object_created_gte=')));
+});
+
+test('a rejected Shippo transaction allows only one seller-initiated retry at identical service and price',async t=>{
+    let price=500, service='USPS Ground Advantage', purchases=0, lookups=0;
+    const services={mode:'sandbox',account:async()=>'acct_test',ready:async()=>true,
+        rate:async()=>({id:'rate'+purchases,shipping:price,service}),
+        checkout:async()=>({id:'cs_test_retry',url:'https://checkout.stripe.com/test'}),
+        retrieve:async()=>({id:'cs_test_retry',livemode:false,mode:'payment',currency:'usd',payment_status:'paid',
+            amount_total:3000,client_reference_id:input.id,metadata:{order:input.id,recipient:'acct_test'}}),
+        label:async()=>{purchases++;throw Error('rejected');},
+        recover:async()=>{lookups++;return null;}};
+    const {act,input,read}=await reservation(t,services);
+    await act('seller','testSetup');
+    input.id=(await act('seller','testQuote',parcel)).body.order.id;
+    await act('seller','testApprove');
+    await act('first','testPay',{total:3000});
+    input.deadline=(await read('seller')).deadline;
+    assert.equal((await act('seller','testLabel')).status,409);
+    assert.equal((await read('first')).state,'review');
+    assert.equal(lookups,0);
+    price++;
+    assert.equal((await read('seller')).state,'review');
+    price--;
+    service='USPS Priority Mail';
+    assert.equal((await read('seller')).state,'review');
+    service='USPS Ground Advantage';
+    const retry=await read('seller');
+    assert.equal(retry.state,'paid');
+    assert.equal(retry.quote.total,3000);
+    assert.equal(retry.quote.requoted,true);
+    assert.equal((await read('first')).quote.requoted,undefined);
+    assert.equal(purchases,1);
+    assert.equal((await act('first','testLabel')).status,409);
+    assert.equal((await act('seller','testLabel')).status,409);
+    assert.equal((await read('seller')).state,'review');
+    assert.equal((await act('seller','testLabel')).status,409);
+    assert.equal(purchases,2);
 });
