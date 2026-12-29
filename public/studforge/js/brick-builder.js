@@ -12,8 +12,8 @@
 //   the plate's mid-height (y = 0.2), which is where a wheel's hub should sit.
 // - Technic pin: lies along X (through a Technic brick's holes, which pierce the X faces).
 // - Bars: vertical when the part is taller than it is long, else along the longer axis.
-// - Hinges: the base's knuckle is at its +Z end, a top plate's finger at its -Z end, so a
-//   top placed in the next cells along +Z (one brick up for 3937/3938) meets the base.
+// - Hinge brick 3937 + 3938/6134: one brick high together. The bearing runs lengthwise
+//   through 3937, half a stud below the closed top. The second row of 6134 overhangs the base.
 //   Swivel plates 2429/2430: base = plate at -Z + lower tongue at +Z; top = upper tongue
 //   at -Z + plate at +Z; the pivots coincide when the top sits 2 studs along +Z of the base.
 // - Clips all grip a bar running along X: 4085's C-clip is on its +Z side, 2555's prongs
@@ -376,9 +376,13 @@ class BrickBuilder {
             pieces.push(this.cyl(0.2, thick, 'x', xc, yAxis, zAxis, 12));
         };
         if (part.isHinge === 'base' && h > 0.4) {
-            // 3937: a 1x2 brick with two ears rising over its +Z end; the top plate's finger sits between them.
-            pieces.push(this.plateBody(part));
-            for (const s of [-1, 1]) knuckle(s * 0.39, 0.18, l / 2 - 0.2, h + 0.2, l / 2 - g, h);
+            // Two end cheeks hold the axle. The centre is free for the moving top.
+            pieces.push(this.plateBody(part, 0, 0.35));
+            for (const s of [-1, 1]) {
+                const z = s * 0.89;
+                pieces.push(this.box(-0.46, 0.46, 0.34, 0.7, z - 0.09, z + 0.09));
+                pieces.push(this.cyl(0.36, 0.18, 'z', 0, 0.7, z, 24));
+            }
         } else if (part.isHinge === 'base') {
             // 2429: a 1x2 plate at -Z plus a half-thick round-ended tongue at +Z carrying the pivot pin.
             pieces.push(this.box(-w / 2 + g, w / 2 - g, 0, h, -l / 2 + g, 0));
@@ -392,9 +396,14 @@ class BrickBuilder {
             pieces.push(this.cyl(w / 2 - g, h / 2, 'y', 0, h * 0.75, -l / 4 - 0.5, 16));
             pieces.push(this.cyl(0.2, 0.06, 'y', 0, h + 0.03, -l / 4, 12));
         } else if (part.isHinge === 'top') {
-            // 3938 / 6134: a plate whose -Z end is a finger (one per stud column) that pivots in the base's ears.
-            pieces.push(this.box(-w / 2 + g, w / 2 - g, 0, h, -l / 2 + 0.4, l / 2 - g));
-            for (let x = 0; x < w; x++) knuckle(x - (w - 1) / 2, 0.5, -l / 2 + 0.2, h / 2, -l / 2 + 0.4, 0);
+            // The cap carries a rounded bearing below the stud deck. Model the
+            // 1x2 in the catalog's long-Z orientation, the 2x2 with its free row forward.
+            const z = w === 1 ? 0 : -0.5;
+            pieces.push(this.box(-1 + g, 1 - g, h - 0.1, h, -w / 2 + g, w / 2 - g));
+            pieces.push(this.box(-0.78, 0.78, -0.1, h - 0.1, z - 0.28, z + 0.28));
+            pieces.push(this.cyl(0.29, 1.56, 'x', 0, -0.1, z, 24));
+            pieces.push(this.cyl(0.16, 1.98, 'x', 0, -0.1, z, 16));
+            if (w === 1) for (const piece of pieces) piece.rotateY(-Math.PI / 2);
         } else {
             // 44301 / 44302: locking hinge plate, one or two finger stubs on the +Z end.
             pieces.push(this.box(-w / 2 + g, w / 2 - g, 0, h, -l / 2 + g, l / 2 - 0.25));
