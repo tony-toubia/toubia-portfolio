@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {publishFile} from './publish-file.mjs';
-import {afterImport} from './assets.mjs';
+import {afterImport,requireLibrary} from './assets.mjs';
 import {spawn,spawnSync} from 'node:child_process';
 import {parseRanking,parseSetPage,plain,selectQueuedSets} from './pipeline-core.mjs';
 const args=process.argv.slice(2),arg=(name,fallback)=>{const i=args.indexOf(`--${name}`);return i<0?fallback:args[i+1];};
@@ -10,6 +10,7 @@ const cache=path.resolve('scripts/studforge/.cache'), root=path.resolve('public/
 const limit=Number(arg('limit',100)), only=arg('only','').split(',').filter(Boolean), refresh=args.includes('--refresh');
 if(!Number.isInteger(limit)||limit<1||limit>200)throw new Error('--limit must be 1–200');
 const rankingUrl='https://brickranker.com/hall-of-fame/sets/top';
+if(!args.includes('--dry-run')) await requireLibrary();
 const readJSON=async file=>JSON.parse(await fs.readFile(file,'utf8'));
 const queueFile=arg('queue','');
 const queue=queueFile ? await readJSON(queueFile) : null;

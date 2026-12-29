@@ -21,7 +21,7 @@ const ctx=vm.createContext({document:{addEventListener(){}},Blob,crypto,Response
         return new Response(await fs.readFile(root+'/'+url));
     }});
 ctx.window=ctx;
-ctx.StudForgeRelease={sha,origin:'https://assets.example.org',cards:{}};
+ctx.StudForgeRelease={sha,origin:'https://assets.example.org',cards:{},remoteOnly:true};
 for(const f of ['asset-loader.js','brick-builder.js'])vm.runInContext(await fs.readFile(root+'/js/'+f,'utf8'),ctx);
 const b=ctx.BrickBuilder;
 // Validate the deserialized documents here. The rendering suite tests Three.js.

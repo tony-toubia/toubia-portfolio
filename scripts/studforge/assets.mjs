@@ -49,6 +49,19 @@ export async function afterImport() {
     await run(modeForImport(await preferences()));
 }
 
+const receipt=async()=>JSON.parse(await fs.readFile('docs/studforge-assets.json','utf8'));
+// The checked-out source tree no longer contains the large generated files.
+// Fail before writing a partial batch on a new checkout.
+export async function requireLibrary() {
+    const expected=await receipt();
+    for(const [dir,ext,count] of [['models','.mpd',expected.models],['thumbnails','.png',expected.thumbnails],
+        ['data/collection/pieces','.json.gz',expected.pieces],['data/ldraw/parts','.json',expected.parts]]){
+        const files=await fs.readdir(path.join(root,dir)).catch(e=>{if(e.code!=='ENOENT')throw e;return [];});
+        if(files.filter(file=>file.endsWith(ext)).length<count)
+            throw Error('Incomplete library in '+dir+'. Run npm run studforge:assets -- restore before importing. See scripts/studforge/ASSETS.md.');
+    }
+}
+
 export async function run(mode,id) {
     if(mode==='local') {
         await publishFile(pointer,disabled);
@@ -63,6 +76,7 @@ export async function run(mode,id) {
         return;
     }
     const {config,s3Store,sync,expense,withBudget,readRelease,origin,verifyDelivery}=await import('./assets-store.mjs');
+    if((mode==='restore'||mode==='restore-local') && !id)id=(await receipt()).sha;
     if(mode==='restore-local') {
         const get=file=>fs.readFile(path.join(cache,file));
         const release=JSON.parse(gunzipSync(await readRelease({get},id)));
@@ -94,7 +108,7 @@ export async function run(mode,id) {
             await publishFile('docs/studforge-assets.json',JSON.stringify(plan.summary,null,2)+'\n');
             if(delivery) {
                 await verifyDelivery(plan,delivery);
-                const ref={origin:delivery,sha:plan.sha,cards:plan.release.cards};
+                const ref={origin:delivery,sha:plan.sha,cards:plan.release.cards,remoteOnly:true};
                 await publishFile(pointer,'window.StudForgeRelease = '+JSON.stringify(ref)+';\n');
                 console.log('Verified public URLs. Review and commit js/asset-release.js with the kit indexes.');
             }

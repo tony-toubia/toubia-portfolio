@@ -8,10 +8,11 @@ import {gunzipSync,gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {root, read, bake} from './piece-geometry.mjs';
 import {addCommunityPreviews} from './community-previews.mjs';
-import {afterImport} from './assets.mjs';
+import {afterImport,requireLibrary} from './assets.mjs';
 import {inventoryCatalog} from '../../public/studforge/js/collection-core.mjs';
 
 const cache = process.argv[2] || '.cache/studforge-inventory';
+await requireLibrary();
 const lib = path.join(cache,'ldraw');
 const dir = root+'/data/collection';
 const packs = path.join(cache,'piece-packs');

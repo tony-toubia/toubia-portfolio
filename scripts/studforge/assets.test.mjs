@@ -193,5 +193,15 @@ test('a whole kit uses one geometry pack and a broken bundle falls back locally'
         assert.equal(builder.bakedCache.get('3002'),'local');
         assert.equal(local.length,broken?2:1);
         assert.equal(calls.length,2);
+        const baseline=local.length;
+        ctx.StudForgeAssets.remoteOnly=true;
+        builder.bakedCache.clear();
+        await assert.rejects(builder.preload(['3001','3002'],'1-1'),/unavailable/);
+        assert.equal(local.length,baseline);
+        if(broken){
+            ctx.fetch=async url=>new Response(store.map.get(new URL(url).pathname.slice(1)));
+            await builder.preload(['3001'],'1-1');
+            assert.equal(builder.bakedCache.get('3001'),'3001');
+        }
     }
 });

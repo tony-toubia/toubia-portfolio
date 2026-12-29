@@ -942,20 +942,28 @@ BrickBuilder.readMesh = (id,signal,pack) => {
 };
 BrickBuilder.preload = (partIds,kitId) => {
     const ids = [...new Set((partIds || []).map(BrickBuilder.bakedId))];
-    const bundle = kitId && window.StudForgeAssets && ids.some(id=>!BrickBuilder.bakedCache.has(id))
+    const bundle = kitId && window.StudForgeAssets && ids.some(id=>!BrickBuilder.bakedCache.get(id))
         ? window.StudForgeAssets.kit(kitId) : undefined;
-    return Promise.all([BrickBuilder.loadManifest(),bundle]).then(([manifest,pack]) => Promise.all(ids.map((id) => {
-        if (BrickBuilder.bakedCache.has(id)) return null;
-        if (BrickBuilder.bakedPending.has(id)) return BrickBuilder.bakedPending.get(id);
-        const known = manifest ? manifest.parts[id] : undefined;
-        if (!/^[a-z0-9][a-z0-9_.-]*$/.test(id) || typeof fetch !== 'function' || (manifest && !known)) { BrickBuilder.bakedCache.set(id, null); return null; }
-        const p = BrickBuilder.readMesh(id,undefined,pack)
-            .then((doc) => { BrickBuilder.bakedCache.set(id, doc ? BrickBuilder.buildBaked(doc, known && known.name) : null); })
-            .catch(() => { BrickBuilder.bakedCache.set(id, null); })
-            .then(() => { BrickBuilder.bakedPending.delete(id); });
-        BrickBuilder.bakedPending.set(id, p);
-        return p;
-    }))).then(() => undefined);
+    return Promise.all([BrickBuilder.loadManifest(),bundle]).then(([manifest,pack]) => {
+        // A failed remote pack should be retryable without hundreds of local 404s.
+        if (bundle && window.StudForgeAssets.remoteOnly) {
+            if(!pack || ids.some(id=>!BrickBuilder.bakedCache.get(id) && !Object.hasOwn(pack,id)))
+                throw Error('Kit geometry is unavailable. Try again.');
+            for(const id of ids)if(BrickBuilder.bakedCache.get(id)===null)BrickBuilder.bakedCache.delete(id);
+        }
+        return Promise.all(ids.map((id) => {
+            if (BrickBuilder.bakedCache.has(id)) return null;
+            if (BrickBuilder.bakedPending.has(id)) return BrickBuilder.bakedPending.get(id);
+            const known = manifest ? manifest.parts[id] : undefined;
+            if (!/^[a-z0-9][a-z0-9_.-]*$/.test(id) || typeof fetch !== 'function' || (manifest && !known)) { BrickBuilder.bakedCache.set(id, null); return null; }
+            const p = BrickBuilder.readMesh(id,undefined,pack)
+                .then((doc) => { BrickBuilder.bakedCache.set(id, doc ? BrickBuilder.buildBaked(doc, known && known.name) : null); })
+                .catch(() => { BrickBuilder.bakedCache.set(id, null); })
+                .then(() => { BrickBuilder.bakedPending.delete(id); });
+            BrickBuilder.bakedPending.set(id, p);
+            return p;
+        }));
+    }).then(() => undefined);
 };
 
 // LDraw colour codes a baked file may give individual triangles (`c`), mapped to our palette.

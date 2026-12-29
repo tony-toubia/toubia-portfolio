@@ -167,8 +167,9 @@ export async function verifyDelivery(plan,url,request=fetch) {
         if(r.file.startsWith(prefix+'models/'))return; // source archives stay private
         const res=await request(base+'/'+r.file,{redirect:'error',credentials:'omit',
             headers:{Origin:'https://www.tonytoubia.com'},signal:AbortSignal.timeout(30000)});
+        const bytes=Buffer.from(await res.arrayBuffer());
         check(res.ok && res.headers.get('access-control-allow-origin')==='*' && !res.headers.has('content-encoding')
-            && hash(Buffer.from(await res.arrayBuffer()))===r.sha,'Public delivery failed: '+r.file);
+            && hash(bytes)===r.sha,'Public delivery failed: '+r.file+' HTTP '+res.status+' length '+bytes.length);
     });
 }
 

@@ -27,6 +27,9 @@
         return index ||= load('releases',release.sha).then(data=>{
             if(data.version!==1) throw Error('Unknown asset version');
             return data;
+        }).catch(error=>{
+            index=undefined; // A transient error must not poison every future request.
+            throw error;
         });
     }
     async function meshes(sha) {
@@ -60,6 +63,7 @@
     },true);
     window.StudForgeAssets={
         thumbnail,
+        remoteOnly:release.remoteOnly===true,
         async kit(id) {
             try { return await meshes((await manifest()).kits[id]); }
             catch { return null; }
