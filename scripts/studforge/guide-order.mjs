@@ -1,7 +1,8 @@
 // Approximate only known upright rectangular contact faces. Rotated clips,
 // slopes, studs on the side etc. must not acquire invented dependencies.
-export function contact(model, i) {
-    const b = model.bricks[i], title = model.parts[b[0]][2].trim().replace(/\s+/g,' ');
+export function contact(model, i, partNames = {}) {
+    const b = model.bricks[i], part = model.parts[b[0]];
+    const title = (partNames[part[4] || part[0]]?.name || part[2] || '').trim().replace(/\s+/g,' ');
     const match = title.match(/^(Baseplate|Brick|Plate|Tile) (\d+) x (\d+)(?: with Groove)?$/);
     const x = b[2], z = b[4], top = b[3];
     if (!match || b[9] !== 1 || Math.abs(b[5])+Math.abs(b[7]) !== 1)

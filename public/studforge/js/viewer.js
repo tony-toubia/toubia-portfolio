@@ -9,25 +9,31 @@
 // `brickBuilder.materialsCache` and `renderer`; keep those names.
 // The model viewport and individual part photos share one lighting and material recipe.
 class StudForgeStudio {
+    // Leave headroom for reflections on light gray and white plastic.
+    static get exposure() { return .76; }
+
     static createRenderer() {
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.outputEncoding = THREE.sRGBEncoding;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 0.8;
+        renderer.toneMappingExposure = StudForgeStudio.exposure;
         return renderer;
     }
 
     /**
-     * Approximate the Blender studio's five area lights with reflection cards. Leave dark
+     * Approximate the Blender studio's area lights with reflection cards. Leave dark
      * gaps between cards so the curves of black parts are readable as the camera moves.
      */
     initEnvironment() {
         const env = new THREE.Scene();
         const sky = new THREE.SphereGeometry(40, 24, 12);
         const colors = [], p = sky.attributes.position;
-        const bottom = new THREE.Color(0x0c1019), horizon = new THREE.Color(0x07090d), top = new THREE.Color(0x626e82);
+        // The environment stores linear colors. Preserve dark areas between
+        // softboxes so moving highlights define the contours of glossy parts.
+        const linear = hex => new THREE.Color(hex).convertSRGBToLinear();
+        const bottom = linear(0x364054), horizon = linear(0x171c27), top = linear(0x99a8c0);
         for (let i = 0; i < p.count; i++) {
             const t = p.getY(i) / 40;   // -1..1
             const c = t < 0 ? bottom.clone().lerp(horizon, t + 1) : horizon.clone().lerp(top, t);
@@ -40,11 +46,12 @@ class StudForgeStudio {
             const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(brightness), side: THREE.DoubleSide }));
             m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
         };
-        box(16, 12, -3, 18, 18, 5.2, 0xffedda);     // warm silk
+        box(15, 10, -3, 18, 18, 4.8, 0xffedda);     // warm silk
         box(21, 2.8, -15, 15, -7, 10, 0xbfdcff);    // cool rear strip
         box(8, 14, 19, 8, -8, 3.2, 0xd8e6ff);       // side window
         box(4, 14, -21, 6, 5, 4, 0xffcda4);         // warm edge
-        box(13, 10, 2, 23, 0, 1.7);                 // ceiling bounce
+        box(13, 10, 2, 23, 0, 1.4);                 // ceiling bounce
+        box(1.65, 17, 17, 4, 13, 6.5, 0xe8f4ff);    // narrow reflection on curved edges
         const pmrem = new THREE.PMREMGenerator(this.renderer);
         pmrem.compileCubemapShader();
         this.environmentTarget?.dispose();
@@ -92,8 +99,8 @@ class StudForgeStudio {
                     c.multiplyScalar(0.68);
                     c.setRGB(Math.max(0.008, c.r), Math.max(0.008, c.g), Math.max(0.008, c.b));
                 }
-                m.clearcoat = this.quality === 'lite' ? 0 : 0.18;
-                m.clearcoatRoughness = 0.18;
+                m.clearcoat = this.quality === 'lite' ? 0 : 0.20;
+                m.clearcoatRoughness = 0.21;
             }
         }
         this.setEnvIntensity(this.envIntensity ?? 1);
@@ -123,9 +130,9 @@ class StudForgeStudio {
         this.keyLight = key;
         this.fitShadow(14);
 
-        const fill = new THREE.DirectionalLight(0xd6e4ff, 0.52); fill.position.set(19, 7, -2); this.scene.add(fill);
+        const fill = new THREE.DirectionalLight(0xd6e4ff, 0.40); fill.position.set(19, 7, -2); this.scene.add(fill);
         this.fillLight = fill;
-        const rim = new THREE.DirectionalLight(0xc0dbff, 0.65); rim.position.set(-15, 15, -7); this.scene.add(rim);
+        const rim = new THREE.DirectionalLight(0xc0dbff, 0.72); rim.position.set(-15, 15, -7); this.scene.add(rim);
         this.rimLight = rim;
     }
 

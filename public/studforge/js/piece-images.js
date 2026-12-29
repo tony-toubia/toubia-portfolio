@@ -99,7 +99,7 @@ class PieceStudio extends StudForgeStudio {
             if (!this.output) this.output = new THREE.WebGLRenderTarget(edge, edge, {encoding: THREE.sRGBEncoding});
             this.output.setSize(edge, edge);
             r.setRenderTarget(this.output);
-            r.toneMappingExposure = .8;
+            r.toneMappingExposure = StudForgeStudio.exposure;
             r.shadowMap.autoUpdate = true;
             if (!this.pass?.render(r, this.scene, this.camera)) r.render(this.scene, this.camera);
             const bytes = new Uint8Array(edge * edge * 4);

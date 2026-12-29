@@ -1,6 +1,6 @@
 # StudForge assembly order
 
-## What ships in the model data
+## Original timeline audit
 
 The audit covers the 231 community kits at 7a8551e8. It excludes starters and personal builds. Run `npm run studforge:audit-steps` for summary counts, `npm run studforge:audit-steps -- access` for the flagged kits, or `node scripts/studforge/audit-steps.mjs 21318-1 10297-1 10251-1` for examples. These checks only read tracked model files and the part manifest.
 
@@ -35,26 +35,28 @@ The [access check](../scripts/studforge/step-access.mjs) flags 20 kits. It check
 
 These are main number labels in the specified editions. Local substeps and repeated builds can change totals. This comparison establishes a numbering mismatch only. It does not validate individual placements in the manuals.
 
-## Assembly guide pilot
+## Assembly guides across the community library
 
-In the Build tab, choose **Open assembly guide** for the three kits below. The guide runs in a separate dialog. It saves a local position by kit and guide revision, leaving the standard timeline, checklist and printable booklet intact. A new guide revision starts fresh. Use the assembly menu to jump to a module. Switch off the amber placement highlight to see the actual colors or isolate the current addition.
+All 251 imported kits in the initial rollout have a guide. Together they cover 190,069 inventory pieces, 60,732 displayed steps and 7,826 assembly joins. Of these kits, 31 have just one source step group and another 157 need estimates for some modules. **Estimated order** identifies those sequences in the guide. **Community model** means that the order comes from the LDraw file. Both can differ from the printed manual.
 
-| Kit | Pilot check |
+In the Build tab, choose **Open assembly guide**. The guide runs in a separate dialog. It saves a local position by kit and guide revision, leaving the standard timeline, checklist and printable booklet intact. A new guide revision starts fresh. Use the assembly menu to jump to a module. Switch off the amber placement highlight to see the actual colors or isolate the current addition.
+
+| Kit | Example to try |
 | --- | --- |
 | Tree House | Start at Cabin 1 and advance once. Turn the cabin over to fit the two 1×4 plates without the rest of the tree obstructing them. Repeat for Cabin 2. |
 | Boutique Hotel | Choose Second-floor column ×14. Build one example using the illustrated six placements, repeat it for all 14 copies and advance to see the positions on the floor. The parts list totals 84 pieces. Joining consumes zero. |
 | Brick Bank | Start at the baseplate and advance to a small central group. Jump to the vault door, first floor or roof to inspect those independently. Treat the sequence as estimated. |
 
-Run `npm run studforge:guides` after restoring the local packed MPDs. Run `node --test scripts/studforge/assembly-guide.test.mjs` to compare the generated plans with the tracked JSON and check inventory and attachment boundaries. Serve `.mjs` as JavaScript for local testing.
+The kit importer builds the guide from the source as part of conversion. Its revision in `data/omr/index.json` enables the button. The browser downloads only the selected guide when opened. A failed mapping leaves the standard viewer available and records the reason in the import report. See [rebuilding guides](../scripts/studforge/README.md#assembly-guides) for the offline workflow.
+
+Run `node --test scripts/studforge/assembly-guide.test.mjs` to compare the generated plans with the tracked JSON and check inventory and attachment boundaries. Serve `.mjs` as JavaScript for local testing.
 
 The [source reader](../scripts/studforge/assembly-source.mjs) checks each occurrence against the compact model's part, inherited color and placement transform. The [compiler](../scripts/studforge/build-guides.mjs) preserves source groups, splits large additions into batches of up to eight and emits separate joins. Consecutive instances of the same leaf module can share a demonstration when resolved part and color sequences and handedness match. Renderer-only segments contribute no items to inventory.
 
-The [ordering heuristic](../scripts/studforge/guide-order.mjs) considers unstepped modules with more than eight placements. It checks simple upright rectangular supports, then uses height, proximity and distance from the center. It approximates other contacts and nested modules. Source turns are retained as metadata. Underside cues come from rectangular overlap. No printed steps have been matched, and insertion paths, stability, captive parts and general connector clearance remain unverified. Review these cases before extending beyond the three pilots.
+The [ordering heuristic](../scripts/studforge/guide-order.mjs) considers unstepped modules with more than eight placements. It checks simple upright rectangular supports, then uses height, proximity and distance from the center. It approximates other contacts and nested modules. Source turns are retained as metadata. Underside cues come from rectangular overlap. No printed steps have been matched, and insertion paths, stability, captive parts and general connector clearance remain unverified. Consecutive visual-only steps within a module share a single display step. Bookmarks retain the original source indexes.
 
-## Recommended delivery order
+## Further work
 
-1. **Preserve assembly boundaries during import.** Capture file paths, occurrence IDs, source step ranges, local transforms and parent attachment transforms before flattening. Preserve both STEP and ROTSTEP boundaries and rotation directives. The current loader handles STEP. Four packed sources contain ROTSTEP, including 928-1. Keep a versioned plan beside the geometry. Reject mismatched mappings when leaf identity or final transforms differ.
-2. **Show separate builds.** Start with Tree House. Show the active module by itself on a centered work surface. Support turn-over, repeat and attach actions. Show where to attach it on the parent with a highlighted target. A repeat or attach must never double count inventory. Use the same plan for viewer, checklist and booklet. Test the Hotel columns second.
-3. **Use official references when available.** Keep the LEGO link visible. Record the manual edition, page, bag and printed step against reviewed assembly ranges. Allow several viewer steps for one printed step. Verify part and colour matches, transforms and connection order before marking a range matched. Do not infer a match from numbering or embed the original booklet in the app.
-4. **Infer only missing or suspect order.** Pilot Brick Bank. Start each module on its stable foundation, chassis or spine. Use connector and support information to constrain the next placements. Require insertion clearance along each legal connector axis. Fit interior detail and captive axles before closing access. Consider reversing a collision-free disassembly for tricky modules, then validate support and stability in the forward direction. Use proximity to the current area and center-out order to choose among equally valid moves. Break large batches into small visible groups. Keep unverified ranges labeled for inspection.
-5. **Protect existing progress.** The current checklist keys include the step number. Version the plan and map completed placements by stable occurrence ID. If a plan cannot be reconciled, keep the old plan available. Test that every piece is counted once, all completed placements match the source transforms, and old saves reopen correctly before switching defaults.
+1. **Verify against official references.** Record edition, page, bag and step against manually reviewed ranges. Multiple guide steps can correspond to one printed step. Keep the manual link visible.
+2. **Improve inferred order.** Check insertion clearance along connector axes, interior access, captive axles and stability. A collision-free reverse disassembly could help identify a feasible sequence.
+3. **Reconcile progress.** Keep checklist, timeline and booklet independent until completed placements can be reconciled by occurrence ID. Preserve existing progress if a match fails.

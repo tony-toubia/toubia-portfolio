@@ -22,6 +22,18 @@ The Collection backfill runs [community-previews.mjs](community-previews.mjs) af
 
 Run `node scripts/studforge/piece-coverage.mjs --report` to refresh both `.cache/studforge-missing-pieces.csv` and `.cache/studforge-community-previews.csv`. The second file keeps the original ID, color, quantities, source and disclosure for each new fallback so a more accurate model can replace it later. A source skipped in `piece-skips.json` can still have a labeled preview.
 
+## Assembly guides
+
+The regular backfill worker generates a versioned [assembly guide](../../docs/studforge-instructions.md) for each new import or rebuild. Commit the corresponding `public/studforge/data/guides/<id>.json` and `data/omr/index.json` together. These files reference placements in the existing model and ship with the site. No extra asset upload is needed for guide-only changes. The usual asset release still applies to new kits.
+
+If a plan cannot be validated, the import report records `guide.skipped` with the cause, the index omits the revision and the standard timeline remains available. Verify that the packed source, orientation and installed model agree before retrying. Never copy a revision from another import.
+
+To rebuild the whole set of guides from the repository root, follow these steps.
+
+1. Restore the packed sources for current imports as described in [ASSETS.md](ASSETS.md). For the older imports only, put the LDraw parts library with `LDConfig.ldr` under `scripts/studforge/.cache/ldraw/` and run `node scripts/studforge/restore-guide-sources.mjs`. This uses the recorded LDraw download links, caches missing originals and replays the legacy converter under `.cache/legacy-guide/`. A replay must match the installed placements before it is accepted.
+2. Run `npm run studforge:guides`. It rebuilds from available sources and checks the existing plans for kits without local sources. Review the rebuilt and retained counts. The rollout rebuilt 157 packed sources and 94 legacy models.
+3. Run `node --test scripts/studforge/assembly-guide.test.mjs` to check every indexed guide, repeat counts, module joins, visual details, final placement coverage and a new fixture through the importer. The original three examples also compare with fresh source compilations when packed files are present.
+
 ## Kit imports
 
 Library cards are rendered offline in Blender. `node scripts/studforge/blender-library.mjs` stages changed cards for review and `--publish` installs them; see the [Blender guide](../../docs/studforge-blender/README.md) for setup. No Blender dependency is required for regular imports: a new or rebuilt kit gets a software card first, then run `blender-library.mjs --only <id> --publish` to upgrade it. The integration tests flag a Blender card that a rebuild replaced.

@@ -69,6 +69,7 @@ function parseDat(text) {
 }
 function libPath(name) {
   name = norm(name);
+  if (name.startsWith('/') || name.includes(':') || name.split('/').includes('..')) return null;
   for (const dir of ['parts', 'p']) {
     const p = path.join(LIB, dir, name);
     if (fs.existsSync(p)) return { path: p, isPart: dir === 'parts' && !name.startsWith('s/') };
@@ -251,10 +252,16 @@ function sectionKind(lines, name) {
   return /\.dat$/.test(name) ? 'part' : 'model';
 }
 // Steps of a model section: groups of reference lines separated by 0 STEP / 0 ROTSTEP; empty groups are skipped.
-function stepGroups(lines) {
+function stepGroups(lines, turns) {
   const groups = []; let cur = []; let raw = 0;
   for (const l of lines) {
-    if (/^0\s+(STEP|ROTSTEP)\b/i.test(l)) { raw++; if (cur.length) groups.push(cur); cur = []; continue; }
+    if (/^0\s+(STEP|ROTSTEP)\b/i.test(l)) {
+      raw++;
+      if (cur.length) groups.push(cur);
+      if (/^0\s+ROTSTEP\b/i.test(l)) turns.push([groups.length, l.slice(2)]);
+      cur = [];
+      continue;
+    }
     if (l.startsWith('1 ')) cur.push(l);
   }
   if (cur.length) groups.push(cur);
@@ -354,15 +361,25 @@ function convertModel(sel) {
     raw.push({ id: file.replace(/\.dat$/, ''), file, color: col, M, t, step, sub, grp: curGroup, minifig: inFig || isMinifigPart(lf) });
   }
   // Place a model section. mode 'expand': lay out its own steps; otherwise mode is the fixed step number for all parts.
-  function place(name, M, t, col, mode, inFig, depth = 0) {
+  // Record occurrence ranges before display layers are renumbered. Repeated
+  // placements can share a submodel name but have separate positions and joins.
+  const occurrences = [];
+  function place(name, M, t, col, mode, inFig, depth = 0, parent = null) {
     if (depth > 30) return;
+    const node = { index: occurrences.length, file: name, parent, start: raw.length, groups: [], turns: [] };
+    occurrences.push(node);
     const lines = files.get(name);
     const sub = subOf(name);
     const fig = inFig || minifigSubs(name);
-    const { groups, raw: rawCount } = stepGroups(lines);
+    const { groups, raw: rawCount } = stepGroups(lines, node.turns);
     if (mode === 'expand') { expectedSteps += groups.length; rawStepLines += rawCount; }
     groups.forEach((g, gi) => {
       const refs = g.map(parseRef);
+      const batch = [];
+      const child = (r, childStep) => {
+        const submodel = place(r.file, mul(M, r.m), apply(M, t, ...r.t), resolveCol(r.color, col), childStep, fig, depth + 1, node.index);
+        if (submodel && submodel.end > submodel.start) batch.push(submodel);
+      };
       // OMR main files often stand the finished vehicle at a display angle next to its minifigs ("1 14 127.9 -24 53
       // 0.866 0 -0.5 ..."). Square such top-level sub-assembly placements to the nearest 90° and half stud so the grid
       // footprint stays meaningful; the sub-assembly itself is untouched.
@@ -376,7 +393,7 @@ function convertModel(sel) {
           if (isModel(r.file) && !expanded.has(r.file)) {
             expanded.add(r.file); firstHere.add(i);
             if (depth === 0) curGroup = `${gi}:${i}`;
-            place(r.file, mul(M, r.m), apply(M, t, ...r.t), resolveCol(r.color, col), 'expand', fig, depth + 1);
+            child(r, 'expand');
           }
         });
       }
@@ -384,11 +401,17 @@ function convertModel(sel) {
       refs.forEach((r, i) => {
         if (firstHere.has(i)) return;
         if (depth === 0) curGroup = isModel(r.file) ? `${gi}:${i}` : 'main';
-        const M2 = mul(M, r.m), t2 = apply(M, t, ...r.t), c2 = resolveCol(r.color, col);
-        if (isModel(r.file)) place(r.file, M2, t2, c2, step, fig, depth + 1);
-        else emitPart(r, M2, t2, c2, step, sub, fig);
+        if (isModel(r.file)) child(r, step);
+        else {
+          const start = raw.length;
+          emitPart(r, mul(M, r.m), apply(M, t, ...r.t), resolveCol(r.color, col), step, sub, fig);
+          for (let k = start; k < raw.length; k++) batch.push(k);
+        }
       });
+      if (batch.length) node.groups.push(batch);
     });
+    node.end = raw.length;
+    return node;
   }
   expanded.add(main);
   place(main, I3, [0, 0, 0], 7, 'expand', false);
@@ -614,7 +637,7 @@ function convertModel(sel) {
       droppedRefs: Object.values(dropped).reduce((a, b) => a + b, 0), overlapPairs: pairs.size, overlapParts: overlapParts.size, fileSteps, grounded },
   };
   const diag = { expectedSteps, rawStepLines, squared, untilted, dropped, phase: [phX, phY, phZ], overlapSamples: [...pairs].slice(0, 8).map(p => p.split('-').map(i => parts[items[+i].pi][0] + '@' + (items[+i].fp || []).join(','))) };
-  return { model, diag, rawIds: raw.map(r => r.id), items };
+  return { model, diag, rawIds: raw.map(r => r.id), items, occurrences };
 }
 
 // ------------------------------------------------------------------ main
@@ -638,8 +661,18 @@ for (const sel of selection) {
   sel.licenceNorm = normLicence(sel.licence);
   if (!sel.licenceNorm) { console.warn('skip (licence)', sel.id, sel.licence); continue; }
   let res;
-  try { res = convertModel(sel); } catch (e) { console.warn('FAILED', sel.id, e.stack); continue; }
+  try { res = convertModel(sel); } catch (e) {
+    if (args.includes('--guide-traces')) throw e;
+    console.warn('FAILED', sel.id, e.stack); continue;
+  }
   const { model, diag } = res;
+  if (args.includes('--guide-traces')) {
+    // A rebuild must match the installed release before its trace is usable.
+    // Store child indexes in the cache without duplicating entire subtrees.
+    const trace = res.occurrences.map(node => ({ ...node, groups: node.groups.map(group =>
+      group.map(item => typeof item === 'number' ? item : { child: item.index })) }));
+    fs.writeFileSync(path.join(OUT, model.id + '.trace.json'), JSON.stringify(trace));
+  }
   const json = JSON.stringify(model);
   fs.writeFileSync(path.join(OUT, `${model.id}.json`), json);
   bytes += json.length;

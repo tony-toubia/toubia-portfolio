@@ -2,6 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {publishFile} from './publish-file.mjs';
+import {publishGuide} from './build-guides.mjs';
 import {afterImport,requireLibrary} from './assets.mjs';
 import {spawn,spawnSync} from 'node:child_process';
 import {parseRanking,parseSetPage,plain,selectQueuedSets} from './pipeline-core.mjs';
@@ -100,6 +101,13 @@ for(const [position,set] of candidates.entries()) {
         const keep=args.includes('--rebuild')?{manifest:{},metadata:{}}:{manifest:{...manifest.parts},metadata:{...metadata}};
         for(const id of Object.keys(converted.manifest))if(!keep.manifest[id])await fs.copyFile(`${output}/parts/${id}.json`,`${root}/data/ldraw/parts/${id}.json`);
         await fs.copyFile(`${output}/model.json`,`${root}/data/omr/${set.number}.json`);await fs.copyFile(`${output}/packed.mpd`,`${root}/models/${set.number}.mpd`);await fs.copyFile(`${output}/thumbnails/${set.number}.png`,`${root}/thumbnails/${set.number}.png`);
+        await publishGuide(root,converted.row,converted.guide);
+        if (converted.guide.plan) {
+            attempt.guide = {revision:converted.row.guide,steps:converted.guide.plan.steps.length};
+        } else {
+            attempt.guide = {skipped:converted.guide.reason};
+            console.warn('  Assembly guide skipped:',converted.guide.reason);
+        }
         index.models=index.models.filter(e=>e.id!==set.number);index.models.push(converted.row);
         const oldEntry=catalog.findIndex(e=>e.setNumber===set.number);if(oldEntry>=0)catalog[oldEntry]=converted.entry;else catalog.push(converted.entry);
         Object.assign(manifest.parts,converted.manifest,keep.manifest);Object.assign(metadata,converted.metadata,keep.metadata);Object.assign(palette,converted.palette);

@@ -1125,7 +1125,7 @@ BrickBuilder.tubeGeometry = (tubes) => {
  */
 BrickBuilder.creaseGeometry = (v, idx, tris) => {
     const T = tris.length, COS_WALL = Math.cos(50 * Math.PI / 180), COS_ANY = Math.cos(40 * Math.PI / 180);
-    const pos = new Float32Array(T * 9), nrm = new Float32Array(T * 9), fn = new Float32Array(T * 3), fa = new Float32Array(T);
+    const pos = new Float32Array(T * 9), nrm = new Float32Array(T * 9), fn = new Float32Array(T * 3), weight = new Float32Array(T * 3);
     const groups = new Map();
     for (let t = 0; t < T; t++) {
         const ti = tris[t];
@@ -1137,13 +1137,18 @@ BrickBuilder.creaseGeometry = (v, idx, tris) => {
         const ax = pos[o + 3] - pos[o], ay = pos[o + 4] - pos[o + 1], az = pos[o + 5] - pos[o + 2];
         const bx = pos[o + 6] - pos[o], by = pos[o + 7] - pos[o + 1], bz = pos[o + 8] - pos[o + 2];
         const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, len = Math.hypot(nx, ny, nz);
-        fa[t] = len / 2;
         if (len > 1e-12) {
             fn[t * 3] = nx / len; fn[t * 3 + 1] = ny / len; fn[t * 3 + 2] = nz / len;
             // Collapsed rope endpoints contribute no surface normal. Including
             // thousands at one point makes this smoothing pass quadratic.
             for (let k = 0; k < 3; k++) {
                 const corner = t * 9 + k * 3;
+                // Corner angles keep the highlight on a round wall independent
+                // of which diagonal splits each quad into triangles.
+                const u = t*9 + ((k+1)%3)*3, w = t*9 + ((k+2)%3)*3;
+                let dot = 0;
+                for (let j=0;j<3;j++) dot += (pos[u+j]-pos[corner+j])*(pos[w+j]-pos[corner+j]);
+                weight[t*3+k] = Math.atan2(len,dot);
                 const key = `${Math.round(pos[corner] * 1000)},${Math.round(pos[corner + 1] * 1000)},${Math.round(pos[corner + 2] * 1000)}`;
                 let g = groups.get(key); if (!g) groups.set(key, g = []);
                 g.push(t * 3 + k);
@@ -1159,7 +1164,7 @@ BrickBuilder.creaseGeometry = (v, idx, tris) => {
                 const d = ax * bx + ay * by + az * bz;
                 const lim = Math.abs(ay) < 0.15 && Math.abs(by) < 0.15 ? COS_WALL : COS_ANY;
                 if (Math.abs(d) < lim) continue;
-                const w = (d < 0 ? -1 : 1) * fa[tb];
+                const w = (d < 0 ? -1 : 1) * weight[b];
                 sx += bx * w; sy += by * w; sz += bz * w;
             }
             const l = Math.hypot(sx, sy, sz);
