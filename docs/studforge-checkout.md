@@ -1,0 +1,43 @@
+# StudForge Sprint 6 · US test checkout
+
+## Try a sale on this PC
+
+Run `npm run studforge:checkout-demo` on Node 22.17+ with dependencies installed. Open [the local demo](http://127.0.0.1:4346/). The server listens on loopback, runs the marketplace order code against disposable SQLite, and never reads provider keys. The role switch is exclusive to the demo. Closing the process discards the data.
+
+1. As **Seller**, select the set box, confirm packaging and contents, and optionally request counter printing. Get the quote, review proceeds and choose **Send test quote**.
+2. Switch to **Buyer**. Check the total and simulate payment.
+3. Switch to **Seller**. Create the sample label. Enlarge the demonstration code or use **Print sample / save PDF**. The code contains only a warning. Neither output has postage.
+4. Choose **End test & release stock**. Start another reservation to try the other label option.
+
+## Marketplace with two test accounts
+
+Use a dedicated nonproduction D1 database with the [passkey setup](studforge-collections.md#cloudflare-d1-pilot). Apply the migrations through `0004_fulfillment.sql`, then `db/studforge/d1/0005_test_checkout.sql`. Apply 0005 only on test D1. Use separate browser profiles for seller and buyer. Set the server variable `STUDFORGE_CHECKOUT=simulate` for the same sample flow. The exact D1 origin must be an HTTPS Vercel preview or HTTP localhost with a port. Leaving checkout unset disables all order endpoints. Production is blocked.
+
+- Post a fresh listing or bounty. Prices and counters are for items only, in USD. Review and save old drafts again. Older delivered totals, pickup offers and prior holds cannot enter checkout. Withdraw or close and repost. Earlier shipped orders retain their receipt history.
+- Reserve a listing, or negotiate and accept an offer. Open **Marketplace → Test orders** in each account. Only the two members can see an order. The seller selects one of three weight and dimension presets, confirms the sealed parcel and selects the label option. The buyer waits for seller approval.
+- All test routes use a fixed San Francisco, CA to Dallas, TX pair. No member addresses are collected or sent. Refresh after changing roles. Only the seller sees the label links. The active list shows the first 100 holds by deadline. Individual listings and offers also open their associated order.
+- A listing hold lasts 15 minutes in simulation and 60 minutes in the provider sandbox. Bounties keep their 24-hour cap and deadline. A quote expires within 40 minutes. Open Stripe promptly so the session has at least 30 minutes remaining. A seller can change a parcel before checkout starts. The buyer must approve a new total.
+- A paid test order keeps the stock reserved for seven days or until either party ends the test. Creating a label leaves both inventories intact. Test orders have no physical dispatch, payouts, refunds or automated inventory receipt. Abandoned reservations expire. Active orders disappear from the list on expiry or release.
+
+## External sandbox verification
+
+Provider integration has local contract tests. Verify with dedicated test credentials before relying on provider behavior. Keep all secrets server-side. Never add them to source, chat, logs or a browser bundle.
+
+| Variable | Test setting |
+| --- | --- |
+| STUDFORGE_CHECKOUT | `sandbox` |
+| STUDFORGE_STRIPE_TEST_KEY | Dedicated Stripe sandbox key. Prefer restricted access to Checkout Sessions, Accounts v2 and Account Links. |
+| STUDFORGE_STRIPE_TEST_WEBHOOK | Endpoint signing secret for that sandbox |
+| STUDFORGE_SHIPPO_TEST_KEY | [Shippo test token](https://docs.goshippo.com/guides/testing) for a test account with USPS rates |
+
+Point the Stripe sandbox event destination at `/api/studforge/test-webhook` on the configured host for `checkout.session.completed` and `checkout.session.async_payment_succeeded`. A protected preview needs a provider-accessible webhook route or a local test forwarder. Keep the rest of the preview protected. Verify that a bad signature fails and genuine deliveries reach the handler. No success redirect, client flag or unverified event authorizes fulfillment.
+
+The seller uses **Check Stripe test seller setup** with test information. The app creates a US [Connect recipient](https://docs.stripe.com/connect/marketplace/tasks/create) with an Express dashboard and a synthetic contact address. Return to the order to recheck activation. StudForge creates a platform Checkout Session and reserves a transfer group for future [separate transfers](https://docs.stripe.com/connect/charges#separate-charges-transfers). No transfers are issued. The server checks [signed notifications](https://docs.stripe.com/webhooks/signature), the session, recipient, amount, currency and current reservation. Late payment on a released order never takes stock from a subsequent buyer. Handling these exceptions financially is future work.
+
+The Shippo adapter selects an eligible USPS Ground Advantage or Priority Mail test rate and requests [counter printing](https://docs.goshippo.com/shipments/qr-code) only with seller opt-in. One transaction requests a [US Letter PDF](https://docs.goshippo.com/shipments/shipping-label-sizes). If no QR is provided, offer that PDF. **Refresh label links** retrieves the same transaction. For an uncertain provider response, check the test transaction by order metadata. Do not automatically buy a replacement. A test code is never valid at a counter. Verify actual carrier eligibility, staffed locations and printing with a separately approved shipment before launch.
+
+## Fee assumptions and follow-up
+
+Use whole cents. Test commission is 6% for listings and 10% for bounties on items only. The buyer pays shipping with zero simulated tax. Model card costs at 2.9% of the buyer total plus $0.30. Show seller proceeds and a separate one-sale illustration including a $2 monthly active seller cost and a $0.25 plus 0.25% bank payout estimate. The example $25 listing with $5 sample postage yields $30 buyer total, $22.33 before recurring and payout costs, and $20.03 for a one-sale month. Block quotes with nonpositive single-sale proceeds. No cost is booked per seller or paid out. Confirm actual [payment](https://stripe.com/pricing) and [Connect](https://stripe.com/connect/pricing) terms before a paid pilot.
+
+Sprint 7 covers address validation and privacy, carrier acceptance and tracking, reconciliation, evidence, cancellations, label refunds, disputes, notifications and reviewed inventory receipt. Before Sprint 8, address seller obligations, tax, actual costs grouped by seller and payout period, support and moderation, security review, cleanup of test records, and explicit approval for real money and postage. Text filters cannot prevent all contact sharing, especially in photos.

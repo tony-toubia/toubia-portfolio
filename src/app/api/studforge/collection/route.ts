@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import path from 'node:path';
 import { inventoryCatalog, checkCollection, blank } from '../../../../../public/studforge/js/collection-core.mjs';
 import { requestIsSecure } from '@/lib/studforge/gate';
-import { d1Query, d1Request } from '@/lib/studforge/market-d1.mjs';
+import { d1Query, d1Request, testServices } from '@/lib/studforge/market-d1.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -32,7 +32,8 @@ async function handle(req: NextRequest) {
       return NextResponse.json({configured:false},{headers,status:req.method === 'GET' ? 200 : 503});
     }
     const inviteOnly = process.env.VERCEL_ENV === 'production' || origin === 'https://www.tonytoubia.com';
-    const reply = (status:number, body:object) => NextResponse.json({configured:true,provider:'passkey',inviteOnly,...body},{headers,status});
+    const services = inviteOnly ? null : testServices(process.env,origin);
+    const reply = (status:number, body:object) => NextResponse.json({configured:true,provider:'passkey',inviteOnly,...(services ? {checkout:services.mode} : {}),...body},{headers,status});
     const {method,nextUrl,cookies} = req;
     const market = nextUrl.searchParams.has('market');
     if (method !== 'GET' && (req.headers.get('origin') !== origin || req.headers.get('x-studforge') !== 'collection')) {
@@ -48,7 +49,7 @@ async function handle(req: NextRequest) {
       try { body = JSON.parse(text); } catch { return reply(400,{}); }
       if (!body || typeof body !== 'object' || Array.isArray(body)) return reply(400,{});
       const result = await d1Request(d1Query(account,db,token), {
-        method, origin, cookies, body, market, inviteOnly, status:nextUrl.searchParams.has('status'),
+        method, origin, cookies, body, market, inviteOnly, services, status:nextUrl.searchParams.has('status'),
       }, getCatalog);
       const res = reply(result.status,result.body);
       if (result.cookie) {
