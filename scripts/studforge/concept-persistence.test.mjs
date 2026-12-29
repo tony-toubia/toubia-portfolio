@@ -24,7 +24,7 @@ function gallery(storage = new Map(), search = '') {
         localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
         document: { head: new Node('head'), body: new Node('body'), createElement: tag => new Node(tag), addEventListener() {} }, navigator: { clipboard: { writeText: async s => clipboard.push(s) } } };
     context.window = context; vm.createContext(context);
-    for (const file of ['colors','parts-catalog','forge-grid','forge-modules','brick-art','design-options','blueprint','forge-builders','forge-builders-2','forge-builders-3','models-db','generator','library-core','concept-core']) vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js', `${file}.js`), 'utf8'), context);
+    for (const file of ['colors','parts-catalog','forge-grid','forge-modules','brick-art','arena','design-options','blueprint','forge-builders','forge-builders-2','forge-builders-3','models-db','generator','library-core','concept-core']) vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js', `${file}.js`), 'utf8'), context);
     vm.runInContext('window.testGenerator = new BrickGenerator()', context);
     const sf = { state: { prompt: '', variant: 0, opts: {} }, model: null, viewer: {}, on: (key, fn) => (events[key] ||= []).push(fn), emit: key => (events[key] || []).forEach(fn => fn()), toast: msg => notices.push(msg), headerAction() {}, shareItem() {}, setPrompt: p => sf.state.prompt = p, closeMake() {},
         forge(prompt, variant, opts) { sf.state = { prompt, variant, opts }; sf.model = context.testGenerator.generateFromPrompt(prompt, variant, opts); sf.emit('model'); return sf.model; } };
@@ -263,4 +263,101 @@ test('3D diagram exposes real outer surfaces while hiding buried tops and interi
     assert.equal([...svg.matchAll(/data-face="front"/g)].length,8);
     assert.equal([...svg.matchAll(/data-face="side"/g)].length,8);
     assert.doesNotMatch(svg,/NaN|Infinity/);
+});
+
+test('curved walls preserve internal work and crossed decks cover exactly the planned footprint', () => {
+    const {context:c}=gallery(), B=c.FORGE.blueprint;
+    for (const [w,d] of [[11,11],[14,22],[21,12],[28,24],[32,32]]) {
+        const base={w,d,color:'BLACK'}, area={x0:0,x1:w-1,z0:0,z1:d-1};
+        const walls={...area,op:'oval',color:'WHITE',y0:1,y1:9,hollow:true};
+        const deck={...area,op:'ovaldeck',y:10,color:'RED'};
+        const x=Math.floor(w/2), z=Math.floor(d/2);
+        const stage={...walls,op:'box',x0:x-1,x1:x,z0:z-1,z1:z,y1:2,hollow:false,color:'BLUE'};
+        const bp={base,ops:[stage,walls,deck]};
+        const model=c.testGenerator.generateFromPrompt('Concert hall',0,{concept:{id:'concert'},blueprint:bp});
+        assert.deepEqual([...c.StudForgeConcept.quality(model,'concert hall')],[],`${w}×${d}`);
+        const {g}=B.build(model.blueprint);
+        const members = new Set();
+        c.StudForgeShape.cells(deck,(x,y,z)=>members.add([x,y,z].join()));
+        let deckArea=0;
+        for(let z=0;z<d;z++) for(let x=0;x<w;x++) {
+            const u=(2*x-w+1)/w, v=(2*z-d+1)/d;
+            for (const y of [10,11]) {
+                assert.equal(g.has(x,y,z),u*u+v*v<=1);
+                assert.equal(g.has(x,y,z),members.has([x,y,z].join()));
+            }
+            if(g.has(x,10,z)) deckArea++;
+        }
+        assert.ok(deckArea>0);
+        assert.equal(g.get(x,1,z).color,'BLUE');
+        assert.equal(g.has(x,6,z),false);
+        assert.equal(g.has(0,4,Math.floor(d/2)),true);
+        const full=B.build({base,ops:[{...walls,hollow:false}]}).g;
+        assert.equal(full.has(x,6,z),true,'old ovals stay solid');
+        assert.equal(B.vocab().shells,true);
+    }
+});
+
+test('measure actual occupancy across different colored layers and protect open venues', () => {
+    const {context:c}=gallery();
+    const area={x0:1,x1:24,z0:1,z1:22}, base={w:26,d:24,color:'BLACK'};
+    const ops=Array.from({length:6},(_,i)=>({op:'oval',...area,color:i%2?'WHITE':'BLUE',y0:i+1,y1:i+1}));
+    const build=(prompt,ops)=>c.testGenerator.generateFromPrompt(prompt,0,{blueprint:{base,ops},concept:{id:'case'}});
+    const C=c.StudForgeConcept;
+    assert.match(C.interior(build('O2 Arena',ops)).fault,/Solid interior at y=1\.\.6/);
+    for(const name of ['whale','a solid model of an arena','a stadium logo'])
+        assert.equal(C.interior(build(name,ops)),null);
+    const walls={...ops[0],y1:9,hollow:true};
+    const roof={...area,op:'ovaldeck',y:10,color:'WHITE'};
+    assert.match(C.interior(build('Arena',[walls,roof])).fault,/Empty arena/);
+    assert.equal(C.interior(build('A house',[{...walls,op:'box'},{...roof,op:'slab'}])).fault,'');
+    assert.match(C.interior(build('A house',[walls,roof,...ops])).fault,/Solid interior/);
+});
+
+test('local Greenwich model has a stage, three tiers, open air and twelve masts, including after save', () => {
+    const app=gallery(), c=app.context, d=c.StudForgeDesign, prompt='02 Arena in London';
+    assert.ok(d.canSuggest(c.testGenerator,'The O2 Arena'));
+    assert.ok(!c.StudForgeArena.matches('an arena in London'));
+    assert.ok(!c.StudForgeArena.matches('The O2 Arena with pink seats'));
+    const [full,bowl]=d.options(c.testGenerator,prompt,0);
+    assert.ok(full && bowl);
+    const m=app.sf.forge(prompt,full.seed,full.opts);
+    assert.equal(m.bricks.filter(b=>b.partId==='3957').length,12);
+    const {step,fault}=c.StudForgeConcept.interior(m);
+    assert.equal(fault,'');
+    const heights=[...new Set(m.bricks.map(b=>b.layer))].sort((a,b)=>a-b);
+    assert.equal(heights[step+1],10);
+    assert.equal(c.StudForgeConcept.interior(bowl.model).step,null);
+    const before=m.bricks.filter(b=>b.layer<10);
+    assert.equal(JSON.stringify(before),JSON.stringify(bowl.model.bricks));
+    const g=c.FORGE.blueprint.build(m.blueprint).g;
+    assert.ok(g.has(15,2,14) && !g.has(15,5,14) && g.has(15,10,14));
+    for (const [z,y] of [[19,2],[21,4],[23,6]]) assert.ok(g.has(14,y,z) && !g.has(14,y+1,z));
+    app.sf.gallery.save();
+    const entry=app.sf.gallery.list()[0];
+    app.sf.forge('blue car',0,{}); app.sf.gallery.open(entry);
+    assert.equal(JSON.stringify(app.sf.model.bricks),JSON.stringify(m.bricks));
+    assert.equal(c.StudForgeConcept.interior(app.sf.model).step,step);
+});
+
+test('every supported oval deck is one connected assembly even off the walls', () => {
+    const {context:c}=gallery(), B=c.FORGE.blueprint;
+    for(let w=6;w<=32;w++) for(let d=6;d<=32;d++) {
+        const op={op:'ovaldeck',x0:1,x1:w,z0:0,z1:d-1,y:10,color:'WHITE'};
+        const {g}=B.build({base:{w:1,d:1,color:'BLACK'},ops:[op]});
+        const groups=g.parts.map((_,i)=>i), studs=new Map();
+        function root(i) { while(groups[i]!==i) i=groups[i]; return i; }
+        g.parts.forEach(({fp:f},i)=>{
+            for(let x=f.x0;x<f.x0+f.w;x++) for(let z=f.z0;z<f.z0+f.l;z++) {
+                const k=x*32+z;
+                if (studs.has(k)) {
+                    const j=studs.get(k);
+                    assert.notEqual(f.y0,g.parts[j].fp.y0);
+                    groups[root(i)]=root(j);
+                }
+                studs.set(k,i);
+            }
+        });
+        assert.equal(new Set(groups.map((_,i)=>root(i))).size,1,`${w}×${d}`);
+    }
 });
