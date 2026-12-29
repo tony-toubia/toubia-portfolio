@@ -8,6 +8,7 @@ import { isoCBOR } from '@simplewebauthn/server/helpers';
 import { d1Query, d1Request } from '../../src/lib/studforge/market-d1.mjs';
 import { marketplace } from '../../public/studforge/js/market.mjs';
 import { snapshot } from '../../public/studforge/js/market-core.mjs';
+import { matchStock } from '../../public/studforge/js/bounty-match.mjs';
 import { inventoryCatalog, blank, addPartial, addCopy, addLot } from '../../public/studforge/js/collection-core.mjs';
 
 const read = path => readFileSync(new URL('../../'+path,import.meta.url));
@@ -25,6 +26,7 @@ function setup(t) {
     db.exec(schema);
     db.exec(schema);
     db.exec(read('db/studforge/d1/0001_invites.sql').toString());
+    db.exec(read('db/studforge/d1/0002_bounties.sql').toString());
     async function q(sql,...params) {
         try { return db.prepare(sql).all(...params.map(String)); }
         catch(e) { if (e.message.includes('listed stock is locked')) throw Error('locked'); throw e; }
@@ -142,7 +144,7 @@ test('member UI can relist a withdrawn draft and stays on the offer just held',a
     const previous=globalThis.confirm;
     t.after(()=>{ if(previous) globalThis.confirm=previous; else delete globalThis.confirm; });
     globalThis.confirm=()=>true;
-    const market=marketplace({view,escape:String,button:(_,name)=>name,fmt:String,thumb:()=>'',
+    const market=marketplace({view,escape:String,button:(_,name)=>name,fmt:String,thumb:()=>'',itemLabel:String,
         showPhotos:()=>{},say:()=>{},catalog:()=>cat,stock:()=>stock,revision:()=>1,owner:()=>'seller',pilot:()=>true,
         device:()=>({readDrafts:()=>mirror}),trade:async(action,input)=>{
             if(action==='browse') return {rows:lots};
@@ -165,6 +167,91 @@ test('member UI can relist a withdrawn draft and stays on the offer just held',a
     assert.match(view.innerHTML,/Held for you/);
     await market.act('release');
     assert.match(view.innerHTML,/Member listings/);
+});
+
+test('exact matches allocate a loose pool once, preserve new-only stock and exclude sale quantities',()=>{
+    const stock=blank(), figure='f:fig-006447';
+    addLot(stock,{key:figure,qty:4,condition:'new',sale:2,bin:'Upper'});
+    addLot(stock,{key:figure,qty:3,bin:'Lower'});
+    addLot(stock,{key:'p:3001:4',qty:12});
+    const source={ref:{kind:'gaps'},lines:[
+        {key:figure,qty:4,condition:'any'},{key:figure,qty:2,condition:'new'},
+        {key:'p:3001:0',qty:1,condition:'any'}]};
+    const before=structuredClone(stock);
+    const plan=matchStock(stock,source,{minimum:75});
+    assert.equal(plan.found,5);
+    assert.equal(plan.minimum,6);
+    assert.equal(plan.meets,false);
+    assert.deepEqual(plan.picks.map(p=>[p.bin,p.qty]),[['Upper',2],['Lower',3]]);
+    assert.deepEqual(plan.remaining.map(p=>p.key),[figure,'p:3001:0']);
+    assert.equal(matchStock(stock,source,{amounts:[2,2,0]}).meets,true);
+    assert.deepEqual(stock,before);
+});
+
+test('kit matches require a complete unlisted copy in the requested inventory version and condition',()=>{
+    const stock=blank(), copy=addCopy(stock,version,true);
+    const source=snapshot(stock,cat,{kind:'kit',id:version.id});
+    assert.equal(matchStock(stock,source,{condition:'any'}).found,1);
+    assert.equal(matchStock(stock,source,{condition:'new'}).found,0);
+    assert.equal(matchStock(stock,{...source,fingerprint:'different'},{condition:'any'}).found,0);
+    copy.sale=true;
+    assert.equal(matchStock(stock,source,{condition:'any'}).found,0);
+    copy.sale=false; delete copy.have[key];
+    assert.equal(matchStock(stock,source,{condition:'any'}).found,0);
+});
+
+test('posting a bounty shares only explicitly selected items, with no reservations or private bins',async t=>{
+    const {db,put,stock,trade,copy}=setup(t);
+    copy.sale=false;
+    const second=Object.keys(version.requirements).find(k=>k!==key);
+    delete copy.have[second];
+    const ref={kind:'gaps',ids:[copy.id]};
+    const source=snapshot(stock,cat,ref);
+    const amounts=source.lines.map(l=>l.key===key?1:0);
+    const offer={...details,amounts,substitutes:'exact',minimum:75};
+    const data={id:randomUUID(),ref,revision:1,details:offer,confirm:true};
+    const post=(input={})=>trade('seller','postRequest',{...data,...input});
+    assert.equal((await put()).status,200);
+    assert.equal((await post({confirm:false})).status,400);
+    assert.equal((await post({revision:0})).status,409);
+    assert.equal((await post({details:{...offer,amounts:[50]}})).status,400);
+    assert.equal((await post({details:{...offer,deadline:'2000-01-01'}})).status,400);
+    assert.equal((await post()).status,200);
+    assert.equal((await post()).status,200);
+    assert.equal((await post({id:randomUUID()})).status,409);
+    const rows=(await trade('first','requests')).body.rows;
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].mine,0);
+    assert.equal(rows[0].source.units,1);
+    assert.deepEqual(rows[0].source.lines,[{key,condition:'any',qty:1}]);
+    assert.equal(rows[0].details.amounts,undefined);
+    assert.equal(rows[0].source.short,undefined);
+    for (const v of [copy.id,'Secret','seller',JSON.stringify(second)]) assert.ok(!JSON.stringify(rows).includes(v));
+    assert.equal((await trade('first','closeRequest',{id:data.id})).status,409);
+    assert.equal((await trade('first','reserve',{id:data.id})).status,409);
+    assert.equal((await put(1)).status,200);
+    assert.equal((await trade('seller','closeRequest',{id:data.id})).status,200);
+    assert.equal(db.prepare('SELECT count(*) n FROM sf_bounties').get().n,0);
+});
+
+test('whole kits and pieces have independent budgets, deadlines and paginated member matches',async t=>{
+    const {db,trade,stock}=setup(t);
+    const request=(ref,params={})=>trade('seller','postRequest',{id:randomUUID(),ref,revision:0,
+        details:{condition:'any',quantity:3,substitutes:'ask',minimum:60,...details,...params},confirm:true});
+    assert.equal((await request({kind:'kit',id:version.id})).status,200);
+    assert.equal((await request({kind:'piece',key:'p:unrecognized:0'})).status,400);
+    assert.equal((await request({kind:'piece',key},{area:''})).status,400);
+    for (const item of [key,...cat.index.keys.filter(k=>k!==key).slice(0,8)])
+        assert.equal((await request({kind:'piece',key:item})).status,200);
+    const first=(await trade('second','requests')).body;
+    assert.equal(first.more,true);
+    const next=(await trade('second','requests',{before:first.rows.at(-1).id})).body;
+    const rows=[...first.rows,...next.rows];
+    assert.equal(new Set(rows.map(r=>r.id)).size,10);
+    const row=rows.find(r=>r.source.cover===key);
+    assert.equal(matchStock(stock,row.source,row.details).found,3);
+    db.exec('UPDATE sf_bounties SET expires=unixepoch()-1');
+    assert.deepEqual((await trade('second','requests')).body.rows,[]);
 });
 
 test('D1 transport binds values and fails closed on incomplete API responses',async()=>{
