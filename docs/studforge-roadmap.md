@@ -17,9 +17,15 @@ The Marketplace tab supports previewing and saving offers and requests on the sa
 
 ## Marketplace Sprint 2 · Protected pilot
 
-- Optional passkey accounts and private, revision-checked inventory use Cloudflare D1 on one protected preview origin. Users can copy local inventory into an empty cloud account. Existing device data stays intact.
+- Optional passkey accounts and private, revision-checked inventory use Cloudflare D1 with separate databases for the protected preview and invite-only production pilot. Users can copy local inventory into an empty cloud account. Existing device data stays intact.
 - Members can publish a counted complete or partial set or a quantity from one loose lot for 30 days. The server checks the sale flag, catalog, stock and owner. Other members can hold an offer for 15 minutes. Active listings lock their inventory source. No money or goods change hands.
 - Next, test physical passkeys and recovery, review free-tier usage, harden abuse controls and privacy, and design deletion and moderation. Then extend the same inventory guarantees to mixed bins, public bounties, fill suggestions, seller responses and accepted allocations. Keep checkout out until the transaction design below is validated.
+
+## Marketplace Sprint 3 · Bounty board and private matches
+
+- Members can explicitly post a whole kit, exact part or figure, or selected lines from reviewed shortages to the protected preview. A requester can close a post. The board expires it at the deadline or after 30 days.
+- Match available loose stock or a complete kit locally. Show exact fill, remaining quantities and the private bin list. The same check on partial listings helps buyers assess whether they could finish a kit. Counts are independent estimates for each request.
+- Upcoming work includes private proposals, delivered prices, counteroffers, accepted allocations, anti-abuse tooling and tracked fulfillment. No supplier identity, obligation or transfer is created by a match.
 
 ## Camera-assisted counting · Proposed pilot
 

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { generateRegistrationOptions, generateAuthenticationOptions,
     verifyRegistrationResponse, verifyAuthenticationResponse } from '@simplewebauthn/server';
 import sharp from 'sharp';
+import { bountyAction } from './bounties.mjs';
 import { checkCollection } from '../../../public/studforge/js/collection-core.mjs';
 import { snapshot, terms } from '../../../public/studforge/js/market-core.mjs';
 
@@ -138,6 +139,8 @@ async function publish(q, owner, input, getCatalog) {
 export async function marketAction(q, owner, origin, input, catalog) {
     if (input.owner !== owner) return retry();
     if (input.action === 'publish') return publish(q, owner, input, catalog);
+    if (['postRequest','requests','closeRequest'].includes(input.action))
+        return bountyAction(q,owner,origin,input,catalog);
     if (input.action === 'browse') {
         const before = input.before || '';
         if (before && !uuid(before)) return invalid();
