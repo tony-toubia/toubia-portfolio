@@ -805,7 +805,13 @@ test('Connect and Shippo test contracts, signed webhooks, duplicate events, PDF 
     const account={id:'acct_seller',livemode:false,identity:{country:'us'},
         configuration:{recipient:{capabilities:{stripe_balance:{stripe_transfers:{status:'active'}}}}}};
     const client={webhooks:stripe.webhooks,v2:{core:{
-        accounts:{create:async body=>{assert.equal(body.dashboard,'express');assert.equal(body.display_name,'StudForge test seller');return account;},
+        accounts:{create:async (body,options)=>{
+                assert.equal(options.apiVersion,'2026-12-16.preview');
+                assert.equal(body.dashboard,'express');
+                assert.equal(body.display_name,'StudForge test seller');
+                assert.equal(body.configuration.recipient.capabilities.stripe_balance.stripe_transfers.requested,true);
+                return account;
+            },
             retrieve:async()=>ready?account:{...account,configuration:{}}},
         accountLinks:{create:async()=>({livemode:false,url:'https://connect.stripe.com/test'})}}},
         checkout:{sessions:{retrieve:async id=>({id,livemode:false,client_reference_id:checkout.client_reference_id,payment_status:'unpaid',status:'open'}),create:async body=>{

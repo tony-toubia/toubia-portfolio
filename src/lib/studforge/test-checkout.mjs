@@ -125,6 +125,10 @@ function setupError(stage,err) {
         'defaults','configuration','merchant','recipient','stripe_balance','stripe_transfers','capabilities','requested',
         'idempotency','onboarding','account_link','testmode','field_required','unsupported','invalid_value','unsupported_field_for_configs'];
     const fields=names.filter(key=>details.toLowerCase().includes(key));
+    const reasons=['unrecognized','unexpected','unknown','not permitted','not supported','not allowed','must be',
+        'cannot','disabled','application','permission','required','connect','platform','enable','restricted','access','version',
+        'not available','not accepted','not enabled','not authorized','not valid','additional','missing','invalid field'];
+    fields.push(...reasons.filter(key=>details.toLowerCase().includes(key)));
     const field=fields.length?' · '+fields.join(', '):'';
     const hint=status===403?'Check Connect permissions on the sandbox key.':
         /signed up for connect|activate connect|connect platform|platform profile|enable connect/i.test(err?.message||'')?
