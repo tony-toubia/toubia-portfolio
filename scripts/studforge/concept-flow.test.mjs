@@ -65,6 +65,12 @@ test('shape-aware custom designs append details to the verified draft without re
     assert.deepEqual(built.data.blueprint.ops,[...design.sketch.ops,extra]);
     assert.deepEqual(built.data.blueprint.base,sketch.base);
     assert.match(e.calls[1].input[0].content[1].text,/only additional detailing/);
+    assert.match(e.calls[1].input[0].content[1].text,/JSON/);
+    const { format }=e.calls[1].text;
+    assert.equal(format.type,'json_schema');
+    assert.equal(format.strict,true);
+    assert.equal(format.schema.properties.base,undefined,'approved geometry cannot be replaced');
+    assert.ok(format.schema.properties.ops.items.anyOf.some(branch=>branch.properties.op.const==='part'));
     assert.equal((await e.post(selected)).data.reason,'concept-drift');
 });
 
@@ -90,6 +96,19 @@ test('official named mascot is imaged; approved sketch is bound into the subsequ
     assert.equal(built.data.source, 'openai');
     assert.match(e.calls[1].input[0].content[1].text, /APPROVED CONCEPT/);
     assert.deepEqual(built.data.blueprint.ops, sketch.ops);
+});
+
+test('structured module options become validated engine params, with no arbitrary fields', async () => {
+    const e=endpoint([{name:'A tower',base:sketch.base,ops:[{
+        op:'module',id:'example',x:2,z:2,y:1,
+        options:[{name:'width',value:4},{name:'arbitrary',value:'no'}],
+    }]}]);
+    const modules=[{id:'example',params:['x','z','y','width'].map(id=>({id,type:'int'}))}];
+    const response=await e.post({mode:'blueprint',prompt:'a tower',...vocab,modules});
+    assert.deepEqual(response.data.blueprint.ops,[{op:'module',id:'example',params:{x:2,z:2,y:1,width:4}}]);
+    const format=e.calls[0].text.format;
+    assert.equal(format.type,'json_schema');
+    assert.ok(format.schema.properties.base);
 });
 
 test('named subject never quietly substitutes a generic model; fabricated sources are dropped', async () => {
