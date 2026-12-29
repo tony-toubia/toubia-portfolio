@@ -50,6 +50,7 @@
     }
 
     function canSuggest(generator,prompt) {
+        if(window.StudForgeArena?.matches(prompt)) return true;
         if(named.test(prompt) || window.StudForgeArt.artwork(prompt) || /\b[A-Z][a-z]+ [A-Z][a-z]+ (?:in|of|from) [A-Z]/.test(prompt)) return false;
         const parsed=generator.parse(prompt), {builder,key}=generator.pickBuilder(parsed);
         if(/\b(wearing|riding|holding|carrying|shaped like|resembling|powered|in the style of|millennium falcon|lamborghini|ferrari|porsche|batmobile|godzilla)\b/i.test(prompt)) return false;
@@ -67,6 +68,14 @@
 
     function options(generator,prompt,variant=0) {
         if(!canSuggest(generator,prompt)) return [];
+        if(window.StudForgeArena?.matches(prompt)) {
+            return [false,true].map(open=>{
+                const blueprint=window.StudForgeArena.concertHall(open), {name,description}=blueprint;
+                const opts={blueprint,concept:{id:'ready-o2',name,identity:'The O2 Arena in London'}};
+                const model=generator.generateFromPrompt(prompt,variant,opts);
+                return {name,description,seed:variant,opts,model};
+            }).filter(item=>!window.StudForgeConcept.quality(item.model,prompt).length);
+        }
         const parsed=generator.parse(prompt), {colors,features}=interpret(generator,parsed);
         const candidates=[];
         for(let i=0;i<6;i++) {

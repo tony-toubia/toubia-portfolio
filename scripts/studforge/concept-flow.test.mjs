@@ -358,3 +358,52 @@ test('floating structural sketches cannot become enabled choices and get one pre
     assert.match(c.requests[1].correction, /missingFromY/);
     assert.match(c.requests[1].correction, /VERTICAL backing panel does not support/);
 });
+
+test('architectural previews negotiate shell support, sign the voids and retain the interior in detailing', async () => {
+    const wall={op:'oval',x0:0,x1:17,z0:0,z1:13,y0:1,y1:9,color:'RED',hollow:true};
+    const stage={op:'box',x0:7,x1:10,z0:3,z1:5,y0:1,y1:2,color:'RED'};
+    const roof={op:'ovaldeck',x0:0,x1:17,z0:0,z1:13,y:10,color:'WHITE'};
+    const layout={base:{w:18,d:14,color:'LIGHT_GREY'},ops:[stage,wall,roof]};
+    const design={...concept,name:'Concert Hall',sketch:layout};
+    const detail={...stage,x0:8,x1:9,y0:3,y1:3};
+    const fill={...stage,x0:5,x1:12,z0:4,z1:9,y0:1,y1:9,color:'RED'};
+    const e=endpoint([{concepts:[design]}, {name:'Stage',ops:[detail]}, {name:'Infill',ops:[fill]}]);
+    const opts={...vocab,prompt:'02 Arena in London',shells:true};
+    const result=await e.post({...opts,mode:'concepts',shaped:true});
+    assert.deepEqual(result.data.concepts[0].sketch,layout);
+    const schema=e.calls[0].text.format.schema.properties.concepts.items.properties.sketch.properties;
+    const checkForms=({ops})=>{
+        const forms=Object.fromEntries(ops.items.anyOf.map(f=>[f.properties.op.const,f]));
+        for(const k of ['box','oval']) assert.ok(forms[k].required.includes('hollow'));
+        assert.ok(forms.ovaldeck.required.includes('y'));
+        assert.equal(forms.taper.properties.hollow,undefined);
+    };
+    checkForms(schema);
+    assert.match(e.calls[0].instructions,/concentric hollow seating/);
+    const approve={...opts,mode:'blueprint',selection:result.data.concepts[0].selection,detailOnly:true};
+    const built=await e.post(approve);
+    assert.deepEqual(built.data.blueprint.ops,[stage,wall,roof,detail]);
+    checkForms(e.calls[1].text.format.schema.properties);
+    assert.equal((await e.post(approve)).data.reason,'concept-drift');
+    for(const op of ['box','oval']) {
+        const sketch={...layout,ops:[stage,{...wall,op},roof]};
+        assert.equal(e.support.followsSelection({...layout,ops:[...sketch.ops,fill]}, {...design,sketch}),false);
+    }
+    const old=endpoint([{concepts:[design]}]);
+    assert.equal((await old.post({...opts,mode:'concepts',shaped:true,shells:false})).data.reason,'concept-invalid');
+    assert.equal(JSON.stringify(old.calls[0].text.format.schema).includes('ovaldeck'),false);
+});
+
+test('a solid venue gets one measured repair before approval, without changing a saved kit', async () => {
+    const c=client('design',[planAnswer,planAnswer]);
+    c.input.value='02 Arena in London';
+    const dense={op:'box',x0:0,x1:17,z0:0,z1:13,y0:1,y1:8};
+    c.sf.generator.generateFromPrompt=prompt=>({kind:'blueprint',prompt,blueprint:{ops:[dense]},
+        bricks:[{fp:{x0:0,z0:0,y0:1,w:18,l:14,hp:8}},...Array(20).fill({})]});
+    clickGenerate(c); await settle();
+    assert.equal(c.requests.length,2);
+    assert.equal(c.requests[0].shells,true);
+    assert.match(c.requests[1].correction,/Solid interior at y=1\.\.8/);
+    assert.equal(c.dialog.querySelector('.sfconcept-cards').childElementCount,0);
+    assert.equal(c.forged.length,0);
+});

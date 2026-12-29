@@ -665,4 +665,25 @@ window.FORGE.modules = window.FORGE.modules || {};
     place('dish', 'Radar dish', 'A dish on a round-brick mast.', [...base, { id: 'size', type: 'choice', choices: [2, 4], default: 2 }, { id: 'color', type: 'color' }], (ctx, p) => H.dish(ctx, p.x, p.z, p.y, p));
     place('grilleBumper', 'Grille bumper', 'Grille tiles along a bumper row.', [...base, { id: 'width', type: 'int', default: 2 }, { id: 'color', type: 'color' }, ...faced], (ctx, p) => H.grilleBumper(ctx, p.x, p.z, p.y, p));
     place('roundCorners', 'Rounded corners', 'Quarter-round tiles on the four corners of a rectangle.', [{ id: 'x0', type: 'int' }, { id: 'x1', type: 'int' }, { id: 'z0', type: 'int' }, { id: 'z1', type: 'int' }, { id: 'y', type: 'int' }, { id: 'color', type: 'color' }], (ctx, p) => H.roundCorners(ctx, p.x0, p.x1, p.z0, p.z1, p.y, p.color));
+    // Place a repeating architectural detail around an elliptical centreline.
+    // A single bounded operation leaves room for the interior in a 60-op design.
+    place('ovalTrim', 'Perimeter details', 'Evenly spaced 1x1 elements along an ellipse inside inclusive x0..x1, z0..z1. Start at the back. Support every point, for example one stud inside a bonded deck. Light or tile 1 plate, column 3, antenna 6, mast 9.',
+        [{id:'x0',type:'int'}, {id:'x1',type:'int'}, {id:'z0',type:'int'}, {id:'z1',type:'int'}, {id:'y',type:'int'},
+            {id:'count',type:'int',default:12,note:'4–24'}, {id:'style',type:'choice',choices:['light','tile','column','antenna','mast'],default:'light'},
+            {id:'color',type:'color'}], ({g},p) => {
+            const count = Math.min(24, Math.max(4, p.count ?? 12)), seen = new Set();
+            const style = p.style || 'light', color = p.color || 'WHITE';
+            const id = {light:'4073', tile:'98138', column:'3062', antenna:'3957', mast:'3957'}[style];
+            for (let i=0; i<count; i++) {
+                const angle = i*2*Math.PI/count;
+                const x = Math.round((p.x0+p.x1+(p.x1-p.x0)*Math.sin(angle))/2);
+                const z = Math.round((p.z0+p.z1-(p.z1-p.z0)*Math.cos(angle))/2);
+                const key = `${x},${z}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                if (style==='mast') g.part('3062',color,x,z,p.y);
+                g.part(id,color,x,z,p.y+(style==='mast'?3:0));
+            }
+            return {feats:[`${seen.size} evenly spaced ${style === 'antenna' ? 'antennas' : style+'s'}`]};
+        });
 })();

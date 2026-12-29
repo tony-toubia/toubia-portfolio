@@ -24,6 +24,16 @@ A reduced palette and coverage-aware sampling retain thin edges at stud resoluti
 
 These are digital models. Footprint and attachment checks catch overlaps, rescue columns and detached groups. They do not certify physical stability, clearances through the full range of joint motion, real color availability or artistic accuracy. Small lettering and photographic gradients are particularly sensitive to stud resolution.
 
+## Architectural interiors
+
+Open [the London arena example](/studforge/index.html?preview=O2%20Arena%20in%20London) to compare two hand-authored local builds. The same models are offered for “02 Arena in London”. There is no network generation charge for the example. Choosing **Custom 3D · AI** explicitly requests new concepts. The original saved model stays available.
+
+The client advertises `shells: true` for custom sketches and detailing. A hollow box or oval paints just the perimeter, leaving any interior work in place. Older recipes with omitted flags retain solid geometry. An `ovaldeck` crosses two sets of plate rows in the same ellipse at y and y+1. Width and depth must each be 6–32 studs. The `ovalTrim` detail module can repeat up to 24 supported features around a rim. The server counts the actual hollow footprints when checking proposed detail volume.
+
+Before approval and again after detailing, the browser measures the middle half of each axis of the largest qualifying architectural footprint (at least 10×10 studs). Four consecutive layers at 80% occupancy or higher flag a solid core. Empty venues with no partial layer in the center are flagged too. Both checks share the existing single repair attempt. This is a heuristic based on the subject and placed pieces. It may miss irregular buildings or reject an intentional dense podium. Explicit solid models, art and small forms skip this check.
+
+**Preview interiors** shows the checked pieces before the first broad covering above clear headroom. **Look inside** goes to that same step in the viewer for a supported shell. These are digital sections. Test physical connections and load paths before trying to lift a roof on a real build.
+
 ## OpenAI configuration
 
 Set sensitive server variables `STUDFORGE_OPENAI_API_KEY` and `STUDFORGE_AI_PASSWORD` separately per environment. Restrict a dedicated project service account to Responses write and enable the selected model. The default is [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra). Override with `STUDFORGE_OPENAI_MODEL` only after checking vision, structured output, web search and reasoning support. A private branch preview needs branch-specific variables and a new deployment. Never copy preview secrets into production.

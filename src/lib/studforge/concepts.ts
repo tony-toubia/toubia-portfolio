@@ -5,22 +5,28 @@ export type ReferenceSource = { title: string; url: string };
 export type Concept = { id: string; name: string; description: string; features: string[]; sketch: { base: { w: number; d: number; color: string }; ops: Record<string, unknown>[] } };
 export type ConceptSelection = { prompt: string; concept: Concept; sources: ReferenceSource[]; identity: string; referenceStatus: string; imageDigest: string; expires: number };
 
-export const isFlatMosaic = (concept: Concept) => concept.sketch.ops.length > 0 && concept.sketch.ops.every(op => op.op === 'box' && op.y0 === 1 && op.y1 === 1);
+export const isFlatMosaic = (concept: Concept) => concept.sketch.ops.length > 0 && concept.sketch.ops.every(op => op.op === 'box' && !op.hollow && op.y0 === 1 && op.y1 === 1);
 
 /** Closed objects and required properties for strict Responses API output. */
-export function conceptSchema(colors: string[], shaped = false) {
+export function conceptSchema(colors: string[], shaped = false, shells = false) {
   const object = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
   const string = { type: 'string' }, coord = { type: 'integer', description: 'Integer grid coordinate; x/z within base, y 1–48 plates.' }, color = { type: 'string', enum: [...new Set(colors)] };
   const base = object({ w: { type: 'integer', description: '6–32 studs wide' }, d: { type: 'integer', description: '6–32 studs deep' }, color });
-  const box = object({ op: { type: 'string', const: 'box' }, x0: coord, x1: coord, z0: coord, z1: coord, y0: coord, y1: coord, color });
-  const forms = ['oval','taper'].map(kind => object({ op: { type: 'string', const: kind }, x0: coord, x1: coord, z0: coord, z1: coord, y0: coord, y1: coord, color }));
-  const slab = object({ op: { type: 'string', const: 'slab' }, x0: coord, x1: coord, z0: coord, z1: coord, y: coord, color });
+  const rect = { x0: coord, x1: coord, z0: coord, z1: coord, color };
+  const form = (kind: string) => object({
+    op: { type: 'string', const: kind }, ...rect, y0: coord, y1: coord,
+    ...(shells && kind !== 'taper' ? { hollow: { type: 'boolean', description: 'True for perimeter walls only. No lid, floor or fill.' } } : {}),
+  });
+  const floor = (kind: string) => object({ op: { type: 'string', const: kind }, ...rect, y: coord });
+  const forms = [form('box'), floor('slab')];
+  if (shaped) forms.push(form('oval'), form('taper'));
+  if (shells) forms.push(floor('ovaldeck'));
   return object({
     identity: string, requiresReference: { type: 'boolean' }, referenceStatus: { type: 'string', enum: ['image', 'sources', 'imagined', 'unresolved'] }, message: string,
     sources: { type: 'array', items: object({ title: string, url: string }) },
     concepts: { type: 'array', description: 'Return 1–3 recognizable options, or empty only for an unresolved reference.', items: object({
       id: string, name: string, description: string, features: { type: 'array', items: string, description: '3–5 visible distinguishing features' },
-      sketch: object({ base, ops: { type: 'array', description: '12–32 operations, never more than 32. Preserve room for details within the final 60-operation limit.', items: { anyOf: shaped ? [box, slab, ...forms] : [box, slab] } } }),
+      sketch: object({ base, ops: { type: 'array', description: '12–32 operations, never more than 32. Preserve room for details within the final 60-operation limit.', items: { anyOf: forms } } }),
     }) },
   });
 }
@@ -116,13 +122,20 @@ export function followsSelection(bp: Concept['sketch'], concept: Concept): boole
   if (!same(bp.base, concept.sketch.base)) return false;
   if (!concept.sketch.ops.every((op, i) => same(op, bp.ops[i]))) return false;
   const cells = (op: Record<string, unknown>) => {
-    if (!['box','slab','oval','taper'].includes(String(op.op))) return [];
-    const y0 = Number(op.op === 'slab' ? op.y : op.y0), y1 = Number(op.op === 'slab' ? Number(op.y) + 1 : op.y1);
+    if (!['box','slab','ovaldeck','oval','taper'].includes(String(op.op))) return [];
+    const deck = op.op === 'slab' || op.op === 'ovaldeck';
+    const y0 = Number(deck ? op.y : op.y0), y1 = Number(deck ? Number(op.y) + 1 : op.y1);
     const result: string[] = [];
     const x0=Number(op.x0), x1=Number(op.x1), z0=Number(op.z0), z1=Number(op.z1);
     for (let x=x0;x<=x1;x++) for (let z=z0;z<=z1;z++) for (let y=y0;y<=y1;y++) {
       const u=(2*x-x0-x1)/(x1-x0+1), v=(2*z-z0-z1)/(z1-z0+1);
-      if (op.op==='oval' && u*u+v*v>1) continue;
+      // Match StudForgeShape.cells so even a completely hidden addition
+      // inside the approved walls counts against the added volume budget.
+      if (op.op==='oval' || op.op==='ovaldeck') {
+        if (u*u+v*v>1) continue;
+        const a=(Math.abs(2*x-x0-x1)+2)/(x1-x0+1), b=(Math.abs(2*z-z0-z1)+2)/(z1-z0+1);
+        if (op.hollow && a*a+b*b<=1) continue;
+      } else if (op.hollow && x>x0 && x<x1 && z>z0 && z<z1) continue;
       if (op.op==='taper' && Math.max(Math.abs(u),Math.abs(v))>1-.65*(y-y0)/Math.max(1,y1-y0)) continue;
       result.push(`${x},${y},${z}`);
     }
@@ -146,7 +159,7 @@ export function followsSelection(bp: Concept['sketch'], concept: Concept): boole
     concept.sketch.ops.forEach(paintTop);
     const approved = new Map([...top].map(([key, value]) => [key, value.color]));
     for (const op of bp.ops.slice(concept.sketch.ops.length)) {
-      if (op.op !== 'box' && op.op !== 'slab') return false; // unknown part footprints could obscure the artwork
+      if (op.hollow || (op.op !== 'box' && op.op !== 'slab')) return false; // unknown part footprints could obscure the artwork
       paintTop(op);
     }
     if ([...approved].some(([key, color]) => top.get(key)?.color !== color)) return false;
