@@ -13,8 +13,10 @@ export function sandboxMode(env, origin) {
 }
 
 // Fixed shipping fixtures, never member addresses.
-const from={name:'StudForge test sender',street1:'215 Clayton St',city:'San Francisco',state:'CA',zip:'94117',country:'US'};
-const to={name:'StudForge test buyer',street1:'1412 Main St',city:'Dallas',state:'TX',zip:'75202',country:'US'};
+const from={name:'StudForge test sender',phone:'+14155550123',email:'studforge-sender@example.com',
+    street1:'215 Clayton St',city:'San Francisco',state:'CA',zip:'94117',country:'US'};
+const to={name:'StudForge test buyer',phone:'+12145550124',email:'studforge-buyer@example.com',
+    street1:'1412 Main St',city:'Dallas',state:'TX',zip:'75202',country:'US'};
 function safeLink(value) {
     try {
         const u=new URL(value);
@@ -26,12 +28,8 @@ function safeLink(value) {
 
 function shipmentLabel(tx,quote) {
     if (!tx.object_id || (tx.rate?.object_id??tx.rate)!==quote.rate) throw Error('Unconfirmed label');
-    if (!tx.label_url) throw Error('no PDF');
     const pdf=safeLink(tx.label_url);
-    if (!pdf) {
-        const host=new URL(tx.label_url).hostname;
-        throw Error('host '+(/^[a-z0-9.-]{1,95}\.(?:amazonaws\.com|goshippo\.com|shippo\.com)$/.test(host)?host:'unrecognized'));
-    }
+    if (!pdf) throw Error('Unconfirmed label');
     return {transaction:tx.object_id,pdf,qr:quote.qr?safeLink(tx.qr_code_url):'',tracking:tx.tracking_number||''};
 }
 
@@ -75,17 +73,9 @@ function shippo(key,send) {
             const page=await request('transactions',null,'?object_created_gte='+since+'&results=100');
             const matches=page.results.filter(tx=>tx.test===true && tx.metadata===id &&
                 (tx.rate?.object_id??tx.rate)===quote.rate);
-            if (page.next || matches.length!==1) {
-                if (page.next || matches.length) throw Error('multiple');
-                if (page.results.some(tx=>tx.test===true && tx.metadata===id)) throw Error('rate');
-                throw Error('missing');
-            }
+            if (page.next || matches.length!==1) throw Error('Ambiguous test transaction');
             const tx=matches[0];
-            if (tx.status==='ERROR') {
-                const reasons=['phone','email','address','weight','dimensions','customs','account','qr','label','billing','zip','carrier','parcel','service','verification','USPS','test mode'];
-                const details=JSON.stringify(tx.messages||[]).toLowerCase();
-                throw Error('rejected '+reasons.filter(k=>details.includes(k.toLowerCase())).join(', '));
-            }
+            if (tx.status==='ERROR' && tx.object_id && !tx.label_url && !tx.qr_code_url && !tx.tracking_number) return null;
             if (tx.status!=='SUCCESS') throw Error('pending');
             return shipmentLabel(tx,quote);
         },

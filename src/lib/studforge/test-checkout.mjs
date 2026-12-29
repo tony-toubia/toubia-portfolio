@@ -27,6 +27,7 @@ function present(row,owner,mode) {
     if (row.quote) {
         const {rate,recipient,monthly,payout,processing,proceeds,commission,singleSale,...publicQuote}=JSON.parse(row.quote);
         result.quote=seller?{...publicQuote,monthly,payout,processing,proceeds,commission,singleSale}:publicQuote;
+        if (!seller) delete result.quote.requoted;
     }
     if (row.label) {
         const label=JSON.parse(row.label);
@@ -125,13 +126,9 @@ function setupError(stage,err) {
         'defaults','configuration','merchant','recipient','stripe_balance','stripe_transfers','capabilities','requested',
         'idempotency','onboarding','account_link','testmode','field_required','unsupported','invalid_value','unsupported_field_for_configs'];
     const fields=names.filter(key=>details.toLowerCase().includes(key));
-    const reasons=['unrecognized','unexpected','unknown','not permitted','not supported','not allowed','must be',
-        'cannot','disabled','application','permission','required','connect','platform','enable','restricted','access','version',
-        'not available','not accepted','not enabled','not authorized','not valid','additional','missing','invalid field'];
-    fields.push(...reasons.filter(key=>details.toLowerCase().includes(key)));
     const field=fields.length?' · '+fields.join(', '):'';
     const hint=status===403?'Check Connect permissions on the sandbox key.':
-        /signed up for connect|activate connect|connect platform|platform profile|enable connect/i.test(err?.message||'')?
+        /signed up for connect|activate connect|connect platform|platform profile|enable.{0,60}connect|connect.{0,100}enable/i.test(details)?
             'Check Connect setup in the Stripe sandbox.':'Check the sandbox request log.';
     return error(503,`Stripe test ${name} failed (${status} · ${code}${field}). ${hint}`);
 }
@@ -169,17 +166,30 @@ export async function testCheckout(q,owner,origin,input,services) {
             return error(503,'Stripe could not confirm the test payment. Refresh to check again.');
         }
     }
+    // Only the seller can reconcile a previous attempt. Reading an order
+    // never buys another label, even if the provider reports a failure.
     if (action==='testOrder' && seller && mode==='sandbox' && row.mode===mode && row.paid &&
         ['review','issuing'].includes(row.state) && services.recover) {
         try {
-            const label=await services.recover(row.id,JSON.parse(row.quote),row.paid);
-            await q(`UPDATE sf_test_orders SET state='label',label=? WHERE id=? AND state IN ('review','issuing')
-                AND paid IS NOT NULL AND ${active}`,JSON.stringify(label),row.id);
+            const quote=JSON.parse(row.quote);
+            const label=await services.recover(row.id,quote,row.paid);
+            if (label) {
+                await q(`UPDATE sf_test_orders SET state='label',label=? WHERE id=? AND state IN ('review','issuing')
+                    AND paid IS NOT NULL AND ${active}`,JSON.stringify(label),row.id);
+            } else if (label===null && row.state==='review' && !quote.requoted) {
+                // A confirmed rejection without postage permits one fresh rate.
+                // Price, service, parcel and the paid checkout must stay unchanged.
+                const rate=await services.rate(parcels[quote.parcel],quote.qr);
+                if (rate.shipping===quote.shipping && rate.service===quote.service && rate.id && rate.id!==quote.rate) {
+                    const fresh={...quote,rate:rate.id,requoted:true};
+                    await q(`UPDATE sf_test_orders SET state='paid',quote=? WHERE id=? AND state='review'
+                        AND paid IS NOT NULL AND label IS NULL AND quote=? AND ${active}`,JSON.stringify(fresh),row.id,row.quote);
+                }
+            }
             row=await read();
             if (!row) return stale();
-        } catch (err) {
-            const reason=/^(?:missing|multiple|rate|pending|no PDF|host [a-z0-9.-]{1,96}|rejected [a-zA-Z, ]*)$/.test(err.message)?err.message:'unavailable';
-            return {status:200,body:{mode,order:present(row,owner,mode),error:'Shippo review: '+reason}};
+        } catch {
+            // A failed lookup never clears the duplicate guard.
         }
     }
     if (action==='testOrder') return ok({mode,order:present(row,owner,mode)});

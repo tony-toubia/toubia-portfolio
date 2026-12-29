@@ -858,6 +858,10 @@ test('Connect and Shippo test contracts, signed webhooks, duplicate events, PDF 
     assert.equal(requests.length,2);
     assert.equal(requests[0].address_to.country,'US');
     assert.equal(requests[0].address_from.country,'US');
+    for (const addr of [requests[0].address_from,requests[0].address_to]) {
+        assert.match(addr.phone,/^\+1\d{3}55501\d{2}$/);
+        assert.match(addr.email,/@example\.com$/);
+    }
     assert.equal(requests[0].extra.qr_code_requested,true);
     assert.equal(requests[1].rate,'rate1');
     assert.equal(requests[1].label_file_type,'PDF');
@@ -969,4 +973,46 @@ test('sandbox setup failures identify the step without exposing raw provider mes
     assert.match(body.error,/seller creation failed .*403.*permission_denied/);
     assert.match(body.error,/country/);
     assert.doesNotMatch(body.error,/secret material/);
+});
+
+test('seller recovers only a matching Shippo test transaction with a GET and cannot buy a duplicate',async t=>{
+    const requests=[];
+    const page={results:[]};
+    const send=async(url,init)=>{
+        requests.push([url,init.method]);
+        if (init.method==='POST') throw Error('network interrupted');
+        return Response.json(page);
+    };
+    let session;
+    const provider=testServices(sandbox,'https://preview.vercel.app',{send});
+    const services={...provider,account:async()=>'acct_test',ready:async()=>true,rate:sim.rate,
+        checkout:async id=>{session={id:'cs_test_label',livemode:false,mode:'payment',currency:'usd',payment_status:'paid',
+            amount_total:3000,client_reference_id:id,metadata:{order:id,recipient:'acct_test'}};
+            return {id:session.id,url:'https://checkout.stripe.com/test'};},
+        retrieve:async()=>session};
+    const {act,input,read}=await reservation(t,services);
+    await act('seller','testSetup');
+    input.id=(await act('seller','testQuote',parcel)).body.order.id;
+    assert.equal((await act('seller','testApprove')).status,200);
+    assert.equal((await act('first','testPay',{total:3000})).status,200);
+    input.deadline=(await read('seller')).deadline;
+    assert.equal((await act('seller','testLabel')).status,409);
+    assert.equal((await read('first')).state,'review');
+    assert.equal(requests.length,1);
+    const tx={status:'SUCCESS',test:true,metadata:input.id,rate:{object_id:'sample'},object_id:'one',
+        label_url:'https://deliver.goshippo.com/test.pdf',qr_code_url:'https://deliver.goshippo.com/qr.png'};
+    for (const results of [[],[{...tx,test:false}],[{...tx,metadata:'another'}],[{...tx,rate:'other'}],
+        [{...tx,status:'ERROR'}],[tx,tx],[{...tx,status:'QUEUED'}],[{...tx,label_url:'https://unknown.example/doc'}]]) {
+        page.results=results;
+        assert.equal((await read('seller')).state,'review');
+    }
+    page.results=[tx];
+    const order=await read('seller');
+    assert.equal(order.state,'label');
+    assert.equal(order.label.pdf,tx.label_url);
+    assert.equal(order.label.qr,tx.qr_code_url);
+    assert.equal((await read('first')).label.qr,undefined);
+    assert.equal((await act('seller','testLabel')).status,409);
+    assert.equal(requests.filter(([,method])=>method==='POST').length,1);
+    assert.ok(requests.slice(1).every(([url,m])=>m==='GET' && url.includes('/transactions/?object_created_gte=')));
 });
