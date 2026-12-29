@@ -11,9 +11,12 @@
     "super-kick-squad:test": "node --test scripts/super-kick-squad/core.test.mjs",
     "visualizer:test": "node --test scripts/visualizer/*.test.mjs",
     "studforge:import": "node scripts/studforge/backfill-library.mjs",
+    "studforge:assets": "node scripts/studforge/assets.mjs",
+    "studforge:assets:check": "node scripts/studforge/assets-check.mjs",
+    "studforge:assets:test": "node --test scripts/studforge/assets.test.mjs",
     "studforge:backfill": "node scripts/studforge/backfill-library.mjs",
     "studforge:motion": "node scripts/studforge/backfill-motion.mjs",
-    "studforge:test": "node --test scripts/studforge/pipeline.test.mjs scripts/studforge/library.test.mjs scripts/studforge/integration.test.mjs scripts/studforge/converter.test.mjs scripts/studforge/articulation.test.mjs scripts/studforge/articulation-hover.test.mjs scripts/studforge/parts-tray.test.mjs scripts/studforge/viewer-render.test.mjs scripts/studforge/motion-detection.test.mjs scripts/studforge/technic.test.mjs scripts/studforge/preview-scene.test.mjs scripts/studforge/concept-flow.test.mjs scripts/studforge/concept-persistence.test.mjs scripts/studforge/collection.test.mjs scripts/studforge/collection-route.test.mjs"
+    "studforge:test": "node --test scripts/studforge/pipeline.test.mjs scripts/studforge/library.test.mjs scripts/studforge/integration.test.mjs scripts/studforge/converter.test.mjs scripts/studforge/articulation.test.mjs scripts/studforge/articulation-hover.test.mjs scripts/studforge/parts-tray.test.mjs scripts/studforge/viewer-render.test.mjs scripts/studforge/motion-detection.test.mjs scripts/studforge/technic.test.mjs scripts/studforge/preview-scene.test.mjs scripts/studforge/concept-flow.test.mjs scripts/studforge/concept-persistence.test.mjs scripts/studforge/collection.test.mjs scripts/studforge/collection-route.test.mjs scripts/studforge/assets.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.121.0",
@@ -26,6 +29,7 @@
     "sharp": "0.34.5"
   },
   "devDependencies": {
+    "@aws-sdk/client-s3": "3.1198.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

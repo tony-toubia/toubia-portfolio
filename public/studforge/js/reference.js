@@ -245,7 +245,7 @@
                 }
                 if (my !== token) return;
                 status = `FETCHING ${new Set(model.bricks.map((b) => b.partId)).size} REAL PARTS…`; refresh();
-                await window.BrickBuilder.preload(model.bricks.filter((b) => !window.BrickBuilder.isBaseplate(b)).map((b) => b.geometryId || b.partId));
+                await window.BrickBuilder.preload(model.bricks.filter((b) => !window.BrickBuilder.isBaseplate(b)).map((b) => b.geometryId || b.partId),id);
                 if (my !== token) return;   // the user forged something else meanwhile
                 model.kind = 'reference';
                 model.reference = Object.assign({ setId: id }, model.reference || {});
@@ -326,7 +326,11 @@
         /* ── cards, shared by the browser and BUILD A REAL ONE ─── */
         const iconOf = (subject) => { const rs = realsets(); return rs && rs.subjectIcon ? rs.subjectIcon(subject) : '🏷️'; };
         const themeText = (t) => String(t || '').split(' > ').join(' · ');
-        const previewURL = (url) => String(url).startsWith('thumbnails/') ? `${url}${String(url).includes('?') ? '&' : '?'}v=20261228` : url;
+        const previewURL = (url) => {
+            if (!String(url).startsWith('thumbnails/')) return url;
+            const local = `${url}${String(url).includes('?') ? '&' : '?'}v=20261228`;
+            return window.StudForgeAssets?.thumbnail(local) || local;
+        };
         function previewFallback(button, icon) {
             const image = button.querySelector('img');
             image?.addEventListener('error', () => {

@@ -8,7 +8,9 @@ import {fileURLToPath} from 'node:url';
 import sharp from 'sharp';
 import {exportScene} from './blender-trial/scene-export.mjs';
 import {publishFile} from './publish-file.mjs';
+import {afterImport,requireLibrary} from './assets.mjs';
 process.chdir(fileURLToPath(new URL('../../',import.meta.url)));
+await requireLibrary();
 const {loadLibrary,root}=await import('./library-scenes.mjs');
 const cache=path.resolve('.cache/studforge-render'),staged=cache+'/cards',review=cache+'/review',reportPath='docs/studforge-blender/cards.json';
 const flag=name=>process.argv.includes(name),at=process.argv.indexOf('--only');
@@ -91,4 +93,5 @@ if(flag('--publish')){
  report.cards=Object.fromEntries(Object.entries(report.cards).sort(([a],[b])=>a.localeCompare(b,'en',{numeric:true})));
  await publishFile(reportPath,JSON.stringify(report,null,1)+'\n');
  console.log(`Published ${changed.length} cards`);
+ if(changed.length) await afterImport();
 }

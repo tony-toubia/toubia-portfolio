@@ -87,3 +87,10 @@ turbo.json
 apps/
 
 scripts/studforge/.cache/
+scripts/studforge/.wrangler/
+
+# StudForge generated files live in an immutable release. Keep indexes and licenses.
+/public/studforge/data/ldraw/parts/*.json
+/public/studforge/data/collection/pieces/*.json.gz
+/public/studforge/models/*.mpd
+/public/studforge/thumbnails/*.png

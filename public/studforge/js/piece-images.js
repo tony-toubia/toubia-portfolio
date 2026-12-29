@@ -342,8 +342,7 @@ class StudForgePieceImages {
             if (parts && Object.hasOwn(parts, id) && (!request.entry || (large && parts[id].studs))) {
                 name = parts[id].name;
                 try {
-                    const response = await fetch(BrickBuilder.bakedBase + encodeURIComponent(id) + '.json', {signal});
-                    if (response.ok) doc = await response.json();
+                    doc = await BrickBuilder.readMesh(id,signal);
                 } catch { /* A cached kit mesh is still usable offline. */ }
                 if (item && !doc && !request.entry) return null;
             }
