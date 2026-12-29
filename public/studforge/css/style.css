@@ -463,15 +463,15 @@ button.piece-image:enabled:hover, button.piece-image:focus-visible { outline: 2p
     .piece-hint .touch-hint { display: inline; }
 }
 .piece-tools { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 6px; background: #e9eff7; border-top: 1px solid #bfccdc; }
-:is(#piece-inspect, #stock-inspect) .piece-tools button {
+:is(#piece-inspect, #stock-inspect, #sf-guide) .piece-tools button {
     display: inline-flex; align-items: center; justify-content: center; gap: 5px;
     min-width: 40px; min-height: 40px; border-radius: 8px; background: #fff; border: 1px solid #bdcbe0;
     padding: 0 11px; font: 650 13px/1 system-ui,sans-serif; color: #16273e; cursor: pointer; touch-action: manipulation;
 }
-:is(#piece-inspect, #stock-inspect) .piece-tools button:is([data-tool=in],[data-tool=out]) { font-size: 22px; font-weight: 500; padding: 0; }
-:is(#piece-inspect, #stock-inspect) .piece-tools button:enabled:hover { background: #fff1b1; color: #142135; border-color: #d4ac1a; }
-:is(#piece-inspect, #stock-inspect) .piece-tools button:focus-visible { outline: 2px solid #235b9e; }
-:is(#piece-inspect, #stock-inspect) .piece-tools button:disabled { opacity: .43; cursor: default; }
+:is(#piece-inspect, #stock-inspect, #sf-guide) .piece-tools button:is([data-tool=in],[data-tool=out]) { font-size: 22px; font-weight: 500; padding: 0; }
+:is(#piece-inspect, #stock-inspect, #sf-guide) .piece-tools button:enabled:hover { background: #fff1b1; color: #142135; border-color: #d4ac1a; }
+:is(#piece-inspect, #stock-inspect, #sf-guide) .piece-tools button:focus-visible { outline: 2px solid #235b9e; }
+:is(#piece-inspect, #stock-inspect, #sf-guide) .piece-tools button:disabled { opacity: .43; cursor: default; }
 .piece-zoom { min-width: 48px; text-align: center; font: 700 13px var(--font-mono); }
 .piece-tools svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 380px), (max-height: 500px) {

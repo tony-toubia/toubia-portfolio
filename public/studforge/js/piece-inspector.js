@@ -80,9 +80,14 @@ class PieceInspector extends PieceStudio {
         const mesh = this.mesh(request);
         if (!mesh || this.renderer.getContext().isContextLost() || !this.frame(mesh)) return false;
         this.finishMaterials();
+        mesh.position.y -= this.height / 2;
+        return this.present(host, mesh, label);
+    }
+
+    // Also used for centered, detached modules in the assembly guide.
+    present(host, mesh, label) {
         this.pose.reset();
         this.pivot.quaternion.identity();
-        mesh.position.y -= this.height / 2;
         this.pivot.add(mesh);
         this.host = host;
         this.view.setAttribute('aria-label', label + '. Drag or use arrow keys to rotate. Use plus and minus to zoom, F to flip, R to reset.');

@@ -1,0 +1,37 @@
+#panel-assembly-guide .action-btn { display:flex; align-items:center; justify-content:center; gap:12px; width:100%; }
+#panel-assembly-guide small { background:#101521; color:white; border-radius:6px; padding:3px 6px; }
+#sf-guide { width:min(1140px,96vw); height:min(780px,94dvh); margin:auto; padding:0; border:1px solid #384152; border-radius:16px; background:#121823; color:#f5f7fd; }
+#sf-guide[open] { display:grid; grid-template-columns: minmax(0,1fr) min(32%,330px); grid-template-rows:auto minmax(0,1fr) auto; }
+#sf-guide::backdrop { background:rgba(5,9,16,.84); }
+#sf-guide :is(header,footer) { display:flex; align-items:center; gap:14px; grid-column:1/-1; padding:14px 18px; background:#1a2230; }
+#sf-guide header div { flex:1; }
+#sf-guide :is(h2,h3,p) { margin:0; line-height:1.25; font-size:20px; }
+#sf-guide small { display:block; font:700 12px/1.45 var(--font-mono); color:#ffdb43; }
+#sf-guide :is(button,select):not(.piece-tools *) { cursor:pointer; font-family:inherit; font-weight:600; font-size:15px; background:#242f40; color:#f3f7ff; border:1px solid #45536a; border-radius:9px; padding:9px 12px; min-height:40px; }
+#sf-guide aside label { display:flex; align-items:center; gap:7px; cursor:pointer; color:#ffc050; }
+#sf-guide aside input { accent-color:#ff9900; width:18px; height:18px; }
+#sf-guide select { min-width:0; max-width:42%; }
+#sf-guide button:disabled { opacity:.4; }
+#sf-guide button[data-next] { background:#ffda39; color:#101520; border-color:transparent; font-weight:700; }
+#sf-guide button:enabled:hover { filter:brightness(1.14); }
+#sf-guide .sg-view { position:relative; min-height:0; }
+#sf-guide aside { display:flex; flex-direction:column; gap:10px; padding:18px; min-height:0; overflow:auto; }
+#sf-guide :is(p,a) { font-size:15px; color:#bfd0e5; line-height:1.35; }
+#sf-guide aside a { font-size:14px; margin-top:auto; }
+#sf-guide .sg-parts { overflow:auto; min-height:min-content; }
+#sf-guide .sg-parts > div { font-size:15px; line-height:1.15; display:flex; gap:10px; align-items:center; padding:9px 0; border-top:1px solid #303849; }
+#sf-guide .sg-parts :is(span,img) { flex:none; display:block; width:54px; height:54px; border-radius:8px; background:#d1ddec; object-fit:contain; }
+#sf-guide .sg-parts small { margin-top:4px; color:#b6c5da; }
+#sf-guide footer span { font:700 13px var(--font-mono); white-space:nowrap; }
+#sf-guide footer input { accent-color:#ffda39; flex:1; min-width:20px; }
+@media(max-width:720px) and (orientation:portrait) {
+    #sf-guide[open] { grid-template-columns:100%; grid-template-rows:auto minmax(0,1fr) min(32dvh,270px) auto; }
+    #sf-guide aside { padding:10px 14px; gap:6px; }
+    #sf-guide :is(h2,h3) { font-size:17px; }
+    #sf-guide header small { font-size:10px; }
+}
+@media(max-width:720px),(max-height:530px) {
+    #sf-guide[open] { max-width:100vw; width:100vw; max-height:100dvh; height:100dvh; border-radius:0; }
+    #sf-guide :is(header,footer) { padding:6px 9px; gap:6px; }
+    #sf-guide :is(button,select):not(.piece-tools *) { font-size:13px; padding:5px 8px; }
+}
