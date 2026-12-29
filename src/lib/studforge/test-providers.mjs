@@ -83,8 +83,6 @@ function shippo(key,send) {
 }
 
 function connect(stripe,origin) {
-    // Keep Connect on the version used in Stripe's v2 marketplace guide.
-    const version={apiVersion:'2026-12-16.preview'};
     const back=origin+'/studforge/index.html?market=test';
     return {
         async account(seller) {
@@ -95,19 +93,19 @@ function connect(stripe,origin) {
                 defaults:{responsibilities:{fees_collector:'application',losses_collector:'application'}},
                 configuration:{recipient:{capabilities:{stripe_balance:{stripe_transfers:{requested:true}}}}},
                 include:['configuration.recipient','identity','requirements'],
-            },{...version,idempotencyKey:'sf-test-recipient-v3-'+alias});
+            },{idempotencyKey:'sf-test-recipient-v4-'+alias});
             if (account.livemode!==false || !account.id) throw Error('Expected a sandbox recipient');
             return account.id;
         },
         async onboard(account) {
             const link=await stripe.v2.core.accountLinks.create({account,use_case:{
                 type:'account_onboarding',account_onboarding:{refresh_url:back,return_url:back},
-            }},version);
+            }});
             if (link.livemode!==false || new URL(link.url).origin!=='https://connect.stripe.com') throw Error('Invalid link');
             return link.url;
         },
         async ready(id) {
-            const acct=await stripe.v2.core.accounts.retrieve(id,{include:['configuration.recipient','identity']},version);
+            const acct=await stripe.v2.core.accounts.retrieve(id,{include:['configuration.recipient','identity']});
             return acct.livemode===false && acct.id===id && acct.identity?.country?.toLowerCase()==='us'
                 && acct.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status==='active';
         },

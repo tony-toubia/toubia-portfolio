@@ -27,7 +27,7 @@ function present(row,owner,mode) {
     if (row.quote) {
         const {rate,recipient,monthly,payout,processing,proceeds,commission,singleSale,...publicQuote}=JSON.parse(row.quote);
         result.quote=seller?{...publicQuote,monthly,payout,processing,proceeds,commission,singleSale}:publicQuote;
-        if (!seller) delete result.quote.requoted;
+        if (!seller || state!=='paid') delete result.quote.requoted;
     }
     if (row.label) {
         const label=JSON.parse(row.label);
@@ -109,7 +109,7 @@ async function issue(q,row,services) {
     try { label=await services.label(row.id,JSON.parse(row.quote)); }
     catch {
         await q("UPDATE sf_test_orders SET state='review' WHERE id=? AND state='issuing'",row.id);
-        return error(409,'Label status is uncertain. Review the test transaction before trying another order.');
+        return error(409,'Label status is uncertain. Refresh the order to check the original Shippo transaction.');
     }
     await q(`UPDATE sf_test_orders SET state='label',label=? WHERE id=? AND state='issuing'`,JSON.stringify(label),row.id);
     return null;
@@ -119,7 +119,9 @@ async function issue(q,row,services) {
 function setupError(stage,err) {
     const name={account:'seller creation',ready:'seller verification',onboard:'onboarding link'}[stage];
     const status=Number.isInteger(err?.statusCode)?err.statusCode:'unknown';
-    const code=/^[a-z0-9_]{1,64}$/.test(err?.code||'')?err.code:'unavailable';
+    const codes=['invalid_fields','permission_denied','account_invalid','account_invalid_configuration','resource_missing',
+        'idempotency_error','configs_must_match_to_use_account_links','invalid_request','account_link_invalid'];
+    const code=codes.includes(err?.code)?err.code:'unavailable';
     const details=JSON.stringify({message:err?.message,fields:err?.raw?.invalid_fields,errors:err?.raw?.errors,
         field:err?.param,detail:err?.raw?.detail});
     const names=['display_name','contact_email','country','identity','dashboard','fees_collector','losses_collector',

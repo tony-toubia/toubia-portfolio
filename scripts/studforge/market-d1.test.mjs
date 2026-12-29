@@ -806,7 +806,7 @@ test('Connect and Shippo test contracts, signed webhooks, duplicate events, PDF 
         configuration:{recipient:{capabilities:{stripe_balance:{stripe_transfers:{status:'active'}}}}}};
     const client={webhooks:stripe.webhooks,v2:{core:{
         accounts:{create:async (body,options)=>{
-                assert.equal(options.apiVersion,'2026-12-16.preview');
+                assert.match(options.idempotencyKey,/^sf-test-recipient-/);
                 assert.equal(body.dashboard,'express');
                 assert.equal(body.display_name,'StudForge test seller');
                 assert.equal(body.configuration.recipient.capabilities.stripe_balance.stripe_transfers.requested,true);
@@ -1015,4 +1015,41 @@ test('seller recovers only a matching Shippo test transaction with a GET and can
     assert.equal((await act('seller','testLabel')).status,409);
     assert.equal(requests.filter(([,method])=>method==='POST').length,1);
     assert.ok(requests.slice(1).every(([url,m])=>m==='GET' && url.includes('/transactions/?object_created_gte=')));
+});
+
+test('a rejected Shippo transaction allows only one seller-initiated retry at identical service and price',async t=>{
+    let price=500, service='USPS Ground Advantage', purchases=0, lookups=0;
+    const services={mode:'sandbox',account:async()=>'acct_test',ready:async()=>true,
+        rate:async()=>({id:'rate'+purchases,shipping:price,service}),
+        checkout:async()=>({id:'cs_test_retry',url:'https://checkout.stripe.com/test'}),
+        retrieve:async()=>({id:'cs_test_retry',livemode:false,mode:'payment',currency:'usd',payment_status:'paid',
+            amount_total:3000,client_reference_id:input.id,metadata:{order:input.id,recipient:'acct_test'}}),
+        label:async()=>{purchases++;throw Error('rejected');},
+        recover:async()=>{lookups++;return null;}};
+    const {act,input,read}=await reservation(t,services);
+    await act('seller','testSetup');
+    input.id=(await act('seller','testQuote',parcel)).body.order.id;
+    await act('seller','testApprove');
+    await act('first','testPay',{total:3000});
+    input.deadline=(await read('seller')).deadline;
+    assert.equal((await act('seller','testLabel')).status,409);
+    assert.equal((await read('first')).state,'review');
+    assert.equal(lookups,0);
+    price++;
+    assert.equal((await read('seller')).state,'review');
+    price--;
+    service='USPS Priority Mail';
+    assert.equal((await read('seller')).state,'review');
+    service='USPS Ground Advantage';
+    const retry=await read('seller');
+    assert.equal(retry.state,'paid');
+    assert.equal(retry.quote.total,3000);
+    assert.equal(retry.quote.requoted,true);
+    assert.equal((await read('first')).quote.requoted,undefined);
+    assert.equal(purchases,1);
+    assert.equal((await act('first','testLabel')).status,409);
+    assert.equal((await act('seller','testLabel')).status,409);
+    assert.equal((await read('seller')).state,'review');
+    assert.equal((await act('seller','testLabel')).status,409);
+    assert.equal(purchases,2);
 });
