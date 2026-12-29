@@ -74,7 +74,7 @@ function setup(enabled, pilot = false) {
 
 test('D1 is pinned to one preview origin and passkey challenges use scoped cookies',async()=>{
     const {call}=setup(true,true);
-    assert.deepEqual(await (await call('GET')).json(),{configured:true,provider:'passkey',owner:null});
+    assert.deepEqual(await (await call('GET')).json(),{configured:true,provider:'passkey',inviteOnly:false,owner:null});
     const other={headers:{host:'other.invalid'}};
     assert.deepEqual(await (await call('GET',undefined,other)).json(),{configured:false});
     const begin={action:'begin',purpose:'register'};
