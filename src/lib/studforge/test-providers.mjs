@@ -67,10 +67,11 @@ function connect(stripe,origin) {
         async account(seller) {
             const alias=createHash('sha256').update(origin+seller).digest('hex').slice(0,24);
             const account=await stripe.v2.core.accounts.create({
-                contact_email:'studforge-'+alias+'@example.com',identity:{country:'us'},dashboard:'express',
+                contact_email:'studforge-'+alias+'@example.com',display_name:'StudForge test seller',
+                identity:{country:'US'},dashboard:'express',
                 defaults:{responsibilities:{fees_collector:'application',losses_collector:'application'}},
                 configuration:{recipient:{capabilities:{stripe_balance:{stripe_transfers:{requested:true}}}}},
-            },{idempotencyKey:'sf-test-seller-'+alias});
+            },{idempotencyKey:'sf-test-recipient-v2-'+alias});
             if (account.livemode!==false || !account.id) throw Error('Expected a sandbox recipient');
             return account.id;
         },

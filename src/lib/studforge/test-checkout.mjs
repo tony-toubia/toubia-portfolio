@@ -119,7 +119,13 @@ function setupError(stage,err) {
     const name={account:'seller creation',ready:'seller verification',onboard:'onboarding link'}[stage];
     const status=Number.isInteger(err?.statusCode)?err.statusCode:'unknown';
     const code=/^[a-z0-9_]{1,64}$/.test(err?.code||'')?err.code:'unavailable';
-    const field=/^[a-z_][a-z0-9_.[\]]{0,84}$/.test(err?.param||'')?` · ${err.param}`:'';
+    const details=JSON.stringify({message:err?.message,fields:err?.raw?.invalid_fields,errors:err?.raw?.errors,
+        field:err?.param,detail:err?.raw?.detail});
+    const names=['display_name','contact_email','country','identity','dashboard','fees_collector','losses_collector',
+        'defaults','configuration','merchant','recipient','stripe_balance','stripe_transfers','capabilities','requested',
+        'idempotency','onboarding','account_link','testmode','field_required','unsupported','invalid_value','unsupported_field_for_configs'];
+    const fields=names.filter(key=>details.toLowerCase().includes(key));
+    const field=fields.length?' · '+fields.join(', '):'';
     const hint=status===403?'Check Connect permissions on the sandbox key.':
         /signed up for connect|activate connect|connect platform|platform profile|enable connect/i.test(err?.message||'')?
             'Check Connect setup in the Stripe sandbox.':'Check the sandbox request log.';
