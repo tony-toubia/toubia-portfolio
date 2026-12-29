@@ -1,9 +1,9 @@
-// StudForge: the password gate in front of Claude.
+// StudForge: the password gate in front of OpenAI.
 //
 // Calls to /api/studforge/idea spend real API credit, so the server keeps them locked until this
 // browser has unlocked with the shared password (a 30-day HttpOnly cookie; see /api/studforge/auth).
 // This module wraps fetch: when the idea route answers 401 { reason: 'locked' } it asks for the
-// password in a small dialog, and on success repeats the original request. The Claude client
+// password in a small dialog, and on success repeats the original request. The OpenAI client
 // (idea-ai.js) never needs to know; a cancelled dialog hands back the 401 and it forges locally.
 (() => {
     const ROUTE = /\/api\/studforge\/idea(\?|$)/, AUTH = '/api/studforge/auth';
@@ -38,12 +38,12 @@
             // is inert underneath the browser's modal top layer regardless of z-index.
             const overlay = document.createElement('dialog'); overlay.className = 'sfg-overlay'; overlay.id = 'sfg-gate';
             overlay.innerHTML = `<form class="sfg-card" autocomplete="off">
-                <h3>🔒 CLAUDE IS PASSWORD-PROTECTED</h3>
-                <p>Designs from Claude cost real API credit, so they need the StudForge password.</p>
+                <h3>Unlock AI design</h3>
+                <p>AI builds use OpenAI credits. Enter the separate designer password. Your collection passkey is for inventory and Marketplace.</p>
                 <div class="sfg-row"><input type="password" name="password" placeholder="password" autocomplete="current-password" aria-label="StudForge password"><button type="submit" class="sfg-btn">UNLOCK</button></div>
                 <div class="sfg-msg" aria-live="polite"></div>
                 <div class="sfg-note">Remembered on this browser for 30 days.</div>
-                <button type="button" class="sfg-cancel">NO THANKS, FORGE LOCALLY</button>
+                <button type="button" class="sfg-cancel">BACK TO OPTIONS</button>
             </form>`;
             const form = overlay.querySelector('form'), input = overlay.querySelector('input'), btn = overlay.querySelector('.sfg-btn'), msg = overlay.querySelector('.sfg-msg');
             const done = (ok) => { overlay.remove(); pending = null; resolve(ok); };
@@ -57,8 +57,8 @@
                 btn.disabled = true; msg.className = 'sfg-msg'; msg.textContent = 'Checking…';
                 try {
                     const res = await origFetch(AUTH, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) });
-                    if (res.ok) { msg.className = 'sfg-msg ok'; msg.textContent = 'Unlocked. Asking Claude…'; setTimeout(() => done(true), 350); return; }
-                    msg.textContent = res.status === 429 ? 'Too many tries. Wait 15 minutes and try again.' : res.status === 503 ? 'Claude is not set up on this server yet.' : 'That is not the password.';
+                    if (res.ok) { msg.className = 'sfg-msg ok'; msg.textContent = 'Unlocked. Asking OpenAI…'; setTimeout(() => done(true), 350); return; }
+                    msg.textContent = res.status === 429 ? 'Too many tries. Wait 15 minutes and try again.' : res.status === 503 ? 'OpenAI is not set up on this server yet.' : 'That is not the password.';
                     form.classList.remove('sfg-shake'); void form.offsetWidth; form.classList.add('sfg-shake');
                     input.select();
                 } catch { msg.textContent = 'Could not reach the server. Try again.'; }
@@ -81,5 +81,6 @@
         return ok ? origFetch(input, init) : res;
     };
 
-    window.studForgeGate = { unlock, isUnlocked: async () => { try { const r = await origFetch(AUTH); const d = await r.json(); return !!d.unlocked; } catch { return false; } } };
+    const status = async () => { try { const r=await origFetch(AUTH); return await r.json(); } catch { return {}; } };
+    window.studForgeGate = { unlock, status, isUnlocked: async () => !!(await status()).unlocked };
 })();

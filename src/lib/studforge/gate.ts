@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 /**
- * The password gate in front of the StudForge Claude routes.
+ * The password gate in front of the StudForge designer.
  *
  * Every call to /api/studforge/idea spends real API credit, so the route is
  * closed until the visitor has unlocked it with the shared password in

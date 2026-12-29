@@ -180,6 +180,25 @@ body.home-open .create-bar, body.home-open .tabbar, body.home-open .bom-card { d
 .home-more { background: none; border: none; padding: 0; cursor: pointer; color: var(--text-secondary); font-family: var(--font-body); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .home-more:hover { color: var(--lego-yellow); }
 .home-library { margin-top: 8px; }
+.home-access { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin-top:10px; color:var(--text-secondary); font-size:14px; }
+.home-access button { font:700 15px var(--font-body); padding:5px 0; border:0; color:var(--lego-yellow); background:none; cursor:pointer; }
+.home-routes { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.home-routes button { display:flex; align-items:center; justify-content:flex-start; gap:10px; background:var(--bg-main); border:1px solid var(--border-main); border-radius:10px; color:var(--text-primary); padding:9px 12px; font:700 16px/1.2 var(--font-body); text-align:left; cursor:pointer; }
+.home-routes button:hover, .home-routes button:focus-visible { border-color:var(--lego-yellow); }
+.home-routes svg { width:23px; flex:none; fill:none; stroke:var(--lego-yellow); stroke-width:1.7; stroke-linejoin:round; }
+#home-photo svg { stroke:#80e1bc; }
+.home-routes small { display:block; color:var(--text-secondary); font-size:13px; font-weight:500; margin-top:3px; }
+.home-make #home-forge { font:700 16px var(--font-body); text-transform:none; }
+@media(max-width:600px) {
+    .home-routes button { font-size:15px; padding:8px; gap:6px; }
+    .home-routes small { font-size:12px; }
+    .home-routes svg { width:18px; }
+    .home-access { font-size:13px; margin-top:3px; }
+    .home-access span { flex:1; }
+    .home-access button { min-height:40px; }
+    .home-make-row input { font-size:16px; }
+}
+@media(max-width:370px) { .home-routes svg, #home-surprise { display:none; } }
 
 /* No model yet (Make opened from home, or a share link still loading): hide the kit-only controls. */
 body.no-model .summary-meta, body.no-model #head-actions, body.no-model #share-menu,

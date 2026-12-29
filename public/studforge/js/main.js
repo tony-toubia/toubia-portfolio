@@ -280,7 +280,7 @@ document.addEventListener('DOMContentLoaded', () => {
         engine = id; store.set('studforge.engine', id); paintEngine();
         if (changed || id !== 'quick') emit('engine', id);
     }
-    registerEngine({ id: 'quick', icon: '⚡', label: 'Quick', hint: 'The built-in engine · free · instant', tiny: 'free · instant', order: 0 });
+    registerEngine({ id: 'quick', icon: '⚡', label: 'Quick', hint: 'Use a built-in design on this device', tiny: 'Local · instant', order: 0 });
     if (!engines[engine]) engine = 'quick';
 
     /* ── suggestions (the inspiration models) ─────────────────── */
@@ -508,9 +508,10 @@ document.addEventListener('DOMContentLoaded', () => {
     /* ── keyboard ─────────────────────────────────────────────── */
     document.addEventListener('keydown', (e) => {
         const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+        if (document.querySelector('dialog[open]')) return;
         if (e.key === 'Escape') { closeMenus(); closeMake(); return; }
         if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-        if (homeOpen) { if (e.key === '/') { e.preventDefault(); $('home-prompt').focus(); } return; }
+        if (homeOpen) { if (e.key === '/') { e.preventDefault(); $('home-library').querySelector('input[type=search]')?.focus(); } return; }
         if (!currentModel) return;
         if (e.key === '/') { e.preventDefault(); promptInput.focus(); promptInput.select(); }
         else if (e.key === 'ArrowLeft') { e.preventDefault(); stopPlay(); goStep(viewer.currentStep - 1); }
@@ -618,7 +619,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     $('btn-library').addEventListener('click', () => openHome());
     $('btn-to-kit').addEventListener('click', () => { if (currentModel) closeHome(); });
-    // Make your own, from the home screen: the built-in engine forges at once; Make has the other ways.
+    // Home previews never incur a paid design call. The designer opens for explicit review.
     const homePrompt = $('home-prompt');
     $('home-make').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -626,11 +627,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!q) { homePrompt.focus(); return; }
         homePrompt.blur();
         promptInput.value = q;
-        forge(q, 0, {});
-        forgeLabel();
+        const designer=window.studForge.ai;
+        if (designer) designer.start('local',q);
+        else toast('The designer is still loading. Try again shortly.');
     });
     $('home-surprise').addEventListener('click', () => { homePrompt.blur(); btnSurprise.click(); });
-    $('home-more').addEventListener('click', () => openMake());
+    $('home-more').addEventListener('click', () => { promptInput.value=homePrompt.value.trim(); openMake(); });
+    $('home-photo').addEventListener('click', () => window.studForge.ai?.start('photo',homePrompt.value.trim()));
+    $('home-ai').addEventListener('click', () => window.studForge.ai?.start('custom',homePrompt.value.trim()));
 
     /* ── exports ──────────────────────────────────────────────── */
     $('btn-copy-bom').addEventListener('click', () => {

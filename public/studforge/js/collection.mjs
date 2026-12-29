@@ -2,7 +2,7 @@ import { addCopy, addLot, addLots, checkCollection, countItem, copyNeeds, discov
     inventoryCatalog, loosePool, needs, physicalSet, release, reviewCount, shortageCSV, transfer,
     addPartial, compareVersions, fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList } from './collection-core.mjs?v=3';
 import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=7';
-import { marketplace } from './market.mjs?v=5';
+import { marketplace } from './market.mjs?v=6';
 import { forPlanning } from './bounty-match.mjs?v=2';
 import { listable } from './market-core.mjs?v=2';
 import { imageLookup, inventoryColors } from './collection-images.mjs?v=1';
@@ -95,6 +95,12 @@ function init() {
         owner:()=>cloud?.owner, pilot:()=>provider==='passkey',
         available, trade:async(action,fields)=>{
             const result=await api.market(cloud.owner,action,fields);
+            if (action==='dispatchOffer') {
+                // The server already deducted this handoff. Reset undo and all
+                // derived views to the new collection revision before proceeding.
+                db=await openCollection(cloud.storage,catalog);
+                refresh();
+            }
             if (result.reserved) { db.reserved=result.reserved; results=null; }
             return result;
         }});
@@ -339,7 +345,17 @@ function init() {
         panel.body.querySelector('button').onclick = () => open(id);
     }
 
+    function accessLabel(session) {
+        const entry=document.getElementById('home-account');
+        if (!entry) return;
+        entry.hidden=!session.configured;
+        entry.textContent=session.owner?'My account':'Sign in';
+        document.getElementById('home-access').textContent=session.owner?
+            'Signed in · Cloud inventory and member offers. Saved designs stay in this browser.':
+            'Guest · Browse, build and count on this device. Sign in for sync and trading.';
+    }
     async function reconnect(session) {
+        accessLabel(session);
         undo.hidden = true;
         login.hidden = !session.configured;
         login.textContent = session.owner ? 'Account' : 'Sign in';
@@ -359,6 +375,7 @@ function init() {
         nav.innerHTML = '';
         say();
         try {
+            previous=undefined; page=undefined;
             login.hidden = true;
             modal.querySelector('#stock-source').textContent = '';
             if (!loader) loader = Promise.all([dataset('catalog'), dataset('manifests'), window.FORGE.omr.list().catch(() => []),
@@ -377,7 +394,8 @@ function init() {
             await reconnect(session);
             const number = physicalSet(id);
             const copies = stock().copies.filter(c => c.number === number);
-            if (toMarket && (!cloud || provider==='passkey')) await enterMarket();
+            if (toMarket==='account' && session.configured) go('account');
+            else if (toMarket && (!cloud || provider==='passkey')) await enterMarket();
             else if (copies.length === 1) go('check', copies[0].id);
             else if (copies.length) go('sets', '', number);
             else if (number && info(number)) go('add', info(number)[2][0].id);
@@ -714,7 +732,7 @@ function init() {
                 button('copyDevice','Copy device collection','','stock-primary') : ''}
             <div class="stock-actions">${button('backup','Import & export')}${button('logout','Sign out')}</div>`;
         if (provider==='passkey') return `<h3>Take your collection with you</h3>
-            <p>Use a passkey to sign in with your device lock, fingerprint or face. Your local collection stays here until you choose to copy it.</p>
+            <p>Sign in with your passkey to sync inventory, post bounties and make offers. Your local collection stays on this device until you choose to copy it. AI design uses a separate password.</p>
             <div class="stock-actions">${button('passkeyLogin','Sign in with a passkey','','stock-primary')}</div>
             ${inviteOnly?'<h3>Invited to the pilot?</h3><label>One-time invitation code<input id="stock-invite" type="password" maxlength="32" autocomplete="off" spellcheck="false"></label>':''}
             <div class="stock-actions">${button('passkeyCreate','Create a passkey')}</div>
@@ -730,7 +748,10 @@ function init() {
     async function switchAccount(session) {
         try {
             await reconnect(session);
-            go(cloud && !db.revision ? 'account' : 'sets');
+            if (cloud && provider==='passkey' && previous==='market') {
+                await enterMarket();
+                if (!db.revision) say('Your cloud collection is empty. Open Account to copy your device inventory.');
+            } else go(cloud && !db.revision ? 'account' : 'sets');
         } catch (err) { recovery(err); }
     }
     function backup() {
@@ -1042,6 +1063,8 @@ function init() {
     view.addEventListener('submit', e => {
         e.preventDefault();
         const form = e.target;
+        if (form.id==='handoff-form' || form.id==='counter-form') return guarded(() =>
+            market.act(form.id==='handoff-form'?'dispatchOffer':'counterOffer',Object.fromEntries(new FormData(form))));
         if (form.id === 'offer-form') return guarded(() => market.act('reviewOffer',Object.fromEntries(new FormData(form))));
         if (form.id === 'market-form') return guarded(() => market.preview(form));
         const f = Object.fromEntries(new FormData(form));
@@ -1080,12 +1103,17 @@ function init() {
     });
     sf.collection = { open, owns:id => owned.has(physicalSet(id)) };
     launcher.onclick = () => open();
+    const accountButton=document.getElementById('home-account');
+    if (accountButton) accountButton.onclick=()=>open(undefined,'account');
     document.getElementById('btn-market').onclick = () => open(undefined,true);
     sf.on('model', paintPanel);
     paintPanel();
     // Restore the library badges without downloading the catalog on initial load.
     device = deviceStorage();
-    api.status().then(session => session.owner ? api.storage(session.owner).read() : device.read())
+    api.status().then(session => {
+        if (!db) accessLabel(session);
+        return session.owner ? api.storage(session.owner).read() : device.read();
+    })
     .then(({stock:s}) => {
         if (!db && Array.isArray(s?.copies)) {
             owned = new Set(s.copies.map(c => c.number));
