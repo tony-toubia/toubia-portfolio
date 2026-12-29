@@ -93,7 +93,7 @@ def('3700', 'Technic Brick 1 x 2 with Hole', 'Technic', 1, 2, 1.2, { pinHoles: t
 def('3701', 'Technic Brick 1 x 4 with Holes', 'Technic', 1, 4, 1.2, { pinHoles: true });
 
 // --- HINGES & TURNTABLES ---
-def('3937', 'Hinge Brick 1 x 2 Base', 'Hinges', 1, 2, 1.2, { isHinge: 'base' });
+def('3937', 'Hinge Brick 1 x 2 Base', 'Hinges', 1, 2, 0.8, { isHinge: 'base', hasStuds: false });
 def('3938', 'Hinge Brick 1 x 2 Top Plate', 'Hinges', 1, 2, 0.4, { isHinge: 'top', isPlate: true });
 def('6134', 'Hinge Brick 2 x 2 Top Plate', 'Hinges', 2, 2, 0.4, { isHinge: 'top', isPlate: true });
 def('2429', 'Hinge Plate 1 x 4 Swivel Base', 'Hinges', 1, 4, 0.4, { isHinge: 'base', isPlate: true });

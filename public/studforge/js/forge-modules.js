@@ -51,11 +51,10 @@
 //   e.g. const c = H.chassis(ctx, 0, 0, 4, 10, 1, { axles: [1, 7], size: 'medium' }); g.box(0, 3, 0, 9, c.top, c.top + 2, P.primary);
 //
 // H.hingeJaw(ctx, x, z, y, { length = 4, width = 2, color, teeth = 'WHITE', open = 0.25, face })
-//   A lower jaw: hinge brick base(s) 3937 (plates y..y+2) with a hinge top plate 3938/6134 (y+3) linked to
-//   them, a plate jaw on the top plate reaching `length` studs forward, and cheese-slope teeth on its tip. The
-//   footprint is the CLOSED jaw; `open` (0..1) only tilts the rendering about the hinge (front/back faces only).
-//   Cells: u=0..width-1: v=0..1 at y..y+3 (hinge), v=0..length-1 at y+4 (jaw, length 3..10), v=length-1 at y+5 (teeth).
-//   Returns { feats, hingeCells, top (= y+4, the plate the jaw is at), tip: [x, z] }.
+//   A fixed post at v=0 carries the head at y+6. The 2-wide version mounts the hinge across v=1 on a
+//   common footing at y. Keep v=1..length-1 clear below the head for the open jaw, with the tip clear above.
+//   Width 1 uses a rigid jaw. All footprints stay closed. Use attach(id, color, u, v, plate, opts) for details.
+//   Returns { feats, hingeCells, top (= y+4, the jaw plate), head, tip: [x, z], attach }.
 //   e.g. H.hingeJaw(ctx, 3, 8, 6, { length: 5, color: P.primary, open: 0.3 })
 //
 // H.hingedWing(ctx, x, z, y, { span = 6, side = 1, color, sweep = 0, face })
@@ -245,15 +244,35 @@ window.FORGE.modules = window.FORGE.modules || {};
     const upright = (fr) => ({ abs: true, lie: true, rotY: 0, rotX: fb(fr) ? (fr.face === 'front' ? PI / 2 : -PI / 2) : PI / 2, rotZ: fb(fr) ? 0 : (fr.face === 'right' ? -PI / 2 : PI / 2) });
 
     /**
-     * Render options for a part shown tilted about a horizontal hinge while its footprint stays at rest.
-     * The viewer treats any rotX as "lying" (geometry centred on the body, raised by width/2), so the shift
-     * puts the body centre back where it belongs: `dist`/`rise` are the part centre's offset from the hinge
-     * axis (studs forward, units up); `angle` > 0 drops the far end.
+     * Keep build steps and occupancy on the closed grid. Derive the visible pose of every piece
+     * from its own footprint and ONE pin, including the cap itself. The viewer centres tilted
+     * geometry and raises it by 0.48 * width. 3937 + 3938/6134 close to three plates with the
+     * bearing 10 LDU (half a stud) below the deck. See library.ldraw.org/parts/7365.
      */
-    const tilt = (id, angle, dist, rise, back) => {
-        const d = def(id), s = Math.sin(angle), c = Math.cos(angle);
-        const nz = dist * c + rise * s, ny = -dist * s + rise * c;   // the centre after rotating about the axis
-        return { rotX: back ? -angle : angle, dv: nz - dist, dy: (d.height / 2 - 0.48 * d.width + (ny - rise)) / PLATE };
+    H.hingeMount = (ctx, x, z, y, color, angle, { face = 'front', count = 1, overhang = false } = {}) => {
+        const fr = frame(ctx.g, x, z, face), deck = y + 3;
+        // Side-facing modules keep their closed pose (the viewer applies Rx after Ry).
+        const a = fb(fr) ? angle : 0, s = Math.sin(a), c = Math.cos(a);
+        const attach = (id, tint, u, v, plate, opts = {}) => {
+            const part = def(id), swap = Math.abs(Math.sin(opts.rotY || 0)) > 0.5;
+            const length = opts.l || (swap ? part.width : part.length);
+            const dist = v + (length - 1) / 2;
+            const half = part.height / 2;
+            const rise = (plate - deck) * PLATE + half + 0.5;
+            const pose = a ? {
+                rotX: fr.face === 'back' ? -a : a,
+                dv: dist * (c - 1) + rise * s,
+                dy: (half - 0.48 * part.width - dist * s + rise * (c - 1)) / PLATE,
+            } : {};
+            fr.part(id, tint, u, v, plate, { ...opts, ...pose });
+        };
+        for (let u = 0; u < count * 2; u += 2) {
+            fr.part('3937', color, u, 0, y, { rotY: PI / 2 });
+            attach(overhang ? '6134' : '3938', color, u, 0, y + 2, {
+                rotY: overhang ? 0 : PI / 2, links: [[u, y + 1, 0], [u + 1, y + 1, 0]],
+            });
+        }
+        return { attach, deck, angle: a };
     };
 
     /** A layer of plates over a box, 2-wide pieces along one axis (the chassis and wing layers). */
@@ -346,33 +365,41 @@ window.FORGE.modules = window.FORGE.modules || {};
 
     /* ── 3. hinged jaw ───────────────────────────────────────── */
     H.hingeJaw = (ctx, x, z, y, o = {}) => {
-        const { g, P } = ctx, fr = frame(g, x, z, o.face);
-        const width = o.width === 1 ? 1 : 2, length = Math.min(10, Math.max(3, o.length || 4)), color = o.color || P.primary, teeth = o.teeth === null ? null : (o.teeth || 'WHITE');
-        const open = Math.max(0, Math.min(1, o.open === undefined ? 0.25 : o.open)), angle = open * 0.45;
-        const tiltable = angle > 0 && (fr.face === 'front' || fr.face === 'back'), back = fr.face === 'back';
-        // Hinge bricks: a base per column, one top plate linked to them.
+        const fr = frame(ctx.g, x, z, o.face), width = o.width === 1 ? 1 : 2;
+        const length = Math.min(10, Math.max(3, Math.round(o.length || 4)));
+        const color = o.color || ctx.P.primary, teeth = o.teeth === null ? null : (o.teeth || 'WHITE');
+        const open = Math.max(0, Math.min(1, o.open === undefined ? 0.25 : o.open));
+        const top = y + 4, head = top + 2;
+        // One plate ties the hinge to a stationary rear post. Leave a plate of clearance
+        // above the moving jaw so the skull can never lock it or rest on tilted studs.
+        fr.part(width === 2 ? '3022' : '3023', color, 0, 0, y);
+        fr.part(width === 2 ? '3004' : '3005', color, 0, 0, y + 1, { rotY: PI / 2 });
         const hingeCells = [];
-        for (let u = 0; u < width; u++) { fr.part('3937', color, u, 0, y, { w: 1, l: 2 }); hingeCells.push(fr.cell(u, 0)); }
-        const links = []; for (let u = 0; u < width; u++) links.push([u, y + 2, 0]);
-        const topOpts = { w: width, l: 2, links };
-        if (tiltable) Object.assign(topOpts, tilt(width === 2 ? '6134' : '3938', angle, 0.5, 0.2, back));
-        fr.part(width === 2 ? '6134' : '3938', color, 0, 0, y + 3, topOpts);
-        // The jaw plate on the hinge top, cantilevering forward, with teeth on its tip. When the length needs two
-        // plates the short one goes at the hinge, so the long one still reaches the hinge top's studs.
-        const pieces = PLATES.split(length);
-        if (pieces.length > 1) { const [a, b] = pieces; pieces[0] = [0, b[1]]; pieces[1] = [b[1], a[1]]; }
-        for (const [off, n] of pieces) {
-            const id = width === 2 ? (n === 1 ? '3023' : PLATES.two[n]) : PLATES.one[n];
-            const opts = { w: width, l: n, rotY: width === 2 && n === 1 ? PI / 2 : 0 };
-            if (tiltable) Object.assign(opts, tilt(id, angle, off + (n - 1) / 2 - 0.5, 0.4, back));
-            fr.part(id, color, 0, off, y + 4, opts);
+        let attach, feature;
+        if (width === 2) {
+            fr.strip(color, 0, 0, top, 2);
+            fr.strip(color, 0, 0, top + 1, 2);
+            const [hx, hz] = fr.cell(0, 1);
+            const mount = H.hingeMount(ctx, hx, hz, y + 1, color, open * 0.45, { face: fr.face, overhang: true });
+            hingeCells.push(fr.cell(0, 1), fr.cell(1, 1));
+            feature = mount.angle ? 'a hinged lower jaw, shown open' : 'a hinged lower jaw';
+            attach = (id, tint, u, v, plate, opts) => mount.attach(id, tint, u, v - 1, plate, opts);
+            // For odd spans (5/7/9), put the seam between the cap's stud rows.
+            // Both plates then clutch the same 6134, including the long cantilever.
+            const span = length - 1, extra = PLATES.two[span] ? 0 : 1;
+            if (extra) attach('3023', color, 0, 1, top, { rotY: PI / 2 });
+            attach(PLATES.two[span - extra], color, 0, 1 + extra, top);
+        } else {
+            // A one-stud blueprint cannot fit a transverse 3937. Capture a rigid
+            // plate in the post and bridge any split underneath with a second plate.
+            feature = 'a fixed narrow lower jaw';
+            attach = fr.part.bind(fr);
+            for (const [off, n] of PLATES.split(length)) attach(PLATES.one[n], color, 0, off, top);
+            if (!PLATES.one[length]) attach('3023', color, 0, length - 2, top - 1);
+            fr.strip(color, 0, 0, top + 1, 1);
         }
-        if (teeth) for (let u = 0; u < width; u++) {
-            const opts = { w: 1, l: 1, rotY: PI };
-            if (tiltable) Object.assign(opts, tilt('54200', angle, length - 1.5, 1.0, back));
-            fr.part('54200', teeth, u, length - 1, y + 5, opts);
-        }
-        return { feats: [open > 0 ? 'a hinged lower jaw, shown open' : 'a hinged lower jaw'], hingeCells, top: y + 4, tip: fr.cell(0, length - 1) };
+        if (teeth) for (let u = 0; u < width; u++) attach('54200', teeth, u, length - 1, top + 1, { rotY: PI });
+        return { feats: [feature], hingeCells, top, head, tip: fr.cell(0, length - 1), attach };
     };
 
     /* ── 4. hinged wing ──────────────────────────────────────── */

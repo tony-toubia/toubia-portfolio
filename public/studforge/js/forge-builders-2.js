@@ -5,18 +5,6 @@
     const reg = (b) => window.FORGE.builders.push(b);
     const def = (id) => window.LEGO_PARTS[id];
 
-    /**
-     * Render options for a part swung about a horizontal hinge whose axis runs along X, while its footprint stays
-     * at rest (the same convention as the hinged-jaw module). `dist`/`rise` are the part centre's offset from
-     * the axis (studs toward +Z, units up); `angle` > 0 drops the +Z end, < 0 raises it. The viewer treats any
-     * rotX as "lying" (geometry centred, raised by 0.48 x width), so `dy` puts the centre back where it belongs;
-     * `lying` is for a part that already lies along Z (rotX = PI/2), whose centre the viewer already has right.
-     */
-    const swing = (id, angle, dist, rise, lying) => {
-        const d = def(id), s = Math.sin(angle), c = Math.cos(angle);
-        const nz = dist * c + rise * s, ny = -dist * s + rise * c;
-        return { rotX: (lying ? PI / 2 : 0) + angle, dz: nz - dist, dy: ((lying ? 0 : d.height / 2 - 0.48 * d.width) + (ny - rise)) / PLATE };
-    };
     /** A plate stood on its edge with its length vertical (facing ±Z): footprint w x 1, `hp` plates tall. */
     const upright = (id) => { const d = def(id); return { rotX: PI / 2, lie: true, w: d.width, l: 1, hp: Math.round(d.length * 2), dy: (d.length * 0.4 - 0.48 * d.width) / PLATE }; };
 
@@ -190,16 +178,14 @@
                 hy = yB + bh + neck; yN = hy;
             }
             const hx = Math.max(0, Math.floor((bw - hw) / 2));
-            // A hinged lower jaw on the neck top: the head rides on the jaw plate, which reaches one stud past the
-            // head's front so its teeth show under the snout. A dragon's head stops a stud short for the fire.
-            let jawL = 0;
+            // The stationary rear post carries the head. Keep the tip and fire beyond the snout.
+            let jaw, jawL;
             if (A.jaw) {
                 jawL = Math.max(3, Math.min(8, hl + 1));
-                const jaw = H.hingeJaw(ctx, nx, zN, yN, { length: jawL, width: 2, color: col2, teeth: 'WHITE', open: 0.3, face: 'front' });
+                jaw = H.hingeJaw(ctx, nx, zN, yN, { length: jawL, width: 2, color: col2, teeth: 'WHITE', open: 0.3, face: 'front' });
                 feats.push(...jaw.feats);
-                hy = yN + 5; hz = zN; hl = jawL - (A.fire ? 1 : 0);
+                hy = jaw.head; hz = zN; hl = jawL - (A.fire ? 1 : 0);
             }
-            // The head starts with spanning plates, so the part over the neck (or the jaw) carries the rest of the head.
             H.slab(ctx, hx, hx + hw - 1, hz - 1, hz + hl - 2, hy, col2);
             g.box(hx, hx + hw - 1, hz - 1, hz + hl - 2, hy + 2, hy + hh - 1, col2);
             if (A.fire) {
@@ -210,8 +196,10 @@
                     g.part('54200',col2,x===hx-1?x:x+1,hz,hy+3,{rotY:PI});
                 }
                 // A plume of fire standing on the jaw plate in front of the head, swung with the open jaw.
-                const a = 0.3 * 0.45, zf = zN + jawL - 2;
-                for (let u = 0; u < 2; u++) { g.part('3062', 'TRANS_ORANGE', nx + u, zf, yN + 5, { ...swing('3062', a, jawL - 2.5, 1.2) }); g.part('59900', 'TRANS_ORANGE', nx + u, zf, yN + 8, { ...swing('59900', a, jawL - 2.5, 2.4) }); }
+                for (let u = 0; u < 2; u++) {
+                    jaw.attach('3062', 'TRANS_ORANGE', u, jawL - 2, jaw.top + 1);
+                    jaw.attach('59900', 'TRANS_ORANGE', u, jawL - 2, jaw.top + 4);
+                }
                 feats.push('a plume of fire');
             }
             // Eyes on top of the head, ears, horns, nose.
@@ -309,15 +297,18 @@
                 }
                 if (match === 'starfish') { for (const [x, z, r] of [[0, 2, 0], [0, -4, 0], [2, 0, PI / 2], [-4, 0, PI / 2], [0, 0, 0]]) g.part('3623', col, x, z, 2, { rotY: r, w: r ? 3 : 1, l: r ? 1 : 3 }); g.part('98138', P.accent, 0, 0, 3); return { title: 'Starfish', features: ['five plated arms', 'a textured centre', 'a sandy seabed'] }; }
                 // Fish, shark, whale, dolphin, seahorse: a tapered body on a clear stand.
-                const L = sc(match === 'whale' || match === 'orca' ? 12 : 8), big = match === 'whale' || match === 'orca';
+                const big = match === 'whale' || match === 'orca', L = Math.max(match === 'shark' ? 7 : 1, sc(big ? 12 : 8));
                 if (match === 'shark') {
-                    // A hinged jaw under the snout: clear stands carry the hinge bricks, the body rides on the jaw plate
-                    // (which reaches one stud past the snout so the teeth show), with clear stands under the belly too.
+                    // Both the fixed snout and the moving jaw sit on the front stand.
                     g.box(-5, 6, -6, L + 2, 0, 0, P.water, { noBrick: true });
-                    H.stand(ctx, 0, L - 3, 2, 1); H.stand(ctx, 1, L - 3, 2, 1);
+                    for (const x of [0, 1]) {
+                        const front = L - 4;
+                        g.set(x, 1, front, 'TAN');
+                        H.stand(ctx, x, front, 2, 1);
+                    }
                     const jaw = H.hingeJaw(ctx, 0, L - 4, 5, { length: 4, width: 2, color: col, teeth: 'WHITE', open: 0.35, face: 'front' });
-                    for (const x of [0, 1]) { g.part('3062', 'TRANS_CLEAR', x, 2, 2); g.part('3062', 'TRANS_CLEAR', x, 2, 5); g.part('4073', 'TRANS_CLEAR', x, 2, 8); g.part('4073', 'TRANS_CLEAR', x, 2, 9); }
-                    const yb = 10;
+                    const yb = jaw.head;
+                    for (const x of [0, 1]) H.stand(ctx, x, 2, 2, (yb - 2) / 3);
                     g.box(0, 1, 1, L - 2, yb, yb, col, { noBrick: true }); g.box(0, 1, 0, L - 2, yb + 1, yb + 3, col);
                     g.part('3039', col, 0, L - 3, yb + 4, { rotY: 0 }); g.part('3039', col, 0, 0, yb + 4, { rotY: PI });
                     g.box(0, 1, 2, L - 4, yb + 4, yb + 4, col, { noBrick: true });
@@ -351,10 +342,10 @@
                 // Tail: a dinosaur's is two clip-and-bar chains side by side, rooted on the rump top and drooping back.
                 if (dino) { for (const x of [1, 2]) H.clipTail(ctx, x, 1, 15, { segments: 4, color: col, tip: 'slope', tipColor: P.accent, face: 'back' }); feats.push('a thick clip-and-bar tail'); }
                 else { g.part('3941', match === 'kangaroo' ? col : 'TAN', 1, -1, 6); feats.push('a hunched posture'); }   // the tail root hangs under the rump
-                // A 2x2 neck of plates; a dinosaur's hinged jaw stands on it and carries the head.
+                // A 2x2 neck supports the head post and the jaw hinge.
                 g.part('3022', col, 1, 2, 15); g.part('3022', col, 1, 2, 16);
                 let hy = 17, z0 = 3, z1 = 5;
-                if (dino) { const jaw = H.hingeJaw(ctx, 1, 2, 17, { length: 5, width: 2, color: col, teeth: 'WHITE', open: 0.35, face: 'front' }); feats.push(...jaw.feats); hy = 22; z0 = 1; z1 = 5; }
+                if (dino) { const jaw = H.hingeJaw(ctx, 1, 2, 17, { length: 5, width: 2, color: col, teeth: 'WHITE', open: 0.35, face: 'front' }); feats.push(...jaw.feats); hy = jaw.head; z0 = 1; z1 = 5; }
                 H.slab(ctx, 0, 3, z0, z1, hy, col); g.box(0, 3, z0, z1, hy + 2, hy + 3, col);
                 const ze = dino ? z1 : 3;
                 g.part('4073', 'WHITE', 0, ze, hy + 4); g.part('4073', 'WHITE', 3, ze, hy + 4); g.part('98138', 'BLACK', 0, ze, hy + 5); g.part('98138', 'BLACK', 3, ze, hy + 5);
@@ -562,12 +553,9 @@
                 if (match === 'piano') {
                     g.box(-4, 3, -2, 1, 1, 9, 'BLACK');
                     g.part('3034', 'WHITE', -4, 1, 7, { rotY: PI / 2, w: 8, l: 2 }); for (let x = -4; x <= 3; x += 2) g.part('3070', 'BLACK', x, 2, 8);
-                    // The lid hinges along the back edge: hinge bricks in the body's top brick layer, their top plates
-                    // carrying a two-layer lid, shown propped open (the footprint is the closed lid).
-                    for (const x of [-4, -2, 0, 2]) { g.part('3937', 'BLACK', x, -2, 7, { rotY: PI / 2, w: 2, l: 1 }); g.part('3938', 'BLACK', x, -2, 10, { rotY: PI / 2, w: 2, l: 1, links: [[x, 9, -2]] }); }
-                    const a = -0.6;
-                    for (let z = -2; z <= 1; z++) g.part('3460', 'BLACK', -4, z, 11, { rotY: PI / 2, w: 8, l: 1, ...swing('3460', a, z + 1.5, 0.4) });
-                    for (const x of [-4, -2, 0, 2]) g.part('3020', 'BLACK', x, -2, 12, { w: 2, l: 4, ...swing('3020', a, 1, 0.8) });
+                    const lid = H.hingeMount(ctx, -4, -2, 8, 'BLACK', -0.6, { count: 4 });
+                    for (let u = 0; u < 8; u += 2) lid.attach('3020', 'BLACK', u, 0, lid.deck);
+                    for (let v = 0; v < 4; v++) lid.attach('3460', 'BLACK', 0, v, lid.deck + 1, { rotY: PI / 2 });
                     g.part('3005', 'BLACK', -1, 4, 1); g.part('3023', 'BLACK', -2, 4, 4, { rotY: PI / 2 });
                     return { title: 'Grand Piano', features: ['a keyboard of white and black tiles', 'a hinged lid, shown propped open', 'a stool'] };
                 }
@@ -616,10 +604,9 @@
                     // shown swung open; the footprint is the closed chest, with the gold inside under the lid.
                     g.shell(-2, 3, -1, 2, 1, 7, c); g.box(-2, 3, -1, 2, 1, 1, c, { noBrick: true }); g.box(-2, -2, 0, 0, 2, 7, 'DARK_GREY'); g.box(3, 3, 0, 0, 2, 7, 'DARK_GREY');
                     g.box(-1, 2, 0, 1, 2, 6, 'GOLD'); for (const [x, z] of [[-1, 0], [1, 1], [2, 0], [-1, 1], [2, 1]]) g.part('98138', 'GOLD', x, z, 7); g.part('98138', 'TRANS_RED', 0, 0, 7);
-                    for (const x of [-2, 0, 2]) { g.part('3937', c, x, -1, 5, { rotY: PI / 2, w: 2, l: 1 }); g.part('3938', c, x, -1, 8, { rotY: PI / 2, w: 2, l: 1, links: [[x, 7, -1]] }); }
-                    const a = -1.1;
-                    for (let z = -1; z <= 2; z++) g.part('3666', c, -2, z, 9, { rotY: PI / 2, w: 6, l: 1, ...swing('3666', a, z + 0.5, 0.4) });
-                    for (const x of [-2, 0, 2]) g.part('3020', 'DARK_GREY', x, -1, 10, { w: 2, l: 4, ...swing('3020', a, 1, 0.8) });
+                    const lid = H.hingeMount(ctx, -2, -1, 6, c, -1.1, { count: 3 });
+                    for (let u = 0; u < 6; u += 2) lid.attach('3020', c, u, 0, lid.deck);
+                    for (let v = 0; v < 4; v++) lid.attach('3666', 'DARK_GREY', 0, v, lid.deck + 1, { rotY: PI / 2 });
                     return { title: 'Treasure Chest', features: ['iron-banded planks', 'a hinged lid, shown open', 'gold coins and a ruby inside'] };
                 }
                 g.shell(-2, 3, -1, 1, 1, 5, c); g.box(-2, 3, -1, 1, 1, 1, c, { noBrick: true }); g.box(-2, 3, 0, 0, 2, 4, 'DARK_GREY');
@@ -642,17 +629,17 @@
                 if (match === 'hourglass') { g.part('3031', 'BROWN', -1, -1, 1, { w: 4, l: 4 }); g.part('3941', 'TRANS_CLEAR', 0, 0, 2); g.part('3062', 'TRANS_CLEAR', 0, 0, 5); g.part('3941', 'TRANS_CLEAR', 0, 0, 8); g.part('3031', 'BROWN', -1, -1, 11, { w: 4, l: 4 }); g.part('4073', 'TAN', 0, 0, 3); g.part('3062', 'BROWN', -1, -1, 2); g.part('3062', 'BROWN', 2, 2, 2); g.part('3062', 'BROWN', -1, -1, 5); g.part('3062', 'BROWN', 2, 2, 5); g.part('3062', 'BROWN', -1, -1, 8); g.part('3062', 'BROWN', 2, 2, 8); return { title: 'Hourglass', features: ['two glass bulbs', 'wooden end plates and posts'] }; }
                 if (match === 'telescope') {
                     g.part('3941', 'BLACK', 0, 0, 1); g.part('3062', 'LIGHT_GREY', 0, 0, 4); g.part('3062', 'LIGHT_GREY', 0, 0, 7);
-                    // A turntable on the column, hinge bricks on the turntable, cradle plates on the hinge top: the tube
-                    // turns on the turntable and tilts on the hinge (shown pointed at the sky).
-                    g.part('3680', 'DARK_GREY', 0, 0, 10, { w: 2, l: 2 }); g.part('3679', 'DARK_GREY', 0, 0, 11, { w: 2, l: 2, links: [[0, 10, 0]] });
-                    g.part('3937', 'BLACK', 0, 0, 12, { w: 1, l: 2 }); g.part('3937', 'BLACK', 1, 0, 12, { w: 1, l: 2 });
-                    g.part('6134', 'BLACK', 0, 0, 15, { w: 2, l: 2, links: [[0, 14, 0], [1, 14, 0]] });
-                    const a = -0.45;
-                    for (const x of [0, 1]) g.part('3666', 'BLACK', x, 0, 16, { rotY: 0, w: 1, l: 6, ...swing('3666', a, 2, 0.4) });
-                    g.part('3941', 'WHITE', 0, 0, 17, { w: 2, l: 2, hp: 5, lie: true, ...swing('3941', a, 0, 1.56, true) });
-                    g.part('3941', 'WHITE', 0, 2, 17, { w: 2, l: 2, hp: 5, lie: true, ...swing('3941', a, 2, 1.56, true) });
-                    g.part('4740', 'TRANS_BLUE', 0, 4, 17, { w: 2, l: 1, hp: 5, lie: true, ...swing('4740', a, 3.5, 1.56, true) });
-                    return { title: 'Telescope', features: ['a column on a weighted base', 'a turntable and hinge mount', 'a round tube tilted to the sky', 'a dish lens'] };
+                    // Build the barrel along the hinge cap's stud axis. Both rows of the
+                    // 2x2 tube and its lens now click together, even when aimed skyward.
+                    g.part('3680', 'DARK_GREY', 0, 0, 10);
+                    g.part('3679', 'DARK_GREY', 0, 0, 11, { links: [[0, 10, 0]] });
+                    g.part('3022', 'BLACK', 0, 0, 12);
+                    const mount = H.hingeMount(ctx, 0, 1, 13, 'BLACK', 0.52, { overhang: true });
+                    mount.attach('3941', 'WHITE', 0, 0, mount.deck);
+                    mount.attach('3941', 'WHITE', 0, 0, mount.deck + 3);
+                    mount.attach('4032', 'BLACK', 0, 0, mount.deck + 6);
+                    mount.attach('14769', 'TRANS_BLUE', 0, 0, mount.deck + 7);
+                    return { title: 'Telescope', features: ['a column on a weighted base', 'a turntable and hinge mount', 'a round tube tilted to the sky', 'a blue lens'] };
                 }
                 if (match === 'toaster') { g.box(-2, 3, -1, 1, 1, 6, 'LIGHT_GREY'); g.part('3069', 'BLACK', 0, 0, 7, { rotY: PI / 2 }); g.part('3005', 'TAN', 0, 0, 8); g.part('3005', 'TAN', 1, 0, 8); g.part('98138', 'RED', 3, 1, 7); return { title: 'Toaster', features: ['a chrome body', 'two slices of toast', 'a lever'] }; }
                 if (match === 'umbrella') { g.part('30374', 'BLACK', 0, 0, 1, { w: 1, l: 1, hp: 4, links: [[0, 0, 0]] }); g.part('3062', 'BLACK', 0, 0, 5, { links: [[0, 4, 0]] }); g.part('3062', 'BLACK', 0, 0, 8); g.disc(0.5, 0.5, 4, 11, 11, cols({}, 'RED')); g.disc(0.5, 0.5, 3, 12, 12, cols({}, 'RED')); g.disc(0.5, 0.5, 2, 13, 13, cols({}, 'RED')); g.part('59900', cols({}, 'RED'), 0, 0, 14); return { title: 'Umbrella', features: ['a bar handle', 'a round-brick shaft', 'a stepped canopy'] }; }

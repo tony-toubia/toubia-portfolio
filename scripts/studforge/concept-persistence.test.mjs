@@ -33,6 +33,84 @@ function gallery(storage = new Map(), search = '') {
     return { sf, storage, notices, historyWrites, clipboard, context };
 }
 
+// The grid alone cannot catch a detached jaw. Reconstruct the viewer's centres in
+// world space, then undo the rotation about the actual 3937 bearing.
+test('seeded animals, lids and telescope stay fastened to one hinge axis in the viewer', () => {
+    const { context } = gallery(), { testGenerator, StudForgeDesign, StudForgeConcept, LEGO_PARTS } = context;
+    const dragon = context.INSPIRATION_MODELS.find(m => m.id === 'dragon').prompt;
+    const animals = ['red dragon', dragon, 'shark', 't-rex', 'raptor', 'triceratops', 'stegosaurus',
+        'crocodile', 'alligator', 't-rex skeleton', 'sauropod skeleton'];
+    const near = (a, b, label) => assert.ok(Math.abs(a - b) < 1e-7, label + ': ' + a + ' vs ' + b);
+    const occupies = ({ fp: f }, x, y, z) => x >= f.x0 && x < f.x0 + f.w && y >= f.y0 &&
+        y < f.y0 + f.hp && z >= f.z0 && z < f.z0 + f.l;
+    for (const prompt of [...animals, 'treasure chest', 'piano', 'telescope']) {
+        const choices = StudForgeDesign.options(testGenerator, prompt, 0);
+        if (prompt === 'red dragon') assert.equal(choices.length, 3);
+        assert.ok(choices.length, prompt);
+        for (const m of [testGenerator.generateFromPrompt(prompt, 0, {}), ...choices.map(c => c.model)]) {
+            assert.equal(StudForgeConcept.overlaps(m), false, prompt);
+            assert.equal(m.anchor.stuck + m.anchor.struts + m.anchor.dropped, 0, prompt);
+            const bases = m.bricks.filter(b => b.partId === '3937');
+            const caps = m.bricks.filter(b => ['3938', '6134'].includes(b.partId));
+            assert.equal(bases.length, prompt === 'piano' ? 4 : prompt === 'treasure chest' ? 3 : 1);
+            assert.equal(caps.length, bases.length);
+            const base = bases[0], angle = caps[0].rotX, pinY = base.y + 0.7;
+            assert.ok(Math.abs(angle) > 0, prompt);
+            const fixed = (x,y,z) => m.bricks.some(b => !b.rotX && !b.ghost && occupies(b,x,y,z));
+            for (const [i, b] of bases.entries()) {
+                assert.deepEqual([b.fp.w, b.fp.l, b.fp.hp], [2, 1, 2]);
+                assert.equal(b.z, base.z);
+                assert.equal(b.y, base.y);
+                assert.equal(caps[i].fp.y0, b.fp.y0 + 2);
+                assert.equal(caps[i].fp.z0, b.fp.z0);
+                assert.equal(caps[i].fp.x0, b.fp.x0);
+                assert.ok(caps[i].links.every(cell => occupies(b, ...cell)));
+                assert.ok(fixed(b.fp.x0, b.fp.y0 - 1, b.fp.z0));
+            }
+            const moving = m.bricks.filter(b => b.rotX && b.fp.y0 >= caps[0].fp.y0);
+            for (const b of moving) {
+                const d = LEGO_PARTS[b.partId], f = b.fp;
+                const dy = b.y + 0.48 * d.width - pinY, dz = b.z - base.z;
+                const label = prompt + ' ' + b.partId;
+                near(b.rotX, angle, label);
+                near(b.x, f.x0 + (f.w - 1) / 2, label);
+                near(pinY + dy * Math.cos(angle) + dz * Math.sin(angle), f.y0 * 0.4 + d.height / 2, label);
+                near(base.z + dz * Math.cos(angle) - dy * Math.sin(angle), f.z0 + (f.l - 1) / 2, label);
+                if (caps.includes(b)) continue;
+                // At least one real stud below each moving part, including split plates.
+                assert.ok(moving.some(p => LEGO_PARTS[p.partId].hasStuds && p.fp.y0 + p.fp.hp === f.y0 &&
+                    p.fp.x0 < f.x0 + f.w && f.x0 < p.fp.x0 + p.fp.w &&
+                    p.fp.z0 < f.z0 + f.l && f.z0 < p.fp.z0 + p.fp.l), label);
+            }
+            if (animals.includes(prompt)) {
+                assert.equal(moving.filter(b => b.partId === '54200').length, 2);
+                assert.equal(moving.filter(b => b.color === 'TRANS_ORANGE').length, prompt.includes('dragon') ? 4 : 0);
+                const { x0, y0, z0 } = base.fp;
+                for (let y = y0 - 1; y <= y0 + 5; y++) assert.ok(fixed(x0, y, z0 - 1), prompt + ' skull support');
+                assert.ok(!fixed(x0, y0 + 4, z0), prompt + ' jaw clearance');
+            }
+        }
+    }
+});
+
+test('jaw modules fit every allowed length and keep a real connection at seams', () => {
+    const { context: { ForgeGrid, FORGE, StudForgeConcept, testGenerator } } = gallery();
+    for (let length = 3; length <= 10; length++) for (const width of [1, 2]) {
+        for (const face of ['front', 'back', 'left', 'right']) for (const open of [0, 1]) {
+            const g = new ForgeGrid();
+            const jaw = FORGE.helpers.hingeJaw({ g, P: {primary:'RED'} }, 0, 0, 0, { length, width, face, open });
+            const model = testGenerator.anchor(g.tile());
+            assert.equal(StudForgeConcept.overlaps(model), false);
+            assert.equal(model.stats.stuck + model.stats.struts + model.stats.dropped, 0);
+            assert.equal(jaw.hingeCells.length, width === 1 ? 0 : 2);
+            const teeth = model.bricks.filter(b => b.partId === '54200');
+            assert.equal(teeth.length, width);
+            const angle = width === 2 && open ? ({front:0.45, back:-0.45}[face] || 0) : 0;
+            assert.ok(teeth.every(b => (b.rotX || 0) === angle));
+        }
+    }
+});
+
 test('reference builds preserve the palette, orientation and steps and reopen without the original file', () => {
     const app=gallery(), {StudForgeArt:art,FORGE}=app.context;
     assert.ok(art.school('Highlands mascot collage'));

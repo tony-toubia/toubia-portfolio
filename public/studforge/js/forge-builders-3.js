@@ -783,12 +783,11 @@ window.FORGE = window.FORGE || { builders: [], helpers: {} };
             }
             // Tiny arms off the front rib.
             g.part('3023', bone, -1, zHip + 2, ySp, { rotY: PI / 2, w: 2, l: 1 }); g.part('3023', bone, 2, zHip + 2, ySp, { rotY: PI / 2, w: 2, l: 1 });
-            // The neck steps up and forward, plate over plate; a hinged lower jaw stands on its last plate and carries
-            // the skull (eye sockets, teeth on the jaw's tip under the snout).
+            // Widen the top of the stepped neck to accept the transverse hinge and skull.
             let ny = ySp, nz = L - 2;
             for (let i = 0; i < neck; i++) { ny += 1; nz += 1; g.part('3023', bone, 1, nz, ny, { rotY: 0 }); }
-            const jaw = H.hingeJaw(ctx, 1, nz + 1, ny + 1, { length: 4, width: 1, color: bone, teeth: bone, open: 0.4, face: 'front' });
-            const sz = nz, sy = ny + 6;
+            const jaw = H.hingeJaw(ctx, 0, nz + 1, ny + 1, { length: 4, width: 2, color: bone, teeth: bone, open: 0.4, face: 'front' });
+            const sz = nz, sy = jaw.head;
             H.slab(ctx, 0, 2, sz, sz + 3, sy, bone); g.box(0, 2, sz, sz + 3, sy + 2, sy + 2, bone);
             g.set(0, sy + 2, sz + 2, 'BLACK'); g.set(2, sy + 2, sz + 2, 'BLACK');
             // The tail steps down and back from the hip.
