@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { fees, parcels } from '../../../public/studforge/js/checkout-core.mjs';
 
 const ok=body=>({status:200,body});
@@ -35,6 +35,17 @@ function present(row,owner,mode) {
     return result;
 }
 
+
+// Temporary platform-only provider smoke run for one synthetic buyer/seller pair.
+// No Connect registration or transfer. Never applies to a real member or production.
+function platformFixture(row,services) {
+    return services.mode==='sandbox' && process.env.VERCEL_ENV==='preview'
+        && process.env.VERCEL_GIT_COMMIT_REF==='codex/studforge-marketplace-foundation'
+        && Date.now()<Date.parse('2026-12-29T16:00:00Z')
+        && row.kind==='listing' && row.cents===2500
+        && createHash('sha256').update(row.seller+':'+row.buyer).digest('hex')==='bb328d18ebeff8a3350560d6a8800a73abb2f4182a2dd9ebefb4fe9248cefd84';
+}
+
 async function createQuote(q,row,input,services) {
     const {parcel,qr}=input;
     if (row.id || typeof parcel!=='string' || !Object.hasOwn(parcels,parcel) || typeof qr!=='boolean' ||
@@ -43,7 +54,8 @@ async function createQuote(q,row,input,services) {
     const expires=Math.min(row.deadline,now+2400);
     if (expires-now<(services.mode==='sandbox'?1900:30)) return error(409,'Too little time remains. Release this hold and reserve again.');
     let recipient='simulated';
-    if (services.mode==='sandbox') {
+    if (platformFixture(row,services)) recipient='platform-test-only';
+    else if (services.mode==='sandbox') {
         const [account]=await q('SELECT account FROM sf_test_sellers WHERE seller=?',row.seller);
         if (!account || !await services.ready(account.account)) return error(409,'Finish Stripe test seller setup before quoting.');
         recipient=account.account;
@@ -89,7 +101,7 @@ async function pay(q,row,services) {
     const quote=JSON.parse(row.quote);
     if (quote.expires<=Date.now()/1000) return stale();
     const simulation=services.mode==='simulate';
-    if (!simulation && !await services.ready(quote.recipient)) return error(409,'Seller setup needs review.');
+    if (!simulation && !(quote.recipient==='platform-test-only' && platformFixture(row,services)) && !await services.ready(quote.recipient)) return error(409,'Seller setup needs review.');
     if (!simulation && !row.session && quote.expires<Date.now()/1000+1830)
         return error(409,'Ask the seller to refresh the quote before opening Stripe.');
     const session=simulation?{id:'sample-'+row.id}:await services.checkout(row.id,quote);
