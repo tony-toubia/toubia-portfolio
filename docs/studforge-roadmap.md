@@ -25,7 +25,12 @@ The Marketplace tab supports previewing and saving offers and requests on the sa
 
 - Members can explicitly post a whole kit, exact part or figure, or selected lines from reviewed shortages to the protected preview. A requester can close a post. The board expires it at the deadline or after 30 days.
 - Match available loose stock or a complete kit locally. Show exact fill, remaining quantities and the private bin list. The same check on partial listings helps buyers assess whether they could finish a kit. Counts are independent estimates for each request.
-- Upcoming work includes private proposals, delivered prices, counteroffers, accepted allocations, anti-abuse tooling and tracked fulfillment. No supplier identity, obligation or transfer is created by a match.
+- A private match alone creates no obligation or stock transfer.
+
+## Marketplace Sprint 4 · Private offers and reservations
+
+- A supplier can review exact matches and quote a total with delivery. The requester can accept an offer, reserve that bundle for up to 24 hours or decline it. Either party can end a reservation. See the [collection guide](studforge-collections.md) for pilot and migration instructions.
+- Pilot one active offer per bounty. Check how often partial fills need multiple suppliers before adding split orders. Next steps include counteroffers, anti-abuse controls, tracked fulfillment, reporting and privacy review before wider access. No payment or transfer happens on acceptance.
 
 ## Camera-assisted counting · Proposed pilot
 

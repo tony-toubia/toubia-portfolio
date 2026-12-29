@@ -3,6 +3,7 @@ import { generateRegistrationOptions, generateAuthenticationOptions,
     verifyRegistrationResponse, verifyAuthenticationResponse } from '@simplewebauthn/server';
 import sharp from 'sharp';
 import { bountyAction } from './bounties.mjs';
+import { offerAction, reservations } from './offers.mjs';
 import { checkCollection } from '../../../public/studforge/js/collection-core.mjs';
 import { snapshot, terms } from '../../../public/studforge/js/market-core.mjs';
 
@@ -30,6 +31,7 @@ export function d1Query(account, database, secret, send = fetch) {
         const data = await response.json();
         if (!response.ok || !data?.success || !data.result?.[0]?.success || !Array.isArray(data.result[0].results)) {
             if (JSON.stringify(data?.errors || []).includes('listed stock is locked')) throw Error('locked');
+            if (JSON.stringify(data?.errors || []).includes('bounty stock is locked')) throw Error('reserved');
             throw Error('D1 request failed');
         }
         return data.result[0].results;
@@ -139,6 +141,8 @@ async function publish(q, owner, input, getCatalog) {
 export async function marketAction(q, owner, origin, input, catalog) {
     if (input.owner !== owner) return retry();
     if (input.action === 'publish') return publish(q, owner, input, catalog);
+    if (['offers','sendOffer','acceptOffer','withdrawOffer','declineOffer','releaseOffer'].includes(input.action))
+        return offerAction(q,owner,origin,input,catalog);
     if (['postRequest','requests','closeRequest'].includes(input.action))
         return bountyAction(q,owner,origin,input,catalog);
     if (input.action === 'browse') {
@@ -190,7 +194,7 @@ export async function d1Request(q, {method, origin, cookies, body, status, marke
     if (method === 'GET') {
         if (status) return ok({owner});
         const [row] = await q('SELECT revision,stock FROM sf_collections WHERE owner=?',owner);
-        return ok({owner,revision:row.revision,stock:JSON.parse(row.stock)});
+        return ok({owner,revision:row.revision,stock:JSON.parse(row.stock),reserved:await reservations(q,owner)});
     }
     if (method !== 'PUT' || body.owner !== owner || !Number.isSafeInteger(body.revision)) return retry();
     try { checkCollection(body.stock,catalog()); }
@@ -203,6 +207,7 @@ export async function d1Request(q, {method, origin, cookies, body, status, marke
         return row ? ok({owner,revision:row.revision}) : retry();
     } catch (error) {
         if (error.message === 'locked') return fail(423,'Withdraw the active listing before changing its stock.');
+        if (error.message === 'reserved') return fail(423,'These items are reserved. Open Marketplace → My offers to review the hold.');
         throw error;
     }
 }

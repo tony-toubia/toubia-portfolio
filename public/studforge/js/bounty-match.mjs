@@ -12,6 +12,36 @@ export function demand(source, details) {
     }
 }
 
+// A planning projection only. Never persist reservations as sale flags or
+// subtract them from the owner's physical counts.
+export function forPlanning(stock, reserved) {
+    if (!reserved?.length) return stock;
+    const held=new Map();
+    for (const {item,qty,until_time} of reserved) {
+        if (until_time*1000>Date.now()) held.set(item,(held.get(item)||0)+qty);
+    }
+    return {...stock,
+        lots:stock.lots.map(l=>held.has(l.id)?{...l,sale:Math.min(l.qty,l.sale+held.get(l.id))}:l),
+        copies:stock.copies.map(c=>held.has(c.id)?{...c,sale:true}:c)};
+}
+
+// One allocation per physical source, even if both new-only and flexible
+// lines draw from it. Keep the reviewed selection independent of bin labels.
+export function offerPicks(source,plan,quantity=plan.found) {
+    if (!plan.meets || !Number.isSafeInteger(quantity) || quantity<plan.minimum || quantity>plan.found ||
+        (source.ref.kind!=='piece' && quantity!==plan.found)) throw Error('Check the quantity against the minimum fill.');
+    const picks=new Map();
+    for (const p of plan.picks) {
+        if (!quantity) break;
+        const item=p.lotId||p.copyId, qty=Math.min(quantity,p.qty);
+        if (!picks.has(item)) picks.set(item,{item,condition:p.condition,qty:0,...(p.lotId?{key:p.key}:
+            {inventory:source.inventory,fingerprint:source.fingerprint,units:source.units})});
+        picks.get(item).qty+=qty;
+        quantity-=qty;
+    }
+    return [...picks.values()];
+}
+
 export function matchStock(stock, source, details) {
     const kit=source.ref.kind==='kit', rows=demand(source,details);
     const picks=[], remaining=[];
