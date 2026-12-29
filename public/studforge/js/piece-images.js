@@ -55,12 +55,12 @@ class PieceStudio extends StudForgeStudio {
 
     // Stand the loose piece on the sweep, independent of its placement in the model.
     // Solve for a camera distance that fits every bounding corner in perspective.
-    frame(mesh) {
+    frame(mesh, model) {
         const bounds = new THREE.Box3().setFromObject(mesh);
         const size = bounds.getSize(new THREE.Vector3());
         const extent = Math.max(size.x, size.y, size.z);
         if (!Number.isFinite(extent) || extent <= 0) return false;
-        if (size.z > 1.2 * size.x) mesh.rotation.y = -Math.PI / 2;
+        if (!model && size.z > 1.2 * size.x) mesh.rotation.y = -Math.PI / 2;
         mesh.scale.setScalar(6 / extent);
         bounds.setFromObject(mesh);
         bounds.getSize(size);
@@ -70,7 +70,9 @@ class PieceStudio extends StudForgeStudio {
         this.contactShadow.scale.set(size.x * 1.45, size.z * 1.45, 1);
         this.fitShadow(6);
         const target = new THREE.Vector3(0, this.height / 2, 0);
-        const eye = new THREE.Vector3(.6, .76, 1).normalize();
+        const art = model?.blueprint?.ops?.[0];
+        const eye = art?.op==='art' ? new THREE.Vector3(0,1,art.finish==='relief' ? .36 : .02).normalize() :
+            new THREE.Vector3(.6, .76, 1).normalize();
         const right = new THREE.Vector3().crossVectors(this.camera.up, eye).normalize();
         const up = new THREE.Vector3().crossVectors(eye, right);
         const slope = Math.tan(this.camera.fov * Math.PI / 360) * .87;
@@ -80,22 +82,44 @@ class PieceStudio extends StudForgeStudio {
             const reach = Math.max(Math.abs(corner.dot(right)), Math.abs(corner.dot(up)));
             distance = Math.max(distance, reach / slope + corner.dot(eye));
         }
+        // Frame figures around their bodies so an oversized lawn or display
+        // stand doesn't obscure the differences between designs.
+        if (model?.kind==='creature') {
+            const subject=new THREE.Box3();
+            mesh.updateMatrixWorld(true);
+            model.bricks.forEach((b,i)=>{
+                if(b.fp.y0+b.fp.hp>3) subject.expandByObject(mesh.children[i]);
+            });
+            if(!subject.isEmpty()) {
+                subject.getCenter(target);
+                distance=Math.max(distance*.56,subject.getSize(new THREE.Vector3()).length()*.48/slope);
+            }
+        }
         this.camera.position.copy(target).addScaledVector(eye, distance);
         this.camera.lookAt(target);
         return true;
     }
 
     capture(request, large) {
-        const r = this.renderer, mesh = this.mesh(request);
+        const r = this.renderer, mesh = request.model ? new THREE.Group() : this.mesh(request);
+        if (request.model) {
+            for (const b of request.model.bricks) {
+                const part=this.brickBuilder.createBrickMesh(b.partId,b.color,{rotX:b.rotX,rotZ:b.rotZ});
+                const lift=b.rotX || b.rotZ ? window.LEGO_PARTS[b.partId].width*.48 : 0;
+                part.position.set(b.x,b.y+lift,b.z);
+                part.rotation.set(b.rotX||0,b.rotY||0,b.rotZ||0);
+                mesh.add(part);
+            }
+        }
         if (!mesh || r.getContext().isContextLost()) return null;
         const prev = r.getRenderTarget(), exposure = r.toneMappingExposure;
         const {autoUpdate, needsUpdate} = r.shadowMap;
         try {
-            if (!this.frame(mesh)) return null;
+            if (!this.frame(mesh,request.model)) return null;
             this.finishMaterials();
             this.scene.environment = this.viewer.environment;
             this.scene.add(mesh);
-            const edge = large ? 640 : 256;
+            const edge = request.model ? 560 : large ? 640 : 256;
             if (!this.output) this.output = new THREE.WebGLRenderTarget(edge, edge, {encoding: THREE.sRGBEncoding});
             this.output.setSize(edge, edge);
             r.setRenderTarget(this.output);
@@ -178,6 +202,11 @@ class StudForgePieceImages {
         const studs = s => s.match(/\b(\d+)\s+studs?\b/i)?.[1];
         const count = studs(item.name);
         return !count || !studs(title) || count === studs(title);
+    }
+
+    preview(model) {
+        this.studio ||= new PieceStudio(this.viewer);
+        return this.studio.capture({model});
     }
 
     setModel(bricks) {

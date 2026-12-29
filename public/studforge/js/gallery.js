@@ -85,7 +85,7 @@
     const syncUrl = (prompt, variant, opts, ref) => {
         try {
             const sp = new URLSearchParams(location.search);
-            sp.delete('idea'); sp.delete('v'); sp.delete('o'); sp.delete('ref'); sp.delete('build');
+            sp.delete('preview'); sp.delete('idea'); sp.delete('v'); sp.delete('o'); sp.delete('ref'); sp.delete('build');
             const rest = sp.toString();
             const query = shareQuery(prompt, variant, opts, ref) ?? `build=${encodeURIComponent(resumeId(window.studForge.model, opts))}`;
             history.replaceState(history.state, '', `${location.pathname}?${rest ? rest + '&' : ''}${query}${location.hash}`);

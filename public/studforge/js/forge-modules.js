@@ -397,9 +397,19 @@ window.FORGE.modules = window.FORGE.modules || {};
         // Wing plates over the swivel top, a wedge plate at the tip, a spar on top bridging the joints.
         for (const [off, n] of (span > 4 ? PLATES.split(span - 4) : [])) put(n === 1 ? '3023' : PLATES.two[n], 1 + off, off + n, 0, 2, y + 1, n === 1 ? 0 : PI / 2);
         put(side === 1 ? '41770' : '41769', span - 3, span, 0, 2, y + 1, side === 1 ? PI / 2 : -PI / 2);
+        // Cantilever a scalloped trailing edge off the rear row of the wing.
+        // Each feather overlaps the plate below and shares its rotation about the pin.
+        if (o.profile && o.profile!=='swept') {
+            for (let s=2;s<=span-3;s++) {
+                const length = Math.max(2,Math.round((1-s/span)*(o.profile==='fan'?6:4)));
+                const n = length>=5?6:length;
+                put(PLATES.one[n],s,s,1-n,n,y+2,0);
+            }
+        }
         const sparColor = o.sparColor || P.trim || color;
+        const row = o.profile && o.profile!=='swept' ? 1 : 0;
         for (const [off, n] of PLATES.split(span - 3)) {
-            const b = box(2 + off, 1 + off + n, 0, 1), sw = swung(2 + off, 1 + off + n, 0, 1);
+            const b = box(2 + off, 1 + off + n, row, 1), sw = swung(2 + off, 1 + off + n, row, 1);
             fr.part(PLATES.one[n], sparColor, b.u, b.v, y + 2, { rotY: (n > 1 ? PI / 2 : 0) + (sw.rot || 0), w: b.w, l: b.l, du: sw.du, dv: sw.dv });
         }
         return { feats: [sweep ? 'swept wings on swivel hinges' : 'wings on hinge plates with wedge tips'], root: fr.cell(0, 0), tip: fr.cell(side * span, 0) };

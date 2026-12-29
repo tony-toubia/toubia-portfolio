@@ -113,18 +113,31 @@
             // A swivel hinge base is four studs long and the two wings sit on neighbouring rows between the tail root
             // and the neck, so a winged body is at least 4 wide and 6 long.
             if (useWings) { bw = Math.max(bw, 4); bl = Math.max(bl, 6); }
-            const span = useWings ? Math.max(5, Math.round(7 * S)) : 0;
+            const profile = useWings && ctx.declare({ id:'profile',label:'Wing shape',type:'choice',
+                choices:['swept','fan','soaring'],default:'fan' });
+            const span = useWings ? Math.min(16, Math.round((profile==='soaring'?10:7)*S)) : 0;
             const tl = tailMode === 'none' ? 0 : Math.round(A.tail * S * (tailMode === 'long' ? 1.8 : 1));
             // Clip-and-bar tails for the cats, dogs, dragons and dinosaurs; hoofed and heavy animals keep a stepped plate tail.
             const clipTail = tl > 0 && !PLATE_TAILS.has(A.title);
             const yTop = legs + 1 + bh;                                         // the rump top, where a clip tail roots
             const segs = clipTail ? Math.max(1, Math.min(Math.round(tl / 2), Math.floor(yTop / 2))) : 0;   // each segment needs two plates of drop
             const zBack = clipTail ? -3 * segs - 2 : Math.min(-A.tail - 3, -tl - 3);
-            // Base: grass with flowers (stretched back for a long tail and out for wings, so nothing hangs off the edge).
+            // Keep the display plinth close to the feet. Wings and the articulated
+            // tail can overhang it, allowing the body to fill the view.
             const headRoom = (A.jaw ? Math.max(3, Math.min(8, hl + 1)) : hl) + Math.min(2, Math.floor(Math.max(0, neck - 1) / 3));   // the neck steps forward at most two studs
-            g.box(-3 - span, bw + 2 + span, zBack, bl + headRoom + 4, 0, 0, P.ground, { noBrick: true });
+            if (useWings) {
+                const color=ctx.has('grass','ground') ? P.ground : 'DARK_GREY';
+                g.box(-2,bw+1,-1,bl+1,0,0,color,{noBrick:true});
+                g.box(-1,bw,-2,bl+2,0,0,color,{noBrick:true});
+            } else g.box(-3, bw + 2, zBack, bl + headRoom + 4, 0, 0, P.ground, { noBrick: true });
             // Legs at the body's corners (round bricks for thin legs, square for heavy ones).
             const heavy = bw >= 3;
+            // Flared feet underpin the dragon's narrow shins. Slopes on the front
+            // studs form ivory claws and leave the leg studs free.
+            if (A.fire) for (const x of [-1,bw-1]) for (const z of [0,bl-2]) {
+                g.part('3021',col,x,z,1);
+                for(const u of [x,x+1]) g.part('54200','WHITE',u,z+2,2);
+            }
             if (legs > 0) for (const [x, z] of [[0, 0], [bw - 1, 0], [0, bl - 1], [bw - 1, bl - 1]].map(([x, z]) => heavy ? [x ? bw - 1 : 0, z ? bl - 2 : 0] : [x, z])) {
                 if (heavy) g.box(x, x, z, z + 1, 1, legs, col); else for (let y = 1; y <= legs; y += 3) { const h = Math.min(3, legs - y + 1); if (h === 3) g.part('3062', col, x, z, y); else for (let k = 0; k < h; k++) g.part('4073', col, x, z, y + k); }
             }
@@ -154,9 +167,10 @@
             const wz = Math.max(2, Math.floor(bl / 2) - 1);
             if (A.spikes) for (let z = zRidge; z < bl - 2; z += 2) { if (useWings && z + 1 >= wz && z <= wz + 1) continue; g.part('54200', col2 === col ? 'DARK_GREY' : col2, Math.floor(bw / 2), z, yB + bh, { rotY: PI }); }
             if (useWings) {
-                const wc = col2 === col ? 'DARK_RED' : col2;
-                const r = H.hingedWing(ctx, bw - 1, wz, yB + bh, { span, side: 1, color: wc, sparColor: col, sweep: 0.35 });
-                H.hingedWing(ctx, 0, wz + 1, yB + bh, { span, side: -1, color: wc, sparColor: col, sweep: 0.35 });
+                const wc = P.wing || (col2 === col ? 'DARK_RED' : col2);
+                const wing={span,color:wc,sparColor:P.wing||col,profile,sweep:profile==='fan' ? .15 :profile==='soaring' ? .05 : .48};
+                const r = H.hingedWing(ctx,bw-1,wz,yB+bh,{...wing,side:1});
+                H.hingedWing(ctx,0,wz+1,yB+bh,{...wing,side:-1});
                 feats.push(...r.feats);
             }
             // Neck: steps forward as it rises. The head (or the jaw) sits on its top.
@@ -189,6 +203,12 @@
             H.slab(ctx, hx, hx + hw - 1, hz - 1, hz + hl - 2, hy, col2);
             g.box(hx, hx + hw - 1, hz - 1, hz + hl - 2, hy + 2, hy + hh - 1, col2);
             if (A.fire) {
+                // A lighter segmented belly and a pair of cheek ridges.
+                g.box(1,bw-2,bl-1,bl-1,yB+2,yB+bh-2,'TAN');
+                for (const x of [hx-1,hx+hw-1]) {
+                    g.part('3022',col2,x,hz,hy+2);
+                    g.part('54200',col2,x===hx-1?x:x+1,hz,hy+3,{rotY:PI});
+                }
                 // A plume of fire standing on the jaw plate in front of the head, swung with the open jaw.
                 const a = 0.3 * 0.45, zf = zN + jawL - 2;
                 for (let u = 0; u < 2; u++) { g.part('3062', 'TRANS_ORANGE', nx + u, zf, yN + 5, { ...swing('3062', a, jawL - 2.5, 1.2) }); g.part('59900', 'TRANS_ORANGE', nx + u, zf, yN + 8, { ...swing('59900', a, jawL - 2.5, 2.4) }); }
@@ -197,7 +217,7 @@
             // Eyes on top of the head, ears, horns, nose.
             const eyeY = hy + hh;
             if (A.eyes === 'bulge') { g.part('3062', 'YELLOW', hx, hz + hl - 2, eyeY); g.part('3062', 'YELLOW', hx + hw - 1, hz + hl - 2, eyeY); if (hw >= 3) { g.part('4740', 'BLACK', hx - 1, hz + hl - 2, eyeY + 3); g.part('4740', 'BLACK', hx + hw - 1, hz + hl - 2, eyeY + 3); feats.push('bulging dish eyes'); } else { g.part('98138', 'BLACK', hx, hz + hl - 2, eyeY + 3); g.part('98138', 'BLACK', hx + hw - 1, hz + hl - 2, eyeY + 3); } }
-            else { g.part('4073', 'WHITE', hx, hz + hl - 2, eyeY); g.part('4073', 'WHITE', hx + hw - 1, hz + hl - 2, eyeY); g.part('98138', 'BLACK', hx, hz + hl - 2, eyeY + 1); g.part('98138', 'BLACK', hx + hw - 1, hz + hl - 2, eyeY + 1); }
+            else { g.part('4073', 'WHITE', hx, hz + hl - 2, eyeY); g.part('4073', 'WHITE', hx + hw - 1, hz + hl - 2, eyeY); g.part('98138', P.eye || 'BLACK', hx, hz + hl - 2, eyeY + 1); g.part('98138', P.eye || 'BLACK', hx + hw - 1, hz + hl - 2, eyeY + 1); }
             if (A.nose) g.part('98138', A.nose, hx, hz + hl - 1, hy + hh - 1);
             // A rounded snout for the cats, dogs and bears: a plate one stud past the face with quarter-round tiles on its corners.
             if (SNOUTS.has(A.title) && !A.jaw) {
@@ -230,9 +250,9 @@
                 for (let i = 1; i <= tl; i++) { const ny = Math.max(1, ty - 1); if (ny === ty) break; ty = ny; g.part('3023', col, tx, -i - 1, ty, { rotY: 0 }); placed = i; }
                 if (tailMode === 'long' && placed) feats.push('a long sweeping tail');
             } else if (tailMode === 'long' && clipTail) feats.push('a long sweeping tail');
-            for (let i = 0; i < 3; i++) H.flower(ctx, -1 - span - i, -2 - i, 1);   // on the base, clear of the tail and wings
-            if (chance(0.6)) H.tree(ctx, bw + 2 + span, bl + hl + 1, 1, 'round');
-            return { title: A.title, features: [`${legs > 0 ? 'four' : 'stubby'} legs`, `a ${bl}-stud body`, neck > 3 ? 'a long neck' : 'a sturdy neck', 'round-plate eyes', ...feats, 'a grassy base with flowers'] };
+            if (!useWings) for (let i = 0; i < 3; i++) H.flower(ctx, -1 - span - i, -2 - i, 1);   // on the base, clear of the tail and wings
+            if (!useWings && chance(0.6)) H.tree(ctx, bw + 2 + span, bl + hl + 1, 1, 'round');
+            return { title: A.title, features: [`${legs > 0 ? 'four' : 'stubby'} legs`, `a ${bl}-stud body`, neck > 3 ? 'a long neck' : 'a sturdy neck', 'round-plate eyes', ...feats, useWings ? 'hinged wings' : 'a grassy base with flowers'] };
         }
     });
 
