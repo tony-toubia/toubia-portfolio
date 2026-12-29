@@ -32,6 +32,7 @@
 .sfs-row { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin: 3px 0; letter-spacing: 0.3px; }
 .sfs-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); flex-shrink: 0; }
 .sfs-mono { font-family: var(--font-mono); font-size: 11px; color: var(--lego-yellow); }
+.sfs-inspect > .sfs-view { width: 100%; margin-top: 8px; }
 .sfs-actions { display: flex; gap: 6px; margin-top: 9px; }
 .sfs-btn { flex: 1; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--border-main); color: #fff; font-family: var(--font-heading); font-size: 9px; font-weight: 800; letter-spacing: 0.4px; padding: 7px 4px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
 .sfs-btn:hover { border-color: var(--lego-yellow); }
@@ -130,58 +131,45 @@
             for (const { mesh } of lit) { mesh.material.emissive.setHex(GLOW); mesh.material.emissiveIntensity = k; }
         });
 
-        let inspection = null;
-        function closeCard(restoreView = true) {
+        function closeCard() {
             card.hidden = true; card.innerHTML = ''; clearHighlight();
-            if (inspection) {
-                inspection.mesh.position.copy(inspection.position); inspection.mesh.updateMatrix();
-                viewer.renderer.shadowMap.needsUpdate = true;
-                if (restoreView) restoreCamera(inspection.camera);
-                inspection = null; viewer.partsInspecting = false;
-                if (trayLabels) trayLabels.visible = true;
-                trayTools.hidden=!trayOn;
-                if (navigationHint) navigationHint.textContent='Drag to pan · scroll or pinch to zoom · click a piece to lift and inspect it';
-            }
         }
         function openCard(mesh, clientX, clientY) {
             if (activeTween) return;
             closeCard();
-            const ud = mesh.userData, part = { ...partOf(ud.partId), name: ud.partName || partOf(ud.partId).name }, col = colorOf(ud.colorKey);
-            const step = (ud.layer || 0) + 1;
-            const same = viewer.brickMeshes.filter((m) => m.userData.partId === ud.partId && m.userData.colorKey === ud.colorKey);
+            const ud = mesh.userData, step = (ud.layer || 0) + 1;
+            const matches = p => String(p.partId) === String(ud.partId) && p.colorKey === ud.colorKey;
+            const row = sf.bom.find(matches);
+            const noun = sf.model.stepKind === 'layers' ? 'LAYER' : 'STEP';
             if (trayOn) {
-                const bounds = trayCore.measure(mesh), size = bounds.getSize(new THREE.Vector3());
-                inspection = { mesh, position: mesh.position.clone(), camera: captureCamera() };
-                mesh.position.y += Math.max(2,size.y*.5+1); mesh.updateMatrix();
-                viewer.renderer.shadowMap.needsUpdate = true;
-                viewer.partsInspecting = true; trayLabels.visible = false;
-                trayTools.hidden=true;
-                if (navigationHint) navigationHint.textContent='Drag to orbit this piece · scroll or pinch to zoom · Back to Parts returns to the tray';
-                viewer.modelGroup.updateMatrixWorld(true);
-                viewer.target.copy(viewer.modelGroup.localToWorld(bounds.getCenter(new THREE.Vector3()).add(mesh.position)));
-                viewer.spherical.theta = Math.PI/4; viewer.spherical.phi = Math.PI/3;
-                glideRadius(Math.max(4,Math.max(size.x,size.z,size.y)*2.3/Math.min(1,viewer.camera.aspect)),300);
+                // Inspect the part in isolation. The tray and its overhead camera stay put.
+                if (row) sf.inspectPiece(row, step);
+                return;
             }
+            const part = { ...partOf(ud.partId), name: ud.partName || partOf(ud.partId).name }, col = colorOf(ud.colorKey);
+            const same = viewer.brickMeshes.filter(m => matches(m.userData));
             card.innerHTML = `<button class="sfs-close" aria-label="Close">×</button>
-<div class="sfs-kicker">${trayOn ? 'PIECE INSPECTOR · DRAG TO ORBIT' : 'BRICK INSPECTOR'}</div>
+<div class="sfs-kicker">BRICK INSPECTOR</div>
 <div class="sfs-name">${esc(part.name)}</div>
 <div class="sfs-row"><span class="sfs-dot" style="background:${esc(col.hex)}"></span>${esc(col.name)}</div>
 <div class="sfs-row">DESIGN ID <span class="sfs-mono">#${esc(ud.partId)}</span></div>
-<div class="sfs-row">ADDED IN <span class="sfs-mono">STEP ${step}</span> · <span class="sfs-mono">×${same.length}</span> IN MODEL</div>
-<div class="sfs-actions">${trayOn ? '<button class="sfs-btn primary" data-act="tray">BACK TO PARTS</button>' : `<button class="sfs-btn primary" data-act="step">GO TO STEP ${step}</button><button class="sfs-btn" data-act="all">HIGHLIGHT ALL ×${same.length}</button>`}</div>`;
+<div class="sfs-row">ADDED IN <span class="sfs-mono">${noun} ${step}</span> · <span class="sfs-mono">×${same.length}</span> IN MODEL</div>
+${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</button>' : ''}
+<div class="sfs-actions"><button class="sfs-btn primary" data-act="step">GO TO ${noun} ${step}</button><button class="sfs-btn" data-act="all">HIGHLIGHT ALL ×${same.length}</button></div>`;
             card.hidden = false;
-            card.classList.toggle('sfs-parts-inspect',trayOn);
             // Anchor beside the pointer, flipped and clamped so it never leaves the viewport card.
             const r = viewportCard.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
             let x = clientX - r.left + 14, y = clientY - r.top + 14;
             if (x + w > r.width - 8) x = clientX - r.left - w - 14;
             if (y + h > r.height - 8) y = clientY - r.top - h - 14;
-            card.style.left = trayOn ? '' : `${Math.max(8, Math.min(r.width - w - 8, x))}px`;
-            card.style.right = trayOn ? '12px' : '';
-            card.style.top = trayOn ? '60px' : `${Math.max(8, Math.min(r.height - h - 8, y))}px`;
+            card.style.left = `${Math.max(8, Math.min(r.width - w - 8, x))}px`;
+            card.style.top = `${Math.max(8, Math.min(r.height - h - 8, y))}px`;
             setHighlight([mesh]);
             card.querySelector('.sfs-close').addEventListener('click', closeCard);
-            if (trayOn) { card.querySelector('[data-act="tray"]').addEventListener('click', () => closeCard()); return; }
+            card.querySelector('.sfs-view')?.addEventListener('click', () => {
+                closeCard();
+                sf.inspectPiece(row, step);
+            });
             card.querySelector('[data-act="step"]').addEventListener('click', () => sf.goStep(step - 1));
             const all = card.querySelector('[data-act="all"]');
             all.addEventListener('click', () => { const on = all.classList.toggle('on'); setHighlight(on ? same : [mesh]); });
@@ -189,10 +177,12 @@
 
         // A tap is a short press that barely moves; anything else is an orbit drag.
         let press = null;
-        canvas.addEventListener('pointerdown', (e) => { if (viewer.poseActive || (e.pointerType === 'mouse' && e.button !== 0)) return; press = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+        canvas.addEventListener('pointerdown', e => {
+            if (viewer.poseActive || !e.isPrimary || e.button !== 0) { press = null; return; }
+            press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
+        });
         canvas.addEventListener('pointerup', (e) => {
-            if (viewer.poseActive) { press = null; return; }
-            if (!press) return;
+            if (viewer.poseActive || press?.id !== e.pointerId) { press = null; return; }
             const p = press; press = null;
             if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6 || performance.now() - p.t > 300) return;
             const mesh = pick(e.clientX, e.clientY);
@@ -214,7 +204,7 @@
         const navigationHint = viewportCard.querySelector('.viewport-hint'), originalHint = navigationHint?.textContent;
         trayTools.querySelector('[data-tray-fit]').addEventListener('click', () => { closeCard(); fitTray(); });
         style.textContent += '.sfs-tray-tools{position:absolute;top:60px;left:12px;right:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:#e2e8f0;background:#111827eb;border:1px solid var(--border-main);border-radius:8px;padding:6px 8px;pointer-events:none;z-index:6}.sfs-tray-tools[hidden]{display:none}.sfs-tray-tools button{pointer-events:auto;background:var(--bg-main);border:1px solid var(--border-main);color:var(--lego-yellow);padding:6px 10px;border-radius:6px;cursor:pointer}';
-        style.textContent += '@media(max-width:767px){.sfs-tray-tools{top:8px;left:8px;right:8px;gap:6px;font-size:11px}.sfs-parts-inspect{top:8px!important;left:8px!important;right:8px!important;width:auto}}';
+        style.textContent += '@media(max-width:767px){.sfs-tray-tools{top:8px;left:8px;right:8px;gap:6px;font-size:11px}}';
         const origSetExplode = viewer.setExplode.bind(viewer);
         viewer.setExplode = function (v) {
             if (trayOn) { this.explodeProgress = Math.max(0, Math.min(1, v)); return; }   // the tray owns the positions for now
@@ -248,7 +238,7 @@
 
         /** One measured sample per type/color; quantities still include every source piece. */
         function layoutTray() {
-            closeCard(false); disposeLabels(); samples = new Set();
+            closeCard(); disposeLabels(); samples = new Set();
             const groups = new Map();
             for (const mesh of viewer.brickMeshes) {
                 homeOf(mesh); mesh.visible = false;
@@ -322,7 +312,7 @@
             if (on === trayOn) return;
             sf.emit('studio:tray', on);
             closeCard();
-            trayOn = on; viewer.partsTray = on; viewer.partsInspecting = false;
+            trayOn = on; viewer.partsTray = on;
             trayTools.hidden=!on;
             if (on) {
                 setSpin(false); trayCamera=captureCamera();
@@ -339,7 +329,7 @@
             }
             trayTools.hidden=!on;
             spinBtn.disabled=on;spinBtn.title=on?'Automatic spin is off in parts view':'Spin the model round';
-            if (navigationHint) navigationHint.textContent=on?'Drag to pan · scroll or pinch to zoom · click a piece to lift and inspect it':originalHint;
+            if (navigationHint) navigationHint.textContent=on?'Drag to pan · scroll or pinch to zoom · tap a piece to rotate or flip it':originalHint;
             if (explodeSlider) explodeSlider.disabled = on;
             if (explodeGroup) explodeGroup.classList.toggle('sfs-explode-off', on);
             trayBtn.classList.toggle('on', on);
@@ -663,7 +653,7 @@
         });
         const originalLoad = viewer.loadModel.bind(viewer);
         viewer.loadModel = model => {
-            closeCard(false);
+            closeCard();
             if (activeTween) frameTasks.delete(activeTween);activeTween=null;
             if (zoomTask) frameTasks.delete(zoomTask);zoomTask=null;
             disposeLabels();

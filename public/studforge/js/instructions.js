@@ -28,7 +28,8 @@
 .sfi-k { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-family: var(--font-heading); font-size: 9px; letter-spacing: 1.2px; color: var(--text-muted); font-weight: 700; margin: 0 0 7px; }
 .sfi-k small { font-family: var(--font-body); font-size: 12px; letter-spacing: 0; font-weight: 500; }
 .sfi-adds { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
-.sfi-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 8px 3px 6px; border-radius: 7px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-main); font-size: 13px; font-weight: 600; color: #e2e8f0; line-height: 1.3; }
+.sfi-chip:hover, .sfi-chip:focus-visible { border-color: var(--lego-yellow); }
+.sfi-chip { font-family: inherit; cursor: zoom-in; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 8px 3px 6px; border-radius: 7px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-main); font-size: 13px; font-weight: 600; color: #e2e8f0; line-height: 1.3; }
 .sfi-chip i { width: 11px; height: 11px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3); flex: none; }
 .sfi-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sfi-chip .piece-image { width: 36px; height: 36px; overflow: visible; border-radius: 5px; }
@@ -214,6 +215,7 @@ body.sfi-booklet-open .top-nav, body.sfi-booklet-open .app-layout { display: non
         // The canvas scrubber is the one step control; this section follows it, says what the
         // current step adds, and lists every step to jump to.
         let steps = [];
+        let noun = 'Step';
         let current = 0;
         let names = [];          // sub-assembly name per step (real sets), or null
         const panel = sf.registerPanel({ id: 'steps', title: 'STEP BY STEP', group: 'build', order: 10 });
@@ -224,10 +226,10 @@ body.sfi-booklet-open .top-nav, body.sfi-booklet-open .app-layout { display: non
                 <div class="sfi-name" id="sfi-name" hidden></div>
                 <div class="sfi-progress"><i id="sfi-bar"></i></div>
             </div>
-            <div class="sfi-k">THIS STEP ADDS</div>
+            <div class="sfi-k"><span data-added-label>THIS STEP ADDS</span> <small>tap a part to rotate it</small></div>
             <div class="sfi-adds" id="sfi-parts"></div>
-            <button class="action-btn secondary sfi-booklet-btn" id="sfi-booklet-btn" type="button" title="Every step on its own page, ready to print or save as a PDF">📘 Instructions booklet <small>print or PDF</small></button>
-            <div class="sfi-k">ALL STEPS <small>tap one to jump to it</small></div>
+            <button class="action-btn secondary sfi-booklet-btn" id="sfi-booklet-btn" type="button" title="Every step on its own page, ready to print or save as a PDF">📘 <span data-book-title>Instructions booklet</span> <small>print or PDF</small></button>
+            <div class="sfi-k"><span data-list-label>ALL STEPS</span> <small>tap one to jump to it</small></div>
             <div class="sfi-grid" id="sfi-list"></div>`;
         const numEl = body.querySelector('#sfi-num'), addedEl = body.querySelector('#sfi-added'), barEl = body.querySelector('#sfi-bar'), nameEl = body.querySelector('#sfi-name');
         const partsEl = body.querySelector('#sfi-parts'), listEl = body.querySelector('#sfi-list');
@@ -269,11 +271,11 @@ body.sfi-booklet-open .top-nav, body.sfi-booklet-open .app-layout { display: non
             steps.forEach((s) => {
                 const n = nameAt(s.index);
                 if (grouped && n !== last) { html += `<div class="sfi-glabel">${n ? `⚙️ ${esc(n)}` : '🏗️ Main model'}</div>`; last = n; }
-                html += `<button class="sfi-tile${n ? ' named' : ''}" type="button" data-step="${s.index}" title="Step ${s.index + 1}${n ? ` · ${esc(n)}` : ''} · +${s.count} piece${s.count === 1 ? '' : 's'}" aria-label="Step ${s.index + 1}"><b>${s.index + 1}</b><em>+${s.count}</em></button>`;
+                html += `<button class="sfi-tile${n ? ' named' : ''}" type="button" data-step="${s.index}" title="${noun} ${s.index + 1}${n ? ` · ${esc(n)}` : ''} · +${s.count} piece${s.count === 1 ? '' : 's'}" aria-label="${noun} ${s.index + 1}"><b>${s.index + 1}</b><em>+${s.count}</em></button>`;
             });
             listEl.innerHTML = html;
         }
-        const chips = (rows) => rows.map((p) => `<span class="sfi-chip" title="${esc(p.partName)} · ${esc(p.colorName)} · #${esc(p.partId)}"><span class="piece-image"><i style="background:${p.colorHex}"></i></span><span>${esc(p.partName)}</span><b>×${p.quantity}</b></span>`).join('');
+        const chips = (rows) => rows.map((p) => `<button type="button" class="sfi-chip" title="Inspect in 3D · ${esc(p.partName)} · ${esc(p.colorName)} · #${esc(p.partId)}"><span class="piece-image"><i style="background:${p.colorHex}"></i></span><span>${esc(p.partName)}</span><b>×${p.quantity}</b></button>`).join('');
         /** Keep the current tile in view, but only while the step list itself is on screen (never scroll the page). */
         function followTile(tile) {
             const sc = body.closest('.tab-scroll');
@@ -287,14 +289,19 @@ body.sfi-booklet-open .top-nav, body.sfi-booklet-open .app-layout { display: non
             const st = steps[current] || { count: 0, rows: [] };
             const n = steps.length || 1;
             const placed = steps.slice(0, current + 1).reduce((k, s) => k + s.count, 0), total = steps.reduce((k, s) => k + s.count, 0);
-            numEl.innerHTML = `Step ${current + 1} <span>of ${n}</span>`;
+            numEl.innerHTML = `${noun} ${current + 1} <span>of ${n}</span>`;
             addedEl.innerHTML = `<b>+${st.count}</b> · ${placed} of ${total} placed`;
             const name = nameAt(current);
             nameEl.hidden = !name; nameEl.textContent = name ? `⚙️ ${name}` : '';
             barEl.style.width = `${Math.round(((current + 1) / n) * 100)}%`;
-            partsEl.innerHTML = st.rows.length ? chips(st.rows) : '<span class="sfi-empty">Nothing in this step.</span>';
+            partsEl.innerHTML = st.rows.length ? chips(st.rows) : '<span class="sfi-empty">No new inventory pieces.</span>';
             sf.pieceImages.prune();
-            partsEl.querySelectorAll('.piece-image').forEach((node, i) => sf.pieceImages.modelImage(node, st.rows[i]));
+            partsEl.querySelectorAll('.sfi-chip').forEach((button, i) => {
+                const row = st.rows[i];
+                sf.pieceImages.modelImage(button.querySelector('.piece-image'), row);
+                button.setAttribute('aria-label', `Inspect ${row.colorName} ${row.partName}, ×${row.quantity}`);
+                button.addEventListener('click', () => sf.inspectPiece(row, st.index + 1));
+            });
             let onTile = null;
             for (const r of listEl.querySelectorAll('.sfi-tile')) {
                 const i = +r.dataset.step;
@@ -311,11 +318,18 @@ body.sfi-booklet-open .top-nav, body.sfi-booklet-open .app-layout { display: non
                 if (tab !== 'build' || !sf.model) return null;
                 const name = nameAt(current), st = steps[current];
                 if (!name || !st) return null;
-                return `<span>🔨</span><span class="pk-main">Step ${current + 1} of ${steps.length}</span><span class="pk-sub">· ${esc(name)} · +${st.count}</span>`;
+                return `<span>🔨</span><span class="pk-main">${noun} ${current + 1} of ${steps.length}</span><span class="pk-sub">· ${esc(name)} · +${st.count}</span>`;
             });
         }
 
         function onModel() {
+            const layers = sf.model.stepKind === 'layers';
+            noun = layers ? 'Layer' : 'Step';
+            panel.section.querySelector('.bench-h').textContent = layers ? 'INSPECTION LAYERS' : 'STEP BY STEP';
+            body.querySelector('[data-added-label]').textContent = `THIS ${noun.toUpperCase()} ADDS`;
+            body.querySelector('[data-list-label]').textContent = `ALL ${noun.toUpperCase()}S`;
+            body.querySelector('[data-book-title]').textContent = layers ? 'Layer booklet' : 'Instructions booklet';
+            body.querySelector('#sfi-booklet-btn').title = `Every ${noun.toLowerCase()} on its own page, ready to print or save as a PDF`;
             steps = stepParts(viewer);
             names = stepNames(sf.model);
             current = viewer.maxLayer;
@@ -414,10 +428,10 @@ body.sfi-booklet-open .top-nav, body.sfi-booklet-open .app-layout { display: non
             booklet.id = 'sfi-booklet';
             booklet.tabIndex = -1;
             booklet.setAttribute('role', 'dialog');
-            booklet.setAttribute('aria-label', 'Build instructions booklet');
+            booklet.setAttribute('aria-label', 'Model guide');
             booklet.innerHTML = `
                 <div class="sfi-bar">
-                    <div class="sfi-brand"><i class="sfi-logo"><s></s><s></s><s></s><s></s></i><div>STUDFORGE<span>BUILD INSTRUCTIONS</span></div></div>
+                    <div class="sfi-brand"><i class="sfi-logo"><s></s><s></s><s></s><s></s></i><div>STUDFORGE<span>MODEL GUIDE</span></div></div>
                     <div class="sfi-actions"><button class="sfi-btn primary" id="sfi-print">🖨️ PRINT / SAVE PDF</button><button class="sfi-btn" id="sfi-close">✕ CLOSE</button></div>
                 </div>
                 <div class="sfi-pages" id="sfi-pages"></div>`;
@@ -442,10 +456,10 @@ body.sfi-booklet-open .top-nav, body.sfi-booklet-open .app-layout { display: non
             const total = model.bricks.filter(b => !b.segment).length;
             const dims = model.dims ? `${model.dims.w}×${model.dims.d}×${model.dims.h} STUDS` : '';
             let html = `<section class="sfi-page sfi-cover">
-                <div class="sfi-cover-brand"><i class="sfi-logo"><s></s><s></s><s></s><s></s></i>STUDFORGE · BUILD INSTRUCTIONS</div>
+                <div class="sfi-cover-brand"><i class="sfi-logo"><s></s><s></s><s></s><s></s></i>STUDFORGE · ${noun === 'Layer' ? 'INSPECTION LAYERS' : 'MODEL STEPS'}</div>
                 <h1>${esc(model.name)}</h1>
-                <p class="sfi-desc">${esc(model.description)}</p>
-                <div class="sfi-facts"><span class="sfi-fact">${esc(model.icon)} ${esc(String(model.category).toUpperCase())}</span><span class="sfi-fact hi">${total} PIECES</span><span class="sfi-fact">${steps.length} STEPS</span>${dims ? `<span class="sfi-fact">${dims}</span>` : ''}<span class="sfi-fact">${esc(String(model.difficulty || '').toUpperCase())}</span><span class="sfi-fact">⏱️ ${esc(model.estTime)}</span></div>
+                <p class="sfi-desc">${esc(model.description)}${model.reference ? ' Use LEGO’s original instructions for assembly. This guide follows the community model.' : ''}</p>
+                <div class="sfi-facts"><span class="sfi-fact">${esc(model.icon)} ${esc(String(model.category).toUpperCase())}</span><span class="sfi-fact hi">${total} PIECES</span><span class="sfi-fact">${steps.length} ${noun.toUpperCase()}S</span>${dims ? `<span class="sfi-fact">${dims}</span>` : ''}<span class="sfi-fact">${esc(String(model.difficulty || '').toUpperCase())}</span><span class="sfi-fact">⏱️ ${esc(model.estTime)}</span></div>
                 <img class="sfi-img" src="${shots.hero}" alt="${esc(model.name)}">
                 <h2>All the parts · ${bom.length} unique elements</h2>
                 <div class="sfi-cols">${ptable(bom)}</div>
@@ -455,10 +469,10 @@ body.sfi-booklet-open .top-nav, body.sfi-booklet-open .app-layout { display: non
             steps.forEach((st, i) => {
                 run += st.count;
                 html += `<section class="sfi-page sfi-step" data-step="${i}">
-                    <div class="sfi-step-head"><h1>STEP ${i + 1} <small style="font-size:12px;color:#64748b;font-weight:700">of ${steps.length}</small></h1><span>+${st.count} pieces · ${run} / ${total} placed</span></div>
-                    <img class="sfi-img" src="${shots[i]}" alt="Step ${i + 1}">
-                    <h2>Add these ${st.count} pieces · outlined in yellow</h2>
-                    ${st.rows.length ? ptable(st.rows) : '<p class="sfi-empty">Nothing to add.</p>'}
+                    <div class="sfi-step-head"><h1>${noun.toUpperCase()} ${i + 1} <small style="font-size:12px;color:#64748b;font-weight:700">of ${steps.length}</small></h1><span>+${st.count} pieces · ${run} / ${total} placed</span></div>
+                    <img class="sfi-img" src="${shots[i]}" alt="${noun} ${i + 1}">
+                    <h2>${st.count} new pieces · outlined in yellow</h2>
+                    ${st.rows.length ? ptable(st.rows) : '<p class="sfi-empty">No new inventory pieces.</p>'}
                 </section>`;
             });
             return html;

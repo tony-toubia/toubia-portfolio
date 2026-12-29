@@ -360,7 +360,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const names = { build: '🔨', parts: '🧱', style: '🎨', learn: '📚' };
         let custom = null;
         for (const fn of peekers) { try { custom = fn(currentTab); } catch { custom = null; } if (custom) break; }
-        p.innerHTML = custom || `<span>${names[currentTab] || '🔨'}</span><span class="pk-main">Step ${viewer.currentStep + 1} of ${viewer.maxLayer + 1}</span><span class="pk-sub">+${viewer.stepCount(viewer.currentStep)} pieces · ${pieceCount(currentModel)} in all</span>`;
+        p.innerHTML = custom || `<span>${names[currentTab] || '🔨'}</span><span class="pk-main">${currentModel.stepKind === 'layers' ? 'Layer' : 'Step'} ${viewer.currentStep + 1} of ${viewer.maxLayer + 1}</span><span class="pk-sub">+${viewer.stepCount(viewer.currentStep)} pieces · ${pieceCount(currentModel)} in all</span>`;
     }
 
     /* ── bill of materials ────────────────────────────────────── */
@@ -387,16 +387,20 @@ document.addEventListener('DOMContentLoaded', () => {
         pieceImages.closeInspection();
         $('piece-closeup').replaceChildren();
     });
-    async function enlargePiece(p) {
+    async function enlargePiece(p, step) {
         $('piece-name').textContent = p.partName;
-        $('piece-description').textContent = `#${p.partId} · ${p.colorName} · ×${p.quantity}`;
+        $('piece-description').textContent = `#${p.partId} · ${p.colorName} · ×${p.quantity}${step ? ` · ${currentModel.stepKind === 'layers' ? 'Layer' : 'Step'} ${step}` : ''}`;
         const container = document.createElement('span');
         container.className = 'piece-stage';
         $('piece-closeup').replaceChildren(container);
         pieceImages.prune();
         inspectPiece.showModal();
         const live = await pieceImages.inspect(container, {row:p});
-        if (!live && inspectPiece.open && container.isConnected) pieceImages.modelImage(container, p, true);
+        if (!inspectPiece.open || !container.isConnected) return;
+        if (!live) pieceImages.modelImage(container, p, true);
+        else if (document.activeElement === inspectPiece.querySelector('[autofocus]')) {
+            container.querySelector('canvas')?.focus({preventScroll: true});
+        }
     }
 
     function renderBOMTable(parts) {
@@ -405,13 +409,18 @@ document.addEventListener('DOMContentLoaded', () => {
         for (const p of parts) {
             const tr = document.createElement('tr');
             tr.dataset.part = p.partId; tr.dataset.color = p.colorKey;
-            tr.innerHTML = `<td><div class="part-preview-cell"><button type="button" class="piece-image" title="Inspect in 3D" disabled><span class="color-dot"></span></button><button type="button" class="part-info"><span class="part-name"></span><span class="part-meta"></span></button></div></td><td class="text-right"><span class="qty-badge">x${p.quantity}</span></td>`;
+            tr.innerHTML = `<td><div class="part-preview-cell"><button type="button" class="piece-image" title="Inspect in 3D"><span class="piece-placeholder" aria-hidden="true">3D</span></button><button type="button" class="part-info" title="Inspect in 3D"><span class="part-name"></span><span class="part-meta"></span></button><button type="button" class="part-color"><span class="color-dot"></span><span aria-hidden="true">⇄</span></button></div></td><td class="text-right"><span class="qty-badge">x${p.quantity}</span></td>`;
             tr.querySelector('.part-name').textContent = p.partName;
             tr.querySelector('.part-meta').textContent = `ID: ${p.partId} | ${p.colorName}`;
             tr.querySelector('.color-dot').style.backgroundColor = p.colorHex;
             const image = tr.querySelector('.piece-image');
             image.setAttribute('aria-label', `Inspect ${p.colorName} ${p.partName}`);
-            image.addEventListener('click', () => enlargePiece(p));
+            const swap = tr.querySelector('.part-color');
+            swap.title = `Swap ${p.colorName} everywhere`;
+            swap.setAttribute('aria-label', swap.title);
+            tr.addEventListener('click', e => {
+                if (!e.target.closest('.part-color')) enlargePiece(p);
+            });
             bomTableBody.appendChild(tr);
             pieceImages.modelImage(image, p);
         }
@@ -651,7 +660,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* ── the platform object, then start ──────────────────────── */
     window.studForge = {
-        viewer, pieceImages, generator, forge, reforge, on, emit, registerPanel, dock, widget, showPanel, showTab, goStep, state,
+        viewer, pieceImages, inspectPiece: enlargePiece, generator, forge, reforge, on, emit, registerPanel, dock, widget, showPanel, showTab, goStep, state,
         addSource, showSource, openMake, closeMake, openHome, closeHome, get isHome() { return homeOpen; }, registerEngine, setEngine, shareItem, headerAction, summarySlot, toast, isPhone,
         setExplode: (v) => setExplode(v, { user: true }),
         /** fn(tab) → HTML for the phone sheet's peek line, or null to pass. The first non-null answer wins; all null → the default step line. */

@@ -4,7 +4,7 @@
 //   SIZE     Micro / Standard / Big                    (section id 'tweaks')
 //   COLOURS  the palette roles the build uses           (section id 'tweaks-colours')
 //   SHAPE    the dials the builder declared             (section id 'tweaks-shape')
-// A colour picker opens from a COLOURS swatch or from any row of the core parts
+// A colour picker opens from a COLOURS swatch or from the swap button in the parts
 // list (Parts tab), and every change is a studForge.reforge(...) with the changed
 // opts, so the same idea is built again instantly.
 // Colours a builder hard-codes (wheels, roads, glass) have no palette role, so
@@ -83,8 +83,8 @@
 .sft-pick.trans { border-style: dashed; }
 .sft-pop-name { margin-top: 8px; font-size: 13px; color: var(--text-secondary); min-height: 16px; }
 
-/* the core parts list: each row opens the picker */
-#bom-table-body tr[data-color] { cursor: pointer; }
+/* the core parts list: the colour button opens the picker */
+#bom-table-body tr[data-color] { cursor: zoom-in; }
 #bom-table-body tr[data-color]:hover, #bom-table-body tr[data-color]:focus-within { background: rgba(255, 255, 255, 0.04); }
 
 @media (max-width: 767px) {
@@ -261,9 +261,9 @@
                     grid.appendChild(b);
                 }
                 body.appendChild(grid);
-                body.appendChild(partsLink('Tap a colour to swap it. In ', ', tap any part to recolour that exact colour everywhere.'));
+                body.appendChild(partsLink('Tap a colour to swap it. In ', ', tap a colour swatch to swap it everywhere.'));
             } else {
-                body.appendChild(partsLink(isReference() ? 'A real set keeps its own design. In ' : 'This build picks its own colours. In ', ', tap any part to recolour that colour everywhere.'));
+                body.appendChild(partsLink(isReference() ? 'A real set keeps its own design. In ' : 'This build picks its own colours. In ', ', tap a colour swatch to swap it everywhere.'));
             }
         }
 
@@ -307,23 +307,15 @@
             }
         }
 
-        /* ── the core parts list rows open the picker too ──────── */
-        const tbody = document.getElementById('bom-table-body');
-        const rowPick = (tr) => { const from = tr.dataset.color; openPicker(tr.querySelector('.color-dot') || tr, from, (to) => recolor(from, to)); };
-        if (tbody) {
-            tbody.addEventListener('click', (e) => {
-                const tr = e.target.closest('tr[data-color]');
-                if (tr && !e.target.closest('.piece-image')) rowPick(tr);
-            });
-        }
-        const decorateRows = () => {
-            if (!tbody) return;
-            for (const tr of tbody.querySelectorAll('tr[data-color]')) {
-                tr.querySelector('.part-info').title = `Swap ${colorOf(tr.dataset.color).name} everywhere`;
-            }
-        };
+        // Keep global colour changes separate from inspecting a part.
+        document.getElementById('bom-table-body')?.addEventListener('click', e => {
+            const button = e.target.closest('.part-color');
+            if (!button) return;
+            const from = button.closest('tr').dataset.color;
+            openPicker(button, from, to => recolor(from, to));
+        });
 
-        const renderAll = () => { renderSize(); renderColours(); renderShape(); decorateRows(); };
+        const renderAll = () => { renderSize(); renderColours(); renderShape(); };
         sf.on('model', () => { closePop(); renderAll(); });
         if (sf.model) renderAll();
 

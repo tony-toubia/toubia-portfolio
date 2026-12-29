@@ -651,6 +651,7 @@ for (const sel of selection) {
     if (cid) mappedPieces++; else unmapped.set(rid, (unmapped.get(rid) || 0) + 1);
   });
   index.push({ id: model.id, name: model.name, year: model.year, theme: model.theme, subject: model.subject, pieces: model.pieces, steps: model.steps,
+    ...(model.stats.fileSteps === 1 && model.steps > 1 ? { stepKind: 'layers' } : {}),
     file: `${model.id}.json`, authors: model.source.authors, licence: model.source.licence, url: model.source.url, dims: model.dims });
   const flag = diag.expectedSteps === model.stats.fileSteps ? '' : `  STEP MISMATCH expected ${diag.expectedSteps}`;
   console.log(`${model.id.padEnd(12)} ${model.subject.padEnd(12)} ${String(model.pieces).padStart(5)}pc ${String(model.steps).padStart(4)} steps  cat ${(model.stats.catalogShare * 100).toFixed(0)}%  off ${(model.stats.offGridShare * 100).toFixed(0)}%  ovl ${model.stats.overlapPairs}  ${(json.length / 1024).toFixed(0)}KB  ${model.name}${flag}`);

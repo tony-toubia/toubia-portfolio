@@ -21,6 +21,17 @@ test('each inventory part in a library kit has a local inspection mesh or a proc
 });
 const context = { window: {} }; vm.createContext(context);
 for (const file of ['colors.js', 'ldraw-palette.js', 'omr.js']) vm.runInContext(fs.readFileSync(new URL(`js/${file}`, root), 'utf8'), context);
+test('derived height layers are identified in the library and expanded models', () => {
+    for (const entry of index.models) {
+        const data = json('data/omr/' + entry.file);
+        if (data.stats?.fileSteps !== 1 || data.steps <= 1) continue;
+        const model = context.window.FORGE.omr.expand(data);
+        assert.equal(entry.stepKind, 'layers', entry.id);
+        assert.equal(model.stepKind, 'layers', entry.id);
+        assert.match(model.description, /inspection layers/);
+    }
+});
+
 test('every library kit and starter tile points to a nonempty rendered preview',()=>{
     for(const row of index.models){
         assert.ok(row.thumbnail,`Missing library thumbnail link: ${row.id}`);
