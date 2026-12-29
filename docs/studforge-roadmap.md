@@ -1,6 +1,6 @@
 # StudForge product roadmap
 
-2026-12-28 · [Private collections](studforge-collections.md) and [device-only marketplace drafts](studforge-collections.md#marketplace-drafts) are implemented. Public features remain proposals. No partners, fees, names or launch dates have been agreed.
+[Private collections](studforge-collections.md), [marketplace drafts](studforge-collections.md#marketplace-drafts) and a [protected D1 pilot](studforge-collections.md#cloudflare-d1-pilot) are implemented. Public commerce remains a proposal. No partners, fees or launch dates have been agreed.
 
 **Promise** — Find out what you own, what you can build, and what it would take to finish a set. Start with people rebuilding incomplete sets. Give collectors, families and local shops a reason to use the tool before buyers and sellers arrive.
 
@@ -8,12 +8,18 @@
 
 - Make Collection accessible from the unified library and from a model. Support multiple copies, condition, location, inventory versions, exact loose parts, minifigures, confirmed shortages, sale flags, duplicates, backups and build suggestions.
 - Tested with sample data for both Tree House inventories, Central Perk missing one figure, and bins shared by multiple sets. Verify with physical samples next. Measure count corrections and time to a usable missing list. A seller's percentage complete must never hide which pieces are missing.
-- Keep device storage for now. Roll out free cloud accounts after a project seat is available, testing real email delivery and agreeing on the public address. Retain device mode. Test sign-in and backup recovery on the devices people use while sorting.
+- Keep device storage available alongside optional cloud accounts. Test passkey sign-in, multi-device access and backup recovery on the devices people use while sorting.
 - Before adding transactions, validate catalog licenses and commercial use, implement export/deletion and privacy support, and measure first set added, completed counts, missing lists saved and return visits. Collect minimal aggregate data with consent.
 
 ## Marketplace Sprint 1 · Private drafts
 
-The Marketplace tab supports previewing and saving offers and requests on the same device. A draft captures the selected copy, loose lot, named bin, missing list, whole kit or exact part. No seller can discover or claim it. The next milestone before publication is the transaction design below, including owner-scoped accounts and server inventory. Keep the on-device workflow available.
+The Marketplace tab supports previewing and saving offers and requests on the same device. A draft captures the selected copy, loose lot, named bin, missing list, whole kit or exact part. Drafts are separate from member listings.
+
+## Marketplace Sprint 2 · Protected pilot
+
+- Optional passkey accounts and private, revision-checked inventory use Cloudflare D1 on one protected preview origin. Users can copy local inventory into an empty cloud account. Existing device data stays intact.
+- Members can publish a counted complete or partial set or a quantity from one loose lot for 30 days. The server checks the sale flag, catalog, stock and owner. Other members can hold an offer for 15 minutes. Active listings lock their inventory source. No money or goods change hands.
+- Next, test physical passkeys and recovery, review free-tier usage, harden abuse controls and privacy, and design deletion and moderation. Then extend the same inventory guarantees to mixed bins, public bounties, fill suggestions, seller responses and accepted allocations. Keep checkout out until the transaction design below is validated.
 
 ## Camera-assisted counting · Proposed pilot
 

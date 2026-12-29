@@ -6,6 +6,8 @@ import { gunzipSync } from 'node:zlib';
 import { createHash, randomUUID, randomBytes, generateKeyPairSync, sign } from 'node:crypto';
 import { isoCBOR } from '@simplewebauthn/server/helpers';
 import { d1Query, d1Request } from '../../src/lib/studforge/market-d1.mjs';
+import { marketplace } from '../../public/studforge/js/market.mjs';
+import { snapshot } from '../../public/studforge/js/market-core.mjs';
 import { inventoryCatalog, blank, addPartial, addCopy, addLot } from '../../public/studforge/js/collection-core.mjs';
 
 const read = path => readFileSync(new URL('../../'+path,import.meta.url));
@@ -127,6 +129,41 @@ test('a bundle has one atomic 15 minute hold, no self-dealing, stale releases or
     assert.equal((await reserve(winner)).status,200);
     assert.equal((await trade(other,'browse')).body.rows[0].reserved,0);
     assert.equal((await trade(winner,'browse')).body.rows[0].reserved,1);
+});
+
+test('member UI can relist a withdrawn draft and stays on the offer just held',async t=>{
+    const {stock,copy,sale}=setup(t);
+    const source=snapshot(stock,cat,{kind:'copy',id:copy.id});
+    const view={querySelector:()=>null}, ids=[];
+    const lots=[{id:randomUUID(),source,details,reserved:1,until_time:123},
+        {id:randomUUID(),source,details,reserved:0}];
+    const mirror={stock:[{id:sale.id,source,details}]};
+    const previous=globalThis.confirm;
+    t.after(()=>{ if(previous) globalThis.confirm=previous; else delete globalThis.confirm; });
+    globalThis.confirm=()=>true;
+    const market=marketplace({view,escape:String,button:(_,name)=>name,fmt:String,thumb:()=>'',
+        showPhotos:()=>{},say:()=>{},catalog:()=>cat,stock:()=>stock,revision:()=>1,owner:()=>'seller',pilot:()=>true,
+        device:()=>({readDrafts:()=>mirror}),trade:async(action,input)=>{
+            if(action==='browse') return {rows:lots};
+            if(action==='publish') ids.push(input.id);
+            if(action==='reserve') return {hold_until:456};
+            if(action==='release') {
+                assert.equal(input.id,lots[1].id);
+                assert.equal(input.until,456);
+            }
+        }});
+    for (let i=0;i<2;i++) {
+        await market.open();
+        await market.act('open',sale.id);
+        assert.match(view.innerHTML,/Publish listing/);
+        await market.act('publish');
+    }
+    assert.equal(new Set(ids).size,2);
+    await market.act('detail',lots[1].id);
+    await market.act('reserve');
+    assert.match(view.innerHTML,/Held for you/);
+    await market.act('release');
+    assert.match(view.innerHTML,/Member listings/);
 });
 
 test('D1 transport binds values and fails closed on incomplete API responses',async()=>{

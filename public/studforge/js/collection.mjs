@@ -3,7 +3,7 @@ import { addCopy, addLot, addLots, checkCollection, countItem, copyNeeds, discov
     addPartial, compareVersions, fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList } from './collection-core.mjs?v=2';
 import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=5';
 import { marketplace } from './market.mjs?v=3';
-import { listable } from './market-core.mjs?v=1';
+import { listable } from './market-core.mjs?v=2';
 import { imageLookup, inventoryColors } from './collection-images.mjs?v=1';
 
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));

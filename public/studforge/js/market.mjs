@@ -33,7 +33,7 @@ async function coverPhoto(file) {
 
 export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,showPhotos,say,guarded,
     searchParts,findSets,stock,catalog,device,revision,owner,pilot,trade}) {
-    let board, stage, mode, draft, dirty, amounts, search, limit, tab, feed=[], more;
+    let board, stage, mode, draft, dirty, amounts, search, limit, tab, feed=[], more, publication;
     const urls = [];
     const btn = (act,text,key='',cls='') => button('mk-'+act,text,key,cls);
     const tabs = (choices,active,act) => `<div class="mk-tabs">${Object.entries(choices).map(([k,title]) =>
@@ -69,6 +69,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         edit();
     }
     function edit() {
+        publication=null;
         stage='edit';
         amounts = draft.details.amounts?.slice();
         search=''; limit=40;
@@ -96,9 +97,12 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             return '<p>Set aside the quantity for sale in Loose parts or mark the copy for sale in Manage copy before publishing.</p>'+
                 (lot ? button('editLot','Review loose lot',ref.id) : button('editCopy','Manage copy',ref.id));
         }
+        if (draft.details.delivery!=='ship' && !draft.details.area) {
+            return '<p>Choose Edit details and add a pickup city or region, or select shipping only.</p>';
+        }
         return `<section class="stock-progress"><h3>Share with pilot members</h3>
             <p>The photo, notes, area, price and item details above will be visible for 30 days. Check for personal information. Your private bin and other inventory stay hidden.</p>
-            <p>Members can hold the whole listing for 15 minutes. This locks the source until you withdraw the listing or it expires. No payments or contact details are exchanged.</p>
+            <p>Publishing locks this inventory record until you withdraw the listing or it expires. A member can hold the whole offer for 15 minutes. No payments or contact details are exchanged.</p>
             ${btn('publish','Publish listing','','stock-primary')}</section>`;
     }
     async function browse(next = false) {
@@ -137,7 +141,11 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
                 photo=canvas.toDataURL('image/jpeg',0.8);
             } finally { bitmap.close(); }
         }
-        await trade('publish',{id:draft.id,ref:draft.source.ref,revision:revision(),details:draft.details,photo,confirm:true});
+        // One id per publish attempt, including retries. A saved draft can be used
+        // again after its previous listing has expired or been withdrawn.
+        publication ??= crypto.randomUUID();
+        await trade('publish',{id:publication,ref:draft.source.ref,revision:revision(),details:draft.details,photo,confirm:true});
+        publication=null;
         await browse();
     }
     function dashboard() {
@@ -145,7 +153,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         const action = (name,title,hint) => `<button class="mk-action mk-${name}" type="button" data-act="mk-${name}">
             <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round">${icons[name]}</svg>
             <span><b>${title}</b><small>${hint}</small></span><span aria-hidden="true">→</span></button>`;
-        return `<div class="mk-intro"><strong>Private drafts</strong> Saved in this browser. Only an explicit publish shares a listing.</div>
+        return `<div class="mk-intro"><strong>Private drafts</strong> Saved in this browser. ${owner() && pilot()?'Only published set and loose lot listings are shared.':'Your drafts stay on this device.'}</div>
             ${pilot()?'<div class="stock-actions">'+(owner()?btn('browse','Browse member listings →','','stock-primary'):button('account','Sign in to browse member listings'))+'</div>':''}
             <div class="mk-options">${action('sell','Create listing','Sell a set, loose pieces or a bin')}${action('want','Create bounty','Find a kit, part or missing pieces')}</div>
             <div class="stock-actions"><h3>My drafts · ${count}</h3>${count ? tabs({all:'All',sell:'Listings',want:'Bounties'},tab,'tab') : ''}</div>
@@ -281,7 +289,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
                 ${!listing()? `<label>Deadline (optional)<input type="date" name="deadline" min="${today()}" value="${esc(d.deadline || '')}"></label>`:''}
                 ${type==='piece'||type==='gaps'?select('substitutes','Substitutions')+`<label>Minimum fill (%)<input type="number" name="minimum" min="1" max="100" required inputmode="numeric" value="${d.minimum || 100}"></label>`:''}
                 ${select('delivery','Delivery')}
-                <label>Area (optional)<input name="area" maxlength="60" placeholder="City or region only" value="${esc(d.area || '')}"></label>
+                <label>Area ${publishable()?'(required to publish for pickup)':'(optional)'}<input name="area" maxlength="60" placeholder="City or region only" value="${esc(d.area || '')}"></label>
             </div>
             ${type==='kit'?'<p>Request one complete set, including all required figures.</p>':''}
             <label>Notes (optional)<textarea name="notes" maxlength="500" rows="2" placeholder="Condition details or special requests. Leave out contact details.">${esc(d.notes || '')}</textarea></label>
@@ -419,17 +427,21 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
                 dirty=true; populate(); return;
             case 'remove-photo': changePhoto(null); return;
             case 'open':
+                publication=null;
                 draft=structuredClone(board.stock.find(d=>d.id===key));
                 stage='saved'; limit=40; break;
             case 'edit': edit(); break;
             case 'delete':
-                if (!confirm('Delete this draft from this device? Your collection stays unchanged.')) return;
+                if (!confirm('Delete this draft from this device? Your inventory and any published listing stay unchanged.')) return;
                 return persist(board.stock.filter(d=>d.id!==draft.id),'Draft deleted.');
             case 'save':
                 if (!isCurrent(stock(),catalog(),draft.source)) throw new Error('Inventory changed. Reopen your collection.');
                 return persist([draft,...board.stock.filter(d=>d.id!==draft.id)],'Draft saved on this device.');
         }
         render();
+        if (action==='publish' && stage==='browse') say('Listing published. Open it here to manage or withdraw it.');
+        if (action==='release') say('Hold released.');
+        if (action==='withdraw') say('Listing withdrawn. Your inventory is still marked for sale.');
     }
     return {open,render,act,discard,clear,preview};
 }

@@ -1,6 +1,6 @@
 # StudForge collections
 
-Phase 1 · 2026-12-28 · [Product roadmap](studforge-roadmap.md)
+Collections and marketplace pilot · [Product roadmap](studforge-roadmap.md)
 
 ## What to try
 
@@ -27,7 +27,7 @@ Open **Collection** in the library or **Parts → Physical collection** in a 3D 
 
 ## Marketplace drafts
 
-Open **Marketplace** from the library header or My collection. These are private drafts stored in this browser. Nothing is published, sent to other users, reserved, sold, paid for or added to the collection. A sale flag is independent of a draft. Other people using the same browser profile can access this data.
+Open **Marketplace** from the library header or My collection. Drafts stay in this browser, including when signed in. Saving a draft shares nothing and does not reserve stock. A sale flag is independent of a draft. Other people using the same browser profile can access this data.
 
 - **Create listing** uses a specific complete copy or a nonempty partial copy with a finished count. Check the version, included figures and missing lines. Add box, instructions, sticker status and a total asking price. You can also list a quantity from a loose lot or the complete contents of one named bin. Private bin names stay out of the preview. A cover photo is optional. The browser resizes it locally and stores the re-encoded JPEG with the draft.
 - **Create bounty** can start with a kit number and version, an exact part and color, a whole figure, a reviewed incomplete copy or the selected copies in Shopping list. For missing items, review the quantities across all lines, including those outside the current search. Choose **All missing**, **Still needed** to subtract free loose stock once across the selection, or **Clear all** to enter a subset. Zero skips an item. New-only quantities stay separate. No move occurs. Set a total USD budget, delivery preference and optional deadline. For pieces, choose a minimum fill and whether to consider substitutions.
@@ -60,7 +60,7 @@ The generator accepts direct, numeric retail inventories with resolvable identif
 - Each assigned quantity is positive and bounded by its exact requirement. Loose quantities are whole numbers from 1 to 1,000,000 with sale between zero and quantity. Availability equals loose quantity minus sale quantity. There is no second editable total. A copy never contributes to loose availability. The owner can correct self-reported counts, which are not evidence of ownership.
 - A write clones the current document, applies a change, validates all counts and IDs, commits against the expected revision, then updates the view. Stale writes fail. Reopen before retrying. A corrupted record or incompatible inventory blocks editing and offers a recovery download. Preserve earlier versions and provide a user-reviewed migration when refreshing the data.
 - Limits are 2,500 copies, 25,000 lots and 3,500,000 bytes of compact UTF-8 JSON. Import files are capped at 4 MiB. Rebrickable-style CSV accepts `Part,Color,Quantity` or `part_num,color_id,quantity`. Figures use their fig- ID and a blank color. StudForge loose CSV adds `Condition,Sale,Location`. The entire import fails on any invalid row. JSON preserves stable IDs. CSV groups by key, condition and location.
-- A sale flag is a private intention. A cloud collection remains owner-editable. No public endpoints, prices, listings, orders, reservations or payments are created by this feature. See the roadmap for the transaction boundary required before commerce.
+- Sale flags are private. Only a separate, confirmed publishing action creates a member listing. A listing locks its source record until withdrawn or expired. Transfers and payments are outside the pilot.
 
 ## Development and verification
 
@@ -76,9 +76,26 @@ npm run build
 
 The Node suite checks all manifests, the library mapping, version comparison, known shortages, quantity conservation, condition and sale exclusions, multi-set allocation, undo, CSV/JSON validation, concurrency and the Next account route with a simulated auth provider. Run `psql -X -v ON_ERROR_STOP=1 -f scripts/studforge/collection-db-test.sql` against a fresh disposable PostgreSQL database with role creation rights. It creates test-only auth objects, exercises real policies, checks two owners and revision enforcement, then rolls back. Do not run the test harness against a hosted project.
 
-## Optional hosted accounts
+## Cloudflare D1 pilot
 
-**Deferred by owner.** Keep collections on-device until a dedicated project seat is available. No hosted database is required for any inventory feature above.
+Use the protected preview's stable branch address. The preview and the live site have separate browser storage. To bring an existing collection across, export a JSON backup at its original address and review the import on the preview. Use sample data while testing.
+
+1. Open **My collection → Sign in → Create a passkey** in a current browser. Save the passkey with a synced manager. Sign in with that passkey on another device at the same address. The device lock stays on your device. This pilot has no email recovery or second credential. Keep a separate backup.
+2. Start with an empty cloud collection or choose **Copy device collection** once before the first save. Only stock is copied. Sign out to switch back. There is no automatic merge between local data, accounts or origins.
+3. Mark a counted copy or a loose quantity for sale. Save and reopen its listing draft. Check the photo, area, notes and shortages, then choose **Publish listing** and confirm. Anyone with preview access and a signed-in account on this hostname can see those details for 30 days. Keep names, addresses and contact details out of the photo and text. Other stock, private bins and account IDs are excluded.
+4. Use **Marketplace → Browse member listings** in a second account to place or release a 15-minute hold on the entire offer. Refresh to see other members' changes. A seller can withdraw when there is no current hold. Deleting a local draft does not withdraw a listing. After withdrawal, adjust the sale flag separately. Bounties and mixed bins stay private. This pilot has no checkout, messaging or inventory transfer.
+
+### Operator notes
+
+- Apply `db/studforge/d1/0001_market.sql` to a dedicated D1 database. Configure server-side `STUDFORGE_D1_ACCOUNT_ID`, `STUDFORGE_D1_DATABASE_ID`, `STUDFORGE_D1_ORIGIN` (exact HTTPS origin without trailing slash) and sensitive `STUDFORGE_D1_TOKEN` on the preview branch only. Use Account → D1 → Edit for the single account. The permission covers that account's D1 databases. Rotate before token expiry and redeploy. No Worker or R2 credentials are needed.
+- Keep preview protection enabled. WebAuthn credentials are bound to the hostname. A new public domain needs its own enrollment plan. Challenges last three minutes and are consumed once. Session cookies last up to 30 days. Signing out revokes the current session.
+- The API validates inventory against the catalog and uses a revision-checked write. SQLite triggers maintain stock and prevent edits to listed copies or lots. A listing is a snapshot rebuilt by the server. Each inventory source has at most one active offer. A conditional write grants the hold. Expiry is checked on access. Cloud collections are capped at 1.8 MB. Device backups allow 3.5 MB.
+- Monitor [D1 usage](https://developers.cloudflare.com/d1/platform/pricing/) and [limits](https://developers.cloudflare.com/d1/platform/limits/). Photos are resized and re-encoded. Expired or withdrawn listings are hidden but retained. Before public rollout add retention and deletion controls, account recovery, rate limits, moderation and privacy review.
+- Test with Node 22.13+ using `node --test scripts/studforge/market-d1.test.mjs scripts/studforge/collection-route.test.mjs`. The tests use local SQLite, disposable credentials and the real verifier.
+
+## Alternative email account setup
+
+The earlier Supabase adapter supports private inventory only. The D1 preview runs independently. Leave both providers unset for device-only mode.
 
 1. Choose a dedicated StudForge Supabase project. Leave the environment variables empty for the local-only edition. Avoid sharing another product’s authentication tenant or keys.
 2. Apply the reviewed migration under `db/studforge/supabase/migrations` to the dedicated project. Check database advisors and confirm two accounts cannot view or edit each other's rows. The project uses one owner-scoped JSONB row per collection, optimistic revisions, restricted column grants and row-level security.

@@ -16,7 +16,7 @@ Updated 2026-12-28. The [collection guide](studforge-collections.md) covers Phas
 | 10 | Spacious parts tray and close inspection | Released tray, improved inspection locally | Geometry-based spacing, stationary overhead view, pan, zoom and Fit All Pieces. Select a sample to rotate it freely or flip it over. |
 | 11 | Physical collection | Released on device | Numbered sets, version comparison, independent copies, partial sets, combined shopping lists, stock transfers, undo, duplicate and sale filters, build suggestions and backups. Hosted accounts deferred until a project seat is available. |
 | 12 | Visual inventory | Implemented locally | Set, part and figure photos, reference warnings, grid or list mode, exact color filters, enlarged images and sequential counting. Test the workflow with a physical kit next. |
-| 13 | Complete and partial set marketplace | Device drafts implemented | Preview copies with shortages, loose lots and named bins. Public listings, cost to finish, local quotes and reservations remain planned. |
+| 13 | Complete and partial set marketplace | D1 preview | Passkey inventory, set and loose lot listings, withdrawal and 15-minute holds. Mixed bins stay in private drafts. Public launch, cost to finish and local quotes remain planned. |
 | 14 | Bounties and seller tools | Device drafts implemented | Whole kits, exact pieces, figures and selected shopping lists. Matching, fulfillment, reputation and a Kansas City pilot remain planned. |
 | 15 | Camera-assisted counting | [Pilot proposed](studforge-roadmap.md#camera-assisted-counting--proposed-pilot) | Start with separated pieces for a known kit, exact catalog candidates and confirmation before any inventory change. |
 
