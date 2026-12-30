@@ -95,6 +95,8 @@ function mount(sf) {
             }
             const mesh=meshes.get(b),rest=mesh.userData.benchRest;
             mesh.position.fromArray(rest.position);mesh.quaternion.copy(rest.quaternion);
+            if(isolated&&view.separated&&view.offsets.has(i)) mesh.position.add(view.offsets.get(i));
+            mesh.updateMatrix();
             group.add(mesh);
         }
         studio.finishMaterials();
@@ -117,6 +119,22 @@ function mount(sf) {
                 obj.material=clones.get(key);
             });
         }
+        if(isolated&&view.separated) {
+            // Look across the shaft, with the second pin (if any) above the first.
+            const [first,next]=view.pinIds;
+            const x=view.offsets.get(first).clone().normalize();
+            const y=next!==undefined?
+                meshes.get(model.bricks[next]).position.clone().sub(meshes.get(model.bricks[first]).position):
+                new THREE.Vector3(0,1,0);
+            if(!y.lengthSq()||Math.abs(y.clone().normalize().dot(x))>.99){
+                if(Math.abs(x.z)<.9)y.set(0,0,1);
+                else y.set(1,0,0);
+            }
+            const z=new THREE.Vector3().crossVectors(x,y).normalize();
+            y.crossVectors(z,x).normalize();
+            const basis=new THREE.Matrix4().makeBasis(x,y,z);
+            group.quaternion.setFromRotationMatrix(basis).invert();
+        }
         const bounds=new THREE.Box3().setFromObject(group),size=bounds.getSize(new THREE.Vector3());
         const scale=6/Math.max(.01,size.x,size.y,size.z);
         group.scale.setScalar(scale);
@@ -127,12 +145,14 @@ function mount(sf) {
         view.pose?.();
         strip.replaceChildren();
         add(strip,'strong',description);
+        if(isolated&&view.offsets)
+            button(strip,view.separated?'Reassemble':'Separate parts',()=>{view.separated=!view.separated;draw();});
         if(ids.length&&ids.length<context.length)
             button(strip,isolated?'Show in place':'Isolate',()=>{view.isolated=!isolated;draw();});
     }
     const show=(description,ids=[],opts={})=>{
         view={description,ids:[...new Set(ids.filter(Number.isInteger))],context:opts.context||model.bricks.map((_,i)=>i),
-            isolated:!!opts.isolated,changes:opts.changes,underside:opts.underside,pose:opts.pose};
+            isolated:!!opts.isolated,offsets:opts.offsets,pinIds:opts.pinIds,changes:opts.changes,underside:opts.underside,pose:opts.pose};
         draw();
     };
     function tabs(items) {
@@ -405,6 +425,74 @@ function mount(sf) {
         small(join,'Joining axles needs a suitable coupler and supports. Length alone cannot determine how many pins will hold a load.');
     }
 
+    function inspectMounts({grips,seats,panels,clipSites,halfPins}) {
+        const part=i=>'#'+model.bricks[i].partId;
+        const card=section('Panels and clips');
+        const links=seats.filter(s=>s.face!==undefined).length;
+        const stats=[];
+        if(halfPins)stats.push(links+' of '+halfPins+' half pins match both ends.');
+        if(clipSites)stats.push(grips.length+' of '+clipSites+' clip sites match a bar.');
+        if(stats.length)add(card,'p',stats.join(' '));
+        const rows=[],bars=new Map();
+        for(const {face,mounts} of panels) {
+            const count=mounts.length;
+            rows.push({mounts,face,title:part(face)+' on '+count+' half pin'+(count===1?'':'s')});
+        }
+        for(const {bar,clip} of grips) {
+            if(!bars.has(bar))bars.set(bar,[]);
+            bars.get(bar).push(clip);
+        }
+        for(const [bar,clips] of bars)rows.push({bar,clips,title:part(bar)+' with '+clips.length+' clip'+(clips.length===1?'':'s')});
+        for(const seat of seats)if(seat.face===undefined)rows.push({mounts:[seat],title:part(seat.pin)+' · check stud end'});
+        if(!rows.length) {
+            show('No matched mounts');
+            small(card,'No supported matches here. Unrecognized connections can still be present.');
+        } else {
+            const detail=section('How it fits'),path=add(detail,'strong'),hint=add(detail,'p'),observed=small(detail,'');
+            detail.setAttribute('aria-live','polite');
+            let key;
+            const compare=()=>{
+                const group=profile?.groups?.[key];
+                observed.textContent=group?.kits>=3&&group.n>=10?
+                    'Across '+group.kits+' kits, '+group.counts[0][1]+' of '+group.n+
+                    (key==='clipsPerBar'?' matched bars carry ':' matched faces use ')+group.counts[0][0]+
+                    (key==='clipsPerBar'?' clip':' half pin')+(group.counts[0][0]===1?'':'s')+'.':'';
+            };
+            detail.dataset.compare='';detail.addEventListener('refresh',compare);
+            choose(card,rows,(r,i)=>(i+1)+'. '+r.title,r=>{
+                if(r.clips) {
+                    path.textContent='Clip '+[...new Set(r.clips.map(part))].join(' + ')+' → bar '+part(r.bar);
+                    hint.textContent='The curved jaws line up with an exposed section of round bar. Other connections can hold this joint fixed.';
+                    key='clipsPerBar';
+                    show('Clip and bar',[r.bar,...r.clips],{isolated:true});
+                } else {
+                    const full=r.face!==undefined;
+                    const offsets=new Map(),ids=[];
+                    for(const {pin,holder} of r.mounts){
+                        const m=model.bricks[pin].matrix;
+                        const axis=new THREE.Vector3(m[0],m[3],m[6]);
+                        offsets.set(pin,axis.multiplyScalar(1.75));
+                        ids.push(holder,pin);
+                    }
+                    if(full){
+                        offsets.set(r.face,offsets.get(r.mounts[0].pin).clone().setLength(2.8));
+                        ids.push(r.face);
+                    }
+                    const chain=r.mounts.map(s=>part(s.holder)+' → '+part(s.pin)+(full?' → '+part(r.face):''));
+                    path.textContent=[...new Set(chain)].map(text=>{
+                        const n=chain.filter(t=>t===text).length;
+                        return n>1?n+' × ('+text+')':text;
+                    }).join(' · ');
+                    hint.textContent=full?'Each pin seats in a round hole. The exposed stud fits the underside of the facing piece. Separate the parts to see both ends.':
+                        'The pin lines up with a hole. The stud end may be exposed or meet a shape we cannot check yet.';
+                    key=full?'panelPins':null;
+                    show(full?'Stud mount':'Pin seat',ids,{isolated:true,offsets,pinIds:r.mounts.map(s=>s.pin)});
+                }
+                compare();
+            });
+        }
+        small(card,'Matches are based on shape and position. Grip strength and freedom to pivot are untested.');
+    }
     function reference(study) {
         const {rods,unknown,braces,splices}=study;
         const measured=rods.filter(r=>r.role);
@@ -432,7 +520,7 @@ function mount(sf) {
             detail.dataset.compare='';detail.addEventListener('refresh',compare);
             list.addEventListener('change',compare);compare();
             small(detail,'A round bore is a possible pivot. Other attachments can prevent rotation. Counts describe examples, not load ratings.');
-        }],['Frames',()=>{
+        }],['Mounts',()=>inspectMounts(study.mounts)],['Frames',()=>{
             const pair=section('Spaced fasteners',braces.length+' part pairs have at least two separate parallel connections. These can resist twisting.');
             if(!braces.length)show('No spaced connections identified');
             choose(pair,braces,(b,i)=>(i+1)+'. '+b.members.length+' fasteners · '+b.members.map(j=>model.bricks[j].partId).join(' + '),

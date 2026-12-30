@@ -1,0 +1,182 @@
+[
+  {
+    "id": 31198,
+    "page": "https://www.lego.com/en-us/service/building-instructions/31198",
+    "files": [
+      {
+        "title": "The Beatles (1/1)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/31198/6350377.pdf",
+        "bytes": 20081962,
+        "sha256": "256b3a0391bee39f271bebab0cfbbbd225ee8a17128885455bfd3a4293db1da6",
+        "pages": 140,
+        "examples": [
+          {
+            "page": 22,
+            "note": "Orient a panel and leave its joining pins accessible."
+          },
+          {
+            "page": 36,
+            "note": "Locate the completed section in the portrait."
+          },
+          {
+            "page": 127,
+            "note": "Check the joined back before finishing the frame."
+          }
+        ]
+      }
+    ],
+    "topic": "mosaic"
+  },
+  {
+    "id": 31202,
+    "page": "https://www.lego.com/en-us/service/building-instructions/31202",
+    "files": [
+      {
+        "title": "Disney's Mickey Mouse (1/1)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/31202/6352027.pdf",
+        "bytes": 33521143,
+        "sha256": "516a2375516ab8c6e04f5bc920d587a65fbf76c36b27a60d082d3330279f7cad",
+        "pages": 108,
+        "examples": [
+          {
+            "page": 23,
+            "note": "Match numbered colors to grid positions."
+          },
+          {
+            "page": 32,
+            "note": "Confirm the section location and joins."
+          },
+          {
+            "page": 96,
+            "note": "Stage the frame parts after the image is joined."
+          }
+        ]
+      }
+    ],
+    "topic": "mosaic"
+  },
+  {
+    "id": 31203,
+    "page": "https://www.lego.com/en-us/service/building-instructions/31203",
+    "files": [
+      {
+        "title": "World Map (1/1)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/31203/6372756.pdf",
+        "bytes": 70930028,
+        "sha256": "b593e2f4befbc227c5b12fec9b58a1bd6141d19b54de5f5336dcc8cc9eb43c4c",
+        "pages": 160,
+        "examples": [
+          {
+            "page": 23,
+            "note": "Start the numbered panel charts."
+          },
+          {
+            "page": 119,
+            "note": "Keep the color key consistent across distant sections."
+          },
+          {
+            "page": 141,
+            "note": "Check backing alignment across the full array."
+          }
+        ]
+      }
+    ],
+    "topic": "mosaic"
+  },
+  {
+    "id": 31208,
+    "page": "https://www.lego.com/en-us/service/building-instructions/31208",
+    "files": [
+      {
+        "title": "Hokusai – The Great Wave (1/1)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/31208/6480160.pdf",
+        "bytes": 118403981,
+        "sha256": "343c6d4ac0f9bdfe2c3d76872a7e7b9c204afb8891525e1982fc2be9e8b0fb57",
+        "pages": 196,
+        "examples": [
+          {
+            "page": 17,
+            "note": "Start from a flat color field."
+          },
+          {
+            "page": 83,
+            "note": "Show local contour pieces over the background."
+          },
+          {
+            "page": 130,
+            "note": "Show added depth and orientation in the detailed overlay."
+          },
+          {
+            "page": 182,
+            "note": "Inspect the reverse of the frame."
+          }
+        ]
+      }
+    ],
+    "topic": "relief"
+  },
+  {
+    "id": 75192,
+    "page": "https://www.lego.com/en-us/service/building-instructions/75192",
+    "files": [
+      {
+        "title": "Millennium Falcon™ (1/1)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/75192/6564023.pdf",
+        "bytes": 347761793,
+        "sha256": "56c8ce3dd41e39015917fd3ee66d138ad2a6787b3aaff10ab7d3bd97c75ee025",
+        "pages": 496,
+        "examples": [
+          {
+            "page": 92,
+            "note": "Check both ends of the axle pins in step 102."
+          },
+          {
+            "page": 107,
+            "note": "Distinguish the separate 7L and coupled 6L and 3L axles in steps 147 and 148."
+          },
+          {
+            "page": 108,
+            "note": "Connect repeated support assemblies to the frame."
+          }
+        ]
+      }
+    ],
+    "topic": "frame"
+  },
+  {
+    "id": 75375,
+    "page": "https://www.lego.com/en-us/service/building-instructions/75375",
+    "files": [
+      {
+        "title": "Millennium Falcon™ (1/1)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/75375/6509377.pdf",
+        "bytes": 34754963,
+        "sha256": "d1fd59f7d9e9012a8086e556cac38b3989b0eb6aae644d036d8f111b70dacdeb",
+        "pages": 184,
+        "examples": [
+          {
+            "page": 26,
+            "note": "Seat two red half pins in the side of a Technic brick in step 39."
+          },
+          {
+            "page": 70,
+            "note": "Alternate insertion sides in separate holes in step 107."
+          },
+          {
+            "page": 72,
+            "note": "Prepare the handle and stud ends in step 110."
+          },
+          {
+            "page": 74,
+            "note": "Mount the facing panel in step 117."
+          },
+          {
+            "page": 77,
+            "note": "Clip the upper strip onto the bar and fold it into place in step 125."
+          }
+        ]
+      }
+    ],
+    "topic": "mounts"
+  }
+]

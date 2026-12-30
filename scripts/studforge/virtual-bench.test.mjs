@@ -84,6 +84,60 @@ test('reference kit match is read-only and retains the paired pins and axle join
     // Both keyed and round holes are present, but the second fastener braces this pair.
     assert.ok(r.rods.some(s=>s.role==='pair'&&s.hits.some(h=>h.type==='key')&&s.hits.some(h=>h.type==='round')));
 });
+test('stud-ended half pins need the right bore, seat direction and underside grid',()=>{
+    const receiver=bore('6541',-.5);
+    const pin={...rod('89678'),partName:'Technic Pin 1/2',color:'RED'};
+    const face={...rod('3024',.4),matrix:[0,1,0,-1,0,0,0,0,1]};
+    const check=(...parts)=>connections(parts).mounts;
+    const result=connections([receiver,pin,face]);
+    assert.equal(result.unknown,0);
+    assert.equal(result.rods.length,0);
+    assert.deepEqual(result.mounts.panels,[{face:2,mounts:[{pin:1,holder:0,face:2}]}]);
+    assert.equal(check(receiver,{...pin,partId:'4274',color:'BLUE'},face).panels.length,1);
+    for(const invalid of [bore('32064a',-.5),bore('6541',-.58),bore('6541',.5),{...receiver,segment:true}])
+        assert.equal(check(invalid,pin,face).seats.length,0);
+    for(const invalid of [rod('3024',.4),{...face,x:.6},{...face,z:.1},{...face,partId:'3005'},
+        {...face,x:-.4,matrix:[0,-1,0,1,0,0,0,0,1]}]){
+        assert.deepEqual(check(receiver,pin,invalid).seats,[{pin:1,holder:0}]);
+    }
+    assert.deepEqual(check(receiver,pin,pin,face).seats,[]);
+    assert.deepEqual(check(receiver,pin,face,face).panels,[]);
+    assert.deepEqual(check(receiver,pin,face,rod('2780',-1)).seats,[]);
+});
+test('opposed half pins can occupy separate holes but cannot share the same bore',()=>{
+    const brick=bore('32000',-.5);
+    const a=rod('89678',0,.5),b={...rod('89678',-1,-.5),matrix:[-1,0,0,0,1,0,0,0,-1]};
+    const two=connections([brick,a,b]);
+    assert.equal(two.mounts.seats.length,2);
+    assert.equal(two.mounts.panels.length,0);
+    assert.equal(connections([brick,a,{...b,z:.5}]).mounts.seats.length,0);
+});
+test('clip jaws require an exposed bar long enough to seat them',()=>{
+    const rail=rod('48336'),jaw={...rod('60470b',0,2),matrix:[-1,0,0,0,1,0,0,0,-1]};
+    const count=(...parts)=>connections(parts).mounts.grips.length;
+    assert.equal(count(rail,jaw),2);
+    assert.equal(count(rail,{...jaw,x:.12}),1);
+    assert.equal(count(rail,{...jaw,z:2.05}),0);
+    assert.equal(count(rail,{...jaw,partId:'60897'}),0);
+    assert.equal(count(rail,rail,jaw),0);
+    assert.equal(count(rail,jaw,jaw),0);
+    assert.equal(count(rod('2540'),jaw),0); // supports are not gripping surfaces
+    assert.equal(count(rod('2540'),{...jaw,partId:'11476'}),1);
+    const claw={...rod('63868',3),matrix:[-1,0,0,0,1,0,0,0,-1]};
+    assert.equal(count(rod('60478'),claw),1);
+    assert.equal(count(rod('60478'),{...claw,z:.05}),0);
+    assert.equal(count(rod('3705'),claw),0);
+});
+test('Town House mounts are counted by facing piece and by bar, without changing the source',()=>{
+    const parts=expandBricks(JSON.parse(fs.readFileSync('public/studforge/data/omr/4954-1.json')));
+    const before=JSON.stringify(parts),study=connections(parts);
+    const profile=summarize([{id:'4954-1',study}]);
+    assert.deepEqual(profile.panelPins,{n:2,kits:1,counts:[[2,2]]});
+    assert.deepEqual(profile.clipsPerBar,{n:2,kits:1,counts:[[1,2]]});
+    assert.ok(study.mounts.panels.every(p=>parts[p.face].partId==='3020'));
+    assert.equal(JSON.stringify(parts),before);
+});
+
 const c={console};
 c.window=c;vm.createContext(c);
 for(const file of ['colors','parts-catalog','bond','build-contacts','structure','articulation-core','mechanics',

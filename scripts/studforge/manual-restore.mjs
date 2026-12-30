@@ -6,21 +6,20 @@ import {pipeline} from 'node:stream/promises';
 import {createHash,randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 
-const dir=new URL('.cache/manuals/',import.meta.url);
-const editions=JSON.parse(fs.readFileSync(new URL('../../docs/studforge-manuals.json',import.meta.url),'utf8'));
+const cache=reference=>new URL(reference?'.cache/reference-books/':'.cache/manuals/',import.meta.url);
 
-export function booklet(id,file) {
+export function booklet(id,file,reference=false) {
     const match=/^https:\/\/assets\.prod\.dbix\.i\.lego\.com\/pdf\/(\d+)\/(\d+)\.pdf$/.exec(file.url);
-    if(!match||match[1]!==String(id)||!Number.isSafeInteger(file.bytes)||file.bytes<1||file.bytes>300_000_000||
+    if(!match||match[1]!==String(id)||!Number.isSafeInteger(file.bytes)||file.bytes<1||file.bytes>(reference?350_000_000:300_000_000)||
         !/^[0-9a-f]{64}$/.test(file.sha256)) throw Error('Unsupported booklet record for '+id);
-    return new URL(id+'-'+match[2]+'.pdf',dir);
+    return new URL(id+'-'+match[2]+'.pdf',cache(reference));
 }
 
-async function restore(id,file,offline) {
-    const target=booklet(id,file);
+async function restore(id,file,offline,reference) {
+    const target=booklet(id,file,reference);
     const exists=fs.existsSync(target);
     if(offline&&!exists) throw Error('Missing local booklet '+id);
-    const temp=new URL(randomUUID()+'.part',dir);
+    const temp=new URL(randomUUID()+'.part',target);
     const sha=createHash('sha256');
     let length=0;
     function consume(chunk) {
@@ -51,6 +50,10 @@ async function restore(id,file,offline) {
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
     const mode=process.argv[2];
     if(!['--restore','--verify'].includes(mode)) throw Error('Use --verify locally or --restore to fetch missing LEGO PDFs');
-    await fs.promises.mkdir(dir,{recursive:true});
-    for(const {id,files} of editions) for(const file of files) await restore(id,file,mode==='--verify');
+    const reference=process.argv[3]==='--reference';
+    if(process.argv.length>(reference?4:3))throw Error('Only --reference is supported after the mode');
+    const name=reference?'studforge-reference-books':'studforge-manuals';
+    const editions=JSON.parse(fs.readFileSync(new URL('../../docs/'+name+'.json',import.meta.url),'utf8'));
+    await fs.promises.mkdir(cache(reference),{recursive:true});
+    for(const {id,files} of editions) for(const file of files) await restore(id,file,mode==='--verify',reference);
 }

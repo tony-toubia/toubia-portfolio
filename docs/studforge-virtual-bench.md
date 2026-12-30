@@ -10,6 +10,16 @@ Append one of these paths to the test deployment.
 - `/studforge/index.html?idea=red%20dragon&o=eyJmYXN0ZW5lcnMiOjJ9&bench=joints` tests one generated moving group at a time. The slider uses the existing swept-clearance limits and moves the selected members around their actual pivot.
 - `/studforge/index.html?ref=10240-1&bench=frames` opens Red Five's frame. Inspect two fasteners through the same pair of parts, then select a pair of shafts meeting inside a coupler. **Connectors** shows part numbers, matched holes and reference lengths. **Fit checks** flags partial seats and likely shape mismatches.
 - `/studforge/index.html?ref=75181-1&bench=connectors` opens the Y-wing. Use the selector to switch between the round, cross and mixed connector examples. Missing profile data disables comparisons while leaving the current measurements available.
+- `/studforge/index.html?ref=4954-1&bench=mounts` opens Model Town House. Select **Separate parts** to see a pair of half pins between a Technic brick and a plate. Select a clip from the same list to see a bar seat. Try `10212-1` for the Imperial Shuttle and examples where only the hole end is known.
+
+## Panel mounts and clips
+
+The [75375 inventory](https://v2.bricklink.com/en-us/catalog/set/75375-1/inventory) lists eight red 89678 half pins plus a spare. In [LEGO step 107](https://assets.prod.dbix.i.lego.com/pdf/75375/6509377.pdf#page=70) two pins enter adjacent holes from opposite sides. The facing subassembly goes on in [step 117](https://assets.prod.dbix.i.lego.com/pdf/75375/6509377.pdf#page=74). A different strip has a clip on its end. [Step 110](https://assets.prod.dbix.i.lego.com/pdf/75375/6509377.pdf#page=72) sets up the handle and [step 125](https://assets.prod.dbix.i.lego.com/pdf/75375/6509377.pdf#page=77) folds the strip into place. An assembly motion during construction does not establish a working hinge on the finished model.
+
+- Stud-ended 4274 and 89678 pins have separate round and stud ends. Trace the shaft into one unoccupied, full-width round hole and check the outward stud against an aligned grid on a supported brick, plate or tile. An unresolved stud does not mean the kit is missing a part. Color never determines fit.
+- For clips, match the grip center and axis to an exposed span of round bar, allowing room for the jaw width. Ignore overlapping jaws, competing bars and handle uprights. Display all matched clips on a bar together. A single double-clip part contributes two grip sites.
+- The 251 imported models yielded 1,259 matched grip sites and 455 half-pin seats. In 105 seats both ends matched, across 60 facing pieces. The comparison profile uses the existing 217 eligible models only. There, 40 of 50 matched faces had two pins, 9 had one and 1 had three. Of 673 matched bar parts in 79 eligible kits, 472 had one clip and 176 had two. Repeated modules count individually. These are observations on supported shapes and can undercount other fasteners. The importer refreshes both distributions with the engineering profile.
+- **Separate parts** is a schematic view along the pin axis. It does not verify insertion clearance through the full build. Check a real face against its pins and test a free clip beside a braced one before defining load or travel limits.
 
 ## Technic research and sizing
 
@@ -24,6 +34,16 @@ The importer rebuilds [the comparison data](../public/studforge/data/technic.jso
 - 163 opposite-end couplers were observed in 23 eligible kits. Restricting to pairs of plain axles gives 128 examples. The 2L + 2L combination appeared 33 times and 3L + 4L appeared 13 times.
 - For the 14 unbraced axles with two receivers including a keyed and a round receiver, 3L and 4L appeared five times each across a nine-kit sample. For round bearings alone, the two-receiver sample had 31 examples in 22 kits and 4L appeared eight times. These counts are conditional observations, subject to incomplete recognition and repeated sections.
 - Each shaft contributes to one comparison group, prioritizing braces, then couplers. If fewer than ten examples or three kits match the role and receiver count, the bench tries the broader role with the same thresholds. Gear meshing, flexible axles, angular alignment of cross profiles, simultaneous movement and pull-out strength remain unverified. Check the actual connections in 3D.
+
+[UCS instructions, steps 147–149](https://assets.prod.dbix.i.lego.com/pdf/75192/6564023.pdf#page=107) show a 7L shaft and a separate assembly joining a 6L and a 3L shaft, within a six-copy support build. Keep each side's insertion depth and bush space separate when comparing alternatives.
+
+## Flat artwork and relief plan
+
+The [reference index](studforge-reference-books.json) records official editions and selected PDF pages for study. The two Falcons and four art books stay outside the ten indexed kit guides, importer measurements and AI prompts. No manuals are shipped. Run `node scripts/studforge/manual-restore.mjs --restore --reference` to fetch the six specific editions locally or `--verify --reference` to check cached copies offline. The default commands still operate only on kit guides.
+
+1. **Chart the visible surface.** Use [Disney's Mickey Mouse p. 23](https://assets.prod.dbix.i.lego.com/pdf/31202/6352027.pdf#page=23) and [World Map p. 23](https://assets.prod.dbix.i.lego.com/pdf/31203/6372756.pdf#page=23) as examples for a single numbered palette, a marked top edge, and 16×16 regions with a locator. Show the outline of each actual multi-stud tile. A chart cell represents a location, so counting colored cells as pieces would inflate the shopping list.
+2. **Separate chart sections from physical panels.** The current `brick-art.js` builds a continuous bonded backing and batches by height. Keep each tile in one step even across chart boundaries. If future panels are independently buildable, check for a clear pin approach, turn them over as needed and show the reverse joins before closing the frame. Compare [The Beatles p. 22](https://assets.prod.dbix.i.lego.com/pdf/31198/6350377.pdf#page=22) and [p. 127](https://assets.prod.dbix.i.lego.com/pdf/31198/6350377.pdf#page=127).
+3. **Use separate relief steps.** [The Great Wave p. 17](https://assets.prod.dbix.i.lego.com/pdf/31208/6480160.pdf#page=17), [p. 130](https://assets.prod.dbix.i.lego.com/pdf/31208/6480160.pdf#page=130) and [p. 182](https://assets.prod.dbix.i.lego.com/pdf/31208/6480160.pdf#page=182) illustrate the flat field, raised details and frame. Check each overlay for support before covering its attachment. Verify the finished color map, seam continuity, orientation and exact parts count at both 32×32 and 48×48. Keep wall mounting outside the tabletop stability test.
 
 ## Generated designs
 

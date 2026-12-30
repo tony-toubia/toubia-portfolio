@@ -56,6 +56,97 @@ function rigid(b) {
     const axes=[0,1,2].map(i=>at(b,i));
     return axes.every((a,i)=>Math.abs(dot(a,a)-1)<.002&&Math.abs(dot(a,axes[(i+1)%3]))<.002);
 }
+// Nominal local LDraw frames, in stud units after baking. Clip entries are
+// [x,y,z,axis]. Bar entries add exposed intervals along that axis, excluding
+// the uprights. A clip needs a full 8 LDU of unobstructed rod at the seat.
+const topClip=[[0,.3,0,2]],sideClip=[[0,-.1,1,0]],endClip=[[1.5,-.1,0,2]];
+const doubleClip=[[-.5,-.1,1,0],[.5,-.1,1,0]],vertical=[[0,-.2,1,1]];
+const clips={
+    15712:topClip,2555:topClip,12825:topClip,92280:[[.5,.3,0,2]],44861:[[.5,.3,0,2]],
+    63868:endClip,11476:sideClip,61252:sideClip,6019:sideClip,
+    '60470a':doubleClip,'60470b':doubleClip,60897:vertical,
+    '4085a':vertical,'4085b':vertical,'4085c':vertical,'60475b':[[0,-.6,1,1]],
+    '48729b':[[0,0,0,2]],
+};
+const handle=[[-1,-.6],[-.3,.3],[.6,1]],short=[[-.2,.2]];
+const bars={
+    30374:[[0,0,0,1,[[-4,0]]]],87994:[[0,0,0,1,[[-3,0]]]],
+    60478:[[1.5,-.1,0,2,short]],18649:[[-1.5,-.1,0,2,short],[1.5,-.1,0,2,short]],
+    48336:[[0,-.1,1,0,[[-.7,.7]]]],26047:[[0,-.1,1,0,short]],
+    2540:[[0,-.1,1,0,handle]],30236:[[0,-.5,1,0,handle]],
+    2921:[[0,0,1,1,[[-1.2,-.8],[-.4,0]]]],
+};
+// Only plain rectangular undersides with a known stud grid. Jumper plates,
+// offset seats, apertures and decorated variants need separate evidence.
+const faces={
+    3024:[1,1],3023:[2,1],3623:[3,1],3710:[4,1],3666:[6,1],3460:[8,1],4477:[10,1],60479:[12,1],
+    3022:[2,2],3021:[3,2],3020:[4,2],3795:[6,2],3034:[8,2],3832:[10,2],2445:[12,2],
+    3031:[4,4],3032:[6,4],3035:[8,4],3036:[8,6],3958:[6,6],41539:[8,8],
+    '3070b':[1,1],'3069b':[2,1],'3068b':[2,2],63864:[3,1],2431:[4,1],6636:[6,1],4162:[8,1],
+    3005:[1,1,1.2],3004:[2,1,1.2],3622:[3,1,1.2],3010:[4,1,1.2],3009:[6,1,1.2],
+    3008:[8,1,1.2],3003:[2,2,1.2],3002:[3,2,1.2],3001:[4,2,1.2],2456:[6,2,1.2],
+};
+const isHalfPin=id=>id==='4274'||id==='89678';
+const local=(b,x,y,z)=>[x,y,z].reduce((v,k,j)=>offset(v,at(b,j),k),[b.x,b.y,b.z]);
+const tolerance=.035;
+function underStud(pin,b) {
+    if(dot(pin.axis,at(b,1))<.999)return false;
+    const [w,d,height=.4]=faces[b.partId];
+    const v=diff(pin.p,[b.x,b.y,b.z]);
+    const x=dot(v,at(b,0))+(w-1)/2,z=dot(v,at(b,2))+(d-1)/2;
+    const i=Math.round(x),j=Math.round(z);
+    return i>=0&&i<w&&j>=0&&j<d&&Math.hypot(x-i,z-j,dot(v,at(b,1))+height)<=tolerance;
+}
+function mounts(parts,holes,used,indices) {
+    const jaws=[],rails=[],pins=[],panels=[],grips=[],seats=[],groups=new Map();
+    for(const i of indices) {
+        const b=parts[i],id=String(b.partId);
+        if(isHalfPin(id))pins.push({i,p:[b.x,b.y,b.z],axis:at(b,0)});
+        if(has(faces,id))panels.push(i);
+        for(const [table,list] of [[clips,jaws],[bars,rails]])if(has(table,id)){
+            for(const [x,y,z,k,bands] of table[id])list.push({i,p:local(b,x,y,z),axis:at(b,k),bands});
+        }
+    }
+    const candidates=[];
+    for(const jaw of jaws) {
+        const matches=rails.filter(bar=>{
+            if(jaw.i===bar.i||Math.abs(dot(jaw.axis,bar.axis))<.999)return false;
+            const t=dot(diff(jaw.p,bar.p),bar.axis);
+            return distance(jaw.p,offset(bar.p,bar.axis,t))<=tolerance&&
+                bar.bands.some(([lo,hi])=>t-.2>=lo-tolerance&&t+.2<=hi+tolerance);
+        });
+        if(matches.length===1)candidates.push({jaw,bar:matches[0]});
+    }
+    for(const {jaw,bar} of candidates) {
+        if(jaws.some(j=>j!==jaw&&distance(j.p,jaw.p)<.4-tolerance))continue;
+        grips.push({clip:jaw.i,bar:bar.i});
+    }
+    // Half pin origins sit at the shoulder. The round end enters along -X.
+    // Its +X stud must meet a facing socket, not just the side of a plate.
+    const pending=[];
+    for(const pin of pins) {
+        const centre=offset(pin.p,pin.axis,-.5);
+        const matches=holes.filter(h=>h.type==='round'&&h.width===1&&
+            Math.abs(dot(h.axis,pin.axis))>=.999&&distance(centre,h.p)<=tolerance);
+        if(matches.length!==1||used.has(matches[0]))continue;
+        const h=matches[0];
+        pending.push({pin,h});
+    }
+    for(const {pin,h} of pending) {
+        if(pending.some(o=>o.pin!==pin&&o.h===h))continue;
+        const hit=panels.filter(i=>underStud(pin,parts[i]));
+        const seat={pin:pin.i,holder:h.i};
+        if(hit.length===1) {
+            seat.face=hit[0];
+            if(!groups.has(seat.face))groups.set(seat.face,[]);
+            groups.get(seat.face).push(seat);
+        }
+        seats.push(seat);
+    }
+    return {grips,seats,panels:[...groups].map(([face,mounts])=>({face,mounts})),
+        clipSites:jaws.length,halfPins:pins.length};
+}
+
 const addCount=(map,k)=>map.set(k,(map.get(k)||0)+1);
 const roles={
     pair:'Spaced fasteners',splice:'Inline axle pair',drive:'Cross hole and round bearing',
@@ -75,16 +166,18 @@ function role(r) {
 // from receivers that overlap the correct end of the actual connector.
 export function connections(parts) {
     const rods=[],holes=[],pairs=new Map(),joiners=new Map(),splices=[],braces=[];
+    const mountParts=[],used=new Set();
     let unknown=0;
     for(const [i,b] of parts.entries()) {
         const id=String(b.partId),s=shaftSpec(id);
         if(b.segment)continue;
         if(!rigid(b)) {if(s)unknown++;continue;}
         const origin=[b.x,b.y,b.z];
+        if(isHalfPin(id)||has(faces,id)||has(clips,id)||has(bars,id))mountParts.push(i);
         if(s)rods.push({i,id,...s,origin,axis:at(b,0),hits:[],concerns:[]});
-        else if(/^Technic (Axle |Pin )/.test(b.partName||'')&&!/Joiner|Connector/.test(b.partName))unknown++;
+        else if(!isHalfPin(id)&&/^Technic (Axle |Pin )/.test(b.partName||'')&&!/Joiner|Connector/.test(b.partName))unknown++;
         ports(id,(x,y,z,axis,type='round',width=1)=>{
-            const p=[x,y,z].reduce((v,k,j)=>offset(v,at(b,j),k),origin);
+            const p=local(b,x,y,z);
             holes.push({i,p,axis:at(b,axis),type,width});
         });
     }
@@ -98,6 +191,7 @@ export function connections(parts) {
             const bands=r.bands.map(([lo,hi,side])=>({side,lo:Math.max(lo,t-half),hi:Math.min(hi,t+half)}))
                 .filter(a=>a.hi-a.lo>.1).sort((a,b)=>(b.hi-b.lo)-(a.hi-a.lo));
             if(!bands.length)continue;
+            used.add(h);
             const {side,lo,hi}=bands[0];
             const conflict=side==='pin'&&h.type!=='round';
             const hit={i:h.i,side,type:h.type,t,lo,hi};
@@ -146,7 +240,7 @@ export function connections(parts) {
         if(r.kind==='hybrid'&&new Set(r.hits.map(h=>h.side)).size!==2)continue;
         r.role=role(r);
     }
-    return {rods,unknown,holes:holes.length,braces,splices};
+    return {rods,unknown,holes:holes.length,braces,splices,mounts:mounts(parts,holes,used,mountParts)};
 }
 
 // Each shaft contributes to one scenario only. Splices and repeated fasteners
@@ -169,6 +263,10 @@ export function summarize(samples) {
                 record(id,'plainSplice',s.lengths.join(' + '));
         }
         for(const b of study.braces)record(id,'brace',b.members.length);
+        for(const panel of study.mounts.panels)record(id,'panelPins',panel.mounts.length);
+        const grips=new Map();
+        for(const g of study.mounts.grips)addCount(grips,g.bar);
+        for(const n of grips.values())record(id,'clipsPerBar',n);
     }
     return Object.fromEntries([...data].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([key,d])=>
         [key,{kits:d.kits.size,n:d.n,counts:[...d.hist].sort(([a,u],[b,v])=>v-u||(a<b?-1:a>b?1:0))}]));
