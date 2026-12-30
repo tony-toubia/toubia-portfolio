@@ -78,6 +78,18 @@ test('all current imports regenerate the checked-in profiles, with a separate mi
         assert.ok(Math.abs(probs.reduce((a,b)=>a+b)-1)<.00001);
 });
 
+test('reference books have local-only pages independent of live kit guides',()=>{
+    const books=read('docs/studforge-reference-books.json');
+    assert.ok(['mosaic','relief','frame','mounts'].every(t=>books.some(b=>b.topic===t)));
+    for(const {id,files} of books)for(const file of files){
+        assert.match(booklet(id,file,true).pathname,/\/\.cache\/reference-books\//);
+        assert.ok(file.examples.length&&file.examples.every(e=>Number.isInteger(e.page)&&e.page>=1&&e.page<=file.pages&&e.note));
+        assert.throws(()=>booklet(id,{...file,bytes:350_000_001},true));
+        assert.throws(()=>booklet(id,{...file,bytes:300_000_001}));
+        assert.throws(()=>booklet(id,{...file,url:'https://example.org/pdf/'+id+'/1.pdf'},true));
+    }
+});
+
 test('manual references require a matching guide revision and a recorded LEGO edition',()=>{
     const books=read('docs/studforge-manuals.json');
     const models=read('public/studforge/data/omr/index.json').models;
