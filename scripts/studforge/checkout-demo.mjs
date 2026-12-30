@@ -11,7 +11,7 @@ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
 const load=name=>JSON.parse(gunzipSync(read('public/studforge/data/collection/'+name+'.json.gz')));
 const catalog=inventoryCatalog(load('catalog'),load('manifests'));
 const db=new DatabaseSync(':memory:');
-for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment','0005_test_checkout'])
+for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment','0005_test_checkout','0006_test_payouts'])
     db.exec(read('db/studforge/d1/'+name+'.sql').toString());
 const q=async(sql,...values)=>db.prepare(sql).all(...values.map(String));
 const host='127.0.0.1:4346', origin='http://'+host;

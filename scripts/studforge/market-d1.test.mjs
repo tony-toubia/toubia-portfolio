@@ -34,6 +34,7 @@ function setup(t) {
     db.exec(read('db/studforge/d1/0004_fulfillment.sql').toString());
     db.exec(read('db/studforge/d1/0004_fulfillment.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0005_test_checkout.sql').toString());
+    for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0006_test_payouts.sql').toString());
     async function q(sql,...params) {
         try { return db.prepare(sql).all(...params.map(String)); }
         catch(e) {
@@ -1052,4 +1053,108 @@ test('a rejected Shippo transaction allows only one seller-initiated retry at id
     assert.equal((await read('seller')).state,'review');
     assert.equal((await act('seller','testLabel')).status,409);
     assert.equal(purchases,2);
+});
+
+async function readyPayout(t) {
+    let session, transfer, payout, input;
+    const calls=[],ctx={stripeAccount:'acct_seller'};
+    const caps={stripe_transfers:{status:'active'},payouts:{status:'active'}};
+    const client={
+        v2:{core:{accounts:{retrieve:async()=>({id:ctx.stripeAccount,livemode:false,identity:{country:'us'},
+            configuration:{recipient:{capabilities:{stripe_balance:caps}}}})}}},
+        checkout:{sessions:{retrieve:async()=>session}},
+        transfers:{
+            create:async(params,opts)=>{
+                calls.push(['transfer',params,opts]);
+                transfer={...params,id:'tr_test',livemode:false,amount_reversed:0,reversed:false};
+                return transfer;
+            },
+            retrieve:async id=>id===transfer.id?transfer:null,
+        },
+        balance:{retrieve:async(_,options)=>{
+            assert.deepEqual(options,ctx);
+            return {livemode:false,available:[{currency:'usd',amount:2233}]};
+        }},
+        payouts:{
+            create:async(params,opts)=>{
+                calls.push(['payout',params,opts]);
+                payout={...params,id:'po_test',livemode:false,type:'bank_account',automatic:false,status:'pending'};
+                return payout;
+            },
+            retrieve:async(id,_,options)=>{
+                assert.deepEqual(options,ctx);
+                return id===payout.id?payout:null;
+            },
+        },
+    };
+    const services={...testServices(sandbox,'https://preview.vercel.app',{client}),
+        account:async()=>ctx.stripeAccount,rate:sim.rate,label:async()=>({transaction:'test_tx',tracking:'demo'}),
+        checkout:async id=>{
+            session={id:'cs_test_payout',livemode:false,mode:'payment',currency:'usd',payment_status:'paid',
+                status:'complete',amount_total:3000,client_reference_id:id,metadata:{order:id,recipient:ctx.stripeAccount},
+                payment_intent:{id:'pi_test',livemode:false,status:'succeeded',currency:'usd',amount_received:3000,
+                    transfer_group:'sf-test-'+id,latest_charge:{id:'ch_test',payment_intent:'pi_test',livemode:false,
+                        currency:'usd',paid:true,captured:true,amount_captured:3000,amount_refunded:0,disputed:false}}};
+            return {id:session.id,url:'https://checkout.stripe.com/test'};
+        }};
+    const fixture=await reservation(t,services);
+    const {read,act}=fixture;
+    input=fixture.input;
+    assert.equal((await act('seller','testSetup')).body.ready,true);
+    input.id=(await act('seller','testQuote',parcel)).body.order.id;
+    await act('seller','testApprove');
+    await act('first','testPay',{total:3000});
+    input.deadline=(await read('seller')).deadline;
+    assert.equal((await act('seller','testPayout')).status,409);
+    assert.equal((await act('seller','testLabel')).status,200);
+    return {...fixture,session,client,calls,caps,getPayout:()=>payout};
+}
+
+test('Connect uses the paid charge, quoted proceeds and seller bank scope once, then verifies status',async t=>{
+    const {input,act,read,calls,getPayout}=await readyPayout(t);
+    assert.equal((await act('first','testPayout')).status,409);
+    assert.equal((await act('second','testPayout')).status,409);
+    assert.equal((await act('seller','testFunds')).status,409);
+    assert.equal(calls.length,0);
+    const result=await act('seller','testPayout',{amount:1,recipient:'acct_wrong'});
+    assert.equal(result.status,200);
+    assert.equal(result.body.report.status,'pending');
+    assert.equal(calls.length,2);
+    assert.deepEqual(calls[0][1],{amount:2233,currency:'usd',destination:'acct_seller',source_transaction:'ch_test',
+        metadata:{order:input.id},transfer_group:'sf-test-'+input.id});
+    assert.equal(calls[0][2].idempotencyKey,'sf-test-transfer-'+input.id);
+    assert.equal(calls[1][2].stripeAccount,'acct_seller');
+    assert.equal(calls[1][1].amount,2233);
+    assert.equal(calls[1][2].idempotencyKey,'sf-test-payout-'+input.id);
+    assert.equal((await read('first')).disbursement,undefined);
+    assert.equal((await act('first','testEnd')).status,409);
+    assert.equal((await act('seller','testPayout')).body.report.status,'pending');
+    getPayout().status='paid';
+    assert.equal((await act('seller','testFunds')).body.report.status,'paid');
+    assert.equal((await read('seller')).disbursement.amount,2233);
+    assert.equal(calls.length,2);
+    assert.equal((await act('seller','testEnd')).status,200);
+});
+
+test('Connect rejects unsafe charges and inactive payouts, resumes after transfer without creating it twice',async t=>{
+    const {session,act,client,caps,calls,read}=await readyPayout(t);
+    const charge=session.payment_intent.latest_charge;
+    for (const patch of [{livemode:true},{disputed:true},{amount_refunded:100},{amount_captured:2},{currency:'cad'}]) {
+        session.payment_intent.latest_charge={...charge,...patch};
+        assert.equal((await act('seller','testPayout')).status,503);
+    }
+    session.payment_intent.latest_charge=charge;
+    caps.payouts.status='restricted';
+    assert.equal((await act('seller','testPayout')).status,409);
+    assert.equal(calls.length,0);
+    caps.payouts.status='active';
+    const balance=client.balance;
+    client.balance={retrieve:async()=>({livemode:false,available:[]})};
+    assert.equal((await act('seller','testPayout')).body.report.status,'transferred');
+    assert.equal((await act('seller','testFunds')).body.report.bankPayout,false);
+    assert.equal((await read('seller')).disbursement.status,'transferred');
+    assert.equal(calls.length,1);
+    client.balance=balance;
+    assert.equal((await act('seller','testPayout')).body.report.status,'pending');
+    assert.deepEqual(calls.map(x=>x[0]),['transfer','payout']);
 });
