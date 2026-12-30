@@ -18,7 +18,10 @@ export function refundServices(stripe,verifiedCharge) {
             const refund=rec.refund?await stripe.refunds.retrieve(rec.refund):
                 await stripe.refunds.create({charge:rec.charge,amount:rec.amount,metadata:{order:rec.order_id}},
                     {idempotencyKey:'sf-test-refund-'+rec.order_id});
-            check(refund?.livemode===false && refund.id?.startsWith('re_') && refund.charge===rec.charge &&
+            // Stripe omits livemode on Refund objects. The test-only client and
+            // verified Checkout charge establish the mode. Reject any conflicting flag.
+            check(refund?.object==='refund' && (refund.livemode===undefined || refund.livemode===false) &&
+                refund.id?.startsWith('re_') && refund.charge===rec.charge &&
                 refund.currency==='usd' && refund.amount===rec.amount && refund.metadata?.order===rec.order_id &&
                 (!rec.refund || rec.refund===refund.id));
             const status=refund.status==='succeeded'?'succeeded':['failed','canceled'].includes(refund.status)?'failed':'pending';
