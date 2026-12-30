@@ -1,3 +1,4 @@
+import { routeFor, details, preference, merchandiseReturn } from './test-returns.mjs';
 import { testStock } from './test-stock.mjs';
 import { rate } from './test-trust.mjs';
 import { support } from './test-support.mjs';
@@ -22,6 +23,7 @@ const active=`EXISTS (SELECT 1 FROM sf_test_holds h WHERE h.kind=sf_test_orders.
 const scope=`JOIN sf_accounts a ON a.id=h.buyer JOIN sf_accounts s ON s.id=h.seller
     LEFT JOIN sf_test_orders t ON t.kind=h.kind AND t.ref=h.ref AND t.deadline=h.deadline
         AND t.buyer=h.buyer AND t.seller=h.seller AND t.state NOT IN ('closed','void')
+    LEFT JOIN sf_test_returns rt ON rt.order_id=t.id
     LEFT JOIN sf_test_shipping sh ON sh.order_id=t.id
     LEFT JOIN sf_test_cases c ON c.order_id=t.id
     LEFT JOIN sf_test_refunds r ON r.order_id=t.id
@@ -32,7 +34,8 @@ const scope=`JOIN sf_accounts a ON a.id=h.buyer JOIN sf_accounts s ON s.id=h.sel
 async function find(q,owner,origin,kind,ref) {
     const picks=ref?"(SELECT picks FROM sf_offers WHERE h.kind='offer' AND id=h.ref AND supplier=h.seller) AS picks,":'';
     return q(`SELECT h.*,${picks}t.id,t.mode,t.quote,t.state,t.session,t.label,t.paid,e.transit_at,e.delivered_at,e.issue_at,
-        sh.status AS carrier,e.issue_reason,e.accepted_at,c.escalated,c.decision,r.status AS refund_status,r.postage,d.status AS payout_status,d.amount AS payout_amount FROM sf_test_holds h ${scope}
+        rt.stage AS return_stage,rt.label AS return_label,rt.quote AS return_quote,rt.started AS return_started,
+        rt.scanned AS return_scanned,sh.status AS carrier,e.issue_reason,e.accepted_at,c.escalated,c.decision,r.status AS refund_status,r.postage,d.status AS payout_status,d.amount AS payout_amount FROM sf_test_holds h ${scope}
         ${ref?'AND h.kind=? AND h.ref=?':''} ORDER BY h.deadline LIMIT 100`,origin,origin,owner,owner,...(ref?[kind,ref]:[]));
 }
 // The bounty preview describes demand. Show the accepted allocation, grouped
@@ -62,10 +65,11 @@ function present(row,owner,mode) {
     if (id && row.mode!==mode) return {...result,state:'paused'};
     if (state==='estimate' && !seller) return {...result,state:'reserved',id:null};
     if (row.quote) {
-        const {rate,recipient,monthly,payout,processing,proceeds,commission,singleSale,...publicQuote}=JSON.parse(row.quote);
+        const {places,rate,recipient,monthly,payout,processing,proceeds,commission,singleSale,...publicQuote}=JSON.parse(row.quote);
         result.quote=seller?{...publicQuote,monthly,payout,processing,proceeds,commission,singleSale}:publicQuote;
         if (!seller || state!=='paid') delete result.quote.requoted;
     }
+    if (row.return_stage && !row.decision) result.return_stage=row.return_stage;
     if (row.payout_status && row.payout_status!=='paid') result.releaseBlocked=true;
     if (mode==='sandbox' && row.payout_status==='paid') result.canClose=true;
     if (seller && mode==='sandbox' && row.payout_status) {
@@ -121,15 +125,19 @@ async function createQuote(q,row,input,services) {
         if (!account || !await services.ready(account.account)) return error(409,'Finish Stripe test seller setup before quoting.');
         recipient=account.account;
     }
-    const rate=await services.rate(parcels[parcel],qr);
+    const places=await routeFor(q,row,services.mode);
+    const rate=await services.rate(parcels[parcel],qr,places);
     const costs=fees(row.kind,row.cents,rate.shipping);
     if (costs.singleSale<1 || costs.total>99999999)
         return error(400,'Outside the test price range. Bundle small sales to cover fees or split large orders.');
-    const quote={...costs,route:rate.route||'sample',recipient,parcel,qr,rate:rate.id,service:rate.service,expires};
+    const quote={...costs,places,route:rate.route||'sample',recipient,parcel,qr,rate:rate.id,service:rate.service,expires};
     const result=await q(`INSERT OR IGNORE INTO sf_test_orders(id,kind,ref,buyer,seller,mode,deadline,state,quote)
         SELECT ?,kind,ref,buyer,seller,?,deadline,'estimate',? FROM sf_test_holds
         WHERE kind=? AND ref=? AND buyer=? AND seller=? AND deadline=CAST(? AS INTEGER) AND cents=CAST(? AS INTEGER)
-        RETURNING id`,randomUUID(),services.mode,JSON.stringify(quote),row.kind,row.ref,row.buyer,row.seller,row.deadline,row.cents);
+        AND COALESCE((SELECT place FROM sf_test_routes WHERE owner=? AND mode=?),'default')=?
+        AND COALESCE((SELECT place FROM sf_test_routes WHERE owner=? AND mode=?),'default')=?
+        RETURNING id`,randomUUID(),services.mode,JSON.stringify(quote),row.kind,row.ref,row.buyer,row.seller,row.deadline,row.cents,
+        row.seller,services.mode,places.sender,row.buyer,services.mode,places.buyer);
     if (!result.length) return stale();
     await snapshotReceipt(q,{...row,id:result[0].id});
     return null;
@@ -213,7 +221,7 @@ export async function testCheckout(q,owner,origin,input,services) {
     if (!['simulate','sandbox'].includes(services?.mode)) return error(403,'Test checkout is disabled here.');
     const {action,kind,ref,id}=input;
     const {mode}=services;
-    if (action.startsWith('testStock')) return testStock(q,owner,origin,mode,input);
+    if (action.startsWith('testStock') && action!=='testStockOpt') return testStock(q,owner,origin,mode,input);
     if (action==='testOpsRecover' && mode==='sandbox' && services.reverseTransfer) return services.reverseTransfer(q,owner,origin,input);
     if (action==='testOpsRate') return rate(q,owner,origin,mode,input);
     if (action==='testOpsMonth') return statement(q,owner,origin,services,input);
@@ -234,6 +242,7 @@ export async function testCheckout(q,owner,origin,input,services) {
     let row=await read();
     if (!row) return stale();
     const seller=owner===row.seller;
+    const show=async item=>ok({mode,order:await details(q,item,seller,mode,present(item,owner,mode))});
     // Vercel authentication protects every preview route, including webhooks.
     // Read only the stored session after checking membership. The return URL
     // never accepts an amount, a session identifier, or a claim of payment.
@@ -246,7 +255,7 @@ export async function testCheckout(q,owner,origin,input,services) {
                 if (!await confirmSession(q,origin,session)) return stale();
                 row=await read();
                 if (!row) return stale();
-                return ok({mode,order:present(row,owner,mode)});
+                return show(row);
             }
             if (action==='testPay' && session.status!=='open')
                 return error(409,'Payment is still unconfirmed. Refresh the order before trying again.');
@@ -276,7 +285,7 @@ export async function testCheckout(q,owner,origin,input,services) {
             } else if (label===null && row.state==='review' && !quote.requoted) {
                 // A confirmed rejection without postage permits one fresh rate.
                 // Price, service, parcel and the paid checkout must stay unchanged.
-                const rate=await services.rate(parcels[quote.parcel],quote.qr);
+                const rate=await services.rate(parcels[quote.parcel],quote.qr,quote.places);
                 if (rate.shipping===quote.shipping && rate.service===quote.service && rate.id && rate.id!==quote.rate) {
                     const fresh={...quote,rate:rate.id,requoted:true};
                     await q(`UPDATE sf_test_orders SET state='paid',quote=? WHERE id=? AND state='review'
@@ -289,7 +298,7 @@ export async function testCheckout(q,owner,origin,input,services) {
             // A failed lookup never clears the duplicate guard.
         }
     }
-    if (action==='testOrder') return ok({mode,order:present(row,owner,mode)});
+    if (action==='testOrder') return show(row);
     // Also support reservations created on the first delivery pilot before
     // the journal existed. A receipt is required before moving any units.
     if (row.id && row.mode===mode && ['testIssue','testAcceptDelivery','testResolveIssue','testCancel'].includes(action)
@@ -332,7 +341,10 @@ export async function testCheckout(q,owner,origin,input,services) {
             const updated=await read();
             return updated?ok({...result.body,mode,order:present(updated,owner,mode)}):stale();
         }
-        if (['testCarrier','testFailure','testReturn'].includes(action) && (seller || action==='testCarrier'))
+        if (action==='testPlace' || action==='testStockOpt') result=await preference(q,row,seller,mode,input);
+        else if (action==='testRequestReturn' || action==='testApproveReturn' || (action.startsWith('testReturn') && action!=='testReturn'))
+            result=await merchandiseReturn(q,row,seller,origin,action,services);
+        else if (['testCarrier','testFailure','testReturn'].includes(action) && (seller || action==='testCarrier'))
             result=await checkCarrier(q,row,origin,action,services);
         else if (action==='testEscalate') result=await escalate(q,row,active);
         else if (['testTransit','testDelivered','testIssue','testAcceptDelivery','testResolveIssue'].includes(action))
@@ -372,5 +384,5 @@ export async function testCheckout(q,owner,origin,input,services) {
     }
     if (result) return result;
     const saved=await read();
-    return saved?ok({mode,order:present(saved,owner,mode)}):stale();
+    return saved?show(saved):stale();
 }

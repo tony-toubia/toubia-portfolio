@@ -44,6 +44,7 @@ function setup(t) {
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0011_test_recovery.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0012_test_members.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0013_test_fulfillment.sql').toString());
+    for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0014_test_returns.sql').toString());
     async function q(sql,...params) {
         try { return db.prepare(sql).all(...params.map(String)); }
         catch(e) {
@@ -2759,4 +2760,161 @@ test('multiple lots commit together, grouped for buyer and individually reversib
     assert.equal(db.prepare('SELECT SUM(delta) n FROM sf_test_stock_lines').get().n,-3);
     assert.equal((await act('seller','testStockUndo',{revision:1})).status,200);
     assert.deepEqual((await view('seller')).changes,plan.changes);
+});
+
+async function startReturn(f) {
+    await dispute(f);
+    assert.equal((await f.act('first','testRequestReturn')).status,200);
+    assert.equal((await f.act('seller','testApproveReturn')).status,200);
+}
+
+for (const kind of ['listing','offer']) test('US return from '+kind+' holds funds, separates roles and releases original reservation',async t=>{
+    const f=await paidTestOrder(t,kind), {act,read,db}=f;
+    const before=db.prepare('SELECT * FROM sf_collections').all();
+    assert.equal((await act('first','testStockOpt',{enabled:true})).status,200);
+    assert.equal((await read('seller')).autoStock,false);
+    assert.equal((await act('first','testRequestReturn')).status,409);
+    await dispute(f);
+    assert.equal((await act('seller','testRequestReturn')).status,409);
+    assert.equal((await act('second','testRequestReturn')).status,409);
+    assert.equal((await act('first','testRequestReturn')).status,200);
+    assert.equal((await act('first','testApproveReturn')).status,409);
+    assert.equal((await act('first','testResolveIssue')).status,409);
+    assert.equal((await act('seller','testApproveReturn')).status,200);
+    assert.equal((await act('seller','testRefund')).status,409);
+    assert.equal((await act('seller','testReturnLabel')).status,409);
+    assert.equal((await act('first','testReturnLabel')).body.order.back.stage,'label');
+    assert.equal((await act('first','testReturnLabel')).status,409);
+    assert.equal((await read('seller')).back.pdf,undefined);
+    assert.equal((await act('seller','testReturnReceived')).status,409);
+    assert.equal((await act('seller','testReturnTransit')).status,409);
+    assert.equal((await act('first','testReturnTransit')).body.order.back.stage,'transit');
+    assert.equal((await act('first','testReturnDelivery')).status,409);
+    assert.equal((await act('seller','testReturnDelivery')).body.order.back.stage,'delivered');
+    assert.equal((await act('first','testReturnReceived')).status,409);
+    assert.equal((await act('seller','testReturnReceived')).body.closed,true);
+    assert.equal((await act('seller','testReturnReceived')).status,409);
+    const {receipt}=(await act('first','testReceipt')).body;
+    assert.equal(receipt.status,'succeeded');
+    assert.equal(receipt.amount,3000);
+    assert.equal(receipt.return_stage,'received');
+    assert.equal(receipt.delta,null);
+    assert.equal(db.prepare('SELECT label FROM sf_test_returns').get().label,null);
+    for (const table of ['sf_test_moves','sf_test_stock_log','sf_test_stock_opt','sf_test_holds','sf_test_disbursements'])
+        assert.equal(db.prepare('SELECT COUNT(*) n FROM '+table).get().n,0,table);
+    assert.deepEqual(db.prepare('SELECT * FROM sf_collections').all(),before);
+    assert.ok((await act('first','testOrders')).body.notices.some(n=>n.event==='return_received'));
+});
+
+test('private US presets only, immutable quote and no contact details in either order list',async t=>{
+    const f=await reservation(t),{act,input,read,db}=f;
+    assert.equal((await act('first','testPlace',{place:'private house'})).status,409);
+    assert.equal((await act('second','testPlace',{place:'studio'})).status,409);
+    assert.equal((await act('first','testPlace',{place:'studio'})).body.order.address.zip,'94105');
+    input.id=(await act('seller','testQuote',{...parcel,address_to:{country:'GB'}})).body.order.id;
+    await act('seller','testApprove');
+    assert.equal((await act('first','testPlace',{place:'default'})).status,409);
+    db.exec("UPDATE sf_test_routes SET place='default'");
+    assert.equal((await read('first')).address.zip,'94105');
+    assert.equal((await read('seller')).address.zip,'94117');
+    assert.doesNotMatch(JSON.stringify(await read('seller')),/94105|Mission|studio|email|phone/);
+    assert.doesNotMatch(JSON.stringify((await act('first','testOrders')).body),/94105|Mission|94117|Clayton|studio/);
+    assert.doesNotMatch(db.prepare('SELECT quote FROM sf_test_orders').get().quote,/94105|Mission|Clayton|example.com|private house/);
+});
+
+test('automatic stock updates require independent consent, support undo and skip competing claims',async t=>{
+    const f=await paidTestOrder(t),{act,db,input,trade}=f;
+    for (const who of ['first','seller']) assert.equal((await act(who,'testStockOpt',{enabled:true})).status,200);
+    await receiveForStock(f);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM sf_test_stock_log').get().n,2);
+    assert.equal((await act('first','testStockUndo',{revision:1})).body.stock.applied,false);
+    assert.equal((await act('seller','testStockView')).body.stock.applied,true);
+    await act('seller','testEnd');
+    await trade('first','reserve',{id:input.ref},{services:sim});
+    delete input.id;
+    input.deadline=(await f.read('seller')).deadline;
+    input.id=(await act('seller','testQuote',parcel)).body.order.id;
+    await act('seller','testApprove');
+    input.deadline=(await act('first','testPay',{total:3000})).body.order.deadline;
+    assert.equal((await act('seller','testStockOpt',{enabled:true})).status,200);
+    assert.equal((await act('first','testStockOpt',{enabled:true})).status,200);
+    assert.equal((await act('first','testStockOpt',{enabled:false})).status,200);
+    await receiveForStock(f);
+    assert.equal((await act('seller','testStockView')).body.stock.short,true);
+    assert.equal((await act('seller','testOrders')).body.history.find(r=>r.id===input.id).auto_stock,'review');
+    assert.equal((await act('first','testStockView')).body.stock.applied,false);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM sf_test_stock_log').get().n,3);
+});
+
+test('escalated approved return blocks seller release and stale acceptance, reviewer can refund',async t=>{
+    const f=await paidTestOrder(t);
+    f.db.exec("INSERT INTO sf_test_reviewers VALUES('second')");
+    await startReturn(f);
+    assert.equal((await f.act('first','testEscalate')).status,200);
+    assert.equal((await f.act('first','testReturnLabel')).status,409);
+    assert.equal((await f.act('second','testRuleRelease')).status,409);
+    assert.equal((await f.act('second','testRuleRefund')).status,200);
+    assert.equal((await f.act('seller','testReceipt')).body.receipt.status,'succeeded');
+});
+
+test('signed test return scans are direction-specific, one label survives lost response, one refund',async t=>{
+    const f=await readyPayout(t,false), {act,services,client,db,read,input}=f;
+    const {env}=testReceiver(f);
+    for (const step of ['testTransit','testDelivered']) await act('seller',step);
+    await act('first','testIssue',{reason:'damaged'});
+    await act('first','testRequestReturn');
+    await act('seller','testApproveReturn');
+    let creates=0, refunds=0;
+    const tracking='9400111112222233334444',ref='return-'+input.id;
+    services.label=async id=>{assert.equal(id,ref); creates++;throw Error('lost response');};
+    services.recover=async id=>{
+        assert.equal(id,ref);
+        return {transaction:'tx_return',pdf:'https://deliver.goshippo.com/return.pdf',tracking};
+    };
+    assert.equal((await act('first','testReturnLabel')).status,503);
+    assert.equal((await act('first','testReturnLabel')).status,409);
+    assert.equal((await act('first','testReturnCheck')).body.order.back.pdf,'https://deliver.goshippo.com/return.pdf');
+    assert.equal(creates,1);
+    assert.equal((await read('seller')).back.pdf,undefined);
+    const time=Math.floor(Date.now()/1000);
+    const send=async (metadata,status='DELIVERED',age=0,carrier='usps')=>{
+        const payload=JSON.stringify({event:'track_updated',test:true,data:{metadata,carrier,tracking_number:tracking,
+            address_from:{name:'omit me'},tracking_status:{status,status_date:new Date(time*1000-age).toISOString()}}});
+        const sig=createHmac('sha256',env.SHIPPO_SECRET).update(time+'.'+payload).digest('hex');
+        const res=await receiver.fetch(new Request('https://events.example.org/shippo/tracking',{
+            method:'POST',headers:{'shippo-auth-signature':'t='+time+',v1='+sig},body:payload}),env);
+        assert.equal(res.status,204);
+    };
+    await send(ref,'DELIVERED',0,'shippo');
+    assert.equal(db.prepare("SELECT topic FROM sf_test_signals WHERE channel='shippo'").get().topic,'track_updated');
+    await send(input.id);
+    await send(ref,'DELIVERED',10000);
+    assert.equal((await read('first')).back.stage,'label');
+    await send(ref);
+    await send(ref);
+    assert.equal(db.prepare("SELECT count(*) n FROM sf_test_inbox WHERE handled IS NULL").get().n,1);
+    assert.doesNotMatch(db.prepare("SELECT payload FROM sf_test_inbox WHERE handled IS NULL").get().payload,/omit me|address|pdf/);
+    assert.equal((await read('seller')).back.stage,'delivered');
+    assert.equal((await act('seller','testPayout')).status,409);
+    client.refunds={create:async data=>{refunds++;return {...data,object:'refund',id:'re_test_return',currency:'usd',status:'succeeded'};}};
+    assert.equal((await act('seller','testReturnReceived')).body.closed,true);
+    assert.equal((await act('seller','testReturnReceived')).status,409);
+    assert.equal(refunds,1);
+});
+
+test('USPS return uses original sample addresses once and is_return, no member contacts',async()=>{
+    let shipment;
+    const provider=testServices(sandbox,'https://preview.vercel.app',{client:{},send:async(url,init)=>{
+        const body=JSON.parse(init.body);
+        if (url.endsWith('/addresses/')) return Response.json({...body,validation_results:{is_valid:true}});
+        shipment=body;
+        return Response.json({test:true,status:'SUCCESS',rates:[
+            {provider:'USPS',test:true,object_id:'return_rate',currency:'USD',amount:'6.00',servicelevel:{token:'usps_priority'}}]});
+    }});
+    const rate=await provider.rate({length:4,width:3,height:2,weight:12},false,{sender:'studio',buyer:'default'},true);
+    assert.equal(rate.id,'return_rate');
+    assert.equal(shipment.address_from.zip,'94105');
+    assert.equal(shipment.address_to.zip,'75202');
+    assert.deepEqual(shipment.extra,{is_return:true});
+    await assert.rejects(provider.rate({},false,{sender:'not a preset'},true));
 });

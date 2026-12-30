@@ -3,7 +3,7 @@ import { addCopy, addLot, addLots, checkCollection, countItem, copyNeeds, discov
     inventoryCatalog, loosePool, needs, physicalSet, release, reviewCount, shortageCSV, transfer,
     addPartial, compareVersions, fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList } from './collection-core.mjs?v=3';
 import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=8';
-import { marketplace } from './market.mjs?v=14';
+import { marketplace } from './market.mjs?v=15';
 import { forPlanning } from './bounty-match.mjs?v=2';
 import { listable } from './market-core.mjs?v=3';
 import { imageLookup, inventoryColors } from './collection-images.mjs?v=1';

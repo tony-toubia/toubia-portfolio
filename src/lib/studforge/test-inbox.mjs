@@ -1,3 +1,4 @@
+import { returnScan } from './test-returns.mjs';
 import { paymentEvent } from './test-reconciliation.mjs';
 import { applyScan } from './test-shipping.mjs';
 
@@ -15,7 +16,8 @@ export async function drainTestInbox(q,origin,owner,services,confirm) {
     for (const item of pending) {
         try {
             const event=JSON.parse(item.payload);
-            if (event.type==='tracking') await applyScan(q,origin,item.order_id,event.scan);
+            if (event.type==='return_tracking') await returnScan(q,origin,item.order_id,event.scan);
+            else if (event.type==='tracking') await applyScan(q,origin,item.order_id,event.scan);
             else if (event.data?.object?.metadata?.order===item.order_id && event.id===item.id) {
                 if (event.type.startsWith('checkout.')) {
                     if (!await confirm(q,origin,event)) continue;

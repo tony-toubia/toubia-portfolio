@@ -25,6 +25,12 @@ const from={name:'StudForge test sender',phone:'+14155550123',email:'studforge-s
     street1:'215 Clayton St',city:'San Francisco',state:'CA',zip:'94117',country:'US'};
 const to={name:'StudForge test buyer',phone:'+12145550124',email:'studforge-buyer@example.com',
     street1:'1412 Main St',city:'Dallas',state:'TX',zip:'75202',country:'US'};
+const studio={street1:'965 Mission St',city:'San Francisco',state:'CA',zip:'94105',country:'US'};
+export function sampleAddress(selling,place) {
+    const base=selling?from:to;
+    if (!['studio','default'].includes(place)) throw Error('Unknown US test address');
+    return place==='studio'?{...base,...studio}:{...base};
+}
 function safeLink(value) {
     try {
         const u=new URL(value);
@@ -76,18 +82,20 @@ function shippo(key,send) {
             if (data.test===false || data.carrier!=='shippo' || data.tracking_number!==number ||
                 data.tracking_status?.status!==status) throw Error('Unconfirmed sample scan');
         },
-        async rate({length,width,height,weight},qr) {
-            // Fixed US fixtures only. No contact fields come from the order or the member.
-            const checks=await Promise.all([from,to].map(async address=>{
+        async rate({length,width,height,weight},qr,places={},returning=false) {
+            // For USPS, Shippo reverses the original route when is_return is true.
+            const sender=sampleAddress(true,places.sender??'default');
+            const buyer=sampleAddress(false,places.buyer??'default');
+            const checks=await Promise.all([sender,buyer].map(async address=>{
                 const result=await request('addresses',{...address,validate:true});
                 if (result.test===false || result.country!=='US' || result.state!==address.state ||
                     result.zip?.slice(0,5)!==address.zip || result.validation_results?.is_valid!==true)
                     throw Error('Unverified US test address');
                 return true;
             }));
-            const shipment=await request('shipments',{address_from:from,address_to:to,
+            const shipment=await request('shipments',{address_from:sender,address_to:buyer,
                 parcels:[{length:String(length),width:String(width),height:String(height),distance_unit:'in',weight:String(weight),mass_unit:'oz'}],
-                extra:{qr_code_requested:qr}});
+                extra:returning?{is_return:true}:{qr_code_requested:qr}});
             const rates=shipment.rates.filter(r=>r.provider==='USPS' && r.currency==='USD' && r.test===true &&
                 r.object_id && /^\d{1,5}\.\d{2}$/.test(r.amount) && Number(r.amount)>0 &&
                 ['usps_ground_advantage','usps_priority'].includes(r.servicelevel?.token));

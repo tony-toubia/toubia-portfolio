@@ -53,22 +53,24 @@ async function tracking(req,env) {
         if (!await crypto.subtle.verify('HMAC',key,sig,enc.encode(match[1]+'.'+text))) return reply(400);
         event=JSON.parse(text);
     } catch {return reply(400);}
-    if (event?.test!==true || event.event!=='track_updated') return reply(204);
+    if (event?.test!==true || event.event!=='track_updated' || !event.data || event.data.test===false) return reply(204);
+    const db=env.TEST_DB;
+    // A signed portal sample may use a synthetic carrier. Verify connectivity
+    // without storing the sample body or treating it as a parcel scan.
+    await db.prepare("INSERT OR REPLACE INTO sf_test_signals VALUES('shippo',unixepoch(),'track_updated')").run();
     const scan=carrierEvent(event.data);
     if (!scan) return reply(204);
-    const db=env.TEST_DB;
-    const {results}=await db.prepare(`SELECT t.id FROM sf_test_orders t
+    const {results}=await db.prepare(`SELECT t.id,t.direction,t.metadata FROM sf_test_parcels t
         JOIN sf_accounts b ON b.id=t.buyer JOIN sf_accounts s ON s.id=t.seller
-        WHERE b.origin=? AND s.origin=? AND t.mode='sandbox' AND t.state='label'
-        AND json_extract(t.label,'$.tracking')=? AND json_extract(t.label,'$.transaction') IS NOT NULL LIMIT 2`)
+        WHERE b.origin=? AND s.origin=? AND t.tracking=? LIMIT 2`)
         .bind(env.TEST_ORIGIN,env.TEST_ORIGIN,scan.tracking).all();
-    if (results.length===1 && (!event.data.metadata || event.data.metadata===results[0].id)) {
+    if (results.length===1 && (!event.data.metadata || event.data.metadata===results[0].metadata)) {
         const order=results[0].id;
-        const id=['shippo',order,scan.status,scan.updated].join(':');
+        const type=results[0].direction==='back'?'return_tracking':'tracking';
+        const id=['shippo',type,order,scan.status,scan.updated].join(':');
         await db.prepare('INSERT OR IGNORE INTO sf_test_inbox(id,order_id,payload) VALUES(?,?,?)')
-            .bind(id,order,JSON.stringify({type:'tracking',scan})).run();
+            .bind(id,order,JSON.stringify({type,scan})).run();
     }
-    await db.prepare("INSERT OR REPLACE INTO sf_test_signals VALUES('shippo',unixepoch(),'track_updated')").run();
     return reply(204);
 }
 
@@ -109,6 +111,7 @@ export default {
     async scheduled(_,env) {
         await env.TEST_DB.batch([
             env.TEST_DB.prepare('DELETE FROM sf_test_inbox WHERE received<unixepoch()-604800'),
+            env.TEST_DB.prepare("UPDATE sf_test_returns SET label=NULL,quote=NULL WHERE label IS NOT NULL AND order_id IN (SELECT id FROM sf_test_orders WHERE deadline<=unixepoch())"),
             env.TEST_DB.prepare('DELETE FROM sf_test_evidence WHERE expires<=unixepoch()'),
         ]);
     },
