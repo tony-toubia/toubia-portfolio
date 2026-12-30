@@ -25,7 +25,11 @@ if (env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='codex/studforge-m
         let r;
         try { r=await services.refund(rec); } catch(e) {
             if (e?.statusCode===403) {
-                console.log('S7 unavailable refund permission '+(e.message.match(/rak_[a-z_]+_write/g)||[]).join(' ').replaceAll('_',' '));
+                const match=(e.message||'').match(/\b(?:rak|rk|perm)_[a-z_]+\b/gi)||[];
+                const terms=(e.message||'').match(/\b(?:write|read|refunds?|charges?|platform|restricted|create|permissions?|resources?|missing|allowed|access|requires|payment|intents?|this|account|test|mode|application|connected|on|with|request|can|be|applied|only|in|insufficient|to|would|resolve|key)\b/gi)||[];
+                console.log('S7 unavailable detail '+String(e.type).replace(/[^a-zA-Z]/g,'')+' '+String(e.code).replace(/[^a-zA-Z]/g,''));
+                for (const part of match) console.log('S7 unavailable scope '+part.replaceAll('_',' '));
+                for(let i=0;i<terms.length;i+=5) console.log('S7 unavailable '+terms.slice(i,i+5).join(' '));
             }
             throw e;
         }
