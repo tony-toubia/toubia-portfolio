@@ -33,14 +33,14 @@ const available=(supplier,picks)=>`NOT EXISTS (
 async function submit(q,owner,origin,input,getCatalog) {
     const {id,bounty,revision,quantity,delivery,cents,picks}=input;
     if (!uuid(bounty) || input.confirm!==true || !Number.isSafeInteger(revision) || !Number.isSafeInteger(quantity) ||
-        !Number.isSafeInteger(cents) || cents<1 || cents>999999999 || !['pickup','ship'].includes(delivery) ||
+        !Number.isSafeInteger(cents) || cents<1 || cents>999999999 || delivery!=='ship' ||
         !Array.isArray(picks)) return invalid();
     const [row]=await q(`SELECT b.preview,c.stock FROM sf_bounties b JOIN sf_accounts a ON a.id=b.requester
         JOIN sf_collections c ON c.owner=? AND c.revision=?
         WHERE b.id=? AND a.origin=? AND b.requester<>c.owner AND b.expires>unixepoch()`,owner,revision,bounty,origin);
     if (!row) return stale();
     const {source,details}=JSON.parse(row.preview);
-    if (details.delivery!=='either' && details.delivery!==delivery) return invalid();
+    if (details.priceBasis!=='items' || details.delivery!==delivery) return stale();
     const held=await reservations(q,owner);
     let json;
     try {
@@ -80,14 +80,14 @@ function visible({preview,picks,...row}) {
 const roundOf=o=>`(SELECT COUNT(*) FROM sf_counters c WHERE c.offer=${o}.id)`;
 async function counter(q,owner,origin,{id,round,cents,delivery,confirm}) {
     if (confirm!==true || !Number.isSafeInteger(round) || round<0 || round>=12 ||
-        !Number.isSafeInteger(cents) || cents<1 || cents>999999999 || !['pickup','ship'].includes(delivery)) return invalid();
+        !Number.isSafeInteger(cents) || cents<1 || cents>999999999 || delivery!=='ship') return invalid();
     const rows=await q(`INSERT INTO sf_counters(offer,round,previous_cents,previous_delivery,cents,delivery)
         SELECT o.id,?,o.cents,o.delivery,?,? FROM sf_offers o JOIN sf_bounties b ON b.id=o.bounty
         JOIN sf_accounts a ON a.id=b.requester JOIN sf_accounts s ON s.id=o.supplier
         WHERE o.id=? AND o.state='pending' AND b.expires>unixepoch() AND a.origin=? AND s.origin=?
           AND b.requester<>o.supplier AND ${round%2?'o.supplier':'b.requester'}=?
           AND ${roundOf('o')}=CAST(? AS INTEGER) AND ${heldUntil} IS NULL
-          AND json_extract(b.preview,'$.details.delivery') IN ('either',?)
+          AND json_extract(b.preview,'$.details.delivery')=? AND json_extract(b.preview,'$.details.priceBasis')='items'
           AND (o.cents<>? OR o.delivery<>?) RETURNING round`,round+1,cents,delivery,id,origin,origin,owner,round,delivery,cents,delivery);
     return rows.length?ok({id,round:round+1}):stale();
 }
@@ -98,6 +98,7 @@ async function fulfill(q,owner,origin,{action,id,confirm,carrier='',tracking=''}
     const scope=`offer=? AND EXISTS (SELECT 1 FROM sf_offers o JOIN sf_bounties b ON b.id=o.bounty
         JOIN sf_accounts a ON a.id=b.requester JOIN sf_accounts s ON s.id=o.supplier
         WHERE o.id=sf_fulfillment.offer AND o.state='accepted' AND b.requester<>o.supplier
+          AND (${receive?'1':"json_extract(b.preview,'$.details.priceBasis') IS NULL AND o.delivery='ship'"})
           AND a.origin=? AND s.origin=? AND ${receive?'b.requester':'o.supplier'}=?`;
     const args=[id,origin,origin,owner];
     let rows;
@@ -159,7 +160,8 @@ export async function offerAction(q,owner,origin,input,getCatalog) {
     if (!Number.isSafeInteger(round)||round<0||round>12) return invalid();
     const member=`id=? AND ${roundOf('sf_offers')}=CAST(? AS INTEGER) AND EXISTS (
         SELECT 1 FROM sf_bounties b JOIN sf_accounts a ON a.id=b.requester JOIN sf_accounts s ON s.id=sf_offers.supplier
-        WHERE b.id=sf_offers.bounty AND a.origin=? AND s.origin=? AND b.requester<>sf_offers.supplier`;
+        WHERE b.id=sf_offers.bounty AND a.origin=? AND s.origin=? AND b.requester<>sf_offers.supplier
+          ${action==='acceptOffer'?"AND json_extract(b.preview,'$.details.priceBasis')='items' AND sf_offers.delivery='ship'":''}`;
     const party=responding=>member+` AND b.expires>unixepoch() AND ${
         !!(round%2)===responding?'sf_offers.supplier':'b.requester'}=?)`;
     const args=[id,round,origin,origin,owner];

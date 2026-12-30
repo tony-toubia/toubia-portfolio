@@ -81,7 +81,7 @@ test('mixed bin and loose lot drafts keep exact colors and quantities, and flag 
     assert.equal(bin.units,14);
     assert.deepEqual(bin.lines,[{key:'p:3001:0',condition:'used',qty:9},{key:'p:3001:4',condition:'new',qty:5}]);
     assert.doesNotMatch(JSON.stringify([lot,bin]),/Private shelf|Other/);
-    const input={delivery:'pickup',price:'0.29',quantity:'2'};
+    const input={delivery:'ship',priceBasis:'items',price:'0.29',quantity:'2'};
     assert.equal(terms(lot,input).cents,29);
     assert.throws(()=>terms(lot,{...input,quantity:'10'}));
     s.lots[1].qty=1;
@@ -97,11 +97,11 @@ test('whole kit and exact piece bounties need no owned copy and validate propose
     const row=snapshot(s,cat,{kind:'piece',key:'p:3001:0'});
     assert.equal(row.cover,'p:3001:0');
     assert.throws(()=>snapshot(s,cat,{kind:'piece',key:'p:3001:fake'}));
-    const input={delivery:'either',price:'11.02',quantity:'6',minimum:'80',deadline:'2027-02-28',condition:'any',substitutes:'ask'};
+    const input={delivery:'ship',priceBasis:'items',price:'11.02',quantity:'6',minimum:'80',deadline:'2027-02-28',condition:'any',substitutes:'ask'};
     const validate=patch=>terms(row,{...input,...patch},null,'2027-02-23');
     assert.equal(validate({}).cents,1102);
     for (const patch of [{price:'0'},{price:'1.102'},{price:'-4'},{quantity:'0'},{quantity:'1.2'},{minimum:'0'},{minimum:'101'},
-        {deadline:'2027-02-29'},{deadline:'2027-01-31'},{substitutes:'auto'},{delivery:'toString'}]) assert.throws(()=>validate(patch));
+        {deadline:'2027-02-29'},{deadline:'2027-01-31'},{substitutes:'auto'},{delivery:'toString'},{delivery:'pickup'},{delivery:'either'},{area:'KC'},{priceBasis:undefined}]) assert.throws(()=>validate(patch));
     assert.deepEqual(s,blank());
 });
 

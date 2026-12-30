@@ -1,0 +1,65 @@
+// Local disposable demo. No D1 binding, login route, provider keys or outbound requests.
+import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { gunzipSync } from 'node:zlib';
+import { marketAction, testServices } from '../../src/lib/studforge/market-d1.mjs';
+import { blank, addCopy, inventoryCatalog } from '../../public/studforge/js/collection-core.mjs';
+
+const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
+const load=name=>JSON.parse(gunzipSync(read('public/studforge/data/collection/'+name+'.json.gz')));
+const catalog=inventoryCatalog(load('catalog'),load('manifests'));
+const db=new DatabaseSync(':memory:');
+for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment','0005_test_checkout','0006_test_payouts'])
+    db.exec(read('db/studforge/d1/'+name+'.sql').toString());
+const q=async(sql,...values)=>db.prepare(sql).all(...values.map(String));
+const host='127.0.0.1:4346', origin='http://'+host;
+const services=testServices({STUDFORGE_CHECKOUT:'simulate'},'http://localhost:4346');
+const action=(owner,action,body)=>marketAction(q,owner,origin,{...body,owner,action},()=>catalog,services);
+for (const owner of ['buyer','seller'])
+    await q('INSERT INTO sf_accounts(id,origin,credential,public_key,counter) VALUES(?,?,?,?,0)',owner,origin,owner,'test');
+const stock=blank(), version=catalog.manifest(catalog.index.sets['21319-1'][2][0].id);
+const copy=addCopy(stock,version,true);
+copy.sale=true;
+await q("UPDATE sf_collections SET revision=1,stock=? WHERE owner='seller'",JSON.stringify(stock));
+const id=randomUUID();
+const listing=await action('seller','publish',{id,revision:1,ref:{kind:'copy',id:copy.id},confirm:true,
+    details:{delivery:'ship',priceBasis:'items',cents:2500,box:'yes',manual:'yes',stickers:'unknown'}});
+if (listing.status!==200) throw Error('Could not prepare sample');
+async function reserve() {
+    const result=await action('buyer','reserve',{id});
+    if (result.status!==200) throw Error('Could not reserve sample');
+}
+await reserve();
+const assets=new Map([['/',['text/html','scripts/studforge/checkout-demo.html']],
+    ['/kit.png',['image/png','public/studforge/thumbnails/21319-1.png']]]);
+for (const name of ['checkout','checkout-core']) assets.set('/'+name+'.mjs',['text/javascript','public/studforge/js/'+name+'.mjs']);
+for (const name of ['collection','style','market']) assets.set('/'+name+'.css',['text/css','public/studforge/css/'+name+'.css']);
+const allowed=['testOrders','testOrder','testQuote','testApprove','testRequote','testPay','testLabel','testEnd'];
+createServer(async(req,res)=>{
+    const reply=(code,body='',type='application/json')=>{
+        res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
+        res.end(body);
+    };
+    if (req.headers.host!==host) return reply(403);
+    const path=req.url.split('?')[0];
+    if (req.method==='GET' && assets.has(path)) {
+        const [type,file]=assets.get(path);
+        return reply(200,read(file),type);
+    }
+    if (req.method!=='POST' || req.headers.origin!==origin || path!=='/demo') return reply(403);
+    try {
+        let raw='';
+        for await (const chunk of req) {
+            raw+=chunk;
+            if (raw.length>4096) return reply(413);
+        }
+        const {who,method,fields}=JSON.parse(raw);
+        if (!['buyer','seller'].includes(who)) return reply(403);
+        if (method==='restart') { await reserve(); return reply(200,'{}'); }
+        if (!allowed.includes(method)) return reply(400);
+        const result=await action(who,method,fields);
+        reply(result.status,JSON.stringify(result.body));
+    } catch { reply(400,'{}'); }
+}).listen(4346,'127.0.0.1',()=>console.log('StudForge local checkout demo · '+origin));

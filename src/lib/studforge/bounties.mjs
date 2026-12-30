@@ -58,7 +58,6 @@ export async function bountyAction(q,owner,origin,input,getCatalog) {
         const source=snapshot(checkCollection(JSON.parse(current.stock),catalog),catalog,ref);
         const now=Date.now();
         const clean=terms(source,{...details,price:(details.cents/100).toFixed(2)},details.amounts,new Date(now).toISOString().slice(0,10));
-        if (clean.delivery!=='ship' && !clean.area) return bad(400,'Add a pickup city or region first.');
         expires=Math.floor(Math.min(now+30*86400000,clean.deadline?Date.parse(clean.deadline)+86400000:Infinity)/1000);
         const published=share(source,clean);
         preview=JSON.stringify(published);

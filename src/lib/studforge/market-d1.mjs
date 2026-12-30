@@ -2,6 +2,8 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { generateRegistrationOptions, generateAuthenticationOptions,
     verifyRegistrationResponse, verifyAuthenticationResponse } from '@simplewebauthn/server';
 import sharp from 'sharp';
+import { testCheckout } from './test-checkout.mjs';
+export { testServices, sandboxMode } from './test-providers.mjs';
 import { bountyAction } from './bounties.mjs';
 import { offerAction, reservations } from './offers.mjs';
 import { checkCollection } from '../../../public/studforge/js/collection-core.mjs';
@@ -119,7 +121,6 @@ async function publish(q, owner, input, getCatalog) {
         quantity = clean.quantity || 1;
         if (Number(stockRow.sale) < quantity)
             return fail(400,'First set aside this copy or quantity for sale in your collection.');
-        if (!clean.area && clean.delivery !== 'ship') return fail(400,'Add a pickup city or region first.');
         const {ref:privateId, ...summary} = source;
         if (ref.kind === 'lot') summary.units = quantity;
         post = JSON.stringify({source:{...summary,ref:{kind:privateId.kind}},details:clean});
@@ -138,8 +139,16 @@ async function publish(q, owner, input, getCatalog) {
     return prior ? ok({id}) : retry();
 }
 
-export async function marketAction(q, owner, origin, input, catalog) {
+export async function marketAction(q, owner, origin, input, catalog, services=null) {
     if (input.owner !== owner) return retry();
+    if (typeof input.action==='string' && input.action.startsWith('test')) {
+        const result=await testCheckout(q,owner,origin,input,services);
+        if (result.status===200 && (result.body.closed || input.action==='testOrders'))
+            result.body.reserved=await reservations(q,owner);
+        return result;
+    }
+    if (['sendOffer','counterOffer','acceptOffer'].includes(input.action) && input.priceBasis!=='items')
+        return fail(400,'Reopen Marketplace and review item prices before continuing.');
     if (input.action === 'publish') return publish(q, owner, input, catalog);
     if (['offers','sendOffer','acceptOffer','withdrawOffer','declineOffer','releaseOffer',
         'counterOffer','packOffer','dispatchOffer','receiveOffer'].includes(input.action))
@@ -164,9 +173,11 @@ export async function marketAction(q, owner, origin, input, catalog) {
         AND seller IN (SELECT id FROM sf_accounts WHERE id=sf_listings.seller AND origin=?)`;
     let result;
     if (input.action === 'reserve') {
+        const seconds=services?.mode==='sandbox'?3600:900;
         result = await q(`UPDATE sf_listings SET buyer=?,
-            hold_until=CASE WHEN buyer=? AND hold_until>unixepoch() THEN hold_until ELSE unixepoch()+900 END
-            WHERE ${match} AND seller<>? AND expires>=unixepoch()+900
+            hold_until=CASE WHEN buyer=? AND hold_until>unixepoch() THEN hold_until ELSE unixepoch()+${seconds} END
+            WHERE ${match} AND seller<>? AND expires>=unixepoch()+${seconds}
+            AND json_extract(preview,'$.details.priceBasis')='items' AND json_extract(preview,'$.details.delivery')='ship'
             AND (buyer IS NULL OR hold_until<=unixepoch() OR buyer=?) RETURNING hold_until`,
             owner,owner,input.id,origin,owner,owner);
     } else if (input.action === 'release') {
@@ -180,7 +191,7 @@ export async function marketAction(q, owner, origin, input, catalog) {
 }
 
 /** @returns {Promise<{status:number, body:object, cookie?:{name:string,value:string,seconds:number}}>} */
-export async function d1Request(q, {method, origin, cookies, body, status, market, inviteOnly=false}, catalog) {
+export async function d1Request(q, {method, origin, cookies, body, status, market, inviteOnly=false,services}, catalog) {
     const sid = cookies.get(SESSION)?.value;
     if (method === 'POST' && !market) return passkey(q, origin, body, cookies.get(CHALLENGE)?.value, inviteOnly);
     if (method === 'DELETE') {
@@ -191,7 +202,7 @@ export async function d1Request(q, {method, origin, cookies, body, status, marke
         WHERE s.token_hash=? AND a.origin=? AND s.expires>unixepoch()`,digest(sid),origin) : [];
     if (!user) return method === 'GET' ? ok({owner:null}) : signIn();
     const owner = user.id;
-    if (market && method === 'POST') return marketAction(q,owner,origin,body,catalog);
+    if (market && method === 'POST') return marketAction(q,owner,origin,body,catalog,services);
     if (method === 'GET') {
         if (status) return ok({owner});
         const [row] = await q('SELECT revision,stock FROM sf_collections WHERE owner=?',owner);
