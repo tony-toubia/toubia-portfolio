@@ -11,10 +11,11 @@ const active=`EXISTS (SELECT 1 FROM sf_test_holds h WHERE h.kind=sf_test_orders.
 const scope=`JOIN sf_accounts a ON a.id=h.buyer JOIN sf_accounts s ON s.id=h.seller
     LEFT JOIN sf_test_orders t ON t.kind=h.kind AND t.ref=h.ref AND t.deadline=h.deadline
         AND t.buyer=h.buyer AND t.seller=h.seller AND t.state NOT IN ('closed','void')
+    LEFT JOIN sf_test_disbursements d ON d.order_id=t.id
     WHERE a.origin=? AND s.origin=? AND (h.buyer=? OR h.seller=?)`;
 
 async function find(q,owner,origin,kind,ref) {
-    return q(`SELECT h.*,t.id,t.mode,t.quote,t.state,t.session,t.label,t.paid FROM sf_test_holds h ${scope}
+    return q(`SELECT h.*,t.id,t.mode,t.quote,t.state,t.session,t.label,t.paid,d.status AS payout_status,d.amount AS payout_amount FROM sf_test_holds h ${scope}
         ${ref?'AND h.kind=? AND h.ref=?':''} ORDER BY h.deadline LIMIT 100`,origin,origin,owner,owner,...(ref?[kind,ref]:[]));
 }
 function present(row,owner,mode) {
@@ -28,6 +29,10 @@ function present(row,owner,mode) {
         const {rate,recipient,monthly,payout,processing,proceeds,commission,singleSale,...publicQuote}=JSON.parse(row.quote);
         result.quote=seller?{...publicQuote,monthly,payout,processing,proceeds,commission,singleSale}:publicQuote;
         if (!seller || state!=='paid') delete result.quote.requoted;
+    }
+    if (['initiated','transferred','pending','in_transit'].includes(row.payout_status)) result.releaseBlocked=true;
+    if (seller && mode==='sandbox' && row.payout_status) {
+        result.disbursement={status:row.payout_status,amount:row.payout_amount};
     }
     if (row.label) {
         const label=JSON.parse(row.label);
@@ -214,6 +219,13 @@ export async function testCheckout(q,owner,origin,input,services) {
             }
             return ok({ready:true});
         }
+        if (action==='testFunds' || action==='testPayout') {
+            if (!seller || mode!=='sandbox' || !id || row.state!=='label' || !services.payout) return stale();
+            const result=await services.payout(q,row,action==='testPayout',active);
+            if (result.status!==200) return result;
+            const updated=await read();
+            return updated?ok({...result.body,mode,order:present(updated,owner,mode)}):stale();
+        }
         if (action==='testQuote' && seller) result=await createQuote(q,row,input,services);
         else if (!row.id) return stale();
         else if (action==='testApprove' && seller && row.state==='estimate') {
@@ -234,7 +246,9 @@ export async function testCheckout(q,owner,origin,input,services) {
             if (!(await q(`UPDATE sf_test_orders SET state='void' WHERE id=? AND state=?
                 AND (state<>'open' OR json_extract(quote,'$.expires')<=unixepoch()) RETURNING id`,id,row.state)).length) return stale();
         } else if (action==='testEnd' && ['label','paid','review'].includes(row.state)) {
-            const closed=await q(`UPDATE sf_test_orders SET state='closed' WHERE id=? AND state=? AND ${active} RETURNING id`,id,row.state);
+            const closed=await q(`UPDATE sf_test_orders SET state='closed' WHERE id=? AND state=? AND ${active}
+                AND NOT EXISTS (SELECT 1 FROM sf_test_disbursements WHERE order_id=sf_test_orders.id
+                    AND status NOT IN ('paid','failed','canceled')) RETURNING id`,id,row.state);
             return closed.length?ok({closed:true}):stale();
         } else return stale();
     } catch (err) {

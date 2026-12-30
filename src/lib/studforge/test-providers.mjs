@@ -1,3 +1,4 @@
+import { payoutTest } from './test-payouts.mjs';
 import Stripe from 'stripe';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
@@ -104,6 +105,7 @@ function connect(stripe,origin) {
             if (link.livemode!==false || new URL(link.url).origin!=='https://connect.stripe.com') throw Error('Invalid link');
             return link.url;
         },
+        payout:(q,row,start,active)=>payoutTest(q,row,stripe,start,active),
         async ready(id) {
             const acct=await stripe.v2.core.accounts.retrieve(id,{include:['configuration.recipient','identity']});
             return acct.livemode===false && acct.id===id && acct.identity?.country?.toLowerCase()==='us'
