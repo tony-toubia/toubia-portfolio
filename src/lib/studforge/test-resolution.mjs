@@ -23,6 +23,9 @@ export async function desk(q,owner,origin,mode) {
             WHERE h.order_id=n.order_id AND h.category IN ('balance','appeal') AND n.event LIKE 'help_'||h.id||'_%')))
         ORDER BY unread DESC,n.id DESC LIMIT 50`,owner,...args,owner);
     const history=await q(`SELECT t.id,p.title,p.units,i.delta,r.amount,r.status,r.postage,t.state,
+        CASE WHEN i.delta IS NOT NULL AND EXISTS(SELECT 1 FROM sf_test_stock_opt a WHERE a.order_id=t.id AND a.owner=i.owner)
+          THEN COALESCE((SELECT command FROM sf_test_stock_log g WHERE g.order_id=t.id AND g.owner=i.owner
+            ORDER BY seq DESC LIMIT 1),'review') END AS auto_stock,
         CASE WHEN t.seller=? THEN d.status END AS bank_status,
         t.paid IS NOT NULL AS paid,t.deadline,c.decision,c.escalated,e.issue_reason,p.created
         FROM sf_test_orders t JOIN sf_test_receipts p ON p.order_id=t.id
@@ -36,6 +39,7 @@ export async function desk(q,owner,origin,mode) {
             OR (t.seller=? AND d.status IN ('failed','canceled')) THEN 1 ELSE 0 END DESC,
             p.created DESC,p.rowid DESC LIMIT 40`,owner,owner,...args,owner);
     const reviews=await q(`SELECT t.id,p.title,p.units,c.opened,c.escalated,e.transit_at,e.delivered_at,
+        (SELECT stage FROM sf_test_returns WHERE order_id=t.id) AS return_stage,
         e.issue_reason,json_extract(t.quote,'$.total') AS total ${cases}
         ORDER BY c.escalated LIMIT 40`,origin,origin,mode,owner,origin);
     for (const item of history) if (!item.bank_status) delete item.bank_status;
@@ -68,7 +72,8 @@ export async function deskAction(q,owner,origin,input,services) {
         if (input.confirm!==true) return conflict();
         const result=await q(`UPDATE sf_test_cases SET reviewer=?,decision=?,decided=unixepoch()
             WHERE order_id=? AND order_id IN (SELECT t.id ${cases}
-              AND (?='testRuleRefund' OR e.delivered_at IS NOT NULL)
+              AND (?='testRuleRefund' OR (e.delivered_at IS NOT NULL AND NOT EXISTS
+                  (SELECT 1 FROM sf_test_returns WHERE order_id=t.id AND stage<>'requested')))
               AND NOT EXISTS(SELECT 1 FROM sf_test_disbursements WHERE order_id=t.id)
               AND NOT EXISTS(SELECT 1 FROM sf_test_refunds WHERE order_id=t.id))
             RETURNING decision`,owner,action==='testRuleRefund'?'refund':'release',id,origin,origin,mode,owner,origin,action);
@@ -96,6 +101,7 @@ export async function deskAction(q,owner,origin,input,services) {
     }
     if (['testReceipt','testReconcile','testFees'].includes(action)) {
         const [data]=await q(`SELECT p.contents,p.units,p.title,t.state,t.paid,i.delta,r.amount,r.postage,r.status,
+            (SELECT stage FROM sf_test_returns WHERE order_id=t.id) AS return_stage,
             c.decision,e.issue_reason,e.transit_at,e.delivered_at,e.accepted_at,c.decided,
             t.quote,t.seller,d.status AS bank_status,d.amount AS bank_amount,
             d.payout IS NOT NULL AS has_payout,r.refund IS NOT NULL AS has_refund

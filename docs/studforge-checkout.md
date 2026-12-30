@@ -1,4 +1,4 @@
-# StudForge Sprints 6–8 · US test checkout and delivery
+# StudForge Sprints 6–11 · US test checkout and delivery
 
 ## Try a sale on this PC
 
@@ -13,7 +13,7 @@ Run `npm run studforge:checkout-demo` on Node 22.17+ with dependencies installed
 
 ## Marketplace with two test accounts
 
-Use a dedicated nonproduction D1 database with the [passkey setup](studforge-collections.md#cloudflare-d1-pilot). Apply the migrations through `0004_fulfillment.sql`, then `db/studforge/d1/0005_test_checkout.sql`, `db/studforge/d1/0006_test_payouts.sql`, `db/studforge/d1/0007_test_delivery.sql`, `db/studforge/d1/0008_test_resolution.sql`, `db/studforge/d1/0009_test_readiness.sql`, `db/studforge/d1/0010_test_operations.sql`, `db/studforge/d1/0011_test_recovery.sql` and [`0012_test_members.sql`](studforge-members.md) in order. Simulation and provider tests need all eight test migrations. Apply them only on test D1. Use separate browser profiles for seller and buyer. Set the server variable `STUDFORGE_CHECKOUT=simulate` for the same sample flow. The exact D1 origin must be an HTTPS Vercel preview or HTTP localhost with a port. Leaving checkout unset disables all order endpoints. Production is blocked.
+Use a dedicated nonproduction D1 database with the [passkey setup](studforge-collections.md#cloudflare-d1-pilot). Apply the migrations through `0004_fulfillment.sql`, then `db/studforge/d1/0005_test_checkout.sql`, `db/studforge/d1/0006_test_payouts.sql`, `db/studforge/d1/0007_test_delivery.sql`, `db/studforge/d1/0008_test_resolution.sql`, `db/studforge/d1/0009_test_readiness.sql`, `db/studforge/d1/0010_test_operations.sql`, `db/studforge/d1/0011_test_recovery.sql`, [`0012_test_members.sql`](studforge-members.md), `db/studforge/d1/0013_test_fulfillment.sql` and [0014_test_returns.sql](studforge-returns.md) in order. Simulation and provider tests need all ten test migrations. Apply them only on test D1. Use separate browser profiles for seller and buyer. Set the server variable `STUDFORGE_CHECKOUT=simulate` for the same sample flow. The exact D1 origin must be an HTTPS Vercel preview or HTTP localhost with a port. Leaving checkout unset disables all order endpoints. Production is blocked.
 
 - Post a fresh listing or bounty. Prices and counters are for items only, in USD. Review and save old drafts again. Older delivered totals, pickup offers and prior holds cannot enter checkout. Withdraw or close and repost. Earlier shipped orders retain their receipt history.
 - Reserve a listing, or negotiate and accept an offer. Open **Marketplace → Test orders** in each account. Only the two members can see an order. The seller selects one of three weight and dimension presets, confirms the sealed parcel and selects the label option. The buyer waits for seller approval.
@@ -47,6 +47,17 @@ The Shippo adapter selects an eligible USPS Ground Advantage or Priority Mail te
 - Both people see the timeline and local event times. Refresh after the other person acts. Only the seller receives signed label links. The review counts the agreed quantities and groups bounty allocations across bins. A partial listing shows the pieces already disclosed as missing.
 - Only the buyer may accept after delivery, report missing, damaged, incorrect or undelivered goods, or resolve their own report. The report pauses payout until resolved. A stale acceptance cannot resolve a newer problem. Reports use fixed categories to keep personal details out of the timeline. Opening a report alone sends no money and files no card dispute.
 - Buyer acceptance or an independent seller decision enables the seller's test payout button. This is a test rule. No payout runs on a scan, report, timeout or acceptance. Ending the exercise releases the reservation and preserves the order history in the test database.
+
+See [US sample routes, returns and Shippo notification setup](studforge-returns.md) for the buyer return walkthrough.
+
+## Review test inventory
+
+1. Complete delivery review on a **new** test listing or bounty offer. Open **Test orders → Test inventory & receipts → View receipt → Review test inventory**. Canceled or refunded orders have no inventory action. Older receipts without seller allocations can still show the agreed contents.
+2. Check the before and after counts. A kit stays together as one copy, including declared omissions. For loose parts the buyer sees one line per part and condition. The seller sees separate lots with practice balances starting at the quantities on hand when the order was quoted.
+3. Choose **Apply to test inventory**. Switch roles or sign in as the other member and verify their private counts are unchanged. Each person opts in independently. Choose **Undo test update** to reverse your own change. Both actions leave the original receipt, reservations, payment and personal collection intact.
+4. Try repeating the sale of the sample kit after ending the first order. The second seller update should be blocked until the first is undone. If two tabs compete, use **Refresh counts** and review the new balance before trying again.
+
+Practice counts persist in the dedicated test database or until the local demo shuts down. Seller balances share a copy or lot across orders. Buyer purchases use a separate practice inventory. No one can relist these balances. A version check per member and test mode guards the whole order, including multi-lot offers. Retries never post an update twice. Do not use this rehearsal as a return or refund.
 
 ## Cancellations, disputes and test inventory
 
@@ -82,8 +93,8 @@ Use the seller receipt and notifications to review an unexpected [bank failure a
 
 ### Tracking, evidence and balances
 
-- Shippo checks both fixed US address fixtures using [address validation](https://docs.goshippo.com/api-reference/addresses/create-a-new-address) before quoting. The app never requests member addresses. **Check Shippo tracking** queries the saved test label only. Test labels may have no scans. The two sample scan buttons remain available.
-- The optional `/shippo/tracking` endpoint requires a separate [Shippo signing secret](https://docs.goshippo.com/tracking/webhook-security) named `SHIPPO_SECRET`. Leave it off until Shippo enables signed test notifications. Only a signed test USPS scan with a unique saved label match is eligible. Older scans cannot reverse delivery or a return.
+- Shippo checks both selected US address presets using [address validation](https://docs.goshippo.com/api-reference/addresses/create-a-new-address) before quoting. The app never requests member addresses. **Check Shippo tracking** queries the saved test label only. Test labels may have no scans. The two sample scan buttons remain available.
+- The optional `/shippo/tracking` endpoint requires a separate [Shippo signing secret](https://docs.goshippo.com/tracking/webhook-security) named `SHIPPO_SECRET`. Leave it off until Shippo enables signed test notifications. Only a signed test USPS scan with a unique saved label match is eligible. Scans that predate payment or the label, or match multiple active labels, cannot advance an order. Older scans cannot reverse delivery or a return.
 - In the demo, simulate transit, open **Try a shipping problem**, then choose **Returned to sender**. Switch to Buyer and report non-receipt. A confirmed exception allows a report before delivery. A reviewer cannot approve seller release without delivery. An escalated case freezes later scans.
 - Choose **Case photos** after reporting a problem. Each party can submit, replace or remove one test item photo. The server downsizes it and strips metadata. Only the submitter and an independent reviewer after escalation may read it. Photos are hidden after seven days, purged daily and deleted on resolution. Use no personal images or shipping labels. Keep real evidence disabled pending a retention and moderation review.
 - A seller can open a paid receipt and choose **Check test fees & balances**. StudForge verifies the original charge, linked transfer, bank payout and any successful refund against their [balance transactions](https://docs.stripe.com/api/balance_transactions/object). Only whole-cent totals and dates are saved. Compare the card fee with the estimate. The platform transfer and seller bank payout are separate accounts. Never subtract both from platform revenue. Missing or mismatched records leave the last dated check in place. A test balance check cannot determine real pricing or reconcile monthly account fees.
