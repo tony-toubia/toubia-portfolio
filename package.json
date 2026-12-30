@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/studforge/verify-test-scans.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
