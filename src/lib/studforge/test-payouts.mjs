@@ -37,6 +37,32 @@ function checkPayout(p,record) {
         p.metadata?.order===record.order_id && p.metadata.transfer===record.transfer && statuses.includes(p.status));
 }
 
+// Both a signed notification and a manual refresh read the existing payout.
+// Never use the status from the notification. Delivery order is not guaranteed.
+export async function refreshPayout(q,stripe,record) {
+    requireMatch(record.payout?.startsWith('po_') && record.recipient?.startsWith('acct_') && record.transfer);
+    const payout=await stripe.payouts.retrieve(record.payout,{},{stripeAccount:record.recipient});
+    checkPayout(payout,record);
+    if (record.status===payout.status) return record;
+    const next={
+        pending:['in_transit','paid','failed','canceled'],
+        in_transit:['paid','failed','canceled'],
+        paid:['failed'],
+    };
+    // Recheck after a concurrent update. A bank failure can arrive after
+    // payment or even after the order was closed. Never issue a replacement.
+    for (let attempt=0;attempt<2;attempt++) {
+        if (!next[record.status]?.includes(payout.status)) break;
+        const [changed]=await q(`UPDATE sf_test_disbursements SET status=?
+            WHERE order_id=? AND payout=? AND recipient=? AND status=? RETURNING *`,
+            payout.status,record.order_id,record.payout,record.recipient,record.status);
+        if (changed) return changed;
+        record=await readLedger(q,record.order_id);
+        checkPayout(payout,record);
+    }
+    return record;
+}
+
 const report=record=>({status:record.status,amount:record.amount,transferred:!!record.transfer,bankPayout:!!record.payout});
 
 // Only the seller on a paid, labeled sandbox order can initiate this.
@@ -108,13 +134,7 @@ export async function payoutTest(q,row,stripe,start,active) {
         }
         if (record.payout) {
             stage='payout status';
-            const payout=await stripe.payouts.retrieve(record.payout,{},ctx);
-            checkPayout(payout,record);
-            if (record.status!==payout.status) {
-                await q(`UPDATE sf_test_disbursements SET status=? WHERE order_id=? AND payout=? AND status=?`,
-                    payout.status,id,record.payout,record.status);
-                record=await readLedger(q,id);
-            }
+            record=await refreshPayout(q,stripe,record);
         }
         return complete(record);
     } catch (err) {

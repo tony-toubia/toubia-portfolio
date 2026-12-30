@@ -14,8 +14,10 @@ const db=new DatabaseSync(':memory:');
 for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment','0005_test_checkout','0006_test_payouts','0007_test_delivery','0008_test_resolution'])
     db.exec(read('db/studforge/d1/'+name+'.sql').toString());
 const q=async(sql,...values)=>db.prepare(sql).all(...values.map(String));
-const host='127.0.0.1:4346', origin='http://'+host;
-const services=testServices({STUDFORGE_CHECKOUT:'simulate'},'http://localhost:4346');
+const port=Number(process.env.STUDFORGE_DEMO_PORT||4346);
+if (!Number.isInteger(port) || port<1024 || port>65535) throw Error('Invalid demo port');
+const host='127.0.0.1:'+port, origin='http://'+host;
+const services=testServices({STUDFORGE_CHECKOUT:'simulate'},'http://localhost:'+port);
 const action=(owner,action,body)=>marketAction(q,owner,origin,{...body,owner,action},()=>catalog,services);
 for (const owner of ['buyer','seller','reviewer'])
     await q('INSERT INTO sf_accounts(id,origin,credential,public_key,counter) VALUES(?,?,?,?,0)',owner,origin,owner,'test');
@@ -39,7 +41,7 @@ for (const name of ['checkout','checkout-core','test-desk']) assets.set('/'+name
 for (const name of ['collection','style','market']) assets.set('/'+name+'.css',['text/css','public/studforge/css/'+name+'.css']);
 const allowed=['testOrders','testOrder','testQuote','testApprove','testRequote','testPay','testLabel','testEnd',
     'testTransit','testDelivered','testIssue','testAcceptDelivery','testResolveIssue','testCancel','testRefund','testRetryRefund',
-    'testEscalate','testRuleRefund','testRuleRelease','testRead','testReceipt','testResume'];
+    'testEscalate','testRuleRefund','testRuleRelease','testRead','testReconcile','testReceipt','testResume'];
 createServer(async(req,res)=>{
     const reply=(code,body='',type='application/json')=>{
         res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
@@ -65,4 +67,4 @@ createServer(async(req,res)=>{
         const result=await action(who,method,fields);
         reply(result.status,JSON.stringify(result.body));
     } catch { reply(400,'{}'); }
-}).listen(4346,'127.0.0.1',()=>console.log('StudForge local checkout demo · '+origin));
+}).listen(port,'127.0.0.1',()=>console.log('StudForge local checkout demo · '+origin));

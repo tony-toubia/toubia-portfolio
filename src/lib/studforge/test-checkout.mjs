@@ -57,7 +57,8 @@ function present(row,owner,mode) {
         result.quote=seller?{...publicQuote,monthly,payout,processing,proceeds,commission,singleSale}:publicQuote;
         if (!seller || state!=='paid') delete result.quote.requoted;
     }
-    if (['initiated','transferred','pending','in_transit'].includes(row.payout_status)) result.releaseBlocked=true;
+    if (row.payout_status && row.payout_status!=='paid') result.releaseBlocked=true;
+    if (mode==='sandbox' && row.payout_status==='paid') result.canClose=true;
     if (seller && mode==='sandbox' && row.payout_status) {
         result.disbursement={status:row.payout_status,amount:row.payout_amount};
     }
@@ -206,7 +207,7 @@ export async function testCheckout(q,owner,origin,input,services) {
         const rows=await find(q,owner,origin);
         return ok({mode,rows:rows.map(r=>present(r,owner,mode)),...await desk(q,owner,origin,mode)});
     }
-    if (['testRead','testRuleRefund','testRuleRelease','testReceipt','testResume'].includes(action))
+    if (['testRead','testRuleRefund','testRuleRelease','testReconcile','testReceipt','testResume'].includes(action))
         return deskAction(q,owner,origin,input,services);
     if (typeof ref!=='string' || !['listing','offer'].includes(kind)) return invalid();
     const read=async()=> (await find(q,owner,origin,kind,ref))[0];
@@ -331,7 +332,7 @@ export async function testCheckout(q,owner,origin,input,services) {
                     AND e.transit_at IS NOT NULL AND e.accepted_at IS NULL
                     AND NOT EXISTS(SELECT 1 FROM sf_test_cases c WHERE c.order_id=e.order_id AND c.decision='release'))
                 AND NOT EXISTS (SELECT 1 FROM sf_test_disbursements WHERE order_id=sf_test_orders.id
-                    AND status NOT IN ('paid','failed','canceled')) RETURNING id`,id,row.state);
+                    AND status<>'paid') RETURNING id`,id,row.state);
             return closed.length?ok({closed:true}):stale();
         } else return stale();
     } catch (err) {
