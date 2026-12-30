@@ -67,6 +67,11 @@ A seller should be able to explain a month of test orders, identify problems and
 - [Recovery, moderation and privacy controls](studforge-members.md) are implemented for the test checkout environment. Members can register backup passkeys, revoke lost keys, sign out other sessions and report listings, bounties or received offers. Ordinary members can also save a single-use recovery code. Independent staff can review and hide reported posts, pause new deals and handle appeals.
 - Remaining before broader access includes physical-device validation, out-of-band security notices, staff enrollment and training, handling coordinated abuse, and policy review for retention and account deletion.
 
+## Marketplace Sprint 11 · Fulfillment and inventory (in progress)
+
+- [Test receipt inventory](studforge-checkout.md#review-test-inventory) lets both members review, apply and undo their own practice counts. Tests cover incomplete kits, multi-lot offers, repeat taps, refunds and competing claims. Shipping checks reject stale and ambiguous parcel scans at the point of use.
+- Next, connect and verify signed Shippo test events, rehearse private US addresses with fictional fixtures, and add buyer-initiated returns with tracking and inventory reconciliation. The existing carrier return-to-sender event is separate. Review retention for test allocations before expanding access.
+
 ## Proposed path to a small US pilot
 
 The sprint count is a planning estimate. The last milestone is a go/no-go review with separate approval required to move real money or mail a parcel.

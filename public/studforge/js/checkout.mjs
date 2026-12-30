@@ -1,4 +1,4 @@
-import { testDesk } from './test-desk.mjs?v=5';
+import { testDesk } from './test-desk.mjs?v=6';
 import { parcels, fees, deliveryIssues } from './checkout-core.mjs?v=2';
 
 export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
@@ -223,7 +223,7 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
         w.print();
     }
     async function act(action,key) {
-        if (action.startsWith('testOps') || action.startsWith('testSales') || ['testSale','testEvidence','testReviewEvidence','testPhoto','testRemovePhoto','testFees','testRuleRefund','testRuleRelease','testReconcile','testReceipt','testReceiptMore','testRead','testResume'].includes(action)) {
+        if (action.startsWith('testStock') || action.startsWith('testOps') || action.startsWith('testSales') || ['testSale','testEvidence','testReviewEvidence','testPhoto','testRemovePhoto','testFees','testRuleRefund','testRuleRelease','testReconcile','testReceipt','testReceiptMore','testRead','testResume'].includes(action)) {
             const page=await desk.act(action,key,row?.id,row);
             return page==='refresh'?act('testOrders'):page;
         }

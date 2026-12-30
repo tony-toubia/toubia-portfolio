@@ -1,3 +1,4 @@
+import { testStock } from './test-stock.mjs';
 import { rate } from './test-trust.mjs';
 import { support } from './test-support.mjs';
 import { statement } from './test-statement.mjs';
@@ -212,6 +213,7 @@ export async function testCheckout(q,owner,origin,input,services) {
     if (!['simulate','sandbox'].includes(services?.mode)) return error(403,'Test checkout is disabled here.');
     const {action,kind,ref,id}=input;
     const {mode}=services;
+    if (action.startsWith('testStock')) return testStock(q,owner,origin,mode,input);
     if (action==='testOpsRecover' && mode==='sandbox' && services.reverseTransfer) return services.reverseTransfer(q,owner,origin,input);
     if (action==='testOpsRate') return rate(q,owner,origin,mode,input);
     if (action==='testOpsMonth') return statement(q,owner,origin,services,input);

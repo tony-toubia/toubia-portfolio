@@ -43,6 +43,7 @@ function setup(t) {
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0010_test_operations.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0011_test_recovery.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0012_test_members.sql').toString());
+    for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0013_test_fulfillment.sql').toString());
     async function q(sql,...params) {
         try { return db.prepare(sql).all(...params.map(String)); }
         catch(e) {
@@ -1847,6 +1848,18 @@ test('signed test carrier scans ignore unknown labels, invalid signatures, dupli
     assert.equal(await send('DELIVERED',0,tracking,false),204);
     assert.equal(await send('DELIVERED',0,tracking+'1'),204);
     assert.equal((await f.read('seller')).delivery.transit,null);
+    assert.equal(await send('DELIVERED',60000),204);
+    assert.equal((await f.read('first')).delivery.delivered,null);
+    f.db.exec("UPDATE sf_test_orders SET paid=paid-120");
+    assert.equal(await send('DELIVERED',45000),204);
+    assert.equal((await f.read('first')).delivery.delivered,null);
+    f.db.exec("UPDATE sf_test_notices SET created=created-60 WHERE event='label'");
+    // Queue a valid scan, then collide the tracking number before it is processed.
+    assert.equal(await send('DELIVERED',20000),204);
+    f.db.exec(`INSERT INTO sf_test_orders(id,kind,ref,buyer,seller,mode,deadline,state,quote,paid,label)
+        SELECT 'other',kind,'another',buyer,seller,mode,deadline,state,quote,paid,label FROM sf_test_orders`);
+    assert.equal((await f.read('first')).delivery.delivered,null);
+    f.db.exec("UPDATE sf_test_orders SET state='closed' WHERE id='other'");
     assert.equal(await send('FAILURE',10000),204);
     const d=(await f.read('seller')).delivery;
     assert.equal(d.exception,'failure');
@@ -2627,4 +2640,123 @@ test('safety screen connects the listing, reviewer and appeal without exposing t
     await appeals('safetyTake','0');
     await appeals('safetyInspect','0');
     assert.match(await appeals('safetyRule','0-restored'),/Restriction removed/);
+});
+
+async function receiveForStock(f) {
+    for (const action of ['testLabel','testTransit','testDelivered'])
+        assert.equal((await f.act('seller',action)).status,200,action);
+    assert.equal((await f.act('first','testAcceptDelivery')).status,200);
+}
+for (const kind of ['listing','offer']) test('test stock · '+kind+' scoped, explicit and reversible',async t=>{
+    const f=await paidTestOrder(t,kind), {act,db,call,input,trade}=f;
+    const before=db.prepare('SELECT * FROM sf_collections').all();
+    assert.equal((await act('first','testStockView')).status,409);
+    await receiveForStock(f);
+    assert.equal((await act('second','testStockView')).status,409);
+    assert.equal((await trade('first','testStockView',{id:input.id})).status,403);
+    assert.equal((await act('seller','testStockApply',{confirm:false,revision:0})).status,409);
+    assert.equal((await act('seller','testStockUndo',{revision:0})).status,409);
+    assert.equal((await act('first','testStockApply',{revision:'0'})).status,409);
+    const view=async who=>(await act(who,'testStockView')).body.stock;
+    const seller=await view('seller'),buyer=await view('first');
+    const qty=kind==='listing'?1:3;
+    assert.equal(buyer.kind,kind==='listing'?'kit':'parts');
+    assert.equal(buyer.changes[0].after,qty);
+    assert.equal(seller.changes[0].before,kind==='listing'?1:7);
+    assert.equal(seller.changes[0].after,kind==='listing'?0:4);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM sf_test_stock_log').get().n,0);
+    if (kind==='offer') for (const side of [buyer,seller]) {
+        assert.equal(side.changes[0].part,key);
+        assert.ok(side.changes[0].grade);
+    }
+    for (const side of [buyer,seller]) {
+        const data=JSON.stringify(side);
+        for (const secret of ['Secret',f.copy.id,f.stock.lots[0].id,input.id,'example.org']) assert.ok(!data.includes(secret));
+    }
+    assert.equal((await act('seller','testEnd')).status,200);
+    const cmds=await Promise.all([1,2].map(()=>act('seller','testStockApply',{revision:0,qty:500,item:'arbitrary'})));
+    for (const result of cmds) assert.equal(result.body.stock.applied,true);
+    assert.equal((await view('seller')).revision,1);
+    assert.equal((await view('first')).revision,0);
+    assert.equal((await act('first','testStockApply',{revision:0})).body.stock.applied,true);
+    assert.equal((await act('first','testStockApply',{revision:1})).status,409);
+    for (let i=0;i<2;i++) assert.equal((await act('seller','testStockUndo',{revision:1})).body.stock.applied,false);
+    // A very late retry may acknowledge a previous write, never reapply it after undo.
+    assert.equal((await act('seller','testStockApply',{revision:0})).body.stock.applied,false);
+    assert.equal((await view('seller')).changes[0].before,seller.changes[0].before);
+    assert.equal((await view('first')).changes[0].before,qty);
+    assert.equal(db.prepare('SELECT count(*) n FROM sf_test_stock_log').get().n,3);
+    assert.equal(db.prepare('SELECT count(*) n FROM sf_test_moves').get().n,1);
+    assert.deepEqual(db.prepare('SELECT * FROM sf_collections').all(),before);
+    assert.deepEqual((await call('seller','GET')).body.stock,f.stock);
+    db.exec("UPDATE sf_accounts SET origin='https://other.example.org' WHERE id='seller'");
+    assert.equal((await act('first','testStockView')).status,409);
+    assert.equal((await act('first','testStockUndo',{revision:1})).status,409);
+});
+
+test('two accepted orders compete for one test copy, then recover after undo',async t=>{
+    const f=await paidTestOrder(t), {act,input,trade,db}=f;
+    const id=input.id;
+    await receiveForStock(f);
+    assert.equal((await act('seller','testEnd')).status,200);
+    assert.equal((await trade('first','reserve',{id:input.ref},{services:sim})).status,200);
+    delete input.id;
+    input.deadline=(await f.read('seller')).deadline;
+    input.id=(await act('seller','testQuote',parcel)).body.order.id;
+    assert.notEqual(input.id,id);
+    await act('seller','testApprove');
+    input.deadline=(await act('first','testPay',{total:3000})).body.order.deadline;
+    await receiveForStock(f);
+    const ids=[id,input.id];
+    const results=await Promise.all(ids.map(id=>act('seller','testStockApply',{id,revision:0})));
+    assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+    const winner=ids[results.findIndex(r=>r.status===200)], loser=ids.find(k=>k!==winner);
+    const remaining=(await act('seller','testStockView',{id:loser})).body.stock;
+    assert.equal(remaining.short,true);
+    assert.equal(remaining.changes[0].before,0);
+    assert.equal((await act('seller','testStockApply',{id:loser,revision:1})).status,409);
+    assert.equal((await act('seller','testStockUndo',{id:winner,revision:1})).status,200);
+    assert.equal((await act('seller','testStockApply',{id:loser,revision:2})).status,200);
+    assert.deepEqual(db.prepare('SELECT balance FROM sf_test_stock_lines ORDER BY seq').all().map(l=>l.balance),[0,1,0]);
+});
+
+test('stock review excludes refunds and never guesses missing seller lots from a current collection',async t=>{
+    const f=await paidTestOrder(t);
+    assert.equal((await f.act('first','testCancel')).status,200);
+    assert.equal((await f.act('first','testStockView')).status,409);
+    assert.equal((await f.act('seller','testStockApply',{revision:0})).status,409);
+    const old=await paidTestOrder(t,'offer');
+    await receiveForStock(old);
+    old.db.exec('DELETE FROM sf_test_picks');
+    assert.equal((await old.act('seller','testStockView')).body.stock.unavailable,true);
+    assert.equal((await old.act('seller','testStockApply',{revision:0})).status,409);
+    assert.equal((await old.act('first','testStockView')).body.stock.changes[0].after,3);
+});
+
+test('multiple lots commit together, grouped for buyer and individually reversible by seller',async t=>{
+    const f=setup(t),{stock,put,trade,db}=f;
+    stock.lots[0].qty=4;
+    addLot(stock,{key,bin:'Hidden location',qty:3});
+    await put();
+    const offer=await proposal(f);
+    assert.equal(offer.picks.length,2);
+    const ref=offer.id;
+    assert.equal((await trade('seller','sendOffer',offer)).status,200);
+    assert.equal((await trade('first','counterOffer',{id:ref,round:0,delivery:'ship',cents:2500,confirm:true})).status,200);
+    assert.equal((await trade('seller','acceptOffer',{id:ref,round:1,confirm:true})).status,200);
+    const input={kind:'offer',ref,confirm:true};
+    const act=(who,action,data={})=>trade(who,action,{...input,...data},{services:sim});
+    input.deadline=(await act('first','testOrder')).body.order.deadline;
+    input.id=(await act('seller','testQuote',parcel)).body.order.id;
+    await act('seller','testApprove');
+    input.deadline=(await act('first','testPay',{total:3000})).body.order.deadline;
+    await receiveForStock({act});
+    const view=async who=>(await act(who,'testStockView')).body.stock;
+    const plan=await view('seller');
+    assert.equal(plan.changes.length,2);
+    assert.equal((await view('first')).changes.length,1);
+    assert.equal((await act('seller','testStockApply',{revision:0})).status,200);
+    assert.equal(db.prepare('SELECT SUM(delta) n FROM sf_test_stock_lines').get().n,-3);
+    assert.equal((await act('seller','testStockUndo',{revision:1})).status,200);
+    assert.deepEqual((await view('seller')).changes,plan.changes);
 });

@@ -11,7 +11,7 @@ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
 const load=name=>JSON.parse(gunzipSync(read('public/studforge/data/collection/'+name+'.json.gz')));
 const catalog=inventoryCatalog(load('catalog'),load('manifests'));
 const db=new DatabaseSync(':memory:');
-for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment','0005_test_checkout','0006_test_payouts','0007_test_delivery','0008_test_resolution','0009_test_readiness','0010_test_operations','0011_test_recovery','0012_test_members'])
+for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment','0005_test_checkout','0006_test_payouts','0007_test_delivery','0008_test_resolution','0009_test_readiness','0010_test_operations','0011_test_recovery','0012_test_members','0013_test_fulfillment'])
     db.exec(read('db/studforge/d1/'+name+'.sql').toString());
 const q=async(sql,...values)=>db.prepare(sql).all(...values.map(String));
 const port=Number(process.env.STUDFORGE_DEMO_PORT||4346);
@@ -37,9 +37,9 @@ async function reserve() {
 await reserve();
 const assets=new Map([['/',['text/html','scripts/studforge/checkout-demo.html']],
     ['/kit.png',['image/png','public/studforge/thumbnails/21319-1.png']]]);
-for (const name of ['checkout','checkout-core','test-desk','test-sales','test-operations','test-trust']) assets.set('/'+name+'.mjs',['text/javascript','public/studforge/js/'+name+'.mjs']);
+for (const name of ['checkout','checkout-core','test-desk','test-sales','test-operations','test-trust','test-stock']) assets.set('/'+name+'.mjs',['text/javascript','public/studforge/js/'+name+'.mjs']);
 for (const name of ['collection','style','market']) assets.set('/'+name+'.css',['text/css','public/studforge/css/'+name+'.css']);
-const allowed=['testSales','testOrders','testOrder','testQuote','testApprove','testRequote','testPay','testLabel','testEnd',
+const allowed=['testStockView','testStockApply','testStockUndo','testSales','testOrders','testOrder','testQuote','testApprove','testRequote','testPay','testLabel','testEnd',
     'testTransit','testDelivered','testIssue','testAcceptDelivery','testResolveIssue','testCancel','testRefund','testRetryRefund',
     'testEscalate','testRuleRefund','testRuleRelease','testRead','testReconcile','testReceipt','testResume',
     'testFailure','testReturn','testEvidence','testPhoto','testRemovePhoto'];

@@ -1,3 +1,4 @@
+import { stockView } from './test-stock.mjs?v=1';
 import { operations } from './test-operations.mjs?v=1';
 import { salesView } from './test-sales.mjs?v=2';
 import { deliveryIssues } from './checkout-core.mjs?v=2';
@@ -17,12 +18,13 @@ const events={
 };
 function outcome(r,money) {
     if (r.status) return events['refund_'+r.status]+' · '+money(r.amount);
-    if (r.delta) return (r.delta>0?'+':'−')+Math.abs(r.delta).toLocaleString()+' pieces · Test inventory';
+    if (r.delta) return (r.delta>0?'+':'−')+Math.abs(r.delta).toLocaleString()+' pieces · Order receipt';
     if (r.state==='void') return 'Quote withdrawn';
     if (r.state==='closed') return r.paid?'Test ended':'Canceled';
     return r.paid?'Test payment received':'Hold expired';
 }
 export function testDesk({btn,esc,when,money,trade,itemLabel,mode}) {
+    const stock=stockView({btn,esc,trade,itemLabel});
     const ops=operations({trade,btn,esc,money});
     const sales=salesView({btn,esc,money,trade,mode});
     let evidence,caseId;
@@ -105,16 +107,19 @@ export function testDesk({btn,esc,when,money,trade,itemLabel,mode}) {
         evidence=caseId=null;
         sales.clear();
         ops.clear();
+        stock.clear();
     }
     const count=()=>notices.filter(n=>n.unread).length;
     function render() {
         if (ops.active()) return ops.render();
         if (evidence) return photos();
         if (receipt) {
+            if (stock.active()) return stock.render(receipt);
             const r=receipt, info=r.contents;
             return `<section class="mk-desk"><h3>${esc(r.title)}</h3>
                 <strong>${outcome(r,money)}</strong>
                 <div class="stock-actions">${ops.summary(r.rating)}${r.bill?btn('testOpsContact','Get help'):''}</div>
+                ${r.delta && info?btn('testStockView','Review test inventory','','stock-primary'):''}
                 ${bill(r)}
                 ${r.issue_reason?`<p>${esc(deliveryIssues[r.issue_reason])} · ${r.decision==='release'?'Seller release approved':r.decision==='accepted'?'Resolved by buyer':r.decision==='refund'?'Refund approved':'In review'}</p>`:''}
                 ${r.postage==='review'?'<p>Check the original label refund with Shippo. Do not create a second request.</p>':''}
@@ -148,6 +153,10 @@ export function testDesk({btn,esc,when,money,trade,itemLabel,mode}) {
                 ${['requested','pending'].includes(r.status)||['requested','checking','queued'].includes(r.postage)?btn('testResume','Check refund',i):''}</div></div>`).join('')}</details>`:''}`;
     }
     async function act(action,key,orderId,source) {
+        if (action.startsWith('testStock') && receipt?.delta && receiptId) {
+            await stock.act(action,receiptId);
+            return 'orders';
+        }
         if (action==='testOpsReviewReceipt') {
             receipt=(await trade('testReceipt',{id:orderId})).receipt;
             receiptId=orderId;
