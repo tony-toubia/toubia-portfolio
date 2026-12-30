@@ -107,7 +107,7 @@
         const a = model.anchor || {}, faults = [];
         if (model.warnings && model.warnings.length) faults.push(`Skipped operations: ${model.warnings.slice(0, 6).join('; ')}`);
         if (overlaps(model)) faults.push('Two parts occupy the same space');
-        const loose=window.StudForgeBond?.unfastened(model.bricks||[],window.LEGO_PARTS);
+        const loose=(window.StudForgeContacts?.problem||window.StudForgeBond?.unfastened)?.(model.bricks||[],window.LEGO_PARTS);
         if(loose) faults.push(loose);
         if (a.stuck) faults.push(`${a.stuck} unsupported assemblies`);
         if (a.struts) faults.push(`${a.struts} rescue supports; longest ${a.maxStrut} plates`);

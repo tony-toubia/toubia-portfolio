@@ -237,6 +237,7 @@
             const report = { option, overlap:faults.includes('Two parts occupy the same space'), pieces: draft && draft.bricks && draft.bricks.length || 0, supports: a.struts || 0, longestSupport: a.maxStrut || 0, movedGroups: a.dropped || 0, unsupportedGroups: a.stuck || 0, skippedSections: warnings.length, gaps: [] };
             report.interior = faults.find(f=>/^(Solid|Empty) (arena )?interior/.test(f))?.split('.')[0];
             report.smooth = faults.some(f=>f.includes('rests on smooth tile'));
+            report.slope = faults.some(f=>f.includes('misses the studs on the slope'));
             // Number-only footprint gaps help the designer repair unsupported painted decorations.
             // Measure actual curved surfaces. A gap is diagnostic context, not proof of failure: bridging plates can span empty space.
             const columns = new Map();
@@ -266,6 +267,7 @@
                 const item = document.createElement('li'), problems = [];
                 if (report.interior) problems.push(report.interior);
                 if (report.smooth) problems.push('a loose piece sits on a smooth tile');
+                if (report.slope) problems.push('a piece misses the raised studs on a slope');
                 if (report.overlap) problems.push('overlapping parts');
                 if (report.supports) problems.push(`${report.supports} extra supports needed`);
                 if (report.movedGroups) problems.push(`${report.movedGroups} sections changed position`);
@@ -396,7 +398,7 @@
                     if (!checked.ok || !concept.selection) continue;
                     // The small structural sketch must already connect properly. A full design may
                     // only refine this approved structure, so floating sketches cannot be choices.
-                    const draft = sf.generator.generateFromPrompt(prompt, variant, { bond:2, blueprint: checked.bp, concept: { id: concept.id, name: concept.name }, previewConcept: true });
+                    const draft = sf.generator.generateFromPrompt(prompt, variant, { fasteners:1, bond:2, blueprint: checked.bp, concept: { id: concept.id, name: concept.name }, previewConcept: true });
                     const faults = window.StudForgeConcept.quality(draft, data.identity || prompt);
                     if (draft?.dims) {
                         const fingerprint=JSON.stringify(draft.bricks.map(b=>[b.partId,b.x,b.y,b.z,b.rotY]).sort());
@@ -494,7 +496,7 @@
                         break;
                     }
                     const metadata = { id: approved.id, name: approved.name, identity: approved.identity, sources: approved.sources || [], referenceStatus: approved.referenceStatus, sketch: approved.sketch };
-                    const opts = { bond:2, blueprint: d.blueprint, concept: metadata };
+                    const opts = { fasteners:1, bond:2, blueprint: d.blueprint, concept: metadata };
                     const candidate = sf.generator.generateFromPrompt(prompt, conceptVariant, opts), faults = window.StudForgeConcept.quality(candidate, approved.identity || prompt);
                     if (faults.length) {
                         previousBlueprint = d.blueprint;
@@ -510,7 +512,7 @@
                 if (approved.sketch && mine===revision && dialog.open) {
                     const {id,name,description,identity,sources,referenceStatus,sketch}=approved;
                     selection={direct:true,seed:conceptVariant,opts:{
-                        bond:2,blueprint:{...sketch,name,description},
+                        fasteners:1,bond:2,blueprint:{...sketch,name,description},
                         concept:{id,name,identity,sources,referenceStatus,sketch},
                     }};
                     build.textContent='Build draft as shown';

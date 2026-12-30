@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import {customGuide,canPlan} from '../../public/studforge/js/custom-guide.mjs';
+import {inventory,frame} from '../../public/studforge/js/assembly-core.mjs';
 
 const root = process.cwd();
 const blueprint = { name: 'Approved hawk', description: 'White hawk in a red H shirt', base: { w: 12, d: 10, color: 'LIGHT_GREY' }, ops: [
@@ -24,7 +26,7 @@ function gallery(storage = new Map(), search = '') {
         localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
         document: { head: new Node('head'), body: new Node('body'), createElement: tag => new Node(tag), addEventListener() {} }, navigator: { clipboard: { writeText: async s => clipboard.push(s) } } };
     context.window = context; vm.createContext(context);
-    for (const file of ['colors','parts-catalog','bond','forge-grid','forge-modules','brick-art','arena','design-options','blueprint','forge-builders','forge-builders-2','forge-builders-3','models-db','generator','library-core','concept-core']) vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js', `${file}.js`), 'utf8'), context);
+    for (const file of ['colors','parts-catalog','bond','build-contacts','forge-grid','forge-modules','brick-art','arena','design-options','blueprint','forge-builders','forge-builders-2','forge-builders-3','models-db','generator','library-core','concept-core']) vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js', `${file}.js`), 'utf8'), context);
     vm.runInContext('window.testGenerator = new BrickGenerator()', context);
     const sf = { state: { prompt: '', variant: 0, opts: {} }, model: null, viewer: {}, on: (key, fn) => (events[key] ||= []).push(fn), emit: key => (events[key] || []).forEach(fn => fn()), toast: msg => notices.push(msg), headerAction() {}, shareItem() {}, setPrompt: p => sf.state.prompt = p, closeMake() {},
         forge(prompt, variant, opts) { sf.state = { prompt, variant, opts }; sf.model = context.testGenerator.generateFromPrompt(prompt, variant, opts); sf.emit('model'); return sf.model; } };
@@ -32,6 +34,131 @@ function gallery(storage = new Map(), search = '') {
     vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js/gallery.js'), 'utf8'), context);
     return { sf, storage, notices, historyWrites, clipboard, context };
 }
+
+test('a flat base needs exposed studs, with all four orientations of the slope and a bridge',()=>{
+    const {context:{ForgeGrid,StudForgeContacts:contacts,LEGO_PARTS:parts}}=gallery();
+    for(const [q,[x,z]] of [[0,0],[0,0],[0,1],[1,0]].entries()) {
+        for(const high of [false,true]) {
+            const g=new ForgeGrid();
+            g.part('3040','RED',0,0,0,{rotY:q*Math.PI/2});
+            const low=[[0,1],[1,0],[0,0],[0,0]][q];
+            g.part('3024','BLUE',...(high?[x,z]:low),3);
+            const message=contacts.problem(g.parts,parts);
+            if(high) assert.equal(message,'');
+            else assert.match(message,/slope/);
+            assert.equal(contacts.repair(g.parts,parts).length,0);
+        }
+    }
+    const g=new ForgeGrid();
+    g.part('3070','RED',0,0,0);
+    g.part('3024','RED',0,1,0);
+    g.part('3023','BLUE',0,0,1);
+    assert.equal(contacts.repair(g.parts,parts).length,0);
+    g.parts.splice(1,1);
+    assert.match(contacts.problem(g.parts,parts),/tile/);
+    assert.equal(contacts.repair(g.parts,parts).length,1);
+    assert.equal(contacts.problem(g.parts,parts),'');
+    assert.equal(g.parts[0].partId,'3024');
+    assert.equal(contacts.repair(g.parts,parts).length,0);
+});
+
+test('new ideas repair loose smooth supports and rehearse each occurrence once across 102 examples',()=>{
+    const {context:c}=gallery();
+    const prompts=['The O2 Arena','red dragon','green house','castle','space rocket','blue car','a large house','a haunted castle','lighthouse','pyramid','lion','dinosaur','T-rex','spaceship','Pirate ship','tree house','Viking ship','plane','hawk','monkey','fire truck','race car','tractor','elephant','apartment','giraffe','robot','crane','skyscraper','turtle','small yellow cottage','tower','train','fortress'];
+    let prior=0,changed=0;
+    for(const prompt of prompts) for(const seed of [0,1,2]) {
+        const old=c.testGenerator.generateFromPrompt(prompt,seed,{});
+        const m=c.testGenerator.generateFromPrompt(prompt,seed,{fasteners:1});
+        const contacts=bricks=>c.StudForgeContacts.analyze(bricks,c.LEGO_PARTS);
+        prior+=contacts(old.bricks).faults.length;
+        changed+=m.repairs?.length||0;
+        assert.equal(contacts(m.bricks).faults.length,0,prompt);
+        assert.equal(m.bricks.length,old.bricks.length+(m.repairs||[]).filter(f=>f.count===2).length,prompt);
+        const original=JSON.stringify(m.bricks);
+        const {bricks,plan}=customGuide(m,c.StudForgeContacts,c.LEGO_PARTS,c.StudForgeConcept.interior(m));
+        assert.equal(JSON.stringify(m.bricks),original);
+        assert.equal(new Set([...bricks,...m.bricks]).size,m.bricks.length);
+        assert.equal(bricks.length,m.bricks.length);
+        assert.ok(plan.steps.every(s=>!s.add||s.add.length<=6),prompt);
+        const ids=plan.steps.flatMap(s=>inventory(plan,s));
+        assert.equal(ids.length,m.bricks.length,prompt);
+        assert.equal(new Set(ids).size,ids.length,prompt);
+        assert.equal(frame(plan,plan.steps.length-1).visible.length,ids.length,prompt);
+    }
+    assert.ok(prior>0 && changed>0);
+});
+
+test('a roof, rolling assemblies and hinged parts get specific handling',()=>{
+    const {context:c}=gallery();
+    const planFor=m=>customGuide(m,c.StudForgeContacts,c.LEGO_PARTS,c.StudForgeConcept.interior(m)).plan;
+    const steps=p=>planFor(c.testGenerator.generateFromPrompt(p,0,{fasteners:1})).steps;
+    const arena=c.StudForgeDesign.options(c.testGenerator,'The O2 Arena',0)[0].model;
+    assert.equal(planFor(arena).steps.at(-1).action,'join');
+    assert.equal(canPlan({...arena,kind:'reference'}),false);
+    assert.equal(canPlan({...arena,kind:'mosaic'}),false);
+    const car=steps('blue car');
+    assert.ok(car.some(s=>s.action==='wheel'&&s.add.length%2===0));
+    assert.equal(car.at(-1).action,'park');
+    assert.ok(steps('train').filter(s=>s.action==='park').length>=2);
+    const dragon=steps('red dragon');
+    assert.ok(dragon.some(s=>s.action==='hinge'));
+    assert.ok(dragon.some(s=>s.flip));
+    assert.ok(steps('green house').some(s=>s.action==='pane'));
+});
+
+test('a gap below a canopy still requires the lower part first and a loose roof stays in place',()=>{
+    const {context:c}=gallery(),g=new c.ForgeGrid();
+    for (let z=0;z<4;z++) g.part('3024','RED',0,z,5);
+    g.part('3024','RED',0,0,0);
+    const {plan}=customGuide({bricks:g.parts},c.StudForgeContacts,c.LEGO_PARTS,{step:0});
+    assert.equal(plan.modules.length,1);
+    assert.ok(plan.steps.findIndex(s=>s.add.includes(4))<plan.steps.findIndex(s=>s.add.includes(0)));
+    assert.ok(plan.steps.some(s=>s.caution==='brace'));
+});
+
+test('attach hanging trim from below only when the path is clear, otherwise pair it with the upper plate',()=>{
+    const {context:c}=gallery();
+    for(const blocked of [false,true]) {
+        const g=new c.ForgeGrid();
+        g.part('3005','RED',0,0,0);
+        g.part('3024','BLUE',0,1,2);
+        g.part('3023','WHITE',0,0,3);
+        if(blocked) g.part('3024','RED',0,1,0);
+        const {plan}=customGuide({bricks:g.parts},c.StudForgeContacts,c.LEGO_PARTS);
+        const step=i=>plan.steps.findIndex(s=>s.add.includes(i));
+        assert.ok(step(0)<step(2));
+        assert.ok(plan.steps.every(s=>!s.caution));
+        if(blocked) {
+            assert.ok(step(3)<step(2));
+            assert.equal(step(1),step(2));
+            assert.equal(plan.steps[step(1)].action,'pair');
+        } else {
+            assert.ok(step(1)>step(2));
+            assert.equal(plan.steps[step(1)].flip,true);
+        }
+    }
+});
+
+test('old saves and old share links replay the original supports alongside repaired ideas',()=>{
+    const app=gallery(), {sf}=app;
+    const prior=sf.forge('castle',0,{});
+    sf.gallery.save();
+    const legacy=sf.gallery.list()[0];
+    const current=sf.forge('castle',0,{fasteners:1});
+    assert.ok(current.repairs.some(r=>r.from==='54200'&&r.count===2));
+    sf.gallery.save();
+    const next=sf.gallery.list()[0];
+    assert.equal(sf.gallery.list().length,2);
+    sf.gallery.open(legacy);
+    assert.equal(sf.state.opts.fasteners,0);
+    assert.equal(JSON.stringify(sf.model.bricks),JSON.stringify(prior.bricks));
+    sf.gallery.open(next);
+    assert.equal(sf.state.opts.fasteners,1);
+    assert.equal(JSON.stringify(sf.model.bricks),JSON.stringify(current.bricks));
+    const replay=gallery(new Map(),'?idea=castle');
+    assert.equal(replay.sf.state.opts.fasteners,0);
+    assert.equal(JSON.stringify(replay.sf.model.bricks),JSON.stringify(prior.bricks));
+});
 
 // The grid alone cannot catch a detached jaw. Reconstruct the viewer's centres in
 // world space, then undo the rotation about the actual 3937 bearing.
