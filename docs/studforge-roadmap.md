@@ -67,10 +67,10 @@ A seller should be able to explain a month of test orders, identify problems and
 - [Recovery, moderation and privacy controls](studforge-members.md) are implemented for the test checkout environment. Members can register backup passkeys, revoke lost keys, sign out other sessions and report listings, bounties or received offers. Ordinary members can also save a single-use recovery code. Independent staff can review and hide reported posts, pause new deals and handle appeals.
 - Remaining before broader access includes physical-device validation, out-of-band security notices, staff enrollment and training, handling coordinated abuse, and policy review for retention and account deletion.
 
-## Marketplace Sprint 11 · Fulfillment and inventory (in progress)
+## Marketplace Sprint 11 · Fulfillment and inventory in test mode
 
 - [Test receipt inventory](studforge-checkout.md#review-test-inventory) lets both members review, apply and undo their own practice counts. Tests cover incomplete kits, multi-lot offers, repeat taps, refunds and competing claims. Shipping checks reject stale and ambiguous parcel scans at the point of use.
-- Next, connect and verify signed Shippo test events, rehearse private US addresses with fictional fixtures, and add buyer-initiated returns with tracking and inventory reconciliation. The existing carrier return-to-sender event is separate. Review retention for test allocations before expanding access.
+- [Test returns and shipping](studforge-returns.md) now cover private US presets, buyer requests before acceptance, seller review, return labels, separate tracking and full refunds. Optional stock updates run independently on successful exchanges. The receiver handles both directions. Verification with Shippo-issued signatures still needs account activation and a portal sample. Real addresses, payments and postage stay disabled.
 
 ## Proposed path to a small US pilot
 
@@ -79,7 +79,7 @@ The sprint count is a planning estimate. The last milestone is a go/no-go review
 | Sprint | Outcome | Verification before a paid pilot |
 | --- | --- | --- |
 | 10 | Safer membership and support | Complete the [physical-device checklist](studforge-members.md#physical-device-acceptance-check) and review the remaining privacy controls. |
-| 11 | Fulfillment and inventory | Verify signed Shippo events, handle private shipping addresses and returns, and rehearse opt-in stock updates with retries and competing claims on disposable inventory. |
+| 11 | Fulfillment and inventory | Verify the signed Shippo test notification and rehearse the return on separate devices. Review privacy, retention and expired holds before any use of real addresses. |
 | 12 | Pilot rehearsal and business review | Exercise the full workflow with a small invite-only group in test mode. Review seller eligibility, tax handling, pricing, catalog rights, dispute policy, monitoring, security and rollback with the appropriate advisers. |
 
 Provider setup and business reviews can extend this schedule. Multi-seller fulfillment, a public launch, camera counting and shop subscriptions remain separate growth work.
@@ -92,6 +92,19 @@ Try this first on a selected set and inventory version. [Brickit](https://apps.a
 2. Mark each detected piece once. Rank candidates from the selected catalog inventory, allow unknowns and flag overlapping pieces. Compare a general vision model with a specialist part matcher on the same labeled trays. Include distractors, look-alike colors, printed tiles, nearly identical molds and figures. A plausible render alone cannot establish an exact match.
 3. Show crops, candidate catalog photos and quantities. Confirm, correct, skip or retake before changing anything. Guard against repeated shots, counts exceeding a requirement and double counting a whole figure and its components. Save accepted rows together with undo. Never automatically create or update a listing or bounty.
 4. Measure exact ID and color precision, missed and duplicate pieces, corrections, time per accepted item, latency and memory on real phones and tablets. Compare against manual counting on the same trays. Expand to unknown mixed bins only if review saves time and protects accuracy.
+
+### Loose pieces and guided video
+
+Offer **Collection → Scan pieces** with two goals. **Check a kit** narrows matches to the selected inventory. **Catalog loose parts** creates draft lots for a chosen bin. Keep an “unknown” tray for later identification. An absent piece in a photo never proves a kit is missing it.
+
+Show this checklist before capture and keep a sample tray visible in the guide.
+
+- Spread 10–20 pieces in one layer with a stud or two of clear space around each. Separate stacks and keep fingers and other objects out of frame.
+- Use a plain matte surface that contrasts with the pieces. Use a darker sheet for white parts. Use bright indirect daylight or a diffused lamp. Turn off flash and avoid glare, colored lighting and hard shadows.
+- Keep the whole tray within the border. Start directly overhead with studs or prints visible. Hold still until focus locks. Prompt for a closer shot of any blurry, clipped, touching or reflective pieces.
+- For a 3–5 second video, keep the pieces stationary and tilt slowly toward one side while keeping the entire tray in frame. Start with the sharpest overhead frame. Match each crop across the other frames for additional evidence. Never sum frame counts. If tracking breaks or pieces move, request a retake or manual review.
+
+Give each object a numbered outline. Pair the photo crop with catalog images, part number, print and color candidates. Offer **Confirm**, **Change**, **Skip** and **Reshoot**. Display a final count by piece and color, a destination bin and one reversible save. Make camera use optional, support a photo upload, process frames locally by default and discard raw media after review. Test video against a single photo for precision, duplicate rate, battery use and review time before making it a default.
 
 ## Phase 2 · Listings and matching
 

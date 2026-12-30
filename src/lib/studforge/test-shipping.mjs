@@ -18,9 +18,7 @@ export async function applyScan(q,origin,order,scan,mode='sandbox') {
             length(json_extract(t.label,'$.transaction'))>0
             AND EXISTS (SELECT 1 FROM sf_test_notices n WHERE n.order_id=t.id AND n.event='label'
                 AND n.created*1000<=CAST(? AS INTEGER))
-            AND NOT EXISTS (SELECT 1 FROM sf_test_orders other
-                WHERE other.mode=t.mode AND other.id<>t.id AND other.state='label'
-                  AND json_extract(other.label,'$.tracking')=json_extract(t.label,'$.tracking'))
+            AND (SELECT COUNT(*) FROM sf_test_parcels WHERE tracking=json_extract(t.label,'$.tracking'))=1
           ))
           AND d.delivered_at IS NULL AND d.accepted_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM sf_test_cases WHERE order_id=t.id AND (escalated IS NOT NULL OR decision IS NOT NULL))

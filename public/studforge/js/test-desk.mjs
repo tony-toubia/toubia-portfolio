@@ -1,3 +1,4 @@
+import { returnTitle } from './test-returns.mjs?v=1';
 import { stockView } from './test-stock.mjs?v=1';
 import { operations } from './test-operations.mjs?v=1';
 import { salesView } from './test-sales.mjs?v=2';
@@ -5,6 +6,9 @@ import { deliveryIssues } from './checkout-core.mjs?v=2';
 
 const events={
     payout_recovery_review:'Checking transfer recovery',payout_recovered:'Test seller transfer recovered',
+    return_requested:'Buyer requested a return',return_approved:'Return approved',return_label:'Return label ready',
+    return_transit:'Return in transit',return_delivered:'Return delivered',return_received:'Seller received the return',
+    return_failure:'Return delivery failed',return_returned:'Return sent back to buyer',
     rated:'Verified buyer review recorded',
     quoted:'Quote ready',paid:'Payment confirmed',label:'Shipping label created',review:'Label needs review',
     closed:'Reservation released',cancelled:'Order canceled',void:'Quote withdrawn',transit:'Carrier scan',
@@ -122,6 +126,7 @@ export function testDesk({btn,esc,when,money,trade,itemLabel,mode}) {
                 ${r.delta && info?btn('testStockView','Review test inventory','','stock-primary'):''}
                 ${bill(r)}
                 ${r.issue_reason?`<p>${esc(deliveryIssues[r.issue_reason])} · ${r.decision==='release'?'Seller release approved':r.decision==='accepted'?'Resolved by buyer':r.decision==='refund'?'Refund approved':'In review'}</p>`:''}
+                ${r.return_stage?`<p>${returnTitle(r.return_stage)} · ${r.status?'No inventory transfer':'See the case decision'}</p>`:''}
                 ${r.postage==='review'?'<p>Check the original label refund with Shippo. Do not create a second request.</p>':''}
                 ${r.postage==='succeeded'?'<p>Unused label refund confirmed.</p>':''}
                 ${info?`<p>${info.kind==='kit'?`${info.owned} of ${info.units} · ${esc(info.condition)}${info.lines.length?' · Listed omissions':' · Complete'}`:`${info.units} pieces agreed`}</p>
@@ -138,8 +143,9 @@ export function testDesk({btn,esc,when,money,trade,itemLabel,mode}) {
             <dl class="mk-bill"><div><dt>Carrier scan</dt><dd>${when(r.transit_at)}</dd></div>
             <div><dt>Delivered</dt><dd>${r.delivered_at?when(r.delivered_at):'No delivery scan'}</dd></div>
             <div><dt>Problem reported</dt><dd>${when(r.opened)}</dd></div></dl>
+            ${r.return_stage?`<p>${returnTitle(r.return_stage)} · ${r.return_stage==='requested'?'Review the request before deciding.':'Approved returns block seller release.'}</p>`:''}
             <small>Decisions are final for this test order. Releasing the seller records the inventory transfer.</small>
-            <div class="stock-actions">${btn('testReviewEvidence','View case photos',i)}${btn('testRuleRefund','Refund buyer',i)}${r.delivered_at?btn('testRuleRelease','Approve seller release',i):''}</div></section>`).join('')}
+            <div class="stock-actions">${btn('testReviewEvidence','View case photos',i)}${btn('testRuleRefund','Refund buyer',i)}${r.delivered_at && (!r.return_stage || r.return_stage==='requested')?btn('testRuleRelease','Approve seller release',i):''}</div></section>`).join('')}
             ${notices.length?`<details class="mk-desk"><summary>Notifications · ${unread?unread+' unread':'Up to date'}</summary>
             ${unread?btn('testRead','Mark read'):''}
             ${notices.map(n=>`<div class="mk-update"><span>${n.unread?'● ':''}${esc(events[n.event]||(n.event.startsWith('help_')?'Support case updated':'Order updated'))}</span>
@@ -147,6 +153,7 @@ export function testDesk({btn,esc,when,money,trade,itemLabel,mode}) {
             ${history.length?`<details class="mk-desk" open><summary>Test inventory &amp; receipts</summary>
             <p>Test entries only. Your collection is unchanged.</p>
             ${history.map((r,i)=>`<div class="mk-update"><b>${esc(r.title)}</b><span>${outcome(r,money)}</span>
+                ${r.auto_stock?'<small>'+({apply:'Practice stock updated',undo:'Practice update undone',review:'Stock conflict · Review your receipt'})[r.auto_stock]+'</small>':''}
                 ${r.bank_status?'<small>'+bankLabel[r.bank_status]+'</small>':''}
                 <small>${when(r.created)}${r.postage==='review'?' · Label needs review':''}</small>
                 <div class="stock-actions">${btn('testReceipt','View receipt',i)}
