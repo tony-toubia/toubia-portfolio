@@ -396,7 +396,7 @@
                     if (!checked.ok || !concept.selection) continue;
                     // The small structural sketch must already connect properly. A full design may
                     // only refine this approved structure, so floating sketches cannot be choices.
-                    const draft = sf.generator.generateFromPrompt(prompt, variant, { bond:1, blueprint: checked.bp, concept: { id: concept.id, name: concept.name }, previewConcept: true });
+                    const draft = sf.generator.generateFromPrompt(prompt, variant, { bond:2, blueprint: checked.bp, concept: { id: concept.id, name: concept.name }, previewConcept: true });
                     const faults = window.StudForgeConcept.quality(draft, data.identity || prompt);
                     if (draft?.dims) {
                         const fingerprint=JSON.stringify(draft.bricks.map(b=>[b.partId,b.x,b.y,b.z,b.rotY]).sort());
@@ -494,7 +494,7 @@
                         break;
                     }
                     const metadata = { id: approved.id, name: approved.name, identity: approved.identity, sources: approved.sources || [], referenceStatus: approved.referenceStatus, sketch: approved.sketch };
-                    const opts = { bond:1, blueprint: d.blueprint, concept: metadata };
+                    const opts = { bond:2, blueprint: d.blueprint, concept: metadata };
                     const candidate = sf.generator.generateFromPrompt(prompt, conceptVariant, opts), faults = window.StudForgeConcept.quality(candidate, approved.identity || prompt);
                     if (faults.length) {
                         previousBlueprint = d.blueprint;
@@ -510,7 +510,7 @@
                 if (approved.sketch && mine===revision && dialog.open) {
                     const {id,name,description,identity,sources,referenceStatus,sketch}=approved;
                     selection={direct:true,seed:conceptVariant,opts:{
-                        bond:1,blueprint:{...sketch,name,description},
+                        bond:2,blueprint:{...sketch,name,description},
                         concept:{id,name,identity,sources,referenceStatus,sketch},
                     }};
                     build.textContent='Build draft as shown';

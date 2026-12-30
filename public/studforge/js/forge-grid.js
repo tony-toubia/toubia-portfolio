@@ -158,7 +158,7 @@
                 const plateOK = (x, z, color) => { const c = avail(x, y, z); return !!c && c.color === color; };
                 greedy(byY.get(y), y, !preferX, flip, y === baseY ? BASE_SIZES : PLATE_SIZES, plateOK, 1);
             }
-            return (bond && window.StudForgeBond ? window.StudForgeBond.bond(out) : out).concat(this.parts);
+            return (bond && window.StudForgeBond ? window.StudForgeBond.bond(out,bond,this.parts) : out).concat(this.parts);
         }
     }
 

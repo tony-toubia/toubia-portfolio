@@ -334,7 +334,7 @@ class BrickGenerator {
         if (!opts.concept && !art) H.dress({ g: built.g, P, rnd, chance: ctx.chance, pick: ctx.pick });
         const model = this.assemble(built.g, {
             id: `forge-${seed.toString(36)}`, name: bp.name, category: bp.category || 'Custom Creation', icon: '✨', kind: 'blueprint', prompt: promptText, variant, seed,
-            bond: !art && opts.bond === 1,
+            bond: !art && (opts.bond === 1 || opts.bond === 2) ? opts.bond : 0,
             title: bp.name, features: built.feats, lead: bp.description ? bp.description + ' ' : null,
             options: [], palette: P, opts: { colors: opts.colors || {}, scale: opts.scale || null, features: opts.features || {} }, brief: opts.brief || null, matchKey: 'blueprint',
         });

@@ -331,6 +331,78 @@ test('measure actual occupancy across different colored layers and protect open 
     assert.match(C.interior(build('A house',[walls,roof,...ops])).fault,/Solid interior/);
 });
 
+function wallMetrics(parts){
+ const top=new Map(), observations=new Map(), serial=(x,y,z)=>x+','+y+','+z;
+ let repeated=0;
+ const shape=[];
+ for (let b of parts) {
+   const {x0,z0,w,l,y0,hp}=b.fp;
+   for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+l;z++) {
+     top.set(serial(x,y0+hp,z),b);
+    observations.set(serial(x,y0,z),b);
+    for(let j=0;j<hp;j++) shape.push([x,y0+j,z,b.color].join(','));
+   }
+ }
+ for(let [k,b] of observations){
+  const [x,y,z]=k.split(',').map(Number),lower=top.get(k);
+  if(!lower)continue;
+  for(let j of [serial(x+1,y,z),serial(x,y,z+1)]) {
+    if(top.has(j)&&observations.has(j)&&top.get(j)!==lower&&observations.get(j)!==b)repeated++;
+  }
+ }
+ return {shape:shape.sort(),repeated};
+}
+
+test('corners and stepped curves bridge more seams while keeping occupied cells and explicit details',()=>{
+    const {context:c}=gallery();
+    const shapes=[c.StudForgeArena.concertHall(false)];
+    for(const [width,depth] of [[30,19],[21,19],[8,7],[7,8]]) shapes.push({
+        name:'Shell',base:{w:32,d:26,color:'LIGHT_GREY'},ops:[
+            {op:'box',x0:1,x1:width,z0:1,z1:depth,y0:1,y1:18,color:'RED',hollow:true},
+        ]
+    });
+    for(const bp of shapes) {
+        const {g}=c.FORGE.blueprint.build(bp);
+        const prior=g.tile(1),current=g.tile(2);
+        const a=wallMetrics(prior),b=wallMetrics(current);
+        assert.deepEqual(b.shape,a.shape);
+        if(bp===shapes[0]) assert.ok(b.repeated<a.repeated);
+        else if(bp.ops[0].x1>8) assert.equal(b.repeated,0);
+        else if(a.repeated===0) assert.deepEqual(current,prior);
+        else assert.ok(b.repeated<=a.repeated);
+        assert.ok(g.parts.every(p=>current.includes(p)));
+        assert.deepEqual(g.tile(1),prior);
+        for(const p of current) if(!g.parts.includes(p)) {
+            const def=c.LEGO_PARTS[p.partId];
+            assert.equal(p.fp.w,p.rotY?def.length:def.width);
+            assert.equal(p.fp.l,p.rotY?def.width:def.length);
+        }
+    }
+});
+
+test('whole-build seam comparison guards both sides of oval and rectangular walls',()=>{
+    const {context:c}=gallery();
+    const sums={improved:0,checked:0,priorSeams:0,nextSeams:0,priorPieces:0,nextPieces:0};
+    for(const op of ['box','oval']) for(let w=5;w<=31;w+=2) for(let d=5;d<=27;d+=2) {
+        const bp={name:'Shell',base:{w:32,d:30,color:'LIGHT_GREY'},ops:[
+            {op,x0:1,x1:w,z0:1,z1:d,y0:1,y1:12,color:'RED',hollow:true},
+        ]};
+        const {g}=c.FORGE.blueprint.build(bp),prior=g.tile(),next=g.tile(2);
+        const a=wallMetrics(prior),b=wallMetrics(next);
+        assert.deepEqual(b.shape,a.shape);
+        assert.ok(b.repeated<=a.repeated,op+' '+w+'x'+d);
+        if(b.repeated===a.repeated) assert.deepEqual(next,prior);
+        else sums.improved++;
+        sums.checked++;
+        sums.priorSeams+=a.repeated;
+        sums.nextSeams+=b.repeated;
+        sums.priorPieces+=prior.length;
+        sums.nextPieces+=next.length;
+    }
+    assert.ok(sums.improved>=200);
+    console.log('Wall comparison',sums);
+});
+
 test('local Greenwich model has a stage, three tiers, open air and twelve masts, including after save', () => {
     const app=gallery(), c=app.context, d=c.StudForgeDesign, prompt='02 Arena in London';
     assert.ok(d.canSuggest(c.testGenerator,'The O2 Arena'));
@@ -354,6 +426,7 @@ test('local Greenwich model has a stage, three tiers, open air and twelve masts,
     const entry=app.sf.gallery.list()[0];
     app.sf.forge('blue car',0,{}); app.sf.gallery.open(entry);
     assert.equal(JSON.stringify(app.sf.model.bricks),JSON.stringify(m.bricks));
+    assert.equal(entry.opts.bond,2);
     assert.equal(c.StudForgeConcept.interior(app.sf.model).step,step);
 });
 

@@ -24,7 +24,130 @@
         const choice=plans[n];
         return choice.cuts<before && choice.parts.length<=old.length+1?choice.parts:null;
     }
-    function bond(parts) {
+    // Follow one-stud-wide corners and stepped curves. A turn can belong to
+    // either straight segment. Move that joint to bridge the seam below it.
+    // Only touch fully known, simple paths. Branches and wide patches stay put.
+    function turnRuns(layer,top,y) {
+        const stock={...lengths,1:[...lengths[1],[10,'4477']]};
+        const cells=new Map(),replacements=new Map();
+        const pos=(x,z)=>x+','+z;
+        for(const p of layer) {
+            const {x0,z0,w,l,hp}=p.fp;
+            if(Math.min(w,l)!==1 || !stock[hp]?.some(([s,id])=>s===Math.max(w,l)&&p.partId===id)) continue;
+            const row=[];
+            for(let i=0;i<Math.max(w,l);i++) {
+                const x=x0+(w===1?0:i),z=z0+(l===1?0:i);
+                const below=top.get(key(x,y,z));
+                if(!below) break;
+                row.push({x,z,below,p});
+            }
+            if(row.length!==Math.max(w,l)) continue;
+            for(const c of row) cells.set(pos(c.x,c.z),c);
+        }
+        for(const c of cells.values()) {
+            const {x,z,p}=c;
+            c.next=[cells.get(pos(x-1,z)),cells.get(pos(x+1,z)),cells.get(pos(x,z-1)),cells.get(pos(x,z+1))]
+                .filter(n=>n&&n.p.color===p.color&&n.p.fp.hp===p.fp.hp);
+        }
+        const seen=new Set();
+        for(const start of cells.values()) {
+            if(seen.has(start)) continue;
+            const group=[start];
+            seen.add(start);
+            for(const c of group) for(const n of c.next) if(!seen.has(n)) {
+                seen.add(n);
+                group.push(n);
+            }
+            if(group.length<3||group.length>144||group.some(c=>c.next.length>2)) continue;
+            let cur=group.find(c=>c.next.length===1);
+            const closed=!cur;
+            if(closed) cur=start;
+            const path=[];
+            let last;
+            do {
+                path.push(cur);
+                const n=cur.next.find(other=>other!==last);
+                last=cur;
+                cur=n;
+            } while(cur&&cur!==path[0]);
+            if(path.length!==group.length) continue;
+            if(path.every(c=>c.x===start.x)||path.every(c=>c.z===start.z)) continue;
+            const n=path.length,hp=start.p.fp.hp,old=new Set(path.map(c=>c.p));
+            const cost=(a,b)=>a.below!==b.below?1:0;
+            let seams=0;
+            for(let j=closed?0:1;j<n;j++) {
+                const a=path[(j+n-1)%n],b=path[j];
+                if(a.p!==b.p) seams+=cost(a,b);
+            }
+            if(!seams) continue;
+            // Every closed loop must put a seam on one side of a corner.
+            // Try both. Shorter endpoint distance means the run bends, so
+            // a straight brick cannot span it.
+            const corner=closed?path.findIndex((c,i)=>{
+                const a=path[(i+n-1)%n],b=path[(i+1)%n];
+                return a.x!==b.x&&a.z!==b.z;
+            }):-1;
+            const options=corner<0?[0]:[corner,(corner+1)%n];
+            let best;
+            for(const offset of options) {
+                const walk=path.slice(offset).concat(path.slice(0,offset));
+                const plans=[{cuts:closed?cost(walk[0],walk[n-1]):0,count:0}];
+                for(let end=1;end<=n;end++) {
+                    const b=walk[end-1];
+                    for(const [s,id] of stock[hp]) {
+                        const i=end-s;
+                        if(i<0) break;
+                        const a=walk[i],prev=plans[i];
+                        if(Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))!==s-1) break;
+                        const cuts=prev.cuts+(i?cost(a,walk[i-1]):0),count=prev.count+1;
+                        const winner=plans[end];
+                        if(!winner||2*cuts+count<2*winner.cuts+winner.count)
+                            plans[end]={prev,cuts,count,id,a,b};
+                    }
+                }
+                const done=plans[n];
+                if(done.cuts>=seams||done.count>old.size+1) continue;
+                if(!best||2*done.cuts+done.count<2*best.cuts+best.count) best=done;
+            }
+            if(!best) continue;
+            const out=[];
+            for(let node=best;node.prev;node=node.prev) {
+                const {a,b,id}=node,w=Math.abs(a.x-b.x)+1,l=Math.abs(a.z-b.z)+1;
+                out.push({...a.p,partId:id,rotY:w>1?Math.PI/2:0,x:(a.x+b.x)/2,z:(a.z+b.z)/2,
+                    fp:{x0:Math.min(a.x,b.x),z0:Math.min(a.z,b.z),y0:y,w,l,hp}});
+            }
+            for(const p of old) replacements.set(p,[]);
+            replacements.set(path[0].p,out.reverse());
+        }
+        return replacements.size?layer.flatMap(p=>replacements.get(p)||[p]):layer;
+    }
+    // A better joint in one layer can line up with a seam on the other
+    // side, especially in an oval. Count aligned stud edges on both sides
+    // of every layer, including the explicitly placed roof and details.
+    function aligned(parts,details=[]) {
+        const top=new Map(),bottom=new Map();
+        for(const group of [parts,details]) for(const p of group) {
+            if(!p.fp||p.ghost||p.rotX||p.rotZ||p.dx||p.dy||p.dz) continue;
+            const {x0,z0,w,l,y0,hp}=p.fp;
+            for(let x=x0;x<x0+w;x++) for(let z=z0;z<z0+l;z++) {
+                top.set(key(x,y0+hp,z),p);
+                bottom.set(key(x,y0,z),p);
+            }
+        }
+        function edge(k,a,b) {
+            const next=bottom.get(k),below=top.get(k);
+            return next&&next!==a&&below&&below!==b?1:0;
+        }
+        let score=0;
+        for(const [k,p] of bottom) {
+            const lower=top.get(k);
+            if(!lower) continue;
+            const [x,y,z]=k.split(',').map(Number);
+            score+=edge(key(x+1,y,z),p,lower)+edge(key(x,y,z+1),p,lower);
+        }
+        return score;
+    }
+    function bond(parts,version=1,details=[]) {
         const layers=new Map(),top=new Map(),out=[];
         for(const p of parts) {
             const y=p.fp.y0;
@@ -61,11 +184,17 @@
                     }));
                 }
             }
-            for(const original of layer) for(const p of replacements.get(original)||[original]) {
+            const straight=layer.flatMap(p=>replacements.get(p)||[p]);
+            const next=version===2 && top.size ? turnRuns(straight,top,y) : straight;
+            for(const p of next) {
                 out.push(p);
                 const {x0,z0,w,l,hp}=p.fp;
                 for(let x=x0;x<x0+w;x++) for(let z=z0;z<z0+l;z++) top.set(key(x,y+hp,z),p);
             }
+        }
+        if(version===2) {
+            if(out.length===parts.length&&out.every((p,i)=>p===parts[i])) return parts;
+            if(aligned(out,details)>=aligned(parts,details)) return parts;
         }
         return out;
     }
