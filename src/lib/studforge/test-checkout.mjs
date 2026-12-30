@@ -252,6 +252,12 @@ export async function testCheckout(q,owner,origin,input,services) {
             return error(503,'Stripe could not confirm the test payment. Refresh to check again.');
         }
     }
+    if (['testQuote','testPay','testApprove'].includes(action) && !row.paid &&
+        (await q(`SELECT 1 FROM sf_test_paused WHERE owner IN (?,?)
+            UNION ALL SELECT 1 FROM sf_test_hidden WHERE kind=? AND ref=?
+            UNION ALL SELECT 1 FROM sf_test_blocked_offer WHERE ?='offer' AND id=? LIMIT 1`,
+            row.seller,row.buyer,kind,ref,kind,ref)).length)
+        return error(403,'New checkout is paused. You can release this hold or visit Marketplace → Safety.');
     if (['testQuote','testPay','testApprove','testSetup'].includes(action) &&
         (await q('SELECT 1 FROM sf_test_restricted WHERE seller=? AND mode=?',row.seller,mode)).length)
         return error(403,'Selling is disabled. Open Support to review the decision.');

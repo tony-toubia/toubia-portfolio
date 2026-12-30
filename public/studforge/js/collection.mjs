@@ -1,8 +1,9 @@
+import { membership } from './test-members.mjs?v=1';
 import { addCopy, addLot, addLots, checkCollection, countItem, copyNeeds, discover, exportCSV, importCSV,
     inventoryCatalog, loosePool, needs, physicalSet, release, reviewCount, shortageCSV, transfer,
     addPartial, compareVersions, fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList } from './collection-core.mjs?v=3';
-import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=7';
-import { marketplace } from './market.mjs?v=12';
+import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=8';
+import { marketplace } from './market.mjs?v=13';
 import { forPlanning } from './bounty-match.mjs?v=2';
 import { listable } from './market-core.mjs?v=3';
 import { imageLookup, inventoryColors } from './collection-images.mjs?v=1';
@@ -68,6 +69,8 @@ function init() {
     const panel = sf.registerPanel({id:'collection', title:'PHYSICAL COLLECTION', group:'parts', order:10});
     const tabs = { sets:'My sets', loose:'Loose parts', market:'Marketplace', builds:'What can I build?', backup:'Import & export' };
     const api = accounts(), login = modal.querySelector('#stock-login');
+    const membershipPanel=membership({api,view,button,escape});
+    let testMember=false;
     const undo = modal.querySelector('#stock-undo');
     const inspect = modal.querySelector('#stock-inspect'), photos = modal.querySelector('#stock-photos');
     photos.checked = preference('photos') !== 'off';
@@ -359,6 +362,8 @@ function init() {
         undo.hidden = true;
         login.hidden = !session.configured;
         login.textContent = session.owner ? 'Account' : 'Sign in';
+        membershipPanel.reset();
+        testMember=session.provider==='passkey' && !!session.checkout;
         provider = session.provider;
         inviteOnly = session.inviteOnly;
         cloud = session.owner ? {owner:session.owner,checkout:session.checkout,storage:api.storage(session.owner),email:session.email} : null;
@@ -418,6 +423,7 @@ function init() {
             ${button('recover','Download saved data')} ${cloud ? button('logout','Sign out') : ''}</div>`;
     }
     function go(next, key = '', search = '') {
+        if (next!=='account') membershipPanel.reset();
         if (page === 'market' && next !== 'market') market.clear();
         if (next === 'shopping') {
             chosen = new Set(openShortages().map(c=>c.id));
@@ -726,6 +732,7 @@ function init() {
     }
     function account() {
         if (cloud) return `<h3>Cloud collection</h3><small>${escape(cloud.email || 'Collector '+cloud.owner.slice(0,8))}</small>
+            ${testMember?membershipPanel.render(cloud.owner):''}
             ${provider==='passkey'?'<p>Keep your passkey and a backup. This pilot does not support email recovery. Marketplace drafts stay in this browser for this account.</p>':''}
             <p>Changes save to this account. Signing out switches back to the separate collection on this device.</p>
             ${db.revision === 0 ? '<p>Your account is empty. You can copy this device’s sets and parts once. The original stays here.</p>' +
@@ -734,6 +741,7 @@ function init() {
         if (provider==='passkey') return `<h3>Take your collection with you</h3>
             <p>Sign in with your passkey to sync inventory, post bounties and make offers. Your local collection stays on this device until you choose to copy it. AI design uses a separate password.</p>
             <div class="stock-actions">${button('passkeyLogin','Sign in with a passkey','','stock-primary')}</div>
+            ${testMember?membershipPanel.render(null):''}
             ${inviteOnly?'<h3>Invited to the pilot?</h3><label>One-time invitation code<input id="stock-invite" type="password" maxlength="32" autocomplete="off" spellcheck="false"></label>':''}
             <div class="stock-actions">${button('passkeyCreate','Create a passkey')}</div>
             <p>New here? Create a passkey and save it in a synced password manager. This pilot has no email recovery. Keep a backup of your collection.</p>`;
@@ -845,6 +853,13 @@ function init() {
     }
     async function act(action, key) {
         const copy = current();
+        if (page==='account' && testMember && action.startsWith('member')) {
+            const outcome=await membershipPanel.act(action,key,cloud?.owner);
+            if (!modal.open) {membershipPanel.reset();return;}
+            if (outcome==='logout') return switchAccount(await api.status());
+            paint();
+            return;
+        }
         if (page === 'market' && action.startsWith('mk-')) return market.act(action.slice(3),key);
         if (page === 'market' && !market.discard()) return;
         if (['sellLot','wantPiece'].includes(action) && [...view.querySelectorAll('#stock-lot input,#stock-lot select')].some(t =>
@@ -1004,7 +1019,7 @@ function init() {
             if (!busy) openInspection(target.dataset.arg, !!target.closest('#stock-list'));
         } else if (target) guarded(() => act(target.dataset.act,target.dataset.arg));
     });
-    modal.addEventListener('close', () => { pending = email = partial = chosen = plan = null; market.clear(); });
+    modal.addEventListener('close', () => { membershipPanel.reset(); if(page==='account' || page==='market') view.replaceChildren(); pending = email = partial = chosen = plan = null; market.clear(); });
     view.addEventListener('input', e => {
         if (e.target.id === 'stock-search') { query = e.target.value; limit = 60; paintList(); }
         const t = e.target;

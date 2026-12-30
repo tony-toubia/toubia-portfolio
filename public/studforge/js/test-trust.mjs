@@ -17,7 +17,7 @@ export function reputation(trust,full=false) {
     const {reviews,restricted}=trust;
     const count=reviews.reduce((n,r)=>n+r.n,0);
     const mean=count?reviews.reduce((n,r)=>n+r.n*r.stars,0)/count:0;
-    const badge=`<small class="mk-score">${restricted?'Selling disabled · ':''}${count?
+    const badge=`<small class="mk-score">${restricted?'New deals paused · ':''}${count?
         '★ '+mean.toFixed(1)+' / 5 · '+count+' verified test review'+(count===1?'':'s'):'No verified test reviews yet'}</small>`;
     if (!count || !full) return badge;
     const groups=Object.entries(details).map(([key,label])=>{

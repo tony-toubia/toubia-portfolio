@@ -62,13 +62,18 @@ A seller should be able to explain a month of test orders, identify problems and
 - **Before a paid pilot** — Approve eligibility, claim deadlines, hold duration, appeals, refunds, return costs and a loss reserve. The [proposed buyer protection terms](studforge-operations.md#proposed-protection-before-taking-real-money) are planning assumptions.
 - **Exit test** — Work through a month spanning a refund in the next period, a failed bank payout, missing fee data and a disputed delivery. A seller and an authorized support reviewer should each be able to explain the discrepancy, resolve the test case once and leave a trace. Never initiate a payment from a report.
 
+## Marketplace Sprint 10 · Test membership and safety
+
+- [Recovery, moderation and privacy controls](studforge-members.md) are implemented for the test checkout environment. Members can register backup passkeys, revoke lost keys, sign out other sessions and report listings, bounties or received offers. Ordinary members can also save a single-use recovery code. Independent staff can review and hide reported posts, pause new deals and handle appeals.
+- Remaining before broader access includes physical-device validation, out-of-band security notices, staff enrollment and training, handling coordinated abuse, and policy review for retention and account deletion.
+
 ## Proposed path to a small US pilot
 
 The sprint count is a planning estimate. The last milestone is a go/no-go review with separate approval required to move real money or mail a parcel.
 
 | Sprint | Outcome | Verification before a paid pilot |
 | --- | --- | --- |
-| 10 | Safer membership and support | Test account recovery on physical devices, member reporting, moderation, abuse controls, data retention and privacy boundaries. |
+| 10 | Safer membership and support | Complete the [physical-device checklist](studforge-members.md#physical-device-acceptance-check) and review the remaining privacy controls. |
 | 11 | Fulfillment and inventory | Verify signed Shippo events, handle private shipping addresses and returns, and rehearse opt-in stock updates with retries and competing claims on disposable inventory. |
 | 12 | Pilot rehearsal and business review | Exercise the full workflow with a small invite-only group in test mode. Review seller eligibility, tax handling, pricing, catalog rights, dispute policy, monitoring, security and rollback with the appropriate advisers. |
 

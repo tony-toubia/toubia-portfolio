@@ -27,21 +27,23 @@ export function accounts(request = fetch) {
         return { label:'Cloud collection', read:() => sync('GET'),
             write:(revision, stock) => sync('PUT',{owner,revision,stock}) };
     }
-    async function passkey(purpose,invite) {
+    async function passkey(purpose,invite,fields={},pending) {
         const pk = globalThis.PublicKeyCredential;
         if (!pk?.parseCreationOptionsFromJSON || !pk.parseRequestOptionsFromJSON || !pk.prototype.toJSON)
             throw new Error('Use a current browser with passkey support, or keep using this device.');
-        const {options} = await call('POST',{action:'begin',purpose,invite});
+        const options = pending || (await call('POST',{action:'begin',purpose,invite,...fields})).options;
         let key;
         try {
-            key = purpose === 'register'
+            key = ['register','restore','bind'].includes(purpose)
                 ? await navigator.credentials.create({publicKey:pk.parseCreationOptionsFromJSON(options)})
                 : await navigator.credentials.get({publicKey:pk.parseRequestOptionsFromJSON(options)});
         } catch { throw new Error('Passkey prompt closed. Try again using your saved passkey.'); }
         if (!key) throw new Error('Passkey unavailable.');
-        return call('POST',{action:'finish',purpose,response:key.toJSON()});
+        const {code:unused,...safe}=fields;
+        return call('POST',{action:'finish',purpose,response:key.toJSON(),...safe});
     }
     return { status:() => call('GET',undefined,true), signIn:(email,code) => call('POST',{email,code}), passkey,
+        security:owner=>call('POST',{action:'security',security:true,owner}),
         market:(owner,action,fields) => call('POST',{...fields,owner,action},false,true),
         signOut:() => call('DELETE'), storage };
 }

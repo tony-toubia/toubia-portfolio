@@ -49,6 +49,7 @@ async function handle(req: NextRequest) {
       try { body = JSON.parse(text); } catch { return reply(400,{}); }
       if (!body || typeof body !== 'object' || Array.isArray(body)) return reply(400,{});
       const result = await d1Request(d1Query(account,db,token), {
+        network:process.env.VERCEL==='1' ? req.headers.get('x-forwarded-for') || 'unknown' : 'local',
         method, origin, cookies, body, market, inviteOnly, services, status:nextUrl.searchParams.has('status'),
       }, getCatalog);
       const res = reply(result.status,result.body);

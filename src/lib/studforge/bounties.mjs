@@ -24,7 +24,7 @@ function share(source, details) {
     return {source:visible,details};
 }
 
-export async function bountyAction(q,owner,origin,input,getCatalog) {
+export async function bountyAction(q,owner,origin,input,getCatalog,pilot=false) {
     const {action,id,ref,revision,details}=input;
     if (owner!==input.owner) return stale();
     if (action==='requests') {
@@ -36,8 +36,11 @@ export async function bountyAction(q,owner,origin,input,getCatalog) {
                 AND (b.requester=? OR o.supplier=?)) AS pending
             FROM sf_bounties b JOIN sf_accounts a ON a.id=b.requester
             WHERE a.origin=? AND b.expires>unixepoch()
+              ${pilot?`AND (b.requester=? OR (
+                NOT EXISTS(SELECT 1 FROM sf_test_hidden WHERE kind='bounty' AND ref=b.id)
+                AND NOT EXISTS(SELECT 1 FROM sf_test_paused WHERE owner=b.requester)))`:''}
               AND (?='' OR (b.created,b.id)<(SELECT created,id FROM sf_bounties WHERE id=?))
-            ORDER BY b.created DESC,b.id DESC LIMIT 9`,owner,owner,owner,origin,before,before);
+            ORDER BY b.created DESC,b.id DESC LIMIT 9`,owner,owner,owner,origin,...(pilot?[owner]:[]),before,before);
         return ok({rows:rows.slice(0,8).map(({preview,...row})=>({...row,...JSON.parse(preview)})),
             more:rows.length>8,reserved:await reservations(q,owner)});
     }
