@@ -43,11 +43,19 @@ function shippo(key,send) {
         });
         if (!r.ok) throw Error('Test shipment unavailable');
         const result=await r.json();
-        if (query) return result;
+        if (query || path.startsWith('tracks/')) return result;
         if (result.test!==true || result.status!=='SUCCESS') throw Error('Test shipment incomplete');
         return result;
     };
     return {
+        async scan(event) {
+            const status=event==='transit'?'TRANSIT':event==='delivered'?'DELIVERED':null;
+            if (!status) throw Error('Unknown test scan');
+            const number='SHIPPO_'+status;
+            const data=await request('tracks/shippo/'+number);
+            if (data.test===false || data.carrier!=='shippo' || data.tracking_number!==number ||
+                data.tracking_status?.status!==status) throw Error('Unconfirmed sample scan');
+        },
         async rate({length,width,height,weight},qr) {
             const shipment=await request('shipments',{address_from:from,address_to:to,
                 parcels:[{length:String(length),width:String(width),height:String(height),distance_unit:'in',weight:String(weight),mass_unit:'oz'}],

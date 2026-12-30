@@ -36,6 +36,7 @@ function setup(t) {
     db.exec(read('db/studforge/d1/0004_fulfillment.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0005_test_checkout.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0006_test_payouts.sql').toString());
+    for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0007_test_delivery.sql').toString());
     async function q(sql,...params) {
         try { return db.prepare(sql).all(...params.map(String)); }
         catch(e) {
@@ -439,6 +440,15 @@ test('both members can review, send, accept, find and release an offer through M
     assert.match(await supplier('testRefresh'),/Create test label/);
     assert.match(await supplier('testLabel'),/Enlarge test QR code/);
     assert.doesNotMatch(await buyer('testRefresh'),/Enlarge test QR code|data:image|Print sample/);
+    assert.match(await supplier('testTransit'),/Simulate delivery/);
+    assert.match(await supplier('testDelivered'),/Waiting for buyer review/);
+    const check=await buyer('testRefresh');
+    assert.match(check,/2 pieces in this order/);
+    assert.doesNotMatch(check,/Secret drawer|Simulate delivery|Secret shelf/);
+    assert.match(await buyer('testIssue','missing'),/Problem resolved/);
+    assert.doesNotMatch(await supplier('testRefresh'),/Problem resolved|End test/);
+    assert.match(await buyer('testResolveIssue'),/Buyer accepted/);
+    assert.match(await supplier('testRefresh'),/Resolved by buyer/);
     assert.match(await supplier('testEnd'),/Reserve a listing/);
 });
 
@@ -1056,7 +1066,7 @@ test('a rejected Shippo transaction allows only one seller-initiated retry at id
     assert.equal(purchases,2);
 });
 
-async function readyPayout(t) {
+async function readyPayout(t,accept=true) {
     let session, transfer, payout, input;
     const calls=[],ctx={stripeAccount:'acct_seller'};
     const caps={stripe_transfers:{status:'active'},payouts:{status:'active'}};
@@ -1089,7 +1099,7 @@ async function readyPayout(t) {
         },
     };
     const services={...testServices(sandbox,'https://preview.vercel.app',{client}),
-        account:async()=>ctx.stripeAccount,rate:sim.rate,label:async()=>({transaction:'test_tx',tracking:'demo'}),
+        account:async()=>ctx.stripeAccount,rate:sim.rate,scan:async()=>{},label:async()=>({transaction:'test_tx',tracking:'demo'}),
         checkout:async id=>{
             session={id:'cs_test_payout',livemode:false,mode:'payment',currency:'usd',payment_status:'paid',
                 status:'complete',amount_total:3000,client_reference_id:id,metadata:{order:id,recipient:ctx.stripeAccount},
@@ -1108,7 +1118,13 @@ async function readyPayout(t) {
     input.deadline=(await read('seller')).deadline;
     assert.equal((await act('seller','testPayout')).status,409);
     assert.equal((await act('seller','testLabel')).status,200);
-    return {...fixture,session,client,calls,caps,getPayout:()=>payout};
+    assert.equal((await act('seller','testPayout')).status,409);
+    if (accept) {
+        assert.equal((await act('seller','testTransit')).status,200);
+        assert.equal((await act('seller','testDelivered')).status,200);
+        assert.equal((await act('first','testAcceptDelivery')).status,200);
+    }
+    return {...fixture,session,client,calls,caps,services,getPayout:()=>payout};
 }
 
 test('Connect uses the paid charge, quoted proceeds and seller bank scope once, then verifies status',async t=>{
@@ -1206,4 +1222,101 @@ test('Unconfirmed transfers reuse a single request key and stale retries require
     client.transfers.create=create;
     assert.equal((await act('seller','testPayout')).status,409);
     assert.equal(calls.length,2);
+});
+
+for (const kind of ['listing','offer']) test(kind+' delivery reviews only the reserved items and keeps both inventories unchanged',async t=>{
+    const {input,act,db,read,stock,call}=await reservation(t,sim,kind);
+    input.id=(await act('seller','testQuote',parcel)).body.order.id;
+    await act('seller','testApprove');
+    await act('first','testPay',{total:3000});
+    input.deadline=(await read('first')).deadline;
+    assert.equal((await act('seller','testTransit')).status,409);
+    await act('seller','testLabel');
+    assert.equal((await act('first','testTransit')).status,409);
+    assert.equal((await act('seller','testDelivered')).status,409);
+    const steps=await Promise.all([act('seller','testTransit'),act('seller','testTransit')]);
+    assert.deepEqual(steps.map(r=>r.status).sort(),[200,409]);
+    assert.equal((await act('first','testAcceptDelivery')).status,409);
+    assert.equal((await act('first','testIssue',{reason:'wrong'})).status,409);
+    assert.equal((await act('seller','testEnd')).status,409);
+    assert.equal((await act('first','testDelivered')).status,409);
+    assert.equal((await act('seller','testDelivered')).status,200);
+    const {inspection,delivery}=await read('first');
+    assert.ok(delivery.delivered>=delivery.transit);
+    assert.doesNotMatch(JSON.stringify(inspection),/Secret|fingerprint|lotId|copyId|"item"/);
+    if (kind==='offer') {
+        assert.equal(inspection.units,3);
+        assert.equal(inspection.lines[0].key,key);
+        assert.equal(inspection.lines[0].qty,3);
+    } else {
+        assert.equal(inspection.owned,version.units-1);
+        assert.deepEqual(inspection.lines,[{key,qty:1}]);
+    }
+    for (const who of ['second','seller']) {
+        assert.equal((await act(who,'testAcceptDelivery')).status,409);
+        assert.equal((await act(who,'testIssue',{reason:'missing'})).status,409);
+    }
+    assert.equal((await act('first','testResolveIssue')).status,409);
+    assert.equal((await act('first','testAcceptDelivery',{id:randomUUID()})).status,409);
+    const concurrent=await Promise.all([act('first','testAcceptDelivery'),act('first','testIssue',{reason:'damaged'})]);
+    assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+    const events=db.prepare('SELECT event, source FROM sf_test_delivery_events ORDER BY rowid').all();
+    assert.deepEqual(events.map(r=>r.source),['simulate','simulate','buyer']);
+    if (events[2].event==='issue') await act('first','testResolveIssue');
+    assert.equal((await act('first','testEnd')).status,200);
+    assert.equal((await act('seller','testDelivered')).status,409);
+    assert.deepEqual((await call('seller','GET')).body.stock,stock);
+    assert.deepEqual((await call('first','GET')).body.stock,blank());
+});
+
+test('Buyer review holds a test payout across stale tabs and keeps evidence after resolution',async t=>{
+    const {services,act,read,calls,db}=await readyPayout(t,false);
+    let scans=0;
+    services.scan=async()=>{scans++;throw Error('private provider details');};
+    const failed=await act('seller','testTransit');
+    assert.equal(failed.status,503);
+    assert.doesNotMatch(failed.body.error,/private/);
+    assert.equal((await read('first')).delivery.transit,null);
+    services.scan=async event=>{assert.ok(['transit','delivered'].includes(event));scans++;};
+    assert.equal((await act('seller','testTransit')).status,200);
+    assert.equal((await act('seller','testDelivered')).status,200);
+    assert.equal(scans,3);
+    assert.equal((await act('seller','testPayout',{accepted_at:1})).status,409);
+    for (const reason of ['__proto__','constructor','a@example.com','',null])
+        assert.equal((await act('first','testIssue',{reason})).status,409);
+    assert.equal((await act('first','testIssue',{reason:'not_received'})).status,200);
+    assert.equal((await act('first','testAcceptDelivery')).status,409);
+    assert.equal((await act('seller','testResolveIssue')).status,409);
+    assert.equal((await act('seller','testEnd')).status,409);
+    assert.equal((await act('seller','testPayout')).status,409);
+    assert.equal(calls.length,0);
+    assert.equal((await read('seller')).delivery.reason,'not_received');
+    assert.equal((await act('first','testResolveIssue')).status,200);
+    assert.equal((await act('first','testIssue',{reason:'missing'})).status,409);
+    assert.equal((await act('seller','testPayout')).status,200);
+    assert.equal(calls.length,2);
+    const records=db.prepare('SELECT event,source FROM sf_test_delivery_events ORDER BY rowid').all();
+    assert.deepEqual(records.map(e=>e.event),['transit','delivered','issue','accepted']);
+    assert.deepEqual(records.map(e=>e.source),['shippo','shippo','buyer','buyer']);
+});
+
+test('Shippo scan requests use only documented test fixtures and reject mismatched responses',async()=>{
+    let patch={},count=0;
+    const send=async(url,opts)=>{
+        assert.equal(opts.method,'GET');
+        assert.equal(opts.body,undefined);
+        assert.equal(opts.redirect,'error');
+        assert.match(url,/^https:\/\/api\.goshippo\.com\/tracks\/shippo\/SHIPPO_(TRANSIT|DELIVERED)\/$/);
+        count++;
+        const number=url.split('/').at(-2);
+        return Response.json({carrier:'shippo',tracking_number:number,tracking_status:{status:number.slice(7)},...patch});
+    };
+    const service=testServices(sandbox,'https://preview.vercel.app',{send,client:{}});
+    await assert.rejects(service.scan('arbitrary'));
+    await service.scan('transit');
+    await service.scan('delivered');
+    assert.equal(count,2);
+    for (patch of [{test:false},{tracking_number:'other'},{carrier:'usps'},{tracking_status:{status:'TRANSIT'}}]) {
+        await assert.rejects(service.scan('delivered'));
+    }
 });

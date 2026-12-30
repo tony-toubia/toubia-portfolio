@@ -1,4 +1,4 @@
-import { checkoutPanel } from './checkout.mjs?v=1';
+import { checkoutPanel } from './checkout.mjs?v=2';
 import { countOwned, listable, snapshot, isCurrent, selling, options, requested, terms } from './market-core.mjs?v=3';
 import { matchStock, demand, offerPicks } from './bounty-match.mjs?v=2';
 const names = {copy:'Set',lot:'Loose lot',bin:'Mixed bin',gaps:'Missing pieces',kit:'Whole kit',piece:'Piece or figure'};
@@ -166,7 +166,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     }
     const when = seconds => esc(new Date(seconds*1000).toLocaleString());
     const minutes = () => checkout()==='sandbox'?60:15;
-    const panel=checkoutPanel({trade,btn,esc,money,when,thumb,mode:checkout});
+    const panel=checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode:checkout});
     const offerLabel = row => {
         if (row.state==='pending') return row.held?'Another offer on hold':row.respond?
             (row.round?'Counteroffer · your turn':'Awaiting your reply'):'Awaiting reply';

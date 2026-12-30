@@ -54,6 +54,8 @@ export async function payoutTest(q,row,stripe,start,active) {
         let record=await readLedger(q,id);
         if (!start && !record) return unavailable('No test payout has started.');
         if (!record?.payout && start) {
+            if (!record && (!row.accepted_at || !row.delivered_at))
+                return unavailable('The buyer must review and accept the test delivery before payout.');
             const charge=await source(stripe,row,quote);
             stage='seller verification';
             const acct=await stripe.v2.core.accounts.retrieve(recipient,{include:['configuration.recipient','identity']});
@@ -65,7 +67,9 @@ export async function payoutTest(q,row,stripe,start,active) {
             // and a lost response before either reference could be saved.
             await q(`INSERT OR IGNORE INTO sf_test_disbursements(order_id,recipient,charge,amount,status)
                 SELECT id,?,?,CAST(? AS INTEGER),'initiated' FROM sf_test_orders WHERE id=?
-                AND mode='sandbox' AND state='label' AND paid IS NOT NULL AND ${active}`,
+                AND mode='sandbox' AND state='label' AND paid IS NOT NULL AND ${active}
+                AND EXISTS (SELECT 1 FROM sf_test_delivery e WHERE e.order_id=sf_test_orders.id
+                    AND e.delivered_at IS NOT NULL AND e.accepted_at IS NOT NULL)`,
                 recipient,charge,quote.proceeds,id);
             record=await readLedger(q,id);
             requireMatch(record?.charge===charge);
