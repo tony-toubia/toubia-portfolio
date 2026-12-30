@@ -37,7 +37,7 @@ export async function recover(q,stripe,owner,origin,{ticket,revision,confirm,amo
         let result;
         if (prior && transfer.reversed===true && transfer.amount_reversed===amount) {
             // Lost provider response. Confirm the exact original operation only.
-            checkTransfer(transfer,r,true);
+            checkTransfer(transfer,r,'reversed');
             result=transfer.reversals?.data?.find(x=>x.metadata?.ticket===ticket);
         } else {
             checkTransfer(transfer,r);

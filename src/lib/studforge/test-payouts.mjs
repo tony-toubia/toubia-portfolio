@@ -28,11 +28,13 @@ export async function readCharge(stripe,row,quote,audit) {
     return charge;
 }
 
-export function checkTransfer(t,record,fullyReversed=false) {
+export function checkTransfer(t,record,state='intact') {
     requireMatch(t?.livemode===false && t.id?.startsWith('tr_') && (!record.transfer || t.id===record.transfer) &&
         t.amount===record.amount && t.currency==='usd' && t.destination===record.recipient &&
         t.transfer_group==='sf-test-'+record.order_id && t.source_transaction===record.charge &&
-        t.metadata?.order===record.order_id && t.amount_reversed===(fullyReversed?record.amount:0) && t.reversed===fullyReversed);
+        t.metadata?.order===record.order_id && Number.isSafeInteger(t.amount_reversed) &&
+        t.amount_reversed>=0 && t.amount_reversed<=record.amount && t.reversed===(t.amount_reversed===record.amount) &&
+        (state==='audit' || (state==='reversed'?t.reversed:t.amount_reversed===0)));
 }
 
 export function checkPayout(p,record) {
