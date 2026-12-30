@@ -1,6 +1,5 @@
-import Stripe from 'stripe';
 import { testServices,d1Query } from '../../src/lib/studforge/market-d1.mjs';
-import { desk } from '../../src/lib/studforge/test-resolution.mjs';
+import { fees } from '../../public/studforge/js/checkout-core.mjs';
 const env=process.env;
 const origin=env.STUDFORGE_D1_ORIGIN;
 if (env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='codex/studforge-marketplace-foundation' &&
@@ -11,23 +10,14 @@ if (env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='codex/studforge-m
         try { console.log('S7 verified '+name+' '+await fn()); }
         catch (err) {console.log('S7 unavailable '+name+' '+(Number(err?.statusCode)||0)+' '+(err.code==='resource_missing'?'missing':'check')); }
     };
-    const id='sf-refund-probe-'+env.VERCEL_GIT_COMMIT_SHA.slice(0,12);
-    const client=new Stripe(env.STUDFORGE_STRIPE_TEST_KEY,{timeout:9000,maxNetworkRetries:1});
-    await attempt('new test payment',async()=>{
-        const pi=await client.paymentIntents.create({
-            amount:100,currency:'usd',confirm:true,payment_method:'pm_card_visa',
-            automatic_payment_methods:{enabled:true,allow_redirects:'never'},
-            metadata:{order:id}, description:'StudForge test refund verification'
-        },{idempotencyKey:'sf-payment-'+id});
-        if (pi.livemode!==false || pi.status!=='succeeded' || pi.amount_received!==100 || pi.metadata?.order!==id ||
-            typeof pi.latest_charge!=='string' || !pi.latest_charge.startsWith('ch_')) return 'unconfirmed';
-        const rec={order_id:id,charge:pi.latest_charge,amount:100};
-        await attempt('isolated refund',async()=>{
-            const r=await services.refund(rec);
-            console.log('S7 verified refund result '+r.status);
-            const confirmed=await services.refund({...rec,refund:r.id});
-            return confirmed.status;
-        });
+    const id='sf-refund-check-7-523f39b19';
+    const q=d1Query(env.STUDFORGE_D1_ACCOUNT_ID,env.STUDFORGE_D1_DATABASE_ID,env.STUDFORGE_D1_TOKEN);
+    const quote={...fees('listing',75,25),service:'USPS test',recipient:'test-only'};
+    await attempt('isolated checkout',async()=>{
+        await q('CREATE TABLE IF NOT EXISTS sf_tmp7_523f39b19 (id TEXT PRIMARY KEY, session TEXT, link TEXT)');
+        if ((await q('SELECT 1 FROM sf_tmp7_523f39b19 WHERE id=?',id)).length) return 'exists';
+        const r=await services.checkout(id,{...quote,expires:Math.floor(Date.now()/1000)+2300});
+        await q('INSERT INTO sf_tmp7_523f39b19(id,session,link) VALUES (?,?,?)',id,r.id,r.url);
         return 'created';
     });
 }
