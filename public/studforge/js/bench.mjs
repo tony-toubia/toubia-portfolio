@@ -1,11 +1,12 @@
 import {comparison,roleName,axleFit,joinedFit} from './technic-bench.mjs';
-import {canPlan} from './custom-guide.mjs?v=1';
+import {canPlan} from './custom-guide.mjs?v=2';
 
 export async function enabled(host,request) {
     if(['localhost','127.0.0.1','[::1]'].includes(host))return true;
     if(!host.endsWith('.vercel.app'))return false;
     try {
-        const r=await request('/api/studforge/bench',{cache:'no-store',credentials:'omit'});
+        // A protected preview needs its existing same-origin sign-in.
+        const r=await request('/api/studforge/bench',{cache:'no-store',credentials:'same-origin',redirect:'error'});
         return r.ok&&(await r.json()).preview===true;
     } catch {return false;}
 }
@@ -68,6 +69,7 @@ function mount(sf) {
         panel.section.hidden=!m?.bricks?.length||!(canPlan(m)||m.reference&&m.bricks.some(b=>b.matrix));
         if(requested&&!panel.section.hidden&&(
             query.has('ref')?query.get('ref')===m.reference?.setId:
+            query.get('example')==='lander'&&m.concept?.id==='test-lander'||
             query.has('idea')&&!m.reference&&query.get('idea')===sf.state.prompt)){
             initialTab=requested.toLowerCase();
             requested=null;
@@ -184,7 +186,7 @@ function mount(sf) {
             stage.textContent='Large build';sizing();return;
         }
         try {
-            worker=new Worker(new URL('./bench-worker.mjs',import.meta.url),{type:'module'});
+            worker=new Worker(new URL('./bench-worker.mjs?v=2',import.meta.url),{type:'module'});
             timer=setTimeout(()=>error('This build took too long to check.'),60000);
             worker.onerror=()=>{if(token===attempt)error('Unable to start the test. Try reloading StudForge.');};
             worker.onmessage=({data})=>{
@@ -201,7 +203,7 @@ function mount(sf) {
                     else generated(data.result);
                 } catch(e){console.warn('Virtual Test Bench',e);error('Unable to display the test result.');}
             };
-            worker.postMessage({model:{bricks:model.bricks,reference:ref},interior:ref?null:window.StudForgeConcept.interior(model)});
+            worker.postMessage({model:{bricks:model.bricks,reference:ref,fittings:model.fittings},interior:ref?null:window.StudForgeConcept.interior(model)});
             if(!profile)fetch('data/technic.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(p=>{
                 if(p?.version===1) {
                     profile=p;
@@ -369,6 +371,7 @@ function mount(sf) {
             else compare(trial);
             small(result,'Extra length extends under the body. Check the appearance, reach and fit. This preview does not change your build or parts list.');
         }]);
+        if(r.mounts)options.unshift(['Mounts',()=>inspectMounts(r.mounts)]);
         options.push(['Axle sizing',()=>{show('Finished build');sizing();}]);
         tabs(options);
     }
@@ -545,9 +548,28 @@ function mount(sf) {
 }
 
 if(typeof window!=='undefined') {
-    enabled(location.hostname,fetch).then(on=>{
-        if(!on)return;
-        if(window.studForge)mount(window.studForge);
-        else document.addEventListener('studforge:ready',()=>mount(window.studForge),{once:true});
+    window.StudForgeTechniquesReady=enabled(location.hostname,fetch).then(async on=>{
+        if(!on)return null;
+        const {construction}=await import('./design-techniques.mjs');
+        return window.StudForgeTechniques=construction(window);
+    }).catch(()=>null);
+    window.StudForgeTechniquesReady.then(pilot=>{
+        if(!pilot)return;
+        function init(){
+            const sf=window.studForge;
+            mount(sf);
+            async function example(){
+                document.dispatchEvent(new Event('studforge:techniques'));
+                const params=new URLSearchParams(location.search);
+                const key=params.get('example');
+                if(['lander','sunset'].includes(key)&&!['idea','ref','build','preview','mosaic'].some(k=>params.has(k))){
+                    const {sample}=await import('./technique-samples.mjs');
+                    await sample(sf,key,pilot);
+                }
+            }
+            example().catch(()=>sf.toast('Construction examples are unavailable.'));
+        }
+        if(window.studForge)init();
+        else document.addEventListener('studforge:ready',init,{once:true});
     });
 }

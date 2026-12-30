@@ -48,6 +48,23 @@ test('guide placements use catalogue geometry for generated parts and preserve i
         assert.equal(options.baked,true);
     } finally {context.LEGO_PARTS=original;}
 });
+test('idea preview uses the fitted orientations from the viewer for pins and panels',()=>{
+    const b={partId:'4274',baked:true,geometryId:'4274',x:4,y:2,z:1,matrix:[0,0,-1,0,1,0,1,0,0]};
+    let captured;
+    const fake={
+        renderer:{getContext:()=>({isContextLost:()=>true})},
+        brickBuilder:{createBrickMesh(){return new THREE.Group();}},
+        createPlacement(part,layer){
+            captured=Studio.prototype.createPlacement.call(this,part,layer);
+            return captured;
+        }
+    };
+    Studio.prototype.capture.call(fake,{model:{bricks:[b]}});
+    assert.ok(captured);
+    const axis=new THREE.Vector3(1,0,0).applyQuaternion(captured.quaternion);
+    assert.ok(axis.distanceTo(new THREE.Vector3(0,0,1))<1e-6);
+    assert.equal(captured.position.z,1);
+});
 const {PiecePose, PieceInspector} = vm.runInContext('({PiecePose, PieceInspector})', context);
 
 function renderHarness() {

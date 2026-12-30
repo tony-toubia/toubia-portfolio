@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AI_COOKIE, tokenValid } from '@/lib/studforge/gate';
 import { blueprintUserMessage, exampleFor, withCredit, type DesignSubject } from '@/lib/studforge/omr-examples';
-import { schoolReference, schoolReferenceImage, safeSource, imageInput, digestImage, signSelection, readSelection, followsSelection, isFlatMosaic, conceptSchema, type Concept, type ReferenceSource } from '@/lib/studforge/concepts';
+import { schoolReference, schoolReferenceImage, safeSource, imageInput, digestImage, signSelection, readSelection, followsSelection, isFlatMosaic, conceptSchema, mountRequests, type Concept, type ReferenceSource } from '@/lib/studforge/concepts';
 
 /**
  * POST /api/studforge/idea
@@ -453,6 +453,7 @@ async function askOpenAI(key: string, a: Ask): Promise<Answer> {
 }
 
 export async function POST(req: NextRequest) {
+  const preview = process.env.VERCEL_ENV === 'preview' || (!process.env.VERCEL_ENV && process.env.NODE_ENV === 'development');
   const key = process.env.STUDFORGE_OPENAI_API_KEY;
   // Password gate: every call here spends API credit, so only a browser that has unlocked with
   // STUDFORGE_AI_PASSWORD (see /api/studforge/auth) gets past this line. Checked before the body
@@ -476,6 +477,7 @@ export async function POST(req: NextRequest) {
     const official = schoolReference(vocab.prompt), supplied = imageInput(rec(body).referenceImage);
     if (rec(body).referenceImage && !supplied) return bad('reference image must be PNG, JPEG or WebP under 800 KB');
     const shaped = rec(body).shaped === true;
+    const mounts = shaped && rec(body).construction === 1 && preview;
     const shells = shaped && vocab.shells;
     const forms = shaped ? ['box','slab','oval','taper'] : ['box','slab'];
     if (shells) forms.push('ovaldeck');
@@ -490,6 +492,12 @@ export async function POST(req: NextRequest) {
         'Sketch coordinates: x left/right, z back/front, studs; y upward in plates (3 plates=one brick; 2.5 plates=one stud). Inclusive ranges. Base 6–32 studs wide/deep, max y 48. Use only ' + forms.join(', ') + ' ops, 12–32 ops per sketch. Slab is two cross-bonded plate layers, y and y+1. Begin at y=1 above the base. Pieces connect ONLY vertically through overlapping footprints directly above/below. Touching side faces, a vertical backing wall, or a painted outline does NOT connect them. Every part must connect to the base through overlapping studs. A bonded deck or slab can bridge gaps between supports: audit the FINAL union after every overwrite, not just op order. For figures, use a slab spanning both feet before the torso, a slab under the entire head/beak span on the neck, and cross-bonded slabs where wings or limbs widen. Never overwrite the only supporting cells with air or produce decorative islands in front of a wall.',
         ...(shaped ? [
           ...(shells ? [shellLesson, architecturalBrief] : []),
+          ...(mounts ? [
+            'Also return a mounts array per concept. Plan each module from its internal supports outward. Keep the original grid fully supported. Use [] when a detail would not help. Only request a connection for a visible feature and never rely on it to hold up a wall, wing or roof.',
+            'For a trim stripe, grille, badge or headlight use {kind:"panel",x,y,z,color}. Paint a solid 2-wide front wall patch from x to x+1, z fixed, y through y+2 (same color, directly on two studs). Leave z+1 and the entire front approach empty there. The builder substitutes a two-hole brick and seats two half pins before pressing a 1x2 tile of the requested color onto their exposed studs.',
+            'For a small projecting fin, visor or flap use {kind:"flap",x,y,z,color}. Paint a one-stud-wide 2-deep plate at x, z-1 and z, y>=3, on two studs at the same height. Leave the top and front clear with room inside the base through z+3. The builder seats an end clip on a matching bar at z+1. Do not promise motion.',
+            'Use at most four such details, with space between them. Coordinates refer to existing painted cells, not additional ops. Leave these patches clear of modules, overhangs and trim in front. Use mirrored pairs where the subject calls for symmetry.',
+          ] : []),
           'Oval and taper use box coordinates. oval is a vertical cylinder with elliptical footprint inscribed in x/z. taper is a rectangular stack that narrows linearly to 35% at y1. Use these to shape bodies, turrets, towers, haunches, noses, ears and snouts, with offset stacked sections and a broad foundation. No disconnected parts.',
           'Design two strong options. Each must be a real three-dimensional object with depth. Preserve the exact subject and requested features in each, but choose distinct poses, silhouettes, construction or compositions. A color swap or different name is insufficient. Use the first third of ops on silhouette and proportion, middle on recognizable forms and negative space, final third on distinctive details. Describe only what is built. Budget 20–29 ops per option, up to 32 for intricate structures. No flat mosaics, pixel art, signage, placeholder blocks or boxy generic substitutes.',
           'Use a tight base, leave gaps around legs, wheels and windows, and face key details toward +Z. Keep slab layers clear of painted detail. Make the same object recognizable in grayscale. Use a restrained palette and preserve the part each color was requested for. For mascots make a dimensional bust and a character sculpture inspired by the attached pose. A separate renderer handles the exact flat artwork.',
@@ -497,7 +505,7 @@ export async function POST(req: NextRequest) {
         `Colors: ${vocab.colors.join(', ')}. Return only JSON: {identity, requiresReference:boolean, referenceStatus, message:string, sources:[{title,url}], concepts:[{id:"concept-1",name,description,features:[strings],sketch:{base:{w,d,color},ops:[{op:"${forms.filter(k=>k!=="slab" && k!=="ovaldeck").join('"|"')}",x0,x1,z0,z1,y0,y1,color${shells ? ',hollow (box and oval only)' : ''}}|{op:"slab"${shells ? '|"ovaldeck"' : ''},x0,x1,z0,z1,y,color}]}}]}.`,
       ].join('\n'),
       user: `${blueprintUserMessage(vocab.prompt,vocab.variant,vocab.subject,null)}\n${official ? `Exact official identity: ${official.identity}. Official sources: ${JSON.stringify(official.sources)}.${!supplied ? " The attached image is rasterized from the school's genuine vector logo: white cartoon hawk, black outlines, red shirt with white H, upright striding pose and right-pointing beak. Preserve these cues; do not use another Highlands school or a generic spread-wing eagle." : ' The user supplied a different visual reference; prioritize that actual image and do not claim it is the official logo.'}` : ''}\n${supplied ? 'The attached image is the user-selected real visual reference. Isolate the primary subject from its background. Preserve silhouette, proportions, main color regions and landmarks. Infer plausible sides and back with structural depth. Do not turn the image into a relief, plaque, flat cutout or photo stand. State what you inferred.' : ''}\n${str(rec(body).correction, 1800)}`,
-      image, search: !official && !supplied, schema: conceptSchema(vocab.colors, shaped, shells), maxTokens: 14000, effort: 'medium', timeoutMs: 110000,
+      image, search: !official && !supplied, schema: conceptSchema(vocab.colors, shaped, shells, mounts), maxTokens: 14000, effort: 'medium', timeoutMs: 110000,
     });
     if (!ans.ok) return local(ans.reason, ans.status);
     if (ans.refused) return local('concept-refused');
@@ -525,6 +533,7 @@ export async function POST(req: NextRequest) {
       const checked = validateBlueprint({ ...normalized, name: r.name, description: r.description }, vocab);
       if (!checked.ok) { rejected.push({ index: i, errors: checked.errors.slice(0, 5).map(error => error.replace(/unknown colour .*/, 'unknown colour').replace(/unknown op .*/, 'unknown op')), opCount: sketch.ops.length }); return []; }
       const concept: Concept = { id: `concept-${i + 1}`, name: checked.bp.name, description: checked.bp.description, features: strList(r.features, 5, 100), sketch: { base: checked.bp.base, ops: checked.bp.ops } };
+      if (mounts) concept.mounts = mountRequests(r.mounts,vocab.colors,concept.sketch.base);
       if (shaped && !concept.sketch.ops.some(op => Number(op.y1 ?? op.y) > 1)) {
         rejected.push({ index: i, errors: ['3D designs require raised geometry'], opCount: sketch.ops.length });
         return [];
@@ -572,6 +581,7 @@ export async function POST(req: NextRequest) {
     const reference = supplied || (official ? await schoolReferenceImage(vocab.prompt) : null);
     if (official && !reference) return local('reference-unavailable');
     const system = [blueprintSystemPrompt(vocab, details),
+      ...(preview && selected?.concept.mounts?.length ? ['The signed concept includes reserved mounts. Preserve those support cells and both studs beneath each, the top of each flap, and the clear +Z insertion path. StudForge installs and checks these details locally. Do not duplicate them with parts, links, paint or modules.'] : []),
       ...(vocab.shells ? [shellLesson, details ?
         'Preserve open interiors and headroom. Never add infill to span a gap. For buildings, use catalog parts to add scale inside and outside the approved shell. Check support coordinates before using round columns, grille tiles, lights, seat accents, glass or tapered mast tips. Repeat details in rhythm. Do not overwrite reserved deck plates. Stay within 60 ops including the approved sketch.' : architecturalBrief] : []),
       ...(vocab.modules.some(m=>m.id==='ovalTrim') ? ['An ovalTrim module can repeat lights, columns or slender masts around a supported rim in one operation. Specify x0, x1, z0, z1, count, style and color in options plus the start height y. Allow clearance above each stud. Use only on a clear surface and match the reference count.'] : []),

@@ -6,12 +6,21 @@ import {connections,comparison,summarize,axleFit,joinedFit} from '../../public/s
 import {enabled} from '../../public/studforge/js/bench.mjs';
 import {balance,dependencies,runBench,shellTrial} from '../../public/studforge/js/virtual-bench.mjs';
 import {expandBricks} from './build-guides.mjs';
+import {construction,requests,prepare} from '../../public/studforge/js/design-techniques.mjs';
+import {lander,sunset} from '../../public/studforge/js/technique-samples.mjs';
+import {customGuide} from '../../public/studforge/js/custom-guide.mjs';
+import {chartGuide,chartFrame} from '../../public/studforge/js/art-guide.mjs';
 
 test('bench defaults off on public, production, missing or failed preview checks',async()=>{
     const yes=async()=>({ok:true,json:async()=>({preview:true})});
     assert.equal(await enabled('localhost'),true);
     assert.equal(await enabled('www.tonytoubia.com',yes),false);
-    assert.equal(await enabled('test.vercel.app',yes),true);
+    assert.equal(await enabled('test.vercel.app',(path,options)=>{
+        assert.equal(path,'/api/studforge/bench');
+        assert.equal(options.credentials,'same-origin');
+        assert.equal(options.redirect,'error');
+        return yes();
+    }),true);
     assert.equal(await enabled('main.vercel.app',async()=>({ok:true,json:async()=>({preview:false})})),false);
     assert.equal(await enabled('unknown.vercel.app',async()=>{throw Error()}),false);
     assert.equal(await enabled('test.vercel.app.example.org',yes),false);
@@ -154,6 +163,91 @@ for(const file of ['knowledge','construction']) {
 }
 
 const analyze=parts=>c.StudForgeContacts.analyze(parts,c.LEGO_PARTS);
+function complete({bricks,plan}) {
+    assert.deepEqual(plan.steps.flatMap(s=>s.add||[]).sort((a,b)=>a-b),Array.from(bricks.keys()));
+}
+test('pilot uses checked geometry, a single body and one guide entry per physical piece',()=>{
+    const opts=lander(),generate=o=>generator.generateFromPrompt('Survey lander',0,o);
+    const base=generate(opts);
+    assert.equal(base.fittings,undefined);
+    assert.equal(analyze(base.bricks).groups.length,1);
+    c.StudForgeTechniques=construction(c);
+    try {
+        const model=generate(opts),before=JSON.stringify(model);
+        assert.equal(model.fittings.assemblies.length,3);
+        assert.equal(analyze(model.bricks).groups.length,1);
+        assert.equal(c.StudForgeConcept.quality(model).length,0);
+        assert.equal(c.StudForgeStructure.inspect(model).checks.length,0);
+        const {mounts}=runBench(model,c);
+        assert.equal(mounts.grips.length,2);
+        assert.equal(mounts.panels.length,1);
+        assert.equal(mounts.panels[0].mounts.length,2);
+        for(const {pin,holder} of mounts.panels[0].mounts){
+            assert.equal(model.bricks[pin].partId,'4274');
+            assert.equal(model.bricks[holder].partId,'32000');
+        }
+        const guide=customGuide(model,c.StudForgeContacts,c.LEGO_PARTS);
+        assert.deepEqual(guide.plan.steps.slice(-4).map(s=>s.action),['pins','face','flap','flap']);
+        complete(guide);
+        assert.deepEqual(Array.from(guide.bricks,b=>b.partId+'-'+b.color).sort(),Array.from(model.bricks,b=>b.partId+'-'+b.color).sort());
+        assert.equal(JSON.stringify(model),before);
+        const bad=lander();
+        bad.mounts.push(bad.mounts[0]);
+        assert.deepEqual(generate(bad).bricks,base.bricks,'no partial swaps on duplicate reservations');
+        const blocked=lander();
+        blocked.blueprint.ops.push({op:'box',color:'WHITE',x0:6,x1:7,y0:1,y1:9,z0:8,z1:8});
+        assert.deepEqual(generate(blocked).bricks,generate({...blocked,mounts:[]}).bricks);
+        const legacy={...base,construction:{source:'omr',n:3}};
+        assert.equal(runBench(legacy,c).mounts,undefined);
+        complete(customGuide(legacy,c.StudForgeContacts,c.LEGO_PARTS));
+    } finally { delete c.StudForgeTechniques; }
+});
+
+test('reject a holder on just one stud and refuse missing geometry or arbitrary poses',async()=>{
+    const grid=new c.ForgeGrid(),pilot=construction(c);
+    grid.set(1,0,1,'RED');
+    for(let y=1;y<=3;y++)for(let x=1;x<=2;x++)grid.set(x,y,1,'WHITE');
+    const panel={kind:'panel',x:1,y:1,z:1,color:'RED'};
+    const plan=requests([{...panel,matrix:[1]},{...panel,x:3},{...panel,color:'UNKNOWN'},{...panel,y:1.5},panel],{w:4,d:4},c.LEGO_COLORS);
+    assert.deepEqual(plan,[panel]);
+    assert.equal(pilot.reserve(grid,plan),true);
+    const bricks=grid.tile();
+    assert.equal(analyze(bricks).nodes.find(n=>n.b.mountBase).sites.length,1);
+    assert.equal(pilot.fit({kind:'blueprint',bricks},plan),false);
+    const builder={bakedCache:new Map(),preload(){}};
+    assert.equal(await prepare(plan,builder),false);
+    builder.preload=ids=>ids.forEach(id=>builder.bakedCache.set(id,{geometry:{}}));
+    assert.equal(await prepare(plan,builder),true);
+    assert.deepEqual([...builder.bakedCache.keys()],['32000','4274','3069b']);
+});
+
+for(const n of [32,48])for(const finish of ['tile','stud','relief']){
+    test(n+' '+finish+' charts show each physical tile once, after its backing',()=>{
+        const opts=sunset(),op=opts.blueprint.ops[0];
+        op.finish=finish;
+        opts.blueprint.base.w=opts.blueprint.base.d=n;
+        if(n===48)op.rows=Array.from({length:n},(_,i)=>op.rows[i%32]+op.rows[i%32].slice(0,16));
+        const model=generator.generateFromPrompt('Sunset ridge',0,opts),before=JSON.stringify(model);
+        const guide=chartGuide(model),{plan,bricks}=guide;
+        complete(guide);
+        assert.equal(plan.chart.size,n);
+        assert.equal(new Set(plan.steps.map(s=>s.region)).size,n*n/256);
+        assert.ok(plan.steps.some(s=>s.phase==='Color field'));
+        assert.equal(plan.steps.some(s=>s.level>2),finish==='relief');
+        for(const [k,s] of plan.steps.entries()){
+            assert.ok(s.add.length>0&&s.add.length<=12);
+            if(k)assert.ok(s.level>=plan.steps[k-1].level);
+            const {ids}=chartFrame(plan,bricks,k);
+            for(const i of s.add){
+                const f=bricks[i].fp;
+                assert.equal(ids.filter(v=>v===i).length,f.w*f.l);
+            }
+        }
+        assert.equal(JSON.stringify(model),before);
+        assert.throws(()=>chartGuide({...model,bricks:bricks.slice(1)}));
+    });
+}
+
 function tower(w) {
     const g=new c.ForgeGrid();
     for(let i=0;i<8;i++)g.part(w===1?'3005':'3003','RED',0,0,3*i);

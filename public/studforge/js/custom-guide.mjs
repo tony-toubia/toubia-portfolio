@@ -227,6 +227,21 @@ function schedule(nodes,indices,at,position,risks) {
 
 export function customGuide(model,contacts,catalog,interior) {
     if(!canPlan(model)) throw Error('This design has no stud grid.');
+    if(model.fittings) {
+        // Plan the body first. Front-facing inserts have a separate, clear
+        // approach after the roof and any subassemblies are installed.
+        const {baseCount,assemblies}=model.fittings;
+        const body={...model,fittings:null,bricks:model.bricks.slice(0,baseCount)};
+        const {bricks,plan}=customGuide(body,contacts,catalog,interior);
+        bricks.push(...model.bricks.slice(baseCount));
+        const steps=plan.steps.slice();
+        for(const {stages} of assemblies)for(const {ids,action} of stages)
+            steps.push({at:0,add:ids,action,inferred:true});
+        const sig=signature(bricks),id='custom-'+sig;
+        const modules=[{...plan.modules[0],end:bricks.length},...plan.modules.slice(1)];
+        const data={...plan,id,signature:sig,modules,steps,revision:'mounts-1-'+steps.length};
+        return {bricks,plan:displayGuide(validateGuide(data,id,bricks),bricks)};
+    }
     const {nodes,faults,groups}=contacts.analyze(model.bricks,catalog);
     const levels=[...new Set(nodes.map(n=>n.b.layer))].sort((a,b)=>a-b);
     const split=Number.isInteger(interior?.step)?levels[interior.step+1]:null;

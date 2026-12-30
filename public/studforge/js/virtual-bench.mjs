@@ -1,7 +1,8 @@
 // Quasi-static screening of generated grid builds. No dimensions inferred for
 // special parts. Equal mass per occupied plate cell, rigid group, no sliding.
-import {customGuide} from './custom-guide.mjs?v=1';
+import {customGuide} from './custom-guide.mjs?v=2';
 import {frame} from './assembly-core.mjs?v=3';
+import {connections} from './technic-bench.mjs';
 const rectangular=n=>/^(Brick|Plate|Tile) \d+ x \d+$/.test(n.d?.name);
 const plain=n=>rectangular(n)&&!n.b.ghost&&!n.b.geometryId&&
     !n.b.links?.length&&!n.b.motionUnit&&!n.possible.size&&n.b.fp&&!n.b.dx&&!n.b.dy&&!n.b.dz&&
@@ -233,11 +234,12 @@ export function runBench(model,api,interior,progress=()=>{}) {
     const {StudForgeContacts:A,StudForgeStructure:S,LEGO_PARTS:C}=api;
     const bricks=model.bricks;
     if(!bricks?.length||bricks.length>5000||model.reference||model.kind==='mosaic'||
-        bricks.some(b=>!b.fp||b.matrix||b.segment))throw Error('Needs a generated stud-grid build of up to 5,000 pieces.');
+        bricks.some(b=>!b.fp||(b.matrix&&!model.fittings)||b.segment))throw Error('Needs a generated stud-grid build of up to 5,000 pieces.');
     const graph=A.analyze(bricks,C),structure=S.measure(bricks,C,graph);
     const motion=api.StudForgeMechanics?.inspect(model);
     const cuts=dependencies(graph),risks=cuts.filter(concern),{grips,tried}=pickup(graph);
     const result={balance:balance(graph),shell:shellTrial(graph),grips,tried,risks,
+        mounts:model.fittings?connections(bricks).mounts:undefined,
         stacks:cuts.filter(c=>c.kind==='stack'&&c.members.length>=2).length,
         trials:alternatives(bricks,graph,cuts,structure,api),checks:structure.checks,assessed:structure.assessed,
         issues:motion?.issues||[],unsupported:motion?.unsupported||0,

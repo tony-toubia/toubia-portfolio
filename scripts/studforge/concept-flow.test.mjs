@@ -15,13 +15,13 @@ const sketch = { base: { w: 10, d: 8, color: 'LIGHT_GREY' }, ops: [
 const concept = { id: 'concept-1', name: 'Hawks display', description: 'White hawk in its red H shirt.', features: ['White head', 'Red H shirt', 'Left-facing beak'], sketch };
 const prompt = 'Highlands Hawks mascot for Highlands Elementary in Fairway KS';
 
-function moduleFrom(file, fetcher, modules = {}) {
+function moduleFrom(file, fetcher, modules = {}, deployment = 'test') {
     const source = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
     const module = { exports: {} };
-    vm.runInNewContext(source, { module, exports: module.exports, require: id => modules[id] || require(id), process: { cwd: () => root, env: { STUDFORGE_OPENAI_API_KEY: 'fixture-secret', NODE_ENV: 'test' } }, fetch: fetcher, Buffer, URL, AbortSignal, AbortController, setTimeout, clearTimeout, console });
+    vm.runInNewContext(source, { module, exports: module.exports, require: id => modules[id] || require(id), process: { cwd: () => root, env: { STUDFORGE_OPENAI_API_KEY: 'fixture-secret', NODE_ENV: 'test', VERCEL_ENV: deployment } }, fetch: fetcher, Buffer, URL, AbortSignal, AbortController, setTimeout, clearTimeout, console });
     return module.exports;
 }
-function endpoint(answers) {
+function endpoint(answers, deployment = 'test') {
     const calls = [];
     const fetcher = async (url, options) => {
         if (url.includes('resources.finalsite.net')) return new Response('<svg xmlns="http://www.w3.org/2000/svg" width="226" height="50"><rect x="10" y="5" width="24" height="40" fill="red"/></svg>');
@@ -36,7 +36,7 @@ function endpoint(answers) {
             {type:'message',content:[{type:'output_text',text:JSON.stringify(answer.raw||answer)}]}]});
     };
     const support = moduleFrom('src/lib/studforge/concepts.ts', fetcher);
-    const route = moduleFrom('src/app/api/studforge/idea/route.ts', fetcher, { '@/lib/studforge/concepts': support, '@/lib/studforge/gate': { AI_COOKIE: 'test', tokenValid: () => true }, '@/lib/studforge/omr-examples': { exampleFor: () => null, blueprintUserMessage: p => p, withCredit: p => p } });
+    const route = moduleFrom('src/app/api/studforge/idea/route.ts', fetcher, { '@/lib/studforge/concepts': support, '@/lib/studforge/gate': { AI_COOKIE: 'test', tokenValid: () => true }, '@/lib/studforge/omr-examples': { exampleFor: () => null, blueprintUserMessage: p => p, withCredit: p => p } }, deployment);
     const post = async body => {
         const req = new Request('http://localhost/api/studforge/idea', { method: 'POST', body: JSON.stringify(body) });
         req.cookies = { get: () => ({ value: 'test' }) };
@@ -46,6 +46,33 @@ function endpoint(answers) {
     return { post, calls, support };
 }
 const vocab = { colors: ['LIGHT_GREY', 'RED', 'WHITE'], modules: [{ id: 'example', params: [] }], parts: [{ id: '3001', name: 'Brick', w: 2, l: 4, hp: 3 }] };
+
+test('only opted-in preview concepts request fittings and reserve their positions in the detail pass',async()=>{
+    const panel={kind:'panel',x:4,y:1,z:5,color:'RED'};
+    const mounts=[{...panel,matrix:[0],links:[[0,0,0]]},{...panel,x:9},{...panel,kind:'axle'},{...panel,z:5.5}];
+    const answer={concepts:[{...concept,mounts}]};
+    const extra={...sketch.ops[0],x0:4,x1:4,z0:4,z1:4,y0:13,y1:13};
+    const request={prompt:'a friendly robot',...vocab,shaped:true,shells:true,construction:1,mode:'concepts'};
+    const e=endpoint([answer,{name:'Hawk',description:'Raised',ops:[extra]}],'preview');
+    const planned=await e.post(request);
+    assert.equal(planned.status,200);
+    const choice=planned.data.concepts[0];
+    assert.deepEqual(choice.mounts,[panel]);
+    const schema=e.calls[0].text.format.schema.properties.concepts.items;
+    assert.ok(schema.required.includes('mounts'));
+    assert.equal(schema.properties.mounts.items.additionalProperties,false);
+    assert.match(JSON.stringify(e.calls[0]),/two half pins/);
+    const selected=await e.post({...request,mode:'blueprint',selection:choice.selection,detailOnly:true});
+    assert.deepEqual(selected.data.blueprint.ops,[...sketch.ops,extra]);
+    assert.match(JSON.stringify(e.calls[1]),/reserved mounts/);
+    assert.equal(e.calls.length,2);
+    for(const [env,construction] of [['preview',0],['production',1],['test',1]]){
+        const old=endpoint([answer],env);
+        const output=await old.post({...request,construction});
+        assert.equal(output.data.concepts[0].mounts,undefined);
+        assert.equal(old.calls[0].text.format.schema.properties.concepts.items.properties.mounts,undefined);
+    }
+});
 
 test('shape-aware custom designs append details to the verified draft without regenerating the structure', async () => {
     const design={...concept,sketch:{...sketch,ops:[{...sketch.ops[0],op:'oval'},{...sketch.ops[1],op:'taper'},sketch.ops[2]]}};
@@ -259,12 +286,37 @@ function client(mode, answers, faults = [], draftFaults = [], photo = false) {
     vm.createContext(context);
     vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js/concept-core.js'), 'utf8'), context);
     vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js/idea-ai.js'), 'utf8'), context);
-    return { dialog: body.children[0], requests, forged, events, input, sf, button: btn };
+    return { dialog: body.children[0], requests, forged, events, input, sf, button: btn, window:context.window };
 }
 const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)); };
 function clickGenerate(c) { let stopped = false; c.events.click({ target: { closest: () => true }, stopImmediatePropagation() { stopped = true; }, preventDefault() {} }); return stopped; }
 const planAnswer = { source: 'openai', identity: 'Highlands Hawks', referenceStatus: 'image', concepts: [{ ...concept, selection: 'signed-fixture' }], sources: [] };
 const buildAnswer = { source: 'openai', blueprint: { name: concept.name, ...sketch } };
+
+test('detail collisions require a new click to keep the approved connectors, with no extra request',async()=>{
+    const mounts=[{kind:'panel',x:4,y:1,z:5,color:'RED'}];
+    const c=client('design',[{...planAnswer,concepts:[{...planAnswer.concepts[0],mounts}]},buildAnswer]);
+    c.window.StudForgeTechniques={requests:list=>list,prepare:async()=>true};
+    const generate=c.sf.generator.generateFromPrompt;
+    c.sf.generator.generateFromPrompt=(prompt,variant,opts)=>{
+        const draft=generate(prompt,variant,opts);
+        if(opts.previewConcept&&opts.mounts?.length)draft.fittings={assemblies:mounts};
+        return draft;
+    };
+    clickGenerate(c);await settle();
+    assert.equal(c.requests[0].construction,1);
+    const card=c.dialog.querySelector('.sfconcept-cards').children[0];
+    assert.ok(card.children.some(el=>el.textContent?.includes('Two-pin tile')));
+    card.listeners.click();
+    const build=c.dialog.querySelector('.sfconcept-build');
+    await build.listeners.click();await settle();
+    assert.equal(c.forged.length,0);
+    assert.equal(build.textContent,'Build draft as shown');
+    await build.listeners.click();await settle();
+    assert.equal(c.forged.length,1);
+    assert.deepEqual(c.forged[0][2].mounts,mounts);
+    assert.equal(c.requests.length,2);
+});
 
 test('a photo stays local through selection and mosaic preview, and only goes to a requested 3D design', async () => {
     const c=client('off',[planAnswer,buildAnswer],[],[],true);

@@ -139,6 +139,7 @@
         /** The route's answer, or null for "forge locally"; marks the session offline when the route cannot help at all. */
         async function call(payload, field) {
             lastReason = '';
+            if(payload.mode==='concepts'&&window.StudForgeTechniques)payload.construction=1;
             const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 130000);
             try {
                 const res = await fetch(ROUTE, { method: 'POST', signal: controller.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
@@ -325,6 +326,9 @@
                 (draft.dims ? '  ·  '+draft.dims.w+' × '+draft.dims.d+' studs' : ''));
             add('strong',concept.name);
             add('p',concept.description);
+            if(draft.fittings)add('small','Test build · '+draft.fittings.assemblies.map(a=>
+                a.kind==='panel'?'Two-pin tile':'Clip and bar').join(' · '));
+            else if(concept.skippedMounts)add('small','Showing the standard draft. Optional connectors could not be fitted.');
             if(comparison?.review) {
                 const {review,suggested}=comparison;
                 const section=document.createElement('span');
@@ -426,7 +430,11 @@
                     if (!checked.ok || !concept.selection) continue;
                     // The small structural sketch must already connect properly. A full design may
                     // only refine this approved structure, so floating sketches cannot be choices.
-                    const draft = sf.generator.generateFromPrompt(prompt, variant, { fasteners:2, bond:2, blueprint: checked.bp, concept: { id: concept.id, name: concept.name }, previewConcept: true });
+                    const pilot=window.StudForgeTechniques;
+                    const requested=pilot?.requests(concept.mounts,checked.bp.base)||[];
+                    const mounts=requested.length&&await pilot.prepare(requested)?requested:[];
+                    if(mine!==revision||!dialog.open)return;
+                    const draft = sf.generator.generateFromPrompt(prompt, variant, { fasteners:2, bond:2, mounts, blueprint: checked.bp, concept: { id: concept.id, name: concept.name }, previewConcept: true });
                     const faults = window.StudForgeConcept.quality(draft, data.identity || prompt);
                     if (draft?.dims) {
                         const fingerprint=JSON.stringify(draft.bricks.map(b=>[b.partId,b.x,b.y,b.z,b.rotY]).sort());
@@ -435,7 +443,7 @@
                         if(draft.dims.h<2) faults.push('Use a dimensional build with a distinct silhouette.');
                     }
                     if (faults.length) { const report = draftCheck(draft, concept.sketch, index + 1, faults); reports.push(report); rejected.push(`${concept.id}: ${faults.join('; ')}. Support measurements: ${JSON.stringify(report)}`); console.info('StudForge sketch assembly check', report); continue; }
-                    accepted.push({concept,model:draft});
+                    accepted.push({concept:{...concept,mounts:draft.fittings?mounts:[],skippedMounts:!!requested.length&&!draft.fittings},model:draft});
                 }
                 const choices=await ranked(accepted);
                 if(mine!==revision||!dialog.open) return;
@@ -530,8 +538,12 @@
                         break;
                     }
                     const metadata = { id: approved.id, name: approved.name, identity: approved.identity, sources: approved.sources || [], referenceStatus: approved.referenceStatus, sketch: approved.sketch };
-                    const opts = { fasteners:2, bond:2, blueprint: d.blueprint, concept: metadata };
+                    const opts = { fasteners:2, bond:2, blueprint: d.blueprint, concept: metadata, mounts:approved.mounts };
                     const candidate = sf.generator.generateFromPrompt(prompt, conceptVariant, opts), faults = window.StudForgeConcept.quality(candidate, approved.identity || prompt);
+                    if(approved.mounts?.length&&!candidate.fittings) {
+                        status.textContent='The new details obstruct a connector in the approved design.';
+                        break;
+                    }
                     if (faults.length) {
                         previousBlueprint = d.blueprint;
                         correction = `Assembly check rejected the previous design: ${faults.join('; ')}. Correct the detail operations and their support, keeping the approved structure unchanged.`;
@@ -546,7 +558,7 @@
                 if (approved.sketch && mine===revision && dialog.open) {
                     const {id,name,description,identity,sources,referenceStatus,sketch}=approved;
                     selection={direct:true,seed:conceptVariant,opts:{
-                        fasteners:2,bond:2,blueprint:{...sketch,name,description},
+                        fasteners:2,bond:2,blueprint:{...sketch,name,description},mounts:approved.mounts,
                         concept:{id,name,identity,sources,referenceStatus,sketch},
                     }};
                     build.textContent='Build draft as shown';
@@ -680,7 +692,10 @@
             labelInterior();
             const bp = model && model.blueprint, brief = model && model.brief;
             take.classList.remove('local', 'designed'); take.textContent = '';
-            if (bp?.ops?.[0]?.op==='art') { take.classList.add('designed'); take.textContent='BRICK ART · '+(model.concept?.identity || 'Your reference'); }
+            if(window.StudForgeTechniques&&['test-lander','test-sunset'].includes(model?.concept?.id)){
+                take.classList.add('designed');take.textContent='TEST EXAMPLE · Generated locally';
+            }
+            else if (bp?.ops?.[0]?.op==='art') { take.classList.add('designed'); take.textContent='BRICK ART · '+(model.concept?.identity || 'Your reference'); }
             else if (bp) {
                 take.classList.add('designed');
                 const head = document.createElement('strong'); head.textContent = model.concept?.id === 'ready-o2' ? 'STUDFORGE · READY BUILD' : '✦ CUSTOM 3D · AI';

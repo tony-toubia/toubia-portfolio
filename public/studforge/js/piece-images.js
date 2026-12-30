@@ -105,11 +105,8 @@ class PieceStudio extends StudForgeStudio {
         const r = this.renderer, mesh = request.model ? new THREE.Group() : this.mesh(request);
         if (request.model) {
             for (const b of request.model.bricks) {
-                const part=this.brickBuilder.createBrickMesh(b.partId,b.color,{rotX:b.rotX,rotZ:b.rotZ});
-                const lift=b.rotX || b.rotZ ? window.LEGO_PARTS[b.partId].width*.48 : 0;
-                part.position.set(b.x,b.y+lift,b.z);
-                part.rotation.set(b.rotX||0,b.rotY||0,b.rotZ||0);
-                mesh.add(part);
+                // Keep fitted LDraw parts in the same pose as the guide and viewer.
+                mesh.add(this.createPlacement(b,0));
             }
         }
         if (!mesh || r.getContext().isContextLost()) return null;

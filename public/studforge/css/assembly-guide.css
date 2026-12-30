@@ -15,6 +15,8 @@
 #sf-guide button[data-next] { background:#ffda39; color:#101520; border-color:transparent; font-weight:700; }
 #sf-guide button:enabled:hover { filter:brightness(1.14); }
 #sf-guide .sg-view { position:relative; min-height:0; }
+#sf-guide .sg-view > canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#152438; }
+#sf-guide [data-chart] { color:#7de3ce; border-color:#51968b; }
 #sf-guide aside { display:flex; flex-direction:column; gap:10px; padding:18px; min-height:0; overflow:auto; }
 #sf-guide :is(p,a) { font-size:15px; color:#bfd0e5; line-height:1.35; }
 #sf-guide aside a { font-size:14px; margin-top:auto; }
