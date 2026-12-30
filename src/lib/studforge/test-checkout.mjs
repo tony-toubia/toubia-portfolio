@@ -1,3 +1,4 @@
+import { salesStatement } from './test-sales.mjs';
 import { drainTestInbox } from './test-inbox.mjs';
 import { checkCarrier } from './test-shipping.mjs';
 import { casePhotos } from './test-evidence.mjs';
@@ -208,6 +209,7 @@ export async function testCheckout(q,owner,origin,input,services) {
     if (!services) return error(403,'Test checkout is disabled here.');
     const {action,kind,ref,id}=input;
     const {mode}=services;
+    if (action==='testSales') return salesStatement(q,owner,origin,mode,input.month);
     if (['testOrders','testOrder'].includes(action))
         await drainTestInbox(q,origin,owner,services,confirmTestEvent);
     if (['testEvidence','testPhoto','testRemovePhoto'].includes(action))

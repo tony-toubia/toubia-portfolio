@@ -97,14 +97,16 @@ export async function deskAction(q,owner,origin,input,services) {
             c.decision,e.issue_reason,e.transit_at,e.delivered_at,e.accepted_at,c.decided,
             t.quote,t.seller,d.status AS bank_status,d.amount AS bank_amount,
             d.payout IS NOT NULL AS has_payout,r.refund IS NOT NULL AS has_refund
-            FROM sf_test_orders t JOIN sf_test_receipts p ON p.order_id=t.id
+            FROM sf_test_orders t LEFT JOIN sf_test_receipts p ON p.order_id=t.id
             LEFT JOIN sf_test_inventory i ON i.order_id=t.id AND i.owner=?
             LEFT JOIN sf_test_disbursements d ON d.order_id=t.id
             LEFT JOIN sf_test_refunds r ON r.order_id=t.id LEFT JOIN sf_test_cases c ON c.order_id=t.id
-            LEFT JOIN sf_test_delivery e ON e.order_id=t.id ${scope} AND t.id=?`,owner,...args,id);
+            LEFT JOIN sf_test_delivery e ON e.order_id=t.id ${scope} AND t.id=?
+            AND (p.order_id IS NOT NULL OR (t.paid IS NOT NULL AND t.seller=?))`,owner,...args,id,owner);
         if (!data) return conflict();
         const {quote,seller,bank_status,bank_amount,has_payout,has_refund,...receipt}=data;
-        receipt.contents=JSON.parse(data.contents);
+        if (data.contents) receipt.contents=JSON.parse(data.contents);
+        else receipt.title='Test payment · No itemized receipt';
         if (data.paid) {
             const {items,shipping,total,commission,processing,proceeds}=JSON.parse(quote);
             receipt.bill={items,shipping,total};

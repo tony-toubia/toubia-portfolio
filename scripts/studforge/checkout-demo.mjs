@@ -37,9 +37,9 @@ async function reserve() {
 await reserve();
 const assets=new Map([['/',['text/html','scripts/studforge/checkout-demo.html']],
     ['/kit.png',['image/png','public/studforge/thumbnails/21319-1.png']]]);
-for (const name of ['checkout','checkout-core','test-desk']) assets.set('/'+name+'.mjs',['text/javascript','public/studforge/js/'+name+'.mjs']);
+for (const name of ['checkout','checkout-core','test-desk','test-sales']) assets.set('/'+name+'.mjs',['text/javascript','public/studforge/js/'+name+'.mjs']);
 for (const name of ['collection','style','market']) assets.set('/'+name+'.css',['text/css','public/studforge/css/'+name+'.css']);
-const allowed=['testOrders','testOrder','testQuote','testApprove','testRequote','testPay','testLabel','testEnd',
+const allowed=['testSales','testOrders','testOrder','testQuote','testApprove','testRequote','testPay','testLabel','testEnd',
     'testTransit','testDelivered','testIssue','testAcceptDelivery','testResolveIssue','testCancel','testRefund','testRetryRefund',
     'testEscalate','testRuleRefund','testRuleRelease','testRead','testReconcile','testReceipt','testResume',
     'testFailure','testReturn','testEvidence','testPhoto','testRemovePhoto'];

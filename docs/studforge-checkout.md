@@ -98,6 +98,16 @@ Use the seller receipt and notifications to review an unexpected [bank failure a
 
 The original Sprint 6 preview test used a $25 listing and $12.49 USPS Ground Advantage. The buyer paid $37.49 in test mode. Deducting $1.50 commission and $1.39 estimated processing from the item price gave a $22.11 transfer and a $22.11 test bank payout. Stripe reported paid. Shippo returned both a PDF and a readable QR code. No funds or mail moved outside test mode. This flow exercises the providers. A live release policy must separately account for fulfillment, returns and disputes.
 
+## Sprint 9 · My test sales
+
+Open **Marketplace → My test sales** in the protected preview, or **Seller → Test orders → My test sales** in the local demo. The latest month with payments opens first. Earlier and later buttons move between months with activity. Only the signed-in seller's paid orders in this preview and test mode appear. The report includes listings and bounty sales, even when the receipt history has rolled past 40 entries.
+
+- **Buyer payments** includes items and shipping. **Refunded** counts completed buyer refunds. Pending and failed refunds stay visible under **Needs attention**. The quote section excludes any order with a refund request.
+- **Bank paid** uses the latest recorded paid payout status. A later failed payout drops out. Transfers to seller balances never count a second time. Simulation displays quoted proceeds because it has no bank payouts.
+- **Fees & totals** separates estimates from verified charge fees. A blank CSV fee means it has not been checked. An actual zero remains zero. Fee differences never change the original transfer amount.
+- Open a payment, then **Open active order** for an active hold in your test order list. An older sale without an itemized receipt shows payment information only. **Back to month** preserves the filter. **Download month CSV** includes all sales in that month regardless of the active filter. Keep exports private.
+- This is a sales report grouped by original payment month in UTC. Later refunds and status changes update that month. It uses saved test records. Open **Test orders** to process queued notifications and use individual payment checks to refresh saved balances. Accounting by bank settlement date, monthly provider charges and support resolution history are still separate tasks.
+
 ## Fee assumptions and follow-up
 
 Use whole cents. Test commission is 6% for listings and 10% for bounties on items only. The buyer pays shipping with zero simulated tax. Model card costs at 2.9% of the buyer total plus $0.30. Show seller proceeds and a separate one-sale illustration including a $2 monthly active seller cost and a $0.25 plus 0.25% bank payout estimate. The example $25 listing with $5 sample postage yields $30 buyer total, $22.33 before recurring and payout costs, and $20.03 for a one-sale month. Block quotes with nonpositive single-sale proceeds. Monthly and payout costs are illustrative and excluded from the test transfer. Confirm actual [payment](https://stripe.com/pricing) and [Connect](https://stripe.com/connect/pricing) terms before a paid pilot.
