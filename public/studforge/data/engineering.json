@@ -1,0 +1,2874 @@
+{
+  "version": 1,
+  "source": "LDraw OMR community reconstructions. Credits and licences in data/omr/index.json.",
+  "totals": {
+    "kits": 217,
+    "withContacts": 202,
+    "pieces": 144156,
+    "rectangles": 39649,
+    "studSites": 100517,
+    "edges": 39147,
+    "supported": 28292,
+    "bridges": 8113,
+    "spans": 3071,
+    "steps": 44570,
+    "estimated": 13646,
+    "joins": 5582,
+    "repeatGroups": 942,
+    "repeatedCopies": 1903,
+    "undersideCues": 172,
+    "jointControls": 465,
+    "sideFacing": 24925,
+    "topPairs": [
+      [
+        "3004>3004",
+        754
+      ],
+      [
+        "3005>3005",
+        680
+      ],
+      [
+        "3024>3024",
+        633
+      ],
+      [
+        "3010>3010",
+        619
+      ],
+      [
+        "3023>3023",
+        471
+      ]
+    ],
+    "topBridges": [
+      [
+        "Brick 1x2 AB",
+        586
+      ],
+      [
+        "Plate 1x2 AB",
+        325
+      ],
+      [
+        "Brick 1x4 AAAB",
+        211
+      ],
+      [
+        "Brick 1x4 ABBB",
+        196
+      ],
+      [
+        "Brick 1x3 ABB",
+        135
+      ]
+    ],
+    "topJoints": [
+      [
+        "Hinge 3937>6134",
+        50
+      ],
+      [
+        "Hinge 3937>3938",
+        18
+      ],
+      [
+        "Click hinge 44302>44301",
+        16
+      ],
+      [
+        "Pin pivot 3703>2780",
+        13
+      ],
+      [
+        "Turntable 3680>3679",
+        12
+      ]
+    ]
+  },
+  "subjects": {
+    "ambulance": {
+      "kits": 2,
+      "withContacts": 2,
+      "pieces": 234,
+      "rectangles": 85,
+      "studSites": 230,
+      "edges": 103,
+      "supported": 72,
+      "bridges": 26,
+      "spans": 10,
+      "steps": 72,
+      "estimated": 24,
+      "joins": 8,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 0,
+      "jointControls": 0,
+      "sideFacing": 5,
+      "topPairs": [
+        [
+          "3004>3009",
+          5
+        ],
+        [
+          "3004>3004",
+          4
+        ],
+        [
+          "3004>3622",
+          4
+        ],
+        [
+          "3009>3004",
+          4
+        ],
+        [
+          "3010>3010",
+          4
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x2 AB",
+          4
+        ],
+        [
+          "Brick 1x3 AAB",
+          2
+        ],
+        [
+          "Brick 1x4 AAAB",
+          2
+        ],
+        [
+          "Brick 1x4 ABBB",
+          2
+        ],
+        [
+          "Brick 1x6 A....B",
+          2
+        ]
+      ],
+      "topJoints": []
+    },
+    "animal": {
+      "kits": 2,
+      "withContacts": 2,
+      "pieces": 114,
+      "rectangles": 23,
+      "studSites": 32,
+      "edges": 13,
+      "supported": 11,
+      "bridges": 1,
+      "spans": 1,
+      "steps": 48,
+      "estimated": 33,
+      "joins": 5,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 0,
+      "jointControls": 0,
+      "sideFacing": 6,
+      "topPairs": [
+        [
+          "3032>3004",
+          4
+        ],
+        [
+          "3004>3020",
+          3
+        ],
+        [
+          "3022>63864",
+          2
+        ],
+        [
+          "3003>3021",
+          1
+        ],
+        [
+          "3021>3022",
+          1
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 2x4 ....ABBC",
+          1
+        ]
+      ],
+      "topJoints": []
+    },
+    "bird": {
+      "kits": 1,
+      "withContacts": 1,
+      "pieces": 64,
+      "rectangles": 3,
+      "studSites": 3,
+      "edges": 2,
+      "supported": 2,
+      "bridges": 0,
+      "spans": 0,
+      "steps": 16,
+      "estimated": 0,
+      "joins": 1,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 0,
+      "jointControls": 0,
+      "sideFacing": 0,
+      "topPairs": [
+        [
+          "3710>3021",
+          1
+        ],
+        [
+          "3710>3623",
+          1
+        ]
+      ],
+      "topBridges": [],
+      "topJoints": []
+    },
+    "boat": {
+      "kits": 4,
+      "withContacts": 3,
+      "pieces": 569,
+      "rectangles": 132,
+      "studSites": 270,
+      "edges": 118,
+      "supported": 82,
+      "bridges": 21,
+      "spans": 12,
+      "steps": 235,
+      "estimated": 88,
+      "joins": 11,
+      "repeatGroups": 1,
+      "repeatedCopies": 1,
+      "undersideCues": 0,
+      "jointControls": 0,
+      "sideFacing": 55,
+      "topPairs": [
+        [
+          "3004>3030",
+          6
+        ],
+        [
+          "3005>3030",
+          6
+        ],
+        [
+          "3005>3032",
+          6
+        ],
+        [
+          "3008>3004",
+          6
+        ],
+        [
+          "3008>3005",
+          6
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x12 A.........BB",
+          2
+        ],
+        [
+          "Brick 1x2 AB",
+          2
+        ],
+        [
+          "Brick 1x3 ABB",
+          2
+        ],
+        [
+          "Plate 1x3 ABB",
+          2
+        ],
+        [
+          "Plate 1x6 AAAABB",
+          2
+        ]
+      ],
+      "topJoints": []
+    },
+    "bridge": {
+      "kits": 2,
+      "withContacts": 2,
+      "pieces": 4857,
+      "rectangles": 1670,
+      "studSites": 3066,
+      "edges": 1468,
+      "supported": 1145,
+      "bridges": 272,
+      "spans": 173,
+      "steps": 946,
+      "estimated": 129,
+      "joins": 144,
+      "repeatGroups": 32,
+      "repeatedCopies": 100,
+      "undersideCues": 1,
+      "jointControls": 4,
+      "sideFacing": 1178,
+      "topPairs": [
+        [
+          "3005>3005",
+          76
+        ],
+        [
+          "3666>3005",
+          64
+        ],
+        [
+          "3023>3023",
+          41
+        ],
+        [
+          "3005>3460",
+          40
+        ],
+        [
+          "3024>3024",
+          32
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 1x2 AB",
+          21
+        ],
+        [
+          "Plate 1x8 ..A....B",
+          12
+        ],
+        [
+          "Plate 1x8 A....B..",
+          12
+        ],
+        [
+          "Plate 1x6 A....B",
+          9
+        ],
+        [
+          "Brick 1x2 AB",
+          8
+        ]
+      ],
+      "topJoints": [
+        [
+          "Pin pivot 3673>3700",
+          2
+        ],
+        [
+          "Axle pivot 3700>3705",
+          1
+        ],
+        [
+          "Pin pivot 3700>3673",
+          1
+        ]
+      ]
+    },
+    "bus": {
+      "kits": 3,
+      "withContacts": 3,
+      "pieces": 1994,
+      "rectangles": 633,
+      "studSites": 1330,
+      "edges": 488,
+      "supported": 344,
+      "bridges": 108,
+      "spans": 57,
+      "steps": 339,
+      "estimated": 29,
+      "joins": 23,
+      "repeatGroups": 4,
+      "repeatedCopies": 26,
+      "undersideCues": 2,
+      "jointControls": 2,
+      "sideFacing": 282,
+      "topPairs": [
+        [
+          "3029>6636",
+          21
+        ],
+        [
+          "3029>60479",
+          20
+        ],
+        [
+          "3029>87079",
+          16
+        ],
+        [
+          "60479>60479",
+          10
+        ],
+        [
+          "3006>3070b",
+          8
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 1x12 AAAAAABBBBBB",
+          4
+        ],
+        [
+          "Plate 1x12 ABBBBCCCCDDD",
+          4
+        ],
+        [
+          "Brick 1x4 AAAB",
+          3
+        ],
+        [
+          "Brick 1x3 ABB",
+          2
+        ],
+        [
+          "Brick 1x4 ABBB",
+          2
+        ]
+      ],
+      "topJoints": [
+        [
+          "Axle pivot 3703>3708",
+          1
+        ],
+        [
+          "Plate hinge 2429>2430",
+          1
+        ]
+      ]
+    },
+    "car": {
+      "kits": 19,
+      "withContacts": 17,
+      "pieces": 13358,
+      "rectangles": 2760,
+      "studSites": 5705,
+      "edges": 2407,
+      "supported": 1755,
+      "bridges": 501,
+      "spans": 260,
+      "steps": 4263,
+      "estimated": 1035,
+      "joins": 484,
+      "repeatGroups": 69,
+      "repeatedCopies": 100,
+      "undersideCues": 21,
+      "jointControls": 104,
+      "sideFacing": 3263,
+      "topPairs": [
+        [
+          "3023>3023",
+          36
+        ],
+        [
+          "3023>3623",
+          21
+        ],
+        [
+          "3666>3023",
+          20
+        ],
+        [
+          "3020>3023",
+          17
+        ],
+        [
+          "4477>3710",
+          17
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 1x2 AB",
+          29
+        ],
+        [
+          "Plate 1x3 ABB",
+          14
+        ],
+        [
+          "Brick 1x2 AB",
+          13
+        ],
+        [
+          "Plate 1x3 AAB",
+          11
+        ],
+        [
+          "Plate 1x4 AABB",
+          9
+        ]
+      ],
+      "topJoints": [
+        [
+          "Axle pivot 3701>3706",
+          5
+        ],
+        [
+          "Hinge 3937>6134",
+          4
+        ],
+        [
+          "Pin pivot 6558>42003",
+          4
+        ],
+        [
+          "Axle pivot 11458>59426",
+          2
+        ],
+        [
+          "Axle pivot 11954>4519",
+          2
+        ]
+      ]
+    },
+    "castle": {
+      "kits": 11,
+      "withContacts": 11,
+      "pieces": 6515,
+      "rectangles": 2207,
+      "studSites": 3461,
+      "edges": 1815,
+      "supported": 1435,
+      "bridges": 314,
+      "spans": 90,
+      "steps": 2009,
+      "estimated": 502,
+      "joins": 165,
+      "repeatGroups": 15,
+      "repeatedCopies": 22,
+      "undersideCues": 5,
+      "jointControls": 8,
+      "sideFacing": 365,
+      "topPairs": [
+        [
+          "3009>3004",
+          105
+        ],
+        [
+          "3005>3005",
+          83
+        ],
+        [
+          "3004>3004",
+          60
+        ],
+        [
+          "3622>3004",
+          53
+        ],
+        [
+          "3004>3005",
+          51
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x2 AB",
+          106
+        ],
+        [
+          "Brick 1x3 ABB",
+          12
+        ],
+        [
+          "Brick 1x6 AAABBB",
+          12
+        ],
+        [
+          "Brick 1x3 AAB",
+          9
+        ],
+        [
+          "Brick 1x3 ABC",
+          7
+        ]
+      ],
+      "topJoints": [
+        [
+          "Axle pivot 6541>4519",
+          2
+        ],
+        [
+          "Hinge 3937>6134",
+          2
+        ],
+        [
+          "Axle pivot 3700>3706",
+          1
+        ],
+        [
+          "Brick hinge 3831>3830",
+          1
+        ],
+        [
+          "Finger hinge 4504>2452",
+          1
+        ]
+      ]
+    },
+    "character": {
+      "kits": 17,
+      "withContacts": 17,
+      "pieces": 2538,
+      "rectangles": 566,
+      "studSites": 1082,
+      "edges": 443,
+      "supported": 379,
+      "bridges": 50,
+      "spans": 26,
+      "steps": 1046,
+      "estimated": 265,
+      "joins": 151,
+      "repeatGroups": 21,
+      "repeatedCopies": 21,
+      "undersideCues": 11,
+      "jointControls": 4,
+      "sideFacing": 1206,
+      "topPairs": [
+        [
+          "3023>3023",
+          32
+        ],
+        [
+          "3024>3024",
+          20
+        ],
+        [
+          "3958>2431",
+          18
+        ],
+        [
+          "3031>3023",
+          17
+        ],
+        [
+          "3003>3003",
+          15
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 2x4 A..BA..B",
+          7
+        ],
+        [
+          "Plate 1x2 AB",
+          5
+        ],
+        [
+          "Brick 2x2 AABB",
+          3
+        ],
+        [
+          "Plate 1x4 A..B",
+          3
+        ],
+        [
+          "Plate 1x3 ABB",
+          2
+        ]
+      ],
+      "topJoints": [
+        [
+          "Hinge 3937>6134",
+          4
+        ]
+      ]
+    },
+    "construction": {
+      "kits": 4,
+      "withContacts": 4,
+      "pieces": 328,
+      "rectangles": 74,
+      "studSites": 156,
+      "edges": 64,
+      "supported": 44,
+      "bridges": 14,
+      "spans": 11,
+      "steps": 120,
+      "estimated": 65,
+      "joins": 14,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 1,
+      "jointControls": 0,
+      "sideFacing": 28,
+      "topPairs": [
+        [
+          "3020>3710",
+          5
+        ],
+        [
+          "3024>3001",
+          4
+        ],
+        [
+          "3832>3020",
+          3
+        ],
+        [
+          "2445>2431",
+          2
+        ],
+        [
+          "3005>3023b",
+          2
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 1x4 A..B",
+          4
+        ],
+        [
+          "Brick 2x4 .AA.BAAC",
+          1
+        ],
+        [
+          "Brick 2x4 ABBCDBBE",
+          1
+        ],
+        [
+          "Plate 2x3 AABAAB",
+          1
+        ],
+        [
+          "Plate 2x4 .AA.BBBB",
+          1
+        ]
+      ],
+      "topJoints": []
+    },
+    "dragon": {
+      "kits": 2,
+      "withContacts": 2,
+      "pieces": 286,
+      "rectangles": 67,
+      "studSites": 124,
+      "edges": 53,
+      "supported": 34,
+      "bridges": 13,
+      "spans": 7,
+      "steps": 122,
+      "estimated": 34,
+      "joins": 16,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 0,
+      "jointControls": 1,
+      "sideFacing": 24,
+      "topPairs": [
+        [
+          "4477>3832",
+          4
+        ],
+        [
+          "3004>3004",
+          2
+        ],
+        [
+          "3020>3710",
+          2
+        ],
+        [
+          "3022>3004",
+          2
+        ],
+        [
+          "3022>3021",
+          2
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 1x4 AABB",
+          2
+        ],
+        [
+          "Brick 1x4 ABBC",
+          1
+        ],
+        [
+          "Plate 2x2 AABB",
+          1
+        ],
+        [
+          "Plate 2x2 AB.B",
+          1
+        ],
+        [
+          "Plate 2x2 ABA.",
+          1
+        ]
+      ],
+      "topJoints": [
+        [
+          "Finger hinge 4276b>4275b",
+          1
+        ]
+      ]
+    },
+    "farm": {
+      "kits": 2,
+      "withContacts": 2,
+      "pieces": 907,
+      "rectangles": 348,
+      "studSites": 983,
+      "edges": 350,
+      "supported": 243,
+      "bridges": 70,
+      "spans": 33,
+      "steps": 266,
+      "estimated": 24,
+      "joins": 16,
+      "repeatGroups": 1,
+      "repeatedCopies": 1,
+      "undersideCues": 10,
+      "jointControls": 1,
+      "sideFacing": 62,
+      "topPairs": [
+        [
+          "3023b>3023b",
+          10
+        ],
+        [
+          "3003>3003",
+          9
+        ],
+        [
+          "3004>3004",
+          8
+        ],
+        [
+          "3004>3622",
+          8
+        ],
+        [
+          "3666>3666",
+          8
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x3 AAB",
+          7
+        ],
+        [
+          "Brick 1x4 AABB",
+          6
+        ],
+        [
+          "Brick 1x2 AB",
+          5
+        ],
+        [
+          "Brick 1x8 AAAABBBB",
+          3
+        ],
+        [
+          "Brick 1x3 ABB",
+          2
+        ]
+      ],
+      "topJoints": [
+        [
+          "Axle pivot 2730>3708",
+          1
+        ]
+      ]
+    },
+    "fireTruck": {
+      "kits": 4,
+      "withContacts": 3,
+      "pieces": 608,
+      "rectangles": 95,
+      "studSites": 184,
+      "edges": 86,
+      "supported": 54,
+      "bridges": 19,
+      "spans": 12,
+      "steps": 205,
+      "estimated": 20,
+      "joins": 16,
+      "repeatGroups": 3,
+      "repeatedCopies": 3,
+      "undersideCues": 1,
+      "jointControls": 0,
+      "sideFacing": 45,
+      "topPairs": [
+        [
+          "3024>3666",
+          8
+        ],
+        [
+          "3004>3021",
+          4
+        ],
+        [
+          "3010>3832",
+          4
+        ],
+        [
+          "4282>3666",
+          3
+        ],
+        [
+          "3005>3021",
+          2
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x6 ....AB",
+          2
+        ],
+        [
+          "Plate 1x6 ABCCDE",
+          2
+        ],
+        [
+          "Brick 1x4 ABBC",
+          1
+        ],
+        [
+          "Plate 1x4 AABB",
+          1
+        ],
+        [
+          "Plate 2x2 AB..",
+          1
+        ]
+      ],
+      "topJoints": []
+    },
+    "garbageTruck": {
+      "kits": 2,
+      "withContacts": 2,
+      "pieces": 202,
+      "rectangles": 48,
+      "studSites": 120,
+      "edges": 51,
+      "supported": 38,
+      "bridges": 10,
+      "spans": 4,
+      "steps": 84,
+      "estimated": 12,
+      "joins": 9,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 0,
+      "jointControls": 1,
+      "sideFacing": 18,
+      "topPairs": [
+        [
+          "3010>3010",
+          3
+        ],
+        [
+          "3710>3021",
+          3
+        ],
+        [
+          "3005>3005",
+          2
+        ],
+        [
+          "3005>3032",
+          2
+        ],
+        [
+          "3008>3010",
+          2
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x8 ABBBBBBB",
+          2
+        ],
+        [
+          "Brick 1x4 AABB",
+          1
+        ],
+        [
+          "Brick 1x4 ABBC",
+          1
+        ],
+        [
+          "Plate 1x4 ABBC",
+          1
+        ],
+        [
+          "Plate 2x4 ABBBABBB",
+          1
+        ]
+      ],
+      "topJoints": [
+        [
+          "Finger hinge 4276b>4275b",
+          1
+        ]
+      ]
+    },
+    "helicopter": {
+      "kits": 4,
+      "withContacts": 4,
+      "pieces": 378,
+      "rectangles": 121,
+      "studSites": 264,
+      "edges": 104,
+      "supported": 80,
+      "bridges": 23,
+      "spans": 12,
+      "steps": 115,
+      "estimated": 36,
+      "joins": 9,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 0,
+      "jointControls": 1,
+      "sideFacing": 33,
+      "topPairs": [
+        [
+          "3710>3710",
+          8
+        ],
+        [
+          "3023b>3022",
+          4
+        ],
+        [
+          "3024>3666",
+          4
+        ],
+        [
+          "3029>3068b",
+          4
+        ],
+        [
+          "3460>3024",
+          4
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 1x6 A....B",
+          4
+        ],
+        [
+          "Plate 1x4 AAAB",
+          2
+        ],
+        [
+          "Plate 1x4 ABBB",
+          2
+        ],
+        [
+          "Plate 2x2 AABB",
+          2
+        ],
+        [
+          "Brick 1x3 ABB",
+          1
+        ]
+      ],
+      "topJoints": [
+        [
+          "Turntable 3680>3679",
+          1
+        ]
+      ]
+    },
+    "house": {
+      "kits": 18,
+      "withContacts": 18,
+      "pieces": 31279,
+      "rectangles": 14010,
+      "studSites": 41527,
+      "edges": 16034,
+      "supported": 11029,
+      "bridges": 3741,
+      "spans": 934,
+      "steps": 7707,
+      "estimated": 1310,
+      "joins": 968,
+      "repeatGroups": 222,
+      "repeatedCopies": 407,
+      "undersideCues": 54,
+      "jointControls": 17,
+      "sideFacing": 2775,
+      "topPairs": [
+        [
+          "3010>3010",
+          492
+        ],
+        [
+          "3004>3004",
+          455
+        ],
+        [
+          "3009>3009",
+          369
+        ],
+        [
+          "3811>3068b",
+          352
+        ],
+        [
+          "3811>3069b",
+          287
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x2 AB",
+          351
+        ],
+        [
+          "Brick 1x4 AAAB",
+          166
+        ],
+        [
+          "Brick 1x4 ABBB",
+          155
+        ],
+        [
+          "Plate 1x2 AB",
+          137
+        ],
+        [
+          "Brick 1x6 ABBBBB",
+          96
+        ]
+      ],
+      "topJoints": [
+        [
+          "Click hinge 44302>44301",
+          2
+        ],
+        [
+          "Pin pivot 11458>4274",
+          2
+        ],
+        [
+          "Turntable 3680>3679",
+          2
+        ],
+        [
+          "Axle pivot 18654>32073",
+          1
+        ],
+        [
+          "Axle pivot 32013>15462",
+          1
+        ]
+      ]
+    },
+    "lighthouse": {
+      "kits": 1,
+      "withContacts": 1,
+      "pieces": 514,
+      "rectangles": 188,
+      "studSites": 327,
+      "edges": 150,
+      "supported": 128,
+      "bridges": 17,
+      "spans": 7,
+      "steps": 192,
+      "estimated": 189,
+      "joins": 4,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 0,
+      "jointControls": 6,
+      "sideFacing": 25,
+      "topPairs": [
+        [
+          "3005>3005",
+          10
+        ],
+        [
+          "3024>3622",
+          9
+        ],
+        [
+          "3622>3622",
+          8
+        ],
+        [
+          "3623>3710",
+          6
+        ],
+        [
+          "3005>3622",
+          4
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x3 ABC",
+          2
+        ],
+        [
+          "Plate 1x4 A..B",
+          2
+        ],
+        [
+          "Plate 1x4 ABBB",
+          2
+        ],
+        [
+          "Brick 1x3 AAB",
+          1
+        ],
+        [
+          "Brick 1x3 ABB",
+          1
+        ]
+      ],
+      "topJoints": [
+        [
+          "Axle pivot 6541>6587",
+          4
+        ],
+        [
+          "Axle pivot 32000>32209",
+          1
+        ],
+        [
+          "Axle pivot 32034>3707",
+          1
+        ]
+      ]
+    },
+    "monsterTruck": {
+      "kits": 2,
+      "withContacts": 2,
+      "pieces": 156,
+      "rectangles": 38,
+      "studSites": 18,
+      "edges": 16,
+      "supported": 14,
+      "bridges": 2,
+      "spans": 2,
+      "steps": 50,
+      "estimated": 12,
+      "joins": 7,
+      "repeatGroups": 1,
+      "repeatedCopies": 1,
+      "undersideCues": 0,
+      "jointControls": 3,
+      "sideFacing": 6,
+      "topPairs": [
+        [
+          "3024>3024",
+          6
+        ],
+        [
+          "3024>3710",
+          4
+        ],
+        [
+          "3024>3070b",
+          2
+        ],
+        [
+          "3024>3623",
+          2
+        ],
+        [
+          "3020>3069b",
+          1
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 1x4 A..B",
+          2
+        ]
+      ],
+      "topJoints": [
+        [
+          "Axle pivot 3700>3707",
+          2
+        ],
+        [
+          "Hinge 3937>3938",
+          1
+        ]
+      ]
+    },
+    "motorcycle": {
+      "kits": 4,
+      "withContacts": 1,
+      "pieces": 2011,
+      "rectangles": 84,
+      "studSites": 210,
+      "edges": 95,
+      "supported": 60,
+      "bridges": 22,
+      "spans": 4,
+      "steps": 528,
+      "estimated": 103,
+      "joins": 68,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 0,
+      "jointControls": 8,
+      "sideFacing": 536,
+      "topPairs": [
+        [
+          "3004>3004",
+          6
+        ],
+        [
+          "3004>3005",
+          4
+        ],
+        [
+          "3004>3009",
+          4
+        ],
+        [
+          "3004>3010",
+          4
+        ],
+        [
+          "3004>3622",
+          4
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x2 AB",
+          4
+        ],
+        [
+          "Brick 1x3 ABB",
+          2
+        ],
+        [
+          "Brick 1x3 ABC",
+          2
+        ],
+        [
+          "Brick 1x6 AAABBC",
+          2
+        ],
+        [
+          "Brick 1x8 AAABBBBC",
+          2
+        ]
+      ],
+      "topJoints": [
+        [
+          "Axle pivot 18654>44294",
+          2
+        ],
+        [
+          "Axle pivot 22961>32073",
+          1
+        ],
+        [
+          "Axle pivot 3700>50451",
+          1
+        ],
+        [
+          "Axle pivot 65141>44294",
+          1
+        ],
+        [
+          "Pin pivot 2780>63869",
+          1
+        ]
+      ]
+    },
+    "other": {
+      "kits": 25,
+      "withContacts": 22,
+      "pieces": 22740,
+      "rectangles": 3181,
+      "studSites": 7804,
+      "edges": 2704,
+      "supported": 2099,
+      "bridges": 450,
+      "spans": 196,
+      "steps": 7885,
+      "estimated": 1226,
+      "joins": 1253,
+      "repeatGroups": 264,
+      "repeatedCopies": 510,
+      "undersideCues": 21,
+      "jointControls": 113,
+      "sideFacing": 6590,
+      "topPairs": [
+        [
+          "3958>3070b",
+          67
+        ],
+        [
+          "3024>3070b",
+          56
+        ],
+        [
+          "3666>3023",
+          41
+        ],
+        [
+          "3710>4477",
+          38
+        ],
+        [
+          "3023>3023",
+          36
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 1x10 AABBBBBBCC",
+          21
+        ],
+        [
+          "Plate 1x2 AB",
+          13
+        ],
+        [
+          "Plate 2x4 AABBAABB",
+          9
+        ],
+        [
+          "Brick 1x2 AB",
+          8
+        ],
+        [
+          "Plate 2x3 AABAAB",
+          8
+        ]
+      ],
+      "topJoints": [
+        [
+          "Pin pivot 2780>92907",
+          6
+        ],
+        [
+          "Hinge 3937>6134",
+          5
+        ],
+        [
+          "Axle pivot 32316>32062",
+          4
+        ],
+        [
+          "Axle pivot 60484>3706",
+          4
+        ],
+        [
+          "Click hinge 40902>44301",
+          4
+        ]
+      ]
+    },
+    "pirateShip": {
+      "kits": 2,
+      "withContacts": 2,
+      "pieces": 1979,
+      "rectangles": 640,
+      "studSites": 1161,
+      "edges": 503,
+      "supported": 379,
+      "bridges": 100,
+      "spans": 60,
+      "steps": 721,
+      "estimated": 475,
+      "joins": 69,
+      "repeatGroups": 6,
+      "repeatedCopies": 10,
+      "undersideCues": 2,
+      "jointControls": 3,
+      "sideFacing": 60,
+      "topPairs": [
+        [
+          "3004>3004",
+          14
+        ],
+        [
+          "3010>3004",
+          10
+        ],
+        [
+          "3003>3832",
+          8
+        ],
+        [
+          "3008>3010",
+          8
+        ],
+        [
+          "3010>3005",
+          8
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x2 AB",
+          6
+        ],
+        [
+          "Plate 1x2 AB",
+          4
+        ],
+        [
+          "Brick 1x3 AAB",
+          3
+        ],
+        [
+          "Brick 1x3 A.B",
+          2
+        ],
+        [
+          "Brick 1x3 ABC",
+          2
+        ]
+      ],
+      "topJoints": [
+        [
+          "Finger hinge 4504>2452",
+          2
+        ],
+        [
+          "Finger hinge 4276b>4504",
+          1
+        ]
+      ]
+    },
+    "plane": {
+      "kits": 6,
+      "withContacts": 6,
+      "pieces": 2788,
+      "rectangles": 924,
+      "studSites": 2731,
+      "edges": 874,
+      "supported": 609,
+      "bridges": 177,
+      "spans": 101,
+      "steps": 896,
+      "estimated": 280,
+      "joins": 95,
+      "repeatGroups": 9,
+      "repeatedCopies": 19,
+      "undersideCues": 4,
+      "jointControls": 2,
+      "sideFacing": 308,
+      "topPairs": [
+        [
+          "92438>63864",
+          42
+        ],
+        [
+          "3004>3004",
+          26
+        ],
+        [
+          "4282>92438",
+          20
+        ],
+        [
+          "92438>4282",
+          20
+        ],
+        [
+          "3020>3020",
+          16
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 1x10 AA......BB",
+          18
+        ],
+        [
+          "Brick 1x2 AB",
+          6
+        ],
+        [
+          "Plate 1x4 A..B",
+          6
+        ],
+        [
+          "Plate 1x10 A........B",
+          5
+        ],
+        [
+          "Plate 1x8 ABBBBBBC",
+          5
+        ]
+      ],
+      "topJoints": [
+        [
+          "Axle pivot 32000>3737",
+          1
+        ],
+        [
+          "Axle pivot 87082>3708",
+          1
+        ]
+      ]
+    },
+    "policeCar": {
+      "kits": 3,
+      "withContacts": 3,
+      "pieces": 243,
+      "rectangles": 76,
+      "studSites": 120,
+      "edges": 55,
+      "supported": 49,
+      "bridges": 4,
+      "spans": 4,
+      "steps": 73,
+      "estimated": 26,
+      "joins": 9,
+      "repeatGroups": 1,
+      "repeatedCopies": 1,
+      "undersideCues": 0,
+      "jointControls": 0,
+      "sideFacing": 12,
+      "topPairs": [
+        [
+          "3004>3004",
+          7
+        ],
+        [
+          "3023b>3023b",
+          4
+        ],
+        [
+          "3020>3023b",
+          3
+        ],
+        [
+          "3004>3005",
+          2
+        ],
+        [
+          "3004>3023b",
+          2
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 1x8 ..AA..BB",
+          1
+        ]
+      ],
+      "topJoints": []
+    },
+    "robot": {
+      "kits": 5,
+      "withContacts": 3,
+      "pieces": 2090,
+      "rectangles": 112,
+      "studSites": 236,
+      "edges": 81,
+      "supported": 63,
+      "bridges": 17,
+      "spans": 13,
+      "steps": 837,
+      "estimated": 100,
+      "joins": 163,
+      "repeatGroups": 16,
+      "repeatedCopies": 19,
+      "undersideCues": 2,
+      "jointControls": 14,
+      "sideFacing": 346,
+      "topPairs": [
+        [
+          "3032>3001",
+          6
+        ],
+        [
+          "3032>3022",
+          5
+        ],
+        [
+          "3001>3020",
+          4
+        ],
+        [
+          "3020>3023",
+          4
+        ],
+        [
+          "3710>3022",
+          4
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 2x4 AAABAAAB",
+          2
+        ],
+        [
+          "Plate 1x8 ....AAAB",
+          2
+        ],
+        [
+          "Plate 2x2 .A.B",
+          2
+        ],
+        [
+          "Plate 2x2 A.B.",
+          2
+        ],
+        [
+          "Plate 2x4 ABB.ABB.",
+          2
+        ]
+      ],
+      "topJoints": [
+        [
+          "Axle pivot 2730>3707",
+          2
+        ],
+        [
+          "Axle pivot 6541>15462",
+          2
+        ],
+        [
+          "Click hinge 30553>44567",
+          2
+        ],
+        [
+          "Click hinge 44302>44567",
+          2
+        ],
+        [
+          "Axle pivot 32013>4519",
+          1
+        ]
+      ]
+    },
+    "rocket": {
+      "kits": 4,
+      "withContacts": 4,
+      "pieces": 788,
+      "rectangles": 164,
+      "studSites": 394,
+      "edges": 135,
+      "supported": 106,
+      "bridges": 23,
+      "spans": 8,
+      "steps": 306,
+      "estimated": 200,
+      "joins": 30,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 0,
+      "jointControls": 2,
+      "sideFacing": 76,
+      "topPairs": [
+        [
+          "4477>3666",
+          6
+        ],
+        [
+          "3036>3666",
+          5
+        ],
+        [
+          "3010>3710",
+          4
+        ],
+        [
+          "3023b>3623",
+          4
+        ],
+        [
+          "3623>3666",
+          4
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 1x4 AAAB",
+          3
+        ],
+        [
+          "Plate 1x10 AAABBBBBBC",
+          2
+        ],
+        [
+          "Plate 1x3 AAB",
+          2
+        ],
+        [
+          "Plate 1x3 ABB",
+          2
+        ],
+        [
+          "Plate 1x6 A....B",
+          2
+        ]
+      ],
+      "topJoints": [
+        [
+          "Hinge 3937>3938",
+          1
+        ],
+        [
+          "Pin pivot 2780>32013",
+          1
+        ]
+      ]
+    },
+    "rover": {
+      "kits": 2,
+      "withContacts": 1,
+      "pieces": 227,
+      "rectangles": 14,
+      "studSites": 8,
+      "edges": 3,
+      "supported": 3,
+      "bridges": 0,
+      "spans": 0,
+      "steps": 115,
+      "estimated": 104,
+      "joins": 21,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 0,
+      "jointControls": 1,
+      "sideFacing": 8,
+      "topPairs": [
+        [
+          "3023b>3069b",
+          1
+        ],
+        [
+          "3032>3021",
+          1
+        ],
+        [
+          "3032>3023b",
+          1
+        ]
+      ],
+      "topBridges": [],
+      "topJoints": [
+        [
+          "Hinge 3937>3938",
+          1
+        ]
+      ]
+    },
+    "seaCreature": {
+      "kits": 2,
+      "withContacts": 2,
+      "pieces": 276,
+      "rectangles": 76,
+      "studSites": 108,
+      "edges": 59,
+      "supported": 51,
+      "bridges": 5,
+      "spans": 4,
+      "steps": 109,
+      "estimated": 47,
+      "joins": 10,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 1,
+      "jointControls": 0,
+      "sideFacing": 6,
+      "topPairs": [
+        [
+          "3005>3005",
+          7
+        ],
+        [
+          "3004>3004",
+          3
+        ],
+        [
+          "3009>3005",
+          3
+        ],
+        [
+          "3021>3004",
+          3
+        ],
+        [
+          "3006>3005",
+          2
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x10 .A.....B..",
+          1
+        ],
+        [
+          "Brick 1x6 ABBBB.",
+          1
+        ],
+        [
+          "Brick 1x6 ABBBBC",
+          1
+        ]
+      ],
+      "topJoints": []
+    },
+    "ship": {
+      "kits": 3,
+      "withContacts": 3,
+      "pieces": 1734,
+      "rectangles": 925,
+      "studSites": 5236,
+      "edges": 997,
+      "supported": 784,
+      "bridges": 157,
+      "spans": 72,
+      "steps": 363,
+      "estimated": 98,
+      "joins": 28,
+      "repeatGroups": 6,
+      "repeatedCopies": 22,
+      "undersideCues": 7,
+      "jointControls": 9,
+      "sideFacing": 110,
+      "topPairs": [
+        [
+          "3001>3001",
+          124
+        ],
+        [
+          "3001>3020",
+          87
+        ],
+        [
+          "3020>3020",
+          77
+        ],
+        [
+          "3020>87079",
+          76
+        ],
+        [
+          "4202>3001",
+          72
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x6 AAABBB",
+          17
+        ],
+        [
+          "Plate 1x6 AAAAAB",
+          16
+        ],
+        [
+          "Plate 1x12 A..........B",
+          13
+        ],
+        [
+          "Brick 1x2 AB",
+          10
+        ],
+        [
+          "Brick 2x4 AABBAABB",
+          5
+        ]
+      ],
+      "topJoints": [
+        [
+          "Axle pivot 3651>3705",
+          8
+        ],
+        [
+          "Hinge 3937>6134",
+          1
+        ]
+      ]
+    },
+    "shop": {
+      "kits": 4,
+      "withContacts": 4,
+      "pieces": 575,
+      "rectangles": 205,
+      "studSites": 451,
+      "edges": 220,
+      "supported": 160,
+      "bridges": 51,
+      "spans": 20,
+      "steps": 245,
+      "estimated": 169,
+      "joins": 17,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 0,
+      "jointControls": 0,
+      "sideFacing": 8,
+      "topPairs": [
+        [
+          "3004>3004",
+          10
+        ],
+        [
+          "3010>3010",
+          9
+        ],
+        [
+          "3010>3622",
+          8
+        ],
+        [
+          "3622>3010",
+          7
+        ],
+        [
+          "3622>3622",
+          7
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x3 ABB",
+          7
+        ],
+        [
+          "Brick 1x3 AAB",
+          4
+        ],
+        [
+          "Plate 2x4 A..BA..B",
+          4
+        ],
+        [
+          "Brick 1x4 .AAB",
+          3
+        ],
+        [
+          "Brick 1x4 AABB",
+          3
+        ]
+      ],
+      "topJoints": []
+    },
+    "spaceStation": {
+      "kits": 3,
+      "withContacts": 3,
+      "pieces": 4088,
+      "rectangles": 515,
+      "studSites": 1934,
+      "edges": 669,
+      "supported": 468,
+      "bridges": 161,
+      "spans": 135,
+      "steps": 2220,
+      "estimated": 2144,
+      "joins": 222,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 0,
+      "jointControls": 26,
+      "sideFacing": 445,
+      "topPairs": [
+        [
+          "3004>3034",
+          144
+        ],
+        [
+          "3034>3004",
+          125
+        ],
+        [
+          "4282>3004",
+          49
+        ],
+        [
+          "3004>4282",
+          30
+        ],
+        [
+          "3004>3020",
+          20
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x12 AAA......BBB",
+          4
+        ],
+        [
+          "Brick 1x4 AABB",
+          4
+        ],
+        [
+          "Plate 2x4 .AB..AB.",
+          4
+        ],
+        [
+          "Brick 1x12 AAABBBBBBCCC",
+          2
+        ],
+        [
+          "Brick 1x2 AB",
+          2
+        ]
+      ],
+      "topJoints": [
+        [
+          "Hinge 3937>6134",
+          17
+        ],
+        [
+          "Click hinge 44302>44301",
+          2
+        ],
+        [
+          "Finger hinge 4276b>2452",
+          2
+        ],
+        [
+          "Pin pivot 2780>32316",
+          2
+        ],
+        [
+          "Click hinge 44302>44567",
+          1
+        ]
+      ]
+    },
+    "spaceship": {
+      "kits": 26,
+      "withContacts": 24,
+      "pieces": 17044,
+      "rectangles": 1825,
+      "studSites": 5518,
+      "edges": 1689,
+      "supported": 1171,
+      "bridges": 389,
+      "spans": 222,
+      "steps": 6051,
+      "estimated": 1924,
+      "joins": 810,
+      "repeatGroups": 132,
+      "repeatedCopies": 216,
+      "undersideCues": 14,
+      "jointControls": 119,
+      "sideFacing": 3639,
+      "topPairs": [
+        [
+          "6111>3009",
+          17
+        ],
+        [
+          "3023>3023",
+          14
+        ],
+        [
+          "3622>3004",
+          14
+        ],
+        [
+          "3622>3622",
+          14
+        ],
+        [
+          "2653>4162",
+          12
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x2 AB",
+          12
+        ],
+        [
+          "Brick 1x3 ABB",
+          11
+        ],
+        [
+          "Brick 1x3 AAB",
+          10
+        ],
+        [
+          "Plate 1x4 AABB",
+          9
+        ],
+        [
+          "Plate 1x4 A..B",
+          7
+        ]
+      ],
+      "topJoints": [
+        [
+          "Hinge 3937>6134",
+          15
+        ],
+        [
+          "Pin pivot 3703>2780",
+          13
+        ],
+        [
+          "Click hinge 44302>44301",
+          12
+        ],
+        [
+          "Axle pivot 15100>60485",
+          8
+        ],
+        [
+          "Axle pivot 3700>3707",
+          6
+        ]
+      ]
+    },
+    "station": {
+      "kits": 4,
+      "withContacts": 4,
+      "pieces": 1710,
+      "rectangles": 671,
+      "studSites": 1835,
+      "edges": 703,
+      "supported": 497,
+      "bridges": 153,
+      "spans": 80,
+      "steps": 603,
+      "estimated": 408,
+      "joins": 41,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 1,
+      "jointControls": 1,
+      "sideFacing": 36,
+      "topPairs": [
+        [
+          "3004>3004",
+          46
+        ],
+        [
+          "3005>3005",
+          23
+        ],
+        [
+          "3622>3004",
+          14
+        ],
+        [
+          "3010>3010",
+          12
+        ],
+        [
+          "3004>3005",
+          11
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x2 AB",
+          18
+        ],
+        [
+          "Brick 1x3 AAB",
+          5
+        ],
+        [
+          "Brick 1x3 ABB",
+          5
+        ],
+        [
+          "Plate 2x4 A..BA..B",
+          5
+        ],
+        [
+          "Plate 1x2 AB",
+          4
+        ]
+      ],
+      "topJoints": [
+        [
+          "Turntable 3680>3679",
+          1
+        ]
+      ]
+    },
+    "tower": {
+      "kits": 7,
+      "withContacts": 7,
+      "pieces": 14134,
+      "rectangles": 5191,
+      "studSites": 9370,
+      "edges": 4737,
+      "supported": 3587,
+      "bridges": 789,
+      "spans": 311,
+      "steps": 3148,
+      "estimated": 909,
+      "joins": 421,
+      "repeatGroups": 98,
+      "repeatedCopies": 370,
+      "undersideCues": 9,
+      "jointControls": 4,
+      "sideFacing": 2515,
+      "topPairs": [
+        [
+          "3024>3024",
+          377
+        ],
+        [
+          "3005>3005",
+          252
+        ],
+        [
+          "3666>3005",
+          101
+        ],
+        [
+          "3710>3005",
+          79
+        ],
+        [
+          "3023>3023",
+          69
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 1x2 AB",
+          79
+        ],
+        [
+          "Plate 1x3 A.B",
+          37
+        ],
+        [
+          "Plate 1x3 ABC",
+          17
+        ],
+        [
+          "Plate 2x2 AABB",
+          14
+        ],
+        [
+          "Brick 1x3 ABB",
+          11
+        ]
+      ],
+      "topJoints": [
+        [
+          "Axle pivot 6541>6587",
+          2
+        ],
+        [
+          "Axle pivot 3700>3708",
+          1
+        ],
+        [
+          "Brick hinge 3831>3830",
+          1
+        ]
+      ]
+    },
+    "tractor": {
+      "kits": 2,
+      "withContacts": 2,
+      "pieces": 178,
+      "rectangles": 46,
+      "studSites": 110,
+      "edges": 32,
+      "supported": 24,
+      "bridges": 6,
+      "spans": 2,
+      "steps": 64,
+      "estimated": 12,
+      "joins": 6,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 1,
+      "jointControls": 0,
+      "sideFacing": 20,
+      "topPairs": [
+        [
+          "3010>3010",
+          2
+        ],
+        [
+          "3022>3795",
+          2
+        ],
+        [
+          "3030>3460",
+          2
+        ],
+        [
+          "3030>3666",
+          2
+        ],
+        [
+          "3031>3460",
+          2
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 1x8 AAAABBBB",
+          2
+        ],
+        [
+          "Brick 1x4 ABBC",
+          1
+        ],
+        [
+          "Brick 2x2 AB..",
+          1
+        ],
+        [
+          "Plate 1x4 ABBC",
+          1
+        ],
+        [
+          "Plate 2x6 .AA.BB.AA.BB",
+          1
+        ]
+      ],
+      "topJoints": []
+    },
+    "train": {
+      "kits": 10,
+      "withContacts": 10,
+      "pieces": 5786,
+      "rectangles": 1740,
+      "studSites": 3954,
+      "edges": 1650,
+      "supported": 1164,
+      "bridges": 369,
+      "spans": 164,
+      "steps": 2244,
+      "estimated": 1572,
+      "joins": 242,
+      "repeatGroups": 40,
+      "repeatedCopies": 52,
+      "undersideCues": 3,
+      "jointControls": 11,
+      "sideFacing": 665,
+      "topPairs": [
+        [
+          "3023>3023",
+          29
+        ],
+        [
+          "3005>3005",
+          28
+        ],
+        [
+          "3666>3666",
+          28
+        ],
+        [
+          "3004>3004",
+          27
+        ],
+        [
+          "3023>3024",
+          19
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x2 AB",
+          21
+        ],
+        [
+          "Brick 1x4 AAAB",
+          20
+        ],
+        [
+          "Plate 1x2 AB",
+          19
+        ],
+        [
+          "Plate 1x6 AABBBB",
+          9
+        ],
+        [
+          "Plate 1x4 A..B",
+          7
+        ]
+      ],
+      "topJoints": [
+        [
+          "Hinge 3937>3938",
+          8
+        ],
+        [
+          "Axle pivot 2730>3706",
+          2
+        ],
+        [
+          "Pin pivot 2780>42003",
+          1
+        ]
+      ]
+    },
+    "truck": {
+      "kits": 4,
+      "withContacts": 4,
+      "pieces": 409,
+      "rectangles": 91,
+      "studSites": 245,
+      "edges": 89,
+      "supported": 67,
+      "bridges": 17,
+      "spans": 12,
+      "steps": 136,
+      "estimated": 29,
+      "joins": 15,
+      "repeatGroups": 0,
+      "repeatedCopies": 0,
+      "undersideCues": 1,
+      "jointControls": 0,
+      "sideFacing": 41,
+      "topPairs": [
+        [
+          "3010>3010",
+          6
+        ],
+        [
+          "3710>3024",
+          4
+        ],
+        [
+          "3022>3020",
+          3
+        ],
+        [
+          "3032>3010",
+          3
+        ],
+        [
+          "2445>3023b",
+          2
+        ]
+      ],
+      "topBridges": [
+        [
+          "Plate 1x8 ..AA...B",
+          2
+        ],
+        [
+          "Brick 2x2 ABAB",
+          1
+        ],
+        [
+          "Brick 2x6 A....BA....B",
+          1
+        ],
+        [
+          "Plate 1x2 AB",
+          1
+        ],
+        [
+          "Plate 2x2 AABB",
+          1
+        ]
+      ],
+      "topJoints": []
+    },
+    "windmill": {
+      "kits": 1,
+      "withContacts": 1,
+      "pieces": 455,
+      "rectangles": 101,
+      "studSites": 210,
+      "edges": 87,
+      "supported": 62,
+      "bridges": 21,
+      "spans": 12,
+      "steps": 191,
+      "estimated": 13,
+      "joins": 11,
+      "repeatGroups": 1,
+      "repeatedCopies": 2,
+      "undersideCues": 0,
+      "jointControls": 0,
+      "sideFacing": 128,
+      "topPairs": [
+        [
+          "3005>3795",
+          4
+        ],
+        [
+          "3009>3958",
+          4
+        ],
+        [
+          "3010>3460",
+          4
+        ],
+        [
+          "3028>3005",
+          4
+        ],
+        [
+          "3034>3010",
+          4
+        ]
+      ],
+      "topBridges": [
+        [
+          "Brick 1x2 AB",
+          2
+        ],
+        [
+          "Brick 1x4 AABB",
+          2
+        ],
+        [
+          "Plate 1x4 AAAB",
+          2
+        ],
+        [
+          "Plate 1x8 A..B....",
+          2
+        ],
+        [
+          "Plate 1x4 A..B",
+          1
+        ]
+      ],
+      "topJoints": []
+    }
+  },
+  "support": {
+    "global": [
+      0.7233984,
+      0.223008,
+      0.0535936
+    ],
+    "byShape": {
+      "Brick 1x1 full": [
+        0.9992172,
+        0.0003914,
+        0.0003914
+      ],
+      "Brick 1x10 partial": [
+        0.3488372,
+        0.4651163,
+        0.1860465
+      ],
+      "Brick 1x2 full": [
+        0.7810056,
+        0.218622,
+        0.0003724
+      ],
+      "Brick 1x2 partial": [
+        0.994723,
+        0.0026385,
+        0.0026385
+      ],
+      "Brick 1x3 full": [
+        0.6325224,
+        0.3277849,
+        0.0396927
+      ],
+      "Brick 1x3 partial": [
+        0.8811475,
+        0.1147541,
+        0.0040984
+      ],
+      "Brick 1x4 full": [
+        0.4859736,
+        0.4414191,
+        0.0726073
+      ],
+      "Brick 1x4 partial": [
+        0.6292835,
+        0.3520249,
+        0.0186916
+      ],
+      "Brick 1x6 full": [
+        0.3305389,
+        0.5329341,
+        0.1365269
+      ],
+      "Brick 1x6 partial": [
+        0.4640523,
+        0.4509804,
+        0.0849673
+      ],
+      "Brick 1x8 full": [
+        0.1713666,
+        0.5444685,
+        0.2841649
+      ],
+      "Brick 1x8 partial": [
+        0.3736842,
+        0.4368421,
+        0.1894737
+      ],
+      "Brick 2x2 full": [
+        0.8089888,
+        0.1460674,
+        0.0449438
+      ],
+      "Brick 2x2 partial": [
+        0.8018018,
+        0.1891892,
+        0.009009
+      ],
+      "Brick 2x3 full": [
+        0.6144578,
+        0.3614458,
+        0.0240964
+      ],
+      "Brick 2x3 partial": [
+        0.4861111,
+        0.4722222,
+        0.0416667
+      ],
+      "Brick 2x4 full": [
+        0.8135593,
+        0.1412429,
+        0.0451977
+      ],
+      "Brick 2x4 partial": [
+        0.5061728,
+        0.345679,
+        0.1481481
+      ],
+      "Brick 2x6 full": [
+        0.6052632,
+        0.1842105,
+        0.2105263
+      ],
+      "Brick 2x6 partial": [
+        0.4561404,
+        0.3684211,
+        0.1754386
+      ],
+      "Plate 1x1 full": [
+        0.9990268,
+        0.0004866,
+        0.0004866
+      ],
+      "Plate 1x10 full": [
+        0.2586207,
+        0.3275862,
+        0.4137931
+      ],
+      "Plate 1x10 partial": [
+        0.28125,
+        0.48125,
+        0.2375
+      ],
+      "Plate 1x12 full": [
+        0.1282051,
+        0.4358974,
+        0.4358974
+      ],
+      "Plate 1x12 partial": [
+        0.2258065,
+        0.4354839,
+        0.3387097
+      ],
+      "Plate 1x2 full": [
+        0.8529015,
+        0.1466487,
+        0.0004498
+      ],
+      "Plate 1x2 partial": [
+        0.9952381,
+        0.002381,
+        0.002381
+      ],
+      "Plate 1x3 full": [
+        0.6923077,
+        0.2596154,
+        0.0480769
+      ],
+      "Plate 1x3 partial": [
+        0.803681,
+        0.1932515,
+        0.0030675
+      ],
+      "Plate 1x4 full": [
+        0.6698113,
+        0.2345013,
+        0.0956873
+      ],
+      "Plate 1x4 partial": [
+        0.7272727,
+        0.2683983,
+        0.004329
+      ],
+      "Plate 1x6 full": [
+        0.488117,
+        0.3583181,
+        0.1535649
+      ],
+      "Plate 1x6 partial": [
+        0.5600858,
+        0.2961373,
+        0.1437768
+      ],
+      "Plate 1x8 full": [
+        0.3636364,
+        0.3787879,
+        0.2575758
+      ],
+      "Plate 1x8 partial": [
+        0.288,
+        0.508,
+        0.204
+      ],
+      "Plate 2x2 full": [
+        0.7245902,
+        0.2459016,
+        0.0295082
+      ],
+      "Plate 2x2 partial": [
+        0.8051948,
+        0.1883117,
+        0.0064935
+      ],
+      "Plate 2x3 full": [
+        0.5151515,
+        0.4,
+        0.0848485
+      ],
+      "Plate 2x3 partial": [
+        0.6805112,
+        0.2619808,
+        0.057508
+      ],
+      "Plate 2x4 full": [
+        0.7162921,
+        0.1769663,
+        0.1067416
+      ],
+      "Plate 2x4 partial": [
+        0.5118483,
+        0.4123223,
+        0.0758294
+      ],
+      "Plate 2x6 full": [
+        0.4675325,
+        0.3506494,
+        0.1818182
+      ],
+      "Plate 2x6 partial": [
+        0.4794521,
+        0.3515982,
+        0.1689498
+      ]
+    }
+  }
+}

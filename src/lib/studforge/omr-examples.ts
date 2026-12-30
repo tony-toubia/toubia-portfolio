@@ -88,9 +88,42 @@ export function withCredit(description: string, ex: OmrExample, max = 220): stri
   return desc ? `${desc} ${credit}` : credit;
 }
 
+type Structure = { kits:number; withContacts:number; supported:number; bridges:number; repeatGroups:number; topBridges:[string,number][] };
+let engineering: { totals:Structure; subjects:Record<string,Structure> } | undefined;
+
+// Descriptive aggregates only. Never promote an inferred timeline to a required
+// build order or put arbitrary community model names in the design instructions.
+export function buildingNotes(prompt:string, subject?:string):string {
+  if (/\b(mosaic|logo|plaque|collage|pixel art)\b/i.test(prompt)) return '';
+  const venue=/\b(stadium|arena|dome|amphitheater|colosseum|concert hall)\b/i.test(prompt);
+  const architectural=venue||/\b(building|hotel|house|palace|theater|museum|tower|castle)\b/i.test(prompt);
+  if (!subject && !architectural) return '';
+  try {
+    const data=engineering ??= JSON.parse(fs.readFileSync(
+      path.join(process.cwd(),'public','studforge','data','engineering.json'),'utf8'
+    )) as NonNullable<typeof engineering>;
+    const key=venue?'house':subject||'house';
+    const sample=Object.hasOwn(data.subjects,key)?data.subjects[key]:undefined;
+    const exact=sample && sample.withContacts>=4 && sample.supported>=100;
+    const row=exact?sample:data.totals;
+    if(!row.kits || !row.supported) return '';
+    const pattern=row.topBridges.find(([p,n])=>n>=4 && /^(Brick|Plate) 1x[3-8] [A-Z]+$/.test(p));
+    const lines=[
+      'Support observations from '+row.withContacts+' community '+(exact?(venue?'house (architectural analogy)':key):'mixed')+' models. These are examples, never quotas.',
+      Math.round(100*row.bridges/row.supported)+'% of recognized rectangular placements with known lower contacts cross two or more supporting parts. Stagger seams, keep studs exposed at joints and tie separate supports together.',
+    ];
+    if(pattern) lines.push('Example along a row: '+pattern[0]+' (each letter identifies the support under one stud).');
+    if(row.repeatGroups>=row.kits) lines.push('Use repeated small subassemblies with a consistent footprint. Leave their attachment points reachable.');
+    if(architectural && !/\b(solid|paperweight|filled in)\b/i.test(prompt)) lines.push('Plan the usable interior and structural core first. Keep a hollow perimeter, cross-ties and accessible openings. Put the supported roof on last.');
+    return lines.join(' ');
+  } catch { return ''; } // The designer can still work without optional reference data.
+}
+
 /** The DESIGN-mode user message: the idea, the subject's real-set statistics, a real example when there is one. */
 export function blueprintUserMessage(prompt: string, variant: number, s: DesignSubject | null, ex: OmrExample | null): string {
   const lines = [`Idea: ${prompt}`];
+  const notes=buildingNotes(prompt,s?.id);
+  if(notes) lines.push(notes);
   if (s) {
     const pal = s.palette.map(([c, share]) => `${c} ${Math.round(share * 100)}%`).join(', ');
     const pcs = s.pieces ? `piece count p25 ${s.pieces.p25} / p50 ${s.pieces.p50} / p75 ${s.pieces.p75}` : 'no piece-count data';

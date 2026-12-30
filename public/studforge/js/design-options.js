@@ -71,7 +71,7 @@
         if(window.StudForgeArena?.matches(prompt)) {
             return [false,true].map(open=>{
                 const blueprint=window.StudForgeArena.concertHall(open), {name,description}=blueprint;
-                const opts={blueprint,concept:{id:'ready-o2',name,identity:'The O2 Arena in London'}};
+                const opts={bond:1,blueprint,concept:{id:'ready-o2',name,identity:'The O2 Arena in London'}};
                 const model=generator.generateFromPrompt(prompt,variant,opts);
                 return {name,description,seed:variant,opts,model};
             }).filter(item=>!window.StudForgeConcept.quality(item.model,prompt).length);

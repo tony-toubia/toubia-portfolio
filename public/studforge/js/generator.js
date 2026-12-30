@@ -334,6 +334,7 @@ class BrickGenerator {
         if (!opts.concept && !art) H.dress({ g: built.g, P, rnd, chance: ctx.chance, pick: ctx.pick });
         const model = this.assemble(built.g, {
             id: `forge-${seed.toString(36)}`, name: bp.name, category: bp.category || 'Custom Creation', icon: '✨', kind: 'blueprint', prompt: promptText, variant, seed,
+            bond: !art && opts.bond === 1,
             title: bp.name, features: built.feats, lead: bp.description ? bp.description + ' ' : null,
             options: [], palette: P, opts: { colors: opts.colors || {}, scale: opts.scale || null, features: opts.features || {} }, brief: opts.brief || null, matchKey: 'blueprint',
         });
@@ -414,7 +415,7 @@ class BrickGenerator {
      * (mosaic mode, for one) use this to put their own grids through the pipeline.
      */
     assemble(g, meta) {
-        const anchored = this.anchor(g.tile());
+        const anchored = this.anchor(g.tile(meta.bond));
         const bricks = anchored.bricks;
         // Finish exposed top plates with tiles where real sets of the subject do (only on real-set profiles).
         const cons = meta.construction || null;
