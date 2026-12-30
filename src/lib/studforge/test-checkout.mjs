@@ -1,3 +1,5 @@
+import { cancelUnpaid, requestRefund } from './test-refunds.mjs';
+import { desk, deskAction, escalate } from './test-resolution.mjs';
 import { recordDelivery } from './test-delivery.mjs';
 import { randomUUID } from 'node:crypto';
 import { fees, parcels } from '../../../public/studforge/js/checkout-core.mjs';
@@ -12,6 +14,8 @@ const active=`EXISTS (SELECT 1 FROM sf_test_holds h WHERE h.kind=sf_test_orders.
 const scope=`JOIN sf_accounts a ON a.id=h.buyer JOIN sf_accounts s ON s.id=h.seller
     LEFT JOIN sf_test_orders t ON t.kind=h.kind AND t.ref=h.ref AND t.deadline=h.deadline
         AND t.buyer=h.buyer AND t.seller=h.seller AND t.state NOT IN ('closed','void')
+    LEFT JOIN sf_test_cases c ON c.order_id=t.id
+    LEFT JOIN sf_test_refunds r ON r.order_id=t.id
     LEFT JOIN sf_test_delivery e ON e.order_id=t.id
     LEFT JOIN sf_test_disbursements d ON d.order_id=t.id
     WHERE a.origin=? AND s.origin=? AND (h.buyer=? OR h.seller=?)`;
@@ -19,7 +23,7 @@ const scope=`JOIN sf_accounts a ON a.id=h.buyer JOIN sf_accounts s ON s.id=h.sel
 async function find(q,owner,origin,kind,ref) {
     const picks=ref?"(SELECT picks FROM sf_offers WHERE h.kind='offer' AND id=h.ref AND supplier=h.seller) AS picks,":'';
     return q(`SELECT h.*,${picks}t.id,t.mode,t.quote,t.state,t.session,t.label,t.paid,e.transit_at,e.delivered_at,e.issue_at,
-        e.issue_reason,e.accepted_at,d.status AS payout_status,d.amount AS payout_amount FROM sf_test_holds h ${scope}
+        e.issue_reason,e.accepted_at,c.escalated,c.decision,r.status AS refund_status,r.postage,d.status AS payout_status,d.amount AS payout_amount FROM sf_test_holds h ${scope}
         ${ref?'AND h.kind=? AND h.ref=?':''} ORDER BY h.deadline LIMIT 100`,origin,origin,owner,owner,...(ref?[kind,ref]:[]));
 }
 // The bounty preview describes demand. Show the accepted allocation, grouped
@@ -57,9 +61,16 @@ function present(row,owner,mode) {
     if (seller && mode==='sandbox' && row.payout_status) {
         result.disbursement={status:row.payout_status,amount:row.payout_amount};
     }
+    if (row.refund_status) {
+        result.refund={status:row.refund_status,postage:row.postage};
+        result.releaseBlocked=true;
+        return result;
+    }
     if (row.label) {
         if (Object.hasOwn(row,'picks')) result.inspection=inspection(row,source);
-        if (seller && row.transit_at && !row.accepted_at) result.releaseBlocked=true;
+        if (row.transit_at && !row.accepted_at && row.decision!=='release') result.releaseBlocked=true;
+        if (row.escalated) result.escalated=row.escalated;
+        if (row.decision) result.decision=row.decision;
         result.delivery={transit:row.transit_at,delivered:row.delivered_at,accepted:row.accepted_at,
             issue:row.issue_at,reason:row.issue_reason};
         const label=JSON.parse(row.label);
@@ -68,6 +79,24 @@ function present(row,owner,mode) {
     return result;
 }
 
+async function snapshotReceipt(q,row) {
+    const {source}=JSON.parse(row.preview);
+    const items=inspection(row,source);
+    await q(`INSERT OR IGNORE INTO sf_test_receipts(order_id,title,contents,units)
+        SELECT id,?,?,CAST(? AS INTEGER) FROM sf_test_orders WHERE id=? AND state NOT IN ('closed','void')`,
+        source.title,JSON.stringify(items),items.owned??items.units,row.id);
+}
+async function releaseUnquoted(q,row) {
+    const guard=`NOT EXISTS (SELECT 1 FROM sf_test_orders WHERE kind=? AND ref=? AND buyer=? AND seller=?
+        AND deadline=CAST(? AS INTEGER) AND state NOT IN ('closed','void'))`;
+    const params=[row.kind,row.ref,row.buyer,row.seller,row.deadline];
+    const released=row.kind==='listing'
+        ?await q(`UPDATE sf_listings SET buyer=NULL,hold_until=NULL WHERE id=? AND buyer=? AND hold_until=?
+            AND ${guard} RETURNING id`,row.ref,row.buyer,row.deadline,...params)
+        :await q(`UPDATE sf_offers SET state='released',until_time=NULL WHERE id=? AND state='accepted'
+            AND until_time=? AND ${guard} RETURNING id`,row.ref,row.deadline,...params);
+    return released.length?ok({closed:true}):stale();
+}
 async function createQuote(q,row,input,services) {
     const {parcel,qr}=input;
     if (row.id || typeof parcel!=='string' || !Object.hasOwn(parcels,parcel) || typeof qr!=='boolean' ||
@@ -90,7 +119,9 @@ async function createQuote(q,row,input,services) {
         SELECT ?,kind,ref,buyer,seller,?,deadline,'estimate',? FROM sf_test_holds
         WHERE kind=? AND ref=? AND buyer=? AND seller=? AND deadline=CAST(? AS INTEGER) AND cents=CAST(? AS INTEGER)
         RETURNING id`,randomUUID(),services.mode,JSON.stringify(quote),row.kind,row.ref,row.buyer,row.seller,row.deadline,row.cents);
-    return result.length?null:stale();
+    if (!result.length) return stale();
+    await snapshotReceipt(q,{...row,id:result[0].id});
+    return null;
 }
 
 // Called after verified Stripe delivery or retrieval, or in isolated simulation mode.
@@ -173,8 +204,10 @@ export async function testCheckout(q,owner,origin,input,services) {
     const {mode}=services;
     if (action==='testOrders') {
         const rows=await find(q,owner,origin);
-        return ok({mode,rows:rows.map(r=>present(r,owner,mode))});
+        return ok({mode,rows:rows.map(r=>present(r,owner,mode)),...await desk(q,owner,origin,mode)});
     }
+    if (['testRead','testRuleRefund','testRuleRelease','testReceipt','testResume'].includes(action))
+        return deskAction(q,owner,origin,input,services);
     if (typeof ref!=='string' || !['listing','offer'].includes(kind)) return invalid();
     const read=async()=> (await find(q,owner,origin,kind,ref))[0];
     let row=await read();
@@ -227,9 +260,25 @@ export async function testCheckout(q,owner,origin,input,services) {
         }
     }
     if (action==='testOrder') return ok({mode,order:present(row,owner,mode)});
+    // Also support reservations created on the first delivery pilot before
+    // the journal existed. A receipt is required before moving any units.
+    if (row.id && row.mode===mode && ['testIssue','testAcceptDelivery','testResolveIssue','testCancel'].includes(action)
+        && input.confirm===true && input.id===row.id && input.deadline===row.deadline) await snapshotReceipt(q,row);
+    if (action==='testCancel' && input.confirm===true && !seller && row.state==='estimate' &&
+        !id && input.deadline===row.deadline && row.mode===mode) return cancelUnpaid(q,row,services,active);
     if (input.confirm!==true || input.deadline!==row.deadline || (id??null)!==row.id || (row.mode && mode!==row.mode)) return stale();
     let result, stage;
     try {
+        if (action==='testCancel' && !row.id) return releaseUnquoted(q,row);
+        if (action==='testCancel' && !row.paid) return cancelUnpaid(q,row,services,active);
+        if (['testCancel','testRefund','testRetryRefund'].includes(action)) {
+            if (!row.id || !row.paid) return stale();
+            const refund=await requestRefund(q,row,seller,action,services,active);
+            if (refund) return refund;
+            const updated=await read();
+            return updated?ok({mode,order:present(updated,owner,mode)}):stale();
+        }
+        if (row.refund_status) return stale();
         if (action==='testSetup' && seller && mode==='sandbox') {
             let [saved]=await q('SELECT account FROM sf_test_sellers WHERE seller=?',owner);
             if (!saved) {
@@ -253,7 +302,8 @@ export async function testCheckout(q,owner,origin,input,services) {
             const updated=await read();
             return updated?ok({...result.body,mode,order:present(updated,owner,mode)}):stale();
         }
-        if (['testTransit','testDelivered','testIssue','testAcceptDelivery','testResolveIssue'].includes(action))
+        if (action==='testEscalate') result=await escalate(q,row,active);
+        else if (['testTransit','testDelivered','testIssue','testAcceptDelivery','testResolveIssue'].includes(action))
             result=await recordDelivery(q,row,seller,input,services,active);
         else if (action==='testQuote' && seller) result=await createQuote(q,row,input,services);
         else if (!row.id) return stale();
@@ -274,12 +324,14 @@ export async function testCheckout(q,owner,origin,input,services) {
         else if (action==='testRequote' && seller && ['estimate','quoted','open'].includes(row.state)) {
             if (!(await q(`UPDATE sf_test_orders SET state='void' WHERE id=? AND state=?
                 AND (state<>'open' OR json_extract(quote,'$.expires')<=unixepoch()) RETURNING id`,id,row.state)).length) return stale();
-        } else if (action==='testEnd' && ['label','paid','review'].includes(row.state)) {
+        } else if (action==='testEnd' && ['label','paid','review'].includes(row.state)
+            && ((mode==='simulate' && (row.accepted_at || row.decision==='release' || row.state==='review')) || row.payout_status==='paid')) {
             const closed=await q(`UPDATE sf_test_orders SET state='closed' WHERE id=? AND state=? AND ${active}
-                AND (buyer=? OR NOT EXISTS (SELECT 1 FROM sf_test_delivery e WHERE e.order_id=sf_test_orders.id
-                    AND e.transit_at IS NOT NULL AND e.accepted_at IS NULL))
+                AND NOT EXISTS (SELECT 1 FROM sf_test_delivery e WHERE e.order_id=sf_test_orders.id
+                    AND e.transit_at IS NOT NULL AND e.accepted_at IS NULL
+                    AND NOT EXISTS(SELECT 1 FROM sf_test_cases c WHERE c.order_id=e.order_id AND c.decision='release'))
                 AND NOT EXISTS (SELECT 1 FROM sf_test_disbursements WHERE order_id=sf_test_orders.id
-                    AND status NOT IN ('paid','failed','canceled')) RETURNING id`,id,row.state,owner);
+                    AND status NOT IN ('paid','failed','canceled')) RETURNING id`,id,row.state);
             return closed.length?ok({closed:true}):stale();
         } else return stale();
     } catch (err) {

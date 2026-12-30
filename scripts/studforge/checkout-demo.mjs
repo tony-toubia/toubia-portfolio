@@ -11,14 +11,15 @@ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
 const load=name=>JSON.parse(gunzipSync(read('public/studforge/data/collection/'+name+'.json.gz')));
 const catalog=inventoryCatalog(load('catalog'),load('manifests'));
 const db=new DatabaseSync(':memory:');
-for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment','0005_test_checkout','0006_test_payouts','0007_test_delivery'])
+for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment','0005_test_checkout','0006_test_payouts','0007_test_delivery','0008_test_resolution'])
     db.exec(read('db/studforge/d1/'+name+'.sql').toString());
 const q=async(sql,...values)=>db.prepare(sql).all(...values.map(String));
 const host='127.0.0.1:4346', origin='http://'+host;
 const services=testServices({STUDFORGE_CHECKOUT:'simulate'},'http://localhost:4346');
 const action=(owner,action,body)=>marketAction(q,owner,origin,{...body,owner,action},()=>catalog,services);
-for (const owner of ['buyer','seller'])
+for (const owner of ['buyer','seller','reviewer'])
     await q('INSERT INTO sf_accounts(id,origin,credential,public_key,counter) VALUES(?,?,?,?,0)',owner,origin,owner,'test');
+await q("INSERT INTO sf_test_reviewers(owner) VALUES('reviewer')");
 const stock=blank(), version=catalog.manifest(catalog.index.sets['21319-1'][2][0].id);
 const copy=addCopy(stock,version,true);
 copy.sale=true;
@@ -34,10 +35,11 @@ async function reserve() {
 await reserve();
 const assets=new Map([['/',['text/html','scripts/studforge/checkout-demo.html']],
     ['/kit.png',['image/png','public/studforge/thumbnails/21319-1.png']]]);
-for (const name of ['checkout','checkout-core']) assets.set('/'+name+'.mjs',['text/javascript','public/studforge/js/'+name+'.mjs']);
+for (const name of ['checkout','checkout-core','test-desk']) assets.set('/'+name+'.mjs',['text/javascript','public/studforge/js/'+name+'.mjs']);
 for (const name of ['collection','style','market']) assets.set('/'+name+'.css',['text/css','public/studforge/css/'+name+'.css']);
 const allowed=['testOrders','testOrder','testQuote','testApprove','testRequote','testPay','testLabel','testEnd',
-    'testTransit','testDelivered','testIssue','testAcceptDelivery','testResolveIssue'];
+    'testTransit','testDelivered','testIssue','testAcceptDelivery','testResolveIssue','testCancel','testRefund','testRetryRefund',
+    'testEscalate','testRuleRefund','testRuleRelease','testRead','testReceipt','testResume'];
 createServer(async(req,res)=>{
     const reply=(code,body='',type='application/json')=>{
         res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
@@ -57,7 +59,7 @@ createServer(async(req,res)=>{
             if (raw.length>4096) return reply(413);
         }
         const {who,method,fields}=JSON.parse(raw);
-        if (!['buyer','seller'].includes(who)) return reply(403);
+        if (!['buyer','seller','reviewer'].includes(who)) return reply(403);
         if (method==='restart') { await reserve(); return reply(200,'{}'); }
         if (!allowed.includes(method)) return reply(400);
         const result=await action(who,method,fields);

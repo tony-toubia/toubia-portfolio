@@ -5,7 +5,7 @@ const unavailable=message=>({status:409,body:{error:message}});
 const requireMatch=valid=>{ if (!valid) throw Error('Mismatched test record'); };
 const readLedger=async(q,id)=>(await q('SELECT * FROM sf_test_disbursements WHERE order_id=?',id))[0];
 
-async function source(stripe,row,quote) {
+export async function verifiedCharge(stripe,row,quote) {
     const expected=fees(row.kind,row.cents,quote.shipping);
     requireMatch(quote.currency==='usd' && quote.items===row.cents && quote.total===expected.total &&
         quote.proceeds===expected.proceeds && Number.isSafeInteger(quote.proceeds) && quote.proceeds>0 &&
@@ -54,9 +54,9 @@ export async function payoutTest(q,row,stripe,start,active) {
         let record=await readLedger(q,id);
         if (!start && !record) return unavailable('No test payout has started.');
         if (!record?.payout && start) {
-            if (!record && (!row.accepted_at || !row.delivered_at))
+            if (!record && (row.refund_status || (!row.accepted_at && row.decision!=='release') || !row.delivered_at))
                 return unavailable('The buyer must review and accept the test delivery before payout.');
-            const charge=await source(stripe,row,quote);
+            const charge=await verifiedCharge(stripe,row,quote);
             stage='seller verification';
             const acct=await stripe.v2.core.accounts.retrieve(recipient,{include:['configuration.recipient','identity']});
             const caps=acct.configuration?.recipient?.capabilities?.stripe_balance;
@@ -69,7 +69,9 @@ export async function payoutTest(q,row,stripe,start,active) {
                 SELECT id,?,?,CAST(? AS INTEGER),'initiated' FROM sf_test_orders WHERE id=?
                 AND mode='sandbox' AND state='label' AND paid IS NOT NULL AND ${active}
                 AND EXISTS (SELECT 1 FROM sf_test_delivery e WHERE e.order_id=sf_test_orders.id
-                    AND e.delivered_at IS NOT NULL AND e.accepted_at IS NOT NULL)`,
+                    AND e.delivered_at IS NOT NULL AND (e.accepted_at IS NOT NULL OR EXISTS
+                          (SELECT 1 FROM sf_test_cases c WHERE c.order_id=e.order_id AND c.decision='release')))
+                AND NOT EXISTS(SELECT 1 FROM sf_test_refunds WHERE order_id=sf_test_orders.id)`,
                 recipient,charge,quote.proceeds,id);
             record=await readLedger(q,id);
             requireMatch(record?.charge===charge);

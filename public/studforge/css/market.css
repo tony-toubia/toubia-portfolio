@@ -133,3 +133,12 @@
 #collection .mk-delivery .mk-bill div { flex-wrap:wrap; font-size:14px; }
 #collection .mk-delivery .mk-bill dd { white-space:normal; }
 #collection .mk-delivery .stock-actions { flex-wrap:wrap; }
+
+#collection .mk-desk { display:grid; gap:12px; margin:14px 0; padding:15px; border:1px solid #86b8ff40; background:#111d2b; border-radius:14px; overflow-wrap:anywhere; }
+#collection details.mk-desk { display:block; }
+#collection .mk-desk summary { cursor:pointer; font-weight:700; color:#ffdb55; padding:5px 0; }
+#collection .mk-desk summary + * { margin-top:12px; }
+#collection .mk-update { display:grid; gap:4px; margin-top:12px; padding-top:12px; border-top:1px solid #ffffff26; }
+#collection .mk-desk small { color:#b2c2d6; }
+#collection .mk-desk .stock-actions { flex-wrap:wrap; margin:5px 0 0; }
+#collection .mk-desk .mk-bill div { flex-wrap:wrap; }
