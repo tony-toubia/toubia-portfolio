@@ -54,13 +54,22 @@ export async function deskAction(q,owner,origin,input,services) {
         return ok({refresh:true});
     }
     if (typeof id!=='string') return conflict();
+    if (action==='testFees') {
+        if (mode!=='sandbox' || !services.reconcileFees) return conflict();
+        const [row]=await q(`SELECT t.*,json_extract(t.quote,'$.items') AS cents FROM sf_test_orders t
+            ${scope} AND t.id=? AND t.seller=? AND t.paid IS NOT NULL`,...args,id,owner);
+        if (!row) return conflict();
+        try {await services.reconcileFees(q,row);}
+        catch {return {status:503,body:{error:'No verified test balance update. Check Stripe permissions and whether the transactions have settled.'}};}
+    }
     if (action==='testRuleRefund' || action==='testRuleRelease') {
         if (input.confirm!==true) return conflict();
         const result=await q(`UPDATE sf_test_cases SET reviewer=?,decision=?,decided=unixepoch()
             WHERE order_id=? AND order_id IN (SELECT t.id ${cases}
+              AND (?='testRuleRefund' OR e.delivered_at IS NOT NULL)
               AND NOT EXISTS(SELECT 1 FROM sf_test_disbursements WHERE order_id=t.id)
               AND NOT EXISTS(SELECT 1 FROM sf_test_refunds WHERE order_id=t.id))
-            RETURNING decision`,owner,action==='testRuleRefund'?'refund':'release',id,origin,origin,mode,owner,origin);
+            RETURNING decision`,owner,action==='testRuleRefund'?'refund':'release',id,origin,origin,mode,owner,origin,action);
         if (!result.length) return conflict();
         if (action==='testRuleRefund') {
             const [row]=await q(`SELECT *,json_extract(quote,'$.items') AS cents FROM sf_test_orders WHERE id=?`,id);
@@ -83,7 +92,7 @@ export async function deskAction(q,owner,origin,input,services) {
             return {status:503,body:{error:'Could not verify the latest Stripe test status. Check again shortly.'}};
         }
     }
-    if (action==='testReceipt' || action==='testReconcile') {
+    if (['testReceipt','testReconcile','testFees'].includes(action)) {
         const [data]=await q(`SELECT p.contents,p.units,p.title,t.state,t.paid,i.delta,r.amount,r.postage,r.status,
             c.decision,e.issue_reason,e.transit_at,e.delivered_at,e.accepted_at,c.decided,
             t.quote,t.seller,d.status AS bank_status,d.amount AS bank_amount,
@@ -102,6 +111,10 @@ export async function deskAction(q,owner,origin,input,services) {
             if (seller===owner) {
                 receipt.bill.seller={commission,processing,proceeds};
                 if (bank_status) receipt.bill.bank={status:bank_status,amount:bank_amount};
+                if (mode==='sandbox') {
+                    receipt.finance=await q(`SELECT kind,amount,fee,net,available,checked FROM sf_test_finance
+                        WHERE order_id=? ORDER BY kind`,id);
+                }
                 if (mode==='sandbox' && has_payout) receipt.check='payout';
             }
             if (mode==='sandbox' && has_refund) receipt.check='refund';

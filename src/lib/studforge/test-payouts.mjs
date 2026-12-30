@@ -6,11 +6,15 @@ const requireMatch=valid=>{ if (!valid) throw Error('Mismatched test record'); }
 const readLedger=async(q,id)=>(await q('SELECT * FROM sf_test_disbursements WHERE order_id=?',id))[0];
 
 export async function verifiedCharge(stripe,row,quote) {
+    return (await readCharge(stripe,row,quote,false)).id;
+}
+
+export async function readCharge(stripe,row,quote,audit) {
     const expected=fees(row.kind,row.cents,quote.shipping);
     requireMatch(quote.currency==='usd' && quote.items===row.cents && quote.total===expected.total &&
         quote.proceeds===expected.proceeds && Number.isSafeInteger(quote.proceeds) && quote.proceeds>0 &&
         row.session?.startsWith('cs_test_'));
-    const session=await stripe.checkout.sessions.retrieve(row.session,{expand:['payment_intent.latest_charge']});
+    const session=await stripe.checkout.sessions.retrieve(row.session,{expand:[audit?'payment_intent.latest_charge.balance_transaction':'payment_intent.latest_charge']});
     const intent=session.payment_intent, charge=intent?.latest_charge;
     requireMatch(session.id===row.session && session.livemode===false && session.mode==='payment' &&
         session.status==='complete' && session.payment_status==='paid' && session.currency==='usd' &&
@@ -20,18 +24,18 @@ export async function verifiedCharge(stripe,row,quote) {
         intent.amount_received===quote.total && intent.transfer_group==='sf-test-'+row.id &&
         charge?.livemode===false && charge.id?.startsWith('ch_') && charge.payment_intent===intent.id &&
         charge.paid && charge.captured && charge.amount_captured===quote.total && charge.currency==='usd' &&
-        charge.amount_refunded===0 && charge.disputed===false);
-    return charge.id;
+        (charge.amount_refunded===0 || audit && charge.amount_refunded===quote.total) && charge.disputed===false);
+    return charge;
 }
 
-function checkTransfer(t,record) {
+export function checkTransfer(t,record) {
     requireMatch(t?.livemode===false && t.id?.startsWith('tr_') && (!record.transfer || t.id===record.transfer) &&
         t.amount===record.amount && t.currency==='usd' && t.destination===record.recipient &&
         t.transfer_group==='sf-test-'+record.order_id && t.source_transaction===record.charge &&
         t.metadata?.order===record.order_id && t.amount_reversed===0 && t.reversed===false);
 }
 
-function checkPayout(p,record) {
+export function checkPayout(p,record) {
     requireMatch(p?.livemode===false && p.id?.startsWith('po_') && (!record.payout || p.id===record.payout) &&
         p.amount===record.amount && p.currency==='usd' && p.automatic===false && p.type==='bank_account' &&
         p.metadata?.order===record.order_id && p.metadata.transfer===record.transfer && statuses.includes(p.status));

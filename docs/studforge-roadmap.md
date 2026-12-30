@@ -48,9 +48,10 @@ The Marketplace tab supports previewing and saving offers and requests on the sa
 
 ## Marketplace Sprint 8 · Test readiness
 
-- Started with [payment reconciliation](studforge-checkout.md#sprint-8--test-payment-reconciliation). Signed Stripe events and manual receipt checks can refresh existing test refunds and bank payouts, including a late failure after closure. Seller estimates and payout details stay private. A failure needs review and cannot start a second payment.
-- Next, verify both Stripe event destinations end to end on an isolated test endpoint. Then add authenticated carrier updates, tracking exceptions, dispute evidence with limited access and retention, and private US address validation with fictional addresses.
-- Outstanding finance and operations work includes actual fee and balance reconciliation, seller action reminders, tax, support and moderation, abuse controls, recovery and security review. Keep all commerce in test mode. Real payments, postage and permanent stock changes need a separate launch decision.
+- [Payment reconciliation](studforge-checkout.md#sprint-8--test-payment-reconciliation). Signed Stripe events and manual receipt checks can refresh existing test refunds and bank payouts, including a late failure after closure. Seller estimates and payout details stay private. A failure needs review and cannot start a second payment.
+- The isolated receiver verifies signed test events and queues updates for the next authenticated order check. Confirm Stripe delivery separately for the platform and connected accounts. The test preview remains protected.
+- The test pilot adds seller reminders and receipt balance checks, validation of fixed US addresses, test tracking lookups, shipping exceptions, and private dispute photos with automatic expiry. See the [test walkthrough](studforge-checkout.md#tracking-evidence-and-balances).
+- Before a paid pilot, enable and verify Shippo signing, reconcile monthly statements, review taxes and seller requirements, establish support and moderation policies, and test recovery, privacy and abuse controls. Real payments, postage and permanent stock changes need a separate launch decision.
 
 ## Camera-assisted counting · Proposed pilot
 

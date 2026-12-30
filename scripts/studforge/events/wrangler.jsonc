@@ -1,0 +1,25 @@
+{
+  "name": "studforge-test-events",
+  "main": "receiver.mjs",
+  "workers_dev": true,
+  "preview_urls": false,
+  "compatibility_date": "2026-05-01",
+  "observability": {
+    "enabled": false
+  },
+  "vars": {
+    "TEST_ORIGIN": "https://toubia-portfolio-git-codex-studfor-d7eedc-tony-toubias-projects.vercel.app"
+  },
+  "d1_databases": [
+    {
+      "binding": "TEST_DB",
+      "database_name": "studforge",
+      "database_id": "4a75f249-12ac-4b97-8a77-5af072e2a73e"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "17 3 * * *"
+    ]
+  }
+}

@@ -1,3 +1,6 @@
+import { drainTestInbox } from './test-inbox.mjs';
+import { checkCarrier } from './test-shipping.mjs';
+import { casePhotos } from './test-evidence.mjs';
 import { cancelUnpaid, requestRefund } from './test-refunds.mjs';
 import { desk, deskAction, escalate } from './test-resolution.mjs';
 import { recordDelivery } from './test-delivery.mjs';
@@ -14,6 +17,7 @@ const active=`EXISTS (SELECT 1 FROM sf_test_holds h WHERE h.kind=sf_test_orders.
 const scope=`JOIN sf_accounts a ON a.id=h.buyer JOIN sf_accounts s ON s.id=h.seller
     LEFT JOIN sf_test_orders t ON t.kind=h.kind AND t.ref=h.ref AND t.deadline=h.deadline
         AND t.buyer=h.buyer AND t.seller=h.seller AND t.state NOT IN ('closed','void')
+    LEFT JOIN sf_test_shipping sh ON sh.order_id=t.id
     LEFT JOIN sf_test_cases c ON c.order_id=t.id
     LEFT JOIN sf_test_refunds r ON r.order_id=t.id
     LEFT JOIN sf_test_delivery e ON e.order_id=t.id
@@ -23,7 +27,7 @@ const scope=`JOIN sf_accounts a ON a.id=h.buyer JOIN sf_accounts s ON s.id=h.sel
 async function find(q,owner,origin,kind,ref) {
     const picks=ref?"(SELECT picks FROM sf_offers WHERE h.kind='offer' AND id=h.ref AND supplier=h.seller) AS picks,":'';
     return q(`SELECT h.*,${picks}t.id,t.mode,t.quote,t.state,t.session,t.label,t.paid,e.transit_at,e.delivered_at,e.issue_at,
-        e.issue_reason,e.accepted_at,c.escalated,c.decision,r.status AS refund_status,r.postage,d.status AS payout_status,d.amount AS payout_amount FROM sf_test_holds h ${scope}
+        sh.status AS carrier,e.issue_reason,e.accepted_at,c.escalated,c.decision,r.status AS refund_status,r.postage,d.status AS payout_status,d.amount AS payout_amount FROM sf_test_holds h ${scope}
         ${ref?'AND h.kind=? AND h.ref=?':''} ORDER BY h.deadline LIMIT 100`,origin,origin,owner,owner,...(ref?[kind,ref]:[]));
 }
 // The bounty preview describes demand. Show the accepted allocation, grouped
@@ -74,6 +78,7 @@ function present(row,owner,mode) {
         if (row.decision) result.decision=row.decision;
         result.delivery={transit:row.transit_at,delivered:row.delivered_at,accepted:row.accepted_at,
             issue:row.issue_at,reason:row.issue_reason};
+        if (!row.delivered_at && ['failure','returned'].includes(row.carrier)) result.delivery.exception=row.carrier;
         const label=JSON.parse(row.label);
         result.label=seller?{pdf:label.pdf,qr:label.qr,tracking:label.tracking}:{tracking:label.tracking};
     }
@@ -115,7 +120,7 @@ async function createQuote(q,row,input,services) {
     const costs=fees(row.kind,row.cents,rate.shipping);
     if (costs.singleSale<1 || costs.total>99999999)
         return error(400,'Outside the test price range. Bundle small sales to cover fees or split large orders.');
-    const quote={...costs,recipient,parcel,qr,rate:rate.id,service:rate.service,expires};
+    const quote={...costs,route:rate.route||'sample',recipient,parcel,qr,rate:rate.id,service:rate.service,expires};
     const result=await q(`INSERT OR IGNORE INTO sf_test_orders(id,kind,ref,buyer,seller,mode,deadline,state,quote)
         SELECT ?,kind,ref,buyer,seller,?,deadline,'estimate',? FROM sf_test_holds
         WHERE kind=? AND ref=? AND buyer=? AND seller=? AND deadline=CAST(? AS INTEGER) AND cents=CAST(? AS INTEGER)
@@ -203,11 +208,15 @@ export async function testCheckout(q,owner,origin,input,services) {
     if (!services) return error(403,'Test checkout is disabled here.');
     const {action,kind,ref,id}=input;
     const {mode}=services;
+    if (['testOrders','testOrder'].includes(action))
+        await drainTestInbox(q,origin,owner,services,confirmTestEvent);
+    if (['testEvidence','testPhoto','testRemovePhoto'].includes(action))
+        return casePhotos(q,owner,origin,input,mode);
     if (action==='testOrders') {
         const rows=await find(q,owner,origin);
         return ok({mode,rows:rows.map(r=>present(r,owner,mode)),...await desk(q,owner,origin,mode)});
     }
-    if (['testRead','testRuleRefund','testRuleRelease','testReconcile','testReceipt','testResume'].includes(action))
+    if (['testFees','testRead','testRuleRefund','testRuleRelease','testReconcile','testReceipt','testResume'].includes(action))
         return deskAction(q,owner,origin,input,services);
     if (typeof ref!=='string' || !['listing','offer'].includes(kind)) return invalid();
     const read=async()=> (await find(q,owner,origin,kind,ref))[0];
@@ -303,7 +312,9 @@ export async function testCheckout(q,owner,origin,input,services) {
             const updated=await read();
             return updated?ok({...result.body,mode,order:present(updated,owner,mode)}):stale();
         }
-        if (action==='testEscalate') result=await escalate(q,row,active);
+        if (['testCarrier','testFailure','testReturn'].includes(action) && (seller || action==='testCarrier'))
+            result=await checkCarrier(q,row,origin,action,services);
+        else if (action==='testEscalate') result=await escalate(q,row,active);
         else if (['testTransit','testDelivered','testIssue','testAcceptDelivery','testResolveIssue'].includes(action))
             result=await recordDelivery(q,row,seller,input,services,active);
         else if (action==='testQuote' && seller) result=await createQuote(q,row,input,services);

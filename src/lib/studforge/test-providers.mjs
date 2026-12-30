@@ -1,3 +1,5 @@
+import { carrierEvent } from './test-carrier-event.mjs';
+import { reconcileFees } from './test-finance.mjs';
 import { refundServices } from './test-refunds.mjs';
 import { payoutTest, verifiedCharge, refreshPayout } from './test-payouts.mjs';
 import Stripe from 'stripe';
@@ -46,7 +48,7 @@ function shippo(key,send) {
         });
         if (!r.ok) throw Error('Test shipment unavailable');
         const result=await r.json();
-        if (query || path.startsWith('tracks/') || path==='refunds' || path.startsWith('refunds/')) return result;
+        if (query || path==='addresses' || path.startsWith('tracks/') || path==='refunds' || path.startsWith('refunds/')) return result;
         if (result.test!==true || result.status!=='SUCCESS') throw Error('Test shipment incomplete');
         return result;
     };
@@ -58,6 +60,12 @@ function shippo(key,send) {
                 throw Error('Unconfirmed test label refund');
             return {id:r.object_id,status:r.status==='SUCCESS'?'succeeded':r.status==='QUEUED'?'queued':'review'};
         },
+        async tracking(number) {
+            if (typeof number!=='string' || !/^\d{8,34}$/.test(number)) throw Error('Invalid tracking number');
+            const data=await request('tracks/usps/'+number);
+            if (data.tracking_number!==number || data.test===false) throw Error('Wrong parcel');
+            return carrierEvent(data);
+        },
         async scan(event) {
             const status=event==='transit'?'TRANSIT':event==='delivered'?'DELIVERED':null;
             if (!status) throw Error('Unknown test scan');
@@ -67,6 +75,14 @@ function shippo(key,send) {
                 data.tracking_status?.status!==status) throw Error('Unconfirmed sample scan');
         },
         async rate({length,width,height,weight},qr) {
+            // Fixed US fixtures only. No contact fields come from the order or the member.
+            const checks=await Promise.all([from,to].map(async address=>{
+                const result=await request('addresses',{...address,validate:true});
+                if (result.test===false || result.country!=='US' || result.state!==address.state ||
+                    result.zip?.slice(0,5)!==address.zip || result.validation_results?.is_valid!==true)
+                    throw Error('Unverified US test address');
+                return true;
+            }));
             const shipment=await request('shipments',{address_from:from,address_to:to,
                 parcels:[{length:String(length),width:String(width),height:String(height),distance_unit:'in',weight:String(weight),mass_unit:'oz'}],
                 extra:{qr_code_requested:qr}});
@@ -75,7 +91,7 @@ function shippo(key,send) {
                 ['usps_ground_advantage','usps_priority'].includes(r.servicelevel?.token));
             const best=rates.sort((a,b)=>Number(a.amount)-Number(b.amount))[0];
             if (!best) throw Error('Missing test rate');
-            return {id:best.object_id,shipping:Number(best.amount.replace('.','')),
+            return {id:best.object_id,route:checks.every(Boolean)?'verified':'sample',shipping:Number(best.amount.replace('.','')),
                 service:best.servicelevel.token==='usps_priority'?'USPS Priority Mail':'USPS Ground Advantage'};
         },
         async label(id,quote,transaction) {
@@ -162,6 +178,7 @@ export function testServices(env,origin,{send=fetch,client}={}) {
     };
     const stripe=client||new Stripe(env.STUDFORGE_STRIPE_TEST_KEY,{maxNetworkRetries:1,timeout:10000});
     return {mode,...refundServices(stripe,verifiedCharge),...connect(stripe,origin),...shippo(env.STUDFORGE_SHIPPO_TEST_KEY,send),
+        reconcileFees:(q,row)=>reconcileFees(q,stripe,row),
         refreshPayout:(q,record)=>refreshPayout(q,stripe,record),
         verifyConnect:env.STUDFORGE_STRIPE_TEST_CONNECT_WEBHOOK ?
             (body,signature)=>stripe.webhooks.constructEvent(body,signature,env.STUDFORGE_STRIPE_TEST_CONNECT_WEBHOOK) : null,

@@ -8,6 +8,7 @@ const events={
     decision_refund:'Refund approved',refund_requested:'Refund requested',refund_pending:'Refund processing',
     refund_succeeded:'Buyer refunded',refund_failed:'Refund needs review',label_succeeded:'Unused label refunded',
     label_review:'Label refund needs review',payout_paid:'Test payout paid',payout_failed:'Test payout failed',
+    failure:'Delivery failed',returned:'Returned to sender',
     payout_canceled:'Test payout canceled',
 };
 function outcome(r,money) {
@@ -18,11 +19,58 @@ function outcome(r,money) {
     return 'Hold expired';
 }
 export function testDesk({btn,esc,when,money,trade,itemLabel}) {
+    let evidence,caseId;
+    async function choosePhoto() {
+        const picker=document.createElement('input');
+        picker.type='file';
+        picker.accept='image/jpeg,image/png,image/webp';
+        const file=await new Promise(resolve=>{
+            picker.onchange=()=>resolve(picker.files[0]);
+            picker.oncancel=()=>resolve();
+            picker.click();
+        });
+        if (!file) return;
+        if (file.size>20000000 || !['image/jpeg','image/png','image/webp'].includes(file.type))
+            throw Error('Select a JPG, PNG or WebP under 20 MB.');
+        const image=await createImageBitmap(file);
+        try {
+            const canvas=document.createElement('canvas');
+            const ratio=Math.min(1,720/Math.max(image.width,image.height));
+            canvas.width=Math.max(1,Math.round(image.width*ratio));
+            canvas.height=Math.max(1,Math.round(image.height*ratio));
+            canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+            return canvas.toDataURL('image/jpeg',.8);
+        } finally {image.close();}
+    }
+    function photos() {
+        const items=evidence.photos;
+        return `<section class="mk-desk"><h3>${evidence.member?'Your case photo':'Case photos'}</h3>
+            <p>${evidence.member?'Only you and an independent reviewer after escalation can see your photo. Use test pieces only. Keep faces, names, labels and contact details out of the image.':'Private test evidence. A party may replace or remove their photo during review.'}</p>
+            ${items.map(p=>`<figure><img style="width:100%;height:auto" src="${esc(p.photo)}" alt="${esc(p.role)} test evidence">
+                <figcaption>${esc(p.role)} · Expires ${when(p.expires)}</figcaption></figure>`).join('')||'<p>No photos submitted.</p>'}
+            <small>Photos expire after seven days or when the case closes, whichever comes first.</small>
+            <div class="stock-actions">${evidence.member?btn('testPhoto',items.length?'Replace photo':'Add test photo','','stock-primary'):''}
+            ${evidence.member&&items.length?btn('testRemovePhoto','Remove photo'):''}
+            ${btn('testOrders','Back to orders')}</div></section>`;
+    }
     let notices=[],history=[],reviews=[],receipt,receiptId,limit=30,checked=false;
     const bankLabel={
         initiated:'Transfer started',transferred:'Transferred to seller',pending:'Bank payout pending',
         in_transit:'Bank payout in transit',paid:'Bank payout paid',failed:'Bank payout failed',canceled:'Bank payout canceled',
     };
+    function finance(r,line) {
+        if (!r.finance) return '';
+        const labels={charge:'Card payment',refund:'Buyer refund',transfer:'Seller transfer',payout:'Seller bank payout'};
+        const payment=r.finance.find(f=>f.kind==='charge');
+        return `<details class="mk-desk" ${payment?'open':''}><summary>Stripe test balances</summary>
+            ${payment?`<small>Last checked ${when(payment.checked)} · USD. Seller bank payouts are separate from the platform balance.</small>
+            <dl class="mk-bill">${line('Card fee vs. estimate',payment.fee-r.bill.seller.processing)}</dl>
+            ${r.finance.map(f=>`<h4>${labels[f.kind]} · ${f.kind==='payout'?'Seller':'Platform'}</h4>
+                <dl class="mk-bill">${line('Amount',f.amount)}${line('Stripe fee',f.fee)}${line('Net',f.net,true)}</dl>
+                <small>Balance date · ${when(f.available)}</small>`).join('')}`:
+            '<p>Compare the original estimate with Stripe’s test transactions. Monthly fees are excluded.</p>'}
+            ${btn('testFees','Check test fees & balances')}</details>`;
+    }
     function bill(r) {
         if (!r.bill) return '';
         const {items,shipping,total,seller,bank}=r.bill;
@@ -37,6 +85,7 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
             ${fees}${bank?line(bankLabel[bank.status],bank.amount):''}</dl>
             ${issue?'<p role="status">Needs review in Stripe. Check the original test transaction before taking any further action.</p>':''}
             ${r.status==='succeeded' && r.postage==='requested'?'<p>Choose Check refund in Test orders to request the unused label refund.</p>':''}
+            ${finance(r,line)}
             ${r.check?btn('testReconcile','Check '+r.check+' status'):''}
             ${checked?'<small role="status">Checked against Stripe test records.</small>':''}</section>`;
     }
@@ -45,9 +94,11 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
         history=data.history||[];
         reviews=data.reviews||[];
         receipt=null;
+        evidence=caseId=null;
     }
     const count=()=>notices.filter(n=>n.unread).length;
     function render() {
+        if (evidence) return photos();
         if (receipt) {
             const r=receipt, info=r.contents;
             return `<section class="mk-desk"><h3>${esc(r.title)}</h3>
@@ -65,10 +116,10 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
         return `${reviews.map((r,i)=>`<section class="mk-desk"><h3>Independent review · ${esc(r.title)}</h3>
             <b>${esc(deliveryIssues[r.issue_reason])} · ${r.units} pieces · ${money(r.total)}</b>
             <dl class="mk-bill"><div><dt>Carrier scan</dt><dd>${when(r.transit_at)}</dd></div>
-            <div><dt>Delivered</dt><dd>${when(r.delivered_at)}</dd></div>
+            <div><dt>Delivered</dt><dd>${r.delivered_at?when(r.delivered_at):'No delivery scan'}</dd></div>
             <div><dt>Problem reported</dt><dd>${when(r.opened)}</dd></div></dl>
             <small>Decisions are final for this test order. Releasing the seller records the inventory transfer.</small>
-            <div class="stock-actions">${btn('testRuleRefund','Refund buyer',i)}${btn('testRuleRelease','Approve seller release',i)}</div></section>`).join('')}
+            <div class="stock-actions">${btn('testReviewEvidence','View case photos',i)}${btn('testRuleRefund','Refund buyer',i)}${r.delivered_at?btn('testRuleRelease','Approve seller release',i):''}</div></section>`).join('')}
             ${notices.length?`<details class="mk-desk"><summary>Notifications · ${unread?unread+' unread':'Up to date'}</summary>
             ${unread?btn('testRead','Mark read'):''}
             ${notices.map(n=>`<div class="mk-update"><span>${n.unread?'● ':''}${esc(events[n.event]||'Order updated')}</span>
@@ -81,7 +132,24 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
                 <div class="stock-actions">${btn('testReceipt','View receipt',i)}
                 ${['requested','pending'].includes(r.status)||['requested','checking','queued'].includes(r.postage)?btn('testResume','Check refund',i):''}</div></div>`).join('')}</details>`:''}`;
     }
-    async function act(action,key) {
+    async function act(action,key,orderId) {
+        if (action==='testEvidence' || action==='testReviewEvidence') {
+            caseId=action==='testEvidence'?orderId:reviews[key].id;
+            evidence=await trade('testEvidence',{id:caseId});
+            return 'orders';
+        }
+        if (action==='testPhoto' || action==='testRemovePhoto') {
+            if (!evidence?.member || !caseId) return;
+            const photo=action==='testPhoto'?await choosePhoto():undefined;
+            if (action==='testPhoto' && !photo) return;
+            if (!confirm(photo?'Submit this test item photo for private review? Confirm it contains no personal details.':'Remove your case photo?')) return;
+            evidence=await trade(action,{id:caseId,photo,confirm:true});
+            return 'orders';
+        }
+        if (action==='testFees' && receipt?.finance && receiptId) {
+            receipt=(await trade(action,{id:receiptId})).receipt;
+            return 'orders';
+        }
         if (action==='testReceiptMore') { limit+=30; return 'orders'; }
         if (action==='testRead') {
             await trade(action,{through:Math.max(...notices.map(n=>n.id))});
@@ -108,5 +176,5 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
         }
         return 'refresh';
     }
-    return {load,render,act,count,showingReceipt:()=>!!receipt};
+    return {load,render,act,count,showingReceipt:()=>!!receipt || !!evidence};
 }
