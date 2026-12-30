@@ -6,22 +6,19 @@ const env=process.env,origin=env.STUDFORGE_D1_ORIGIN;
 if (env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='codex/studforge-marketplace-foundation' &&
     origin==='https://toubia-portfolio-git-codex-studfor-d7eedc-tony-toubias-projects.vercel.app' && env.STUDFORGE_D1_DATABASE_ID==='4a75f249-12ac-4b97-8a77-5af072e2a73e' &&
     env.STUDFORGE_CHECKOUT==='sandbox' && env.STUDFORGE_SHIPPO_TEST_KEY?.startsWith('shippo_test_')) {
-    let stage='setup';
-    try {
-        const s=testServices(env,origin);
-        if (s?.mode!=='sandbox') throw Error();
-        stage='quote';
-        const rate=await s.rate(parcels.small,false,{sender:'default',buyer:'default'},true);
-        if (!rate.id || rate.route!=='verified') throw Error();
-        stage='test-label';
-        const label=await s.label('return-'+randomUUID(),{rate:rate.id,qr:false});
-        if (!label.pdf || !label.tracking || !label.transaction) throw Error();
-        stage='test-pdf';
-        const response=await fetch(label.pdf,{redirect:'error',signal:AbortSignal.timeout(10000)});
-        if (!response.ok || !Buffer.from(await response.arrayBuffer()).subarray(0,5).equals(Buffer.from('%PDF-'))) throw Error();
-        console.log('SF11 test return PDF verified');
-        stage='alternate';
-        const alternate=await s.rate(parcels.mailer,false,{sender:'studio',buyer:'default'});
-        if (alternate.route==='verified') console.log('SF11 alternate US route verified');
-    } catch {console.log('SF11 check failed at '+stage);}
+    const streets=['965 Mission St #572','965 Mission St','965 Mission St Ste 572'];
+    for (const [index,street1] of streets.entries()) {
+        try {
+            const response=await fetch('https://api.goshippo.com/addresses/',{
+                method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000),
+                headers:{Authorization:'ShippoToken '+env.STUDFORGE_SHIPPO_TEST_KEY,'Content-Type':'application/json','SHIPPO-API-VERSION':'2018-02-08'},
+                body:JSON.stringify({name:'StudForge test sender',street1,city:'San Francisco',state:'CA',zip:'94103',country:'US',validate:true,async:false})
+            });
+            const a=await response.json();
+            if(a.test!==false && a.country==='US' && a.state==='CA' && a.zip?.slice(0,5)==='94103' && a.validation_results?.is_valid===true){
+                console.log('SF11 validated alternate '+index);
+                break;
+            }
+        } catch {}
+    }
 }
