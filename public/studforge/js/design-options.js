@@ -71,7 +71,7 @@
         if(window.StudForgeArena?.matches(prompt)) {
             return [false,true].map(open=>{
                 const blueprint=window.StudForgeArena.concertHall(open), {name,description}=blueprint;
-                const opts={fasteners:1,bond:2,blueprint,concept:{id:'ready-o2',name,identity:'The O2 Arena in London'}};
+                const opts={fasteners:2,bond:2,blueprint,concept:{id:'ready-o2',name,identity:'The O2 Arena in London'}};
                 const model=generator.generateFromPrompt(prompt,variant,opts);
                 return {name,description,seed:variant,opts,model};
             }).filter(item=>!window.StudForgeConcept.quality(item.model,prompt).length);
@@ -81,7 +81,7 @@
         for(let i=0;i<6;i++) {
             const n=i%3;
             const scale=parsed.scaleWord ? parsed.scale : [1.25,1,1.55][n];
-            const opts={fasteners:1,scale,features:{...features},colors:{...colors}};
+            const opts={fasteners:2,scale,features:{...features},colors:{...colors}};
             const seed=variant*7+i;
             const template=candidates[0]?.model;
             if(template && n) for(const option of template.options) {

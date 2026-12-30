@@ -237,5 +237,5 @@
         }
         return '';
     }
-    window.StudForgeBond={bond,unfastened};
+    window.StudForgeBond={bond,unfastened,aligned};
 })();

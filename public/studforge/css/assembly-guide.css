@@ -19,6 +19,11 @@
 #sf-guide :is(p,a) { font-size:15px; color:#bfd0e5; line-height:1.35; }
 #sf-guide aside a { font-size:14px; margin-top:auto; }
 #sf-guide [hidden] { display:none !important; }
+.sf-engineering { color:#ced9ea; background:#151e2c; border:1px solid #36465b; border-radius:10px; padding:10px 12px; margin:10px 0 4px; font-size:15px; line-height:1.35; }
+.sf-engineering summary { font-weight:700; cursor:pointer; color:#edf3ff; }
+.sf-engineering p { margin:.6em 0; }
+.sf-engineering small { display:block; margin-top:8px; color:#b5c3d8; }
+.sf-engineering button, #sf-guide button[data-review] { background:#ffe096; color:#161e2e; font:700 14px/1.3 var(--font-body,sans-serif); border:0; border-radius:7px; padding:8px 12px; cursor:pointer; }
 #sf-guide [data-alert] { padding:9px 12px; border-left:3px solid #ffab4d; border-radius:5px; background:#33281e; color:#ffdfae; }
 #sf-guide .sf-trial { padding:8px 0; font-size:15px; }
 #sf-guide .sf-trial select { max-width:100%; }

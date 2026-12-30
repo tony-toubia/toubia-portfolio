@@ -1,12 +1,12 @@
 import {hasGuide, displayGuide, frame, inventory, validateGuide} from './assembly-core.mjs?v=3';
 import {canPlan,customGuide} from './custom-guide.mjs?v=1';
-import {guideNotes} from './build-notes.mjs?v=2';
+import {guideNotes} from './build-notes.mjs?v=3';
 import {manualMatch} from './manual-links.mjs?v=1';
 
 // The gallery consumes the query when it restores the idea at startup.
 const query = new URLSearchParams(location.search);
 const target = query.has('idea') && !query.has('build') && !query.has('ref') &&
-    new Map([['roof','join'],['wheels','wheel'],['hinge','hinge']]).get(query.get('guide'));
+    new Map([['roof','join'],['wheels','wheel'],['hinge','hinge'],['joints','joints'],['review','review']]).get(query.get('guide'));
 
 const instructions={
     pair:'Press the lower pieces onto the underside of the top part. Then place the group as shown.',
@@ -33,6 +33,56 @@ function init() {
         <p class="sfref-hint">Build modules separately, then see where they fit. Saves your place separately on this device.</p>`;
     const launch = panel.body.querySelector('button');
     const hint=panel.body.querySelector('p'),defaultHint=hint.textContent;
+    const report=document.createElement('details');
+    report.className='sf-engineering';
+    panel.body.appendChild(report);
+    const advice={
+        balance:'Check the base. The estimated center of weight falls outside the footprint.',
+        single:'Check the single stud carrying this section. A wider connection may help.',
+        offset:'Check the overhang. Its estimated load sits beyond its supports.',
+        loose:'Check for a stud under this section. The surface may be smooth.',
+        axis:'This assembly may miss its pivot. Inspect the pin and connection.',
+        locked:'This group also connects to a fixed part. Check the attachment before trying to move it.',
+        blocked:'The hinge may touch another part. Check the fit before moving it.',
+        rub:'This tire may rub against a nearby part. Check for clearance.',
+    };
+    let reviewByBrick=new Map(),reviewSteps=[];
+    function summary(m) {
+        report.hidden=true;
+        report.replaceChildren();
+        report.open=false;
+        reviewByBrick=new Map();
+        const structure=window.StudForgeStructure?.inspect(m);
+        if(!structure) return;
+        const motion=window.StudForgeMechanics?.inspect(m);
+        for(const {i,kind} of structure.checks) reviewByBrick.set(m.bricks[i],kind);
+        for(const {i,reason} of motion?.issues||[]) reviewByBrick.set(m.bricks[i],reason);
+        const n=reviewByBrick.size;
+        function add(tag,text) {
+            const el=document.createElement(tag);
+            el.textContent=text;
+            report.appendChild(el);
+            return el;
+        }
+        report.hidden=false;
+        add('summary','Build checks · '+(n?n+' to review':structure.assessed+' supports checked'));
+        const parts=structure.assessed;
+        add('p',parts+' supported parts measured. '+structure.bridges+' span more than one support.');
+        const r=m.reinforcement;
+        if(r) add('p','Reinforced layout · '+[r.seams&&r.seams+' fewer aligned seams',r.risks&&r.risks+' fewer support warnings',r.saved&&r.saved+' fewer parts'].filter(Boolean).join(' · '));
+        if(motion?.rig) add('p','Try Joints to inspect '+motion.rig.controls.map(c=>c.label.toLowerCase()).join(', ')+'.');
+        if(motion?.unsupported) add('p','Some joint types could not be checked.');
+        if(n) {
+            const types=new Map();
+            for(const kind of reviewByBrick.values()) types.set(kind,(types.get(kind)||0)+1);
+            const names={single:'single stud',offset:'overhang',balance:'balance',loose:'loose group',axis:'pivot alignment',locked:'extra attachment',blocked:'hinge obstruction',rub:'tire clearance'};
+            add('p',[...types].map(([k,count])=>count+' × '+names[k]).join(' · '));
+            const button=add('button','Review flagged steps →');
+            button.type='button';
+            button.onclick=()=>{shortcut='review';launch.click();shortcut=null;};
+        }
+        add('small','Estimates use part shapes and support positions. Test strength and movement with real pieces.');
+    }
     const dialog = document.createElement('dialog');
     dialog.id = 'sf-guide';
     dialog.setAttribute('aria-labelledby','sg-title');
@@ -41,6 +91,7 @@ function init() {
         <div class="sg-view"></div>
         <aside><small data-status></small><h3 aria-live="polite"></h3><p data-help></p>
             <p data-alert hidden></p>
+            <button type="button" data-review hidden>Next check →</button>
             <label><input type="checkbox" checked> Highlight placements</label>
             <button type="button" data-lift hidden aria-pressed="false">Lift section</button>
             <button data-isolate aria-pressed="false">Show new pieces only</button>
@@ -62,6 +113,7 @@ function init() {
         if (dialog.open) dialog.close();
         model = m;
         const custom=canPlan(m);
+        summary(custom?m:null);
         panel.section.hidden = !custom && !hasGuide(m?.reference);
         hint.textContent=custom?'Follow a suggested build order in small groups. Check the fit with real pieces. Progress stays on this device.':defaultHint;
         if(custom&&m.repairs?.length) {
@@ -89,8 +141,9 @@ function init() {
     // its own objects and faded materials, independent of the main model's pose.
     function draw({step,scope,visible,active},keepPose=false) {
         const saved=keepPose?{rotation:studio.pose.rotation.clone(),pan:studio.pose.pan.clone(),zoom:studio.pose.zoom}:null;
-        const group = new THREE.Group(), highlight = new Set(active);
-        const emphasize = highlightControl.checked && !isolated && active.length < visible.length;
+        const flagged=previewStep&&step.review?.map(r=>r.index);
+        const group = new THREE.Group(), highlight = new Set(flagged?.length&&!isolated?flagged:active);
+        const emphasize = highlightControl.checked && !isolated && highlight.size < visible.length;
         for (const i of isolated ? active : visible) {
             if (!meshes.has(i)) {
                 const part=studio.createPlacement(bricks[i],0);
@@ -171,8 +224,18 @@ function init() {
                 step.flip || printed?.underside ? 'The view is flipped to show the underside.' :
                 n ? 'Use the parts shown below.' : 'Check the shape against the model. No additional pieces needed.';
             const alert=el('[data-alert]');
-            alert.hidden=!step.caution;
-            alert.textContent=warnings[step.caution]||'';
+            const review=step.review||[];
+            alert.hidden=!step.caution&&!review.length;
+            const messages=step.caution?[warnings[step.caution]]:[];
+            for(const kind of new Set(review.map(r=>r.kind))) {
+                if(kind===step.caution) continue;
+                const ids=[...new Set(review.filter(r=>r.kind===kind).map(r=>'#'+r.id))];
+                messages.push(ids.join(', ')+' · '+advice[kind]);
+            }
+            alert.textContent=messages.join(' ');
+            const next=el('[data-review]');
+            next.hidden=!review.length||reviewSteps.length<2;
+            next.textContent='Next check ('+(reviewSteps.indexOf(index)+1)+' of '+reviewSteps.length+') →';
             if(plan.custom) {
                 el('[data-status]').textContent=scope.name+' · Suggested order';
                 if(step.action==='park') el('h3').textContent='Position '+child.name.toLowerCase();
@@ -215,7 +278,7 @@ function init() {
             el('[data-next]').textContent = index+1 === plan.steps.length ? 'Done ✓' : 'Next →';
             jump.value = '';
             isolate.hidden = first;
-            highlightControl.parentElement.hidden = isolate.hidden || isolated;
+            highlightControl.parentElement.hidden = (isolate.hidden && !review.length) || isolated;
             isolate.setAttribute('aria-pressed',String(isolated));
             isolate.textContent = isolated ? 'Show in place' : child ? 'Show assembly only' : 'Show new pieces only';
             draw(f,keepPose);
@@ -271,11 +334,15 @@ function init() {
                 jump.add(new Option('LEGO p. '+printed.page+' · Step '+printed.number,String(i)));
             }
             const seen = new Set();
+            reviewSteps=[];
             plan.steps.forEach((s,i) => {
                 const m = plan.modules[s.at];
                 if(plan.custom) {
+                    s.review=(s.add||[]).filter(j=>reviewByBrick.has(bricks[j]))
+                        .map(j=>({kind:reviewByBrick.get(bricks[j]),id:bricks[j].partId,index:j}));
+                    if(s.review.length) reviewSteps.push(i);
                     const suffix=s.action==='park'?'Position vehicle':s.join?'Attach roof':
-                        s.caution?'Check support':!seen.has(s.at)&&s.at?'Build '+m.name.toLowerCase():
+                        s.review.length?'Inspect #'+s.review[0].id:s.caution?'Check support':!seen.has(s.at)&&s.at?'Build '+m.name.toLowerCase():
                         s.action==='pair'?'Build together':s.flip?'Underside':
                         s.action==='wheel'||s.action==='axle'?'Fit wheels':s.action==='hinge'?'Fit hinge':'';
                     if(suffix||i&&i%20===0) jump.add(new Option('Step '+(i+1)+(suffix?' · '+suffix:''),String(i)));
@@ -292,7 +359,8 @@ function init() {
             studio.brickBuilder.heavyLeft = BrickBuilder.HEAVY_BUDGET;
             sf.viewer.inspectingPiece = true;
             dialog.showModal();
-            const focus = plan.custom && shortcut ? plan.steps.findIndex(s=>s.action===shortcut) : -1;
+            const focus = shortcut==='review' ? (reviewSteps[0]??-1) :
+                plan.custom && shortcut ? plan.steps.findIndex(s=>s.action===shortcut) : -1;
             if (focus >= 0) {
                 go(focus,true);
                 if (shortcut==='join' && dialog.open) lift.click();
@@ -311,6 +379,7 @@ function init() {
         if (e.key === 'ArrowLeft') go(index-1);
         if (e.key === 'ArrowRight') go(index+1);
     };
+    el('[data-review]').onclick=()=>go(reviewSteps[(reviewSteps.indexOf(index)+1)%reviewSteps.length],true);
     el('[data-prev]').onclick = () => go(index-1);
     el('[data-next]').onclick = () => index+1 === plan.steps.length ? dialog.close() : go(index+1);
     isolate.onclick = () => { isolated = !isolated; raised=false; paint(true); };
@@ -325,6 +394,13 @@ function init() {
         const initial = model;
         requestAnimationFrame(()=>{
             if (model !== initial || dialog.open) return;
+            if(target==='joints') {
+                if(sf.articulation?.supported) {
+                    sf.articulation.setActive(true);
+                    sf.showPanel('pose');
+                } else report.open=true;
+                return;
+            }
             shortcut = target;
             launch.click();
             shortcut = null;

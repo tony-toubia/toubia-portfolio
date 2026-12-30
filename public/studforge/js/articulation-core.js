@@ -29,6 +29,9 @@
         return (hash >>> 0).toString(16);
     }
     function resolve(model) {
+        if(model?.bricks?.length&&!model.reference&&!model.motion&&model.bricks.every(b=>b.fp)) {
+            return globalThis.StudForgeMechanics?.inspect(model)?.rig || null;
+        }
         const profile = profiles[model?.reference?.setId] || model?.motion;
         if (!profile || !Array.isArray(model.bricks) || model.bricks.some(b => !Array.isArray(b.matrix) || b.matrix.length !== 9)
             || fingerprint(model.bricks) !== profile.fingerprint) return null;

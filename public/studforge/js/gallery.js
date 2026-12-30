@@ -32,7 +32,7 @@
     const compactOpts = (opts) => {
         const o = {};
         if (!opts) return o;
-        if (opts.fasteners===1) o.fasteners=1;
+        if (opts.fasteners===1||opts.fasteners===2) o.fasteners=opts.fasteners;
         if (opts.colors && Object.keys(opts.colors).length) o.colors = opts.colors;
         if (typeof opts.scale === 'number') o.scale = opts.scale;
         if (opts.features && Object.keys(opts.features).length) o.features = opts.features;
@@ -86,7 +86,7 @@
                 const choice = window.StudForgeDesign.options(window.studForge.generator, prompt.slice(0, 200), variant)[0];
                 if (choice) return { prompt: prompt.slice(0, 200), variant, opts: choice.opts };
             }
-            if (['wheels', 'hinge'].includes(target)) return {prompt:prompt.slice(0,200),variant,opts:{fasteners:1}};
+            if (['wheels', 'hinge', 'joints', 'review'].includes(target)) return {prompt:prompt.slice(0,200),variant,opts:{fasteners:2}};
         }
         const opts = sp.get('o') ? (b64url.decode(sp.get('o')) || {}) : {};
         return { prompt: prompt.slice(0, 200), variant, opts: compactOpts(opts) };
@@ -354,7 +354,7 @@
         // The unified library owns browsing; this module owns local saves and sharing.
         const openEntry = (e) => {
             if (e.ref && sf.reference) sf.reference.load(e.ref);
-            else { sf.setPrompt(e.prompt); sf.forge(e.prompt, e.variant | 0, { fasteners:e.tags?.includes('Starter idea') ? 1 : 0, ...compactOpts(e.opts) }); }
+            else { sf.setPrompt(e.prompt); sf.forge(e.prompt, e.variant | 0, { fasteners:e.tags?.includes('Starter idea') ? 2 : 0, ...compactOpts(e.opts) }); }
             if (sf.closeMake) sf.closeMake();
         };
         const removeEntry = (e) => {

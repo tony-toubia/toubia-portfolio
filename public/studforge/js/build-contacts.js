@@ -23,7 +23,7 @@
     function analyze(bricks,catalog) {
         const occupied=new Map(),nodes=bricks.map((b,i)=>({
             i,b,d:catalog[b.partId],below:new Set(),above:new Set(),links:new Set(),
-            edges:new Set(),smooth:new Map(),possible:new Set(),extras:[],studs:0,
+            edges:new Set(),smooth:new Map(),possible:new Set(),extras:[],studs:0,sites:[],
         }));
         let floor=Infinity;
         const connect=(a,b)=>{
@@ -78,7 +78,10 @@
                     node.d?.isRound&&node.d.width===1)) {
                     lower.possible.add(i);
                     node.possible.add(lower.i);
-                } else node.studs++;
+                } else {
+                    node.studs++;
+                    node.sites.push({x,z,lower:lower.i});
+                }
                 connect(node,lower);
             });
         }

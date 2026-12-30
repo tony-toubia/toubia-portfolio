@@ -362,6 +362,7 @@ class BrickGenerator {
             if (forced) { builder = forced; key = forced.keys.find((k) => parsed.has(k)) || forced.keys[0]; }
         }
         const g = new window.ForgeGrid();
+        g.checkClearance=opts.fasteners===2;
         // A red roof does not make all of the walls red. Apply feature-specific
         // colors independently and let explicit adjustments win over the text.
         const intent = !opts.brief && window.StudForgeDesign?.interpret(this,parsed);
@@ -421,7 +422,12 @@ class BrickGenerator {
         // Finish exposed top plates with tiles where real sets of the subject do (only on real-set profiles).
         const cons = meta.construction || null;
         const tops = cons && this.constructionReal(cons) && window.FORGE.construction ? window.FORGE.construction.finishTops(bricks, cons) : null;
-        const repairs = meta.fasteners === 1 ? window.StudForgeContacts?.repair(bricks,window.LEGO_PARTS) : null;
+        const repairs = (meta.fasteners === 1 || meta.fasteners === 2) ? window.StudForgeContacts?.repair(bricks,window.LEGO_PARTS) : null;
+        if(meta.fasteners===2) {
+            window.StudForgeMechanics?.alignWheels(bricks,window.LEGO_PARTS);
+            window.StudForgeMechanics?.alignSwivels(bricks);
+        }
+        const reinforcement = meta.fasteners===2 ? window.StudForgeStructure?.reinforce(bricks,g.parts,window.LEGO_PARTS) : null;
         const b = g.bounds();
         const steps = new Set(bricks.map((p) => p.layer)).size;
         const pieces = bricks.length;
@@ -434,6 +440,7 @@ class BrickGenerator {
         return { id: meta.id, name: meta.name, category: meta.category, icon: meta.icon, difficulty, estTime: `${mins} mins`, description, bricks, kind: meta.kind, prompt: meta.prompt, variant: meta.variant || 0, seed: meta.seed || 0, dims: { w, d, h: Math.round(h / 3) }, steps,
             options: meta.options || [], palette: { ...(meta.palette || {}) }, opts: meta.opts || { colors: {}, scale: null, features: {} }, brief: meta.brief || null, matchKey: meta.matchKey || null, anchor: anchored.stats,
             ...(repairs?.length ? {repairs} : {}),
+            ...(reinforcement ? {reinforcement} : {}),
             construction: cons ? { subject: cons.id, source: cons.source, n: cons.n, tops } : null };
     }
 
