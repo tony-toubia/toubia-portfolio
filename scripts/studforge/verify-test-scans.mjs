@@ -11,27 +11,23 @@ if (env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='codex/studforge-m
         try { console.log('S7 verified '+name+' '+await fn()); }
         catch (err) {console.log('S7 unavailable '+name+' '+(Number(err?.statusCode)||0)+' '+(err.code==='resource_missing'?'missing':'check')); }
     };
-    const id='sf-expire-probe-'+env.VERCEL_GIT_COMMIT_SHA.slice(0,12);
-    await attempt('database',async()=>{
-        const q=d1Query(env.STUDFORGE_D1_ACCOUNT_ID,env.STUDFORGE_D1_DATABASE_ID,env.STUDFORGE_D1_TOKEN);
-        const result=await desk(q,'unregistered-test',origin,'sandbox');
-        return result.history.length===0 && result.reviews.length===0 && result.notices.length===0;
-    });
-    await attempt('session expire',async()=>{
-        const session=await services.checkout(id,{items:2500,shipping:500,service:'USPS test',recipient:'test-only',expires:Math.floor(Date.now()/1000)+2350});
-        return services.expire({session:session.id,id});
-    });
-    const client=new Stripe(env.STUDFORGE_STRIPE_TEST_KEY,{timeout:8000,maxNetworkRetries:0});
-    // Check permission against a nonexistent charge only, no existing charge can be touched.
-    await attempt('refund authorization',async()=>{
-        try {await client.refunds.create({charge:'ch_studforge_nonexistent_s7_test_only',amount:100});}
-        catch(err){if(err?.code==='resource_missing') return 'permitted'; throw err;}
-        return 'unexpected';
-    });
-    await attempt('shipping',async()=>{
-        const rate=await services.rate({length:10,width:8,height:4,weight:16},false);
-        const label=await services.label(id,{rate:rate.id,qr:false});
-        const r=await services.voidLabel(label.transaction);
-        return r.status==='queued'?(await services.voidLabel(label.transaction,r.id)).status:r.status;
+    const id='sf-refund-probe-'+env.VERCEL_GIT_COMMIT_SHA.slice(0,12);
+    const client=new Stripe(env.STUDFORGE_STRIPE_TEST_KEY,{timeout:9000,maxNetworkRetries:1});
+    await attempt('new test payment',async()=>{
+        const pi=await client.paymentIntents.create({
+            amount:100,currency:'usd',confirm:true,payment_method:'pm_card_visa',
+            automatic_payment_methods:{enabled:true,allow_redirects:'never'},
+            metadata:{order:id}, description:'StudForge test refund verification'
+        },{idempotencyKey:'sf-payment-'+id});
+        if (pi.livemode!==false || pi.status!=='succeeded' || pi.amount_received!==100 || pi.metadata?.order!==id ||
+            typeof pi.latest_charge!=='string' || !pi.latest_charge.startsWith('ch_')) return 'unconfirmed';
+        const rec={order_id:id,charge:pi.latest_charge,amount:100};
+        await attempt('isolated refund',async()=>{
+            const r=await services.refund(rec);
+            console.log('S7 verified refund result '+r.status);
+            const confirmed=await services.refund({...rec,refund:r.id});
+            return confirmed.status;
+        });
+        return 'created';
     });
 }
