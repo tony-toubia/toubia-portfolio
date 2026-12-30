@@ -38,7 +38,7 @@
         if (opts.blueprint && window.FORGE?.blueprint) {
             const checked = window.FORGE.blueprint.validate(opts.blueprint);
             if (checked.ok) o.blueprint = checked.bp;
-            if (checked.ok && opts.bond === 1) o.bond = 1;
+            if (checked.ok && (opts.bond === 1 || opts.bond === 2)) o.bond = opts.bond;
         }
         if (o.blueprint && opts.concept && typeof opts.concept === 'object') {
             const c = opts.concept, text = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
