@@ -155,3 +155,13 @@
 #collection .mk-sale strong { color:#ffdb55; font-weight:500; font-size:14px; }
 #collection .mk-sale small { font-size:13px; }
 #collection .mk-sale:hover { border-color:var(--lego-yellow); }
+#collection .mk-desk .mk-score, #collection .mk-name .mk-score { color:#ffda63; font-size:14px; font-weight:600; }
+#collection .mk-standards { border-left:3px solid #ffda63; }
+#collection .mk-standards p { margin:10px 0; font-size:14px; line-height:1.5; }
+#collection .mk-history { padding-left:20px; }
+#collection .mk-history li { padding:4px 0; }
+#collection .mk-history small { display:block; }
+#collection .mk-desk summary { overflow-wrap:anywhere; cursor:pointer; }
+#collection .mk-desk .mk-update { overflow-wrap:anywhere; }
+#collection .mk-desk .stock-actions button { min-height:42px; }
+#collection .mk-desk .mk-month { margin:12px 0; }

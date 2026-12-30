@@ -28,11 +28,11 @@ export async function readCharge(stripe,row,quote,audit) {
     return charge;
 }
 
-export function checkTransfer(t,record) {
+export function checkTransfer(t,record,fullyReversed=false) {
     requireMatch(t?.livemode===false && t.id?.startsWith('tr_') && (!record.transfer || t.id===record.transfer) &&
         t.amount===record.amount && t.currency==='usd' && t.destination===record.recipient &&
         t.transfer_group==='sf-test-'+record.order_id && t.source_transaction===record.charge &&
-        t.metadata?.order===record.order_id && t.amount_reversed===0 && t.reversed===false);
+        t.metadata?.order===record.order_id && t.amount_reversed===(fullyReversed?record.amount:0) && t.reversed===fullyReversed);
 }
 
 export function checkPayout(p,record) {
@@ -72,6 +72,10 @@ const report=record=>({status:record.status,amount:record.amount,transferred:!!r
 // Only the seller on a paid, labeled sandbox order can initiate this.
 // Reads never issue funds. All identifiers and amounts come from D1.
 export async function payoutTest(q,row,stripe,start,active) {
+    if (start && (await q(`SELECT 1 FROM sf_test_activity WHERE order_id=?
+        AND kind IN ('recovery','transferReturn','refundReturn','bankReturn','withdrawal','dispute')
+        UNION ALL SELECT 1 FROM sf_test_recovery WHERE order_id=? LIMIT 1`,row.id,row.id)).length)
+        return unavailable('A reversal needs review. Check the original test payment in Support.');
     if (!stripe || row.mode!=='sandbox' || row.state!=='label' || !row.paid || !JSON.parse(row.label||'null')?.transaction)
         return unavailable('A paid Stripe test order with a confirmed test label is required.');
     const id=row.id, quote=JSON.parse(row.quote), recipient=quote.recipient;

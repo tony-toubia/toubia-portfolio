@@ -57,8 +57,9 @@ The Marketplace tab supports previewing and saving offers and requests on the sa
 
 A seller should be able to explain a month of test orders, identify problems and get help before a paid pilot.
 
-- **Started** — [Monthly test sales](studforge-checkout.md#sprint-9--my-test-sales) for listings and bounties, payment details, a full-month CSV and a **Needs attention** filter. Track quotes, buyer refunds, checked processing fees and bank payouts separately.
-- **Remaining** — Compare the month against Stripe balance activity by effective date, handle reversals, identify missing or unmatched entries and separate monthly account costs from per-order fees. Add a private support queue with an owner, reasons, age and resolution history for stuck payments, refunds, shipping problems and expired paid holds. Keep support separate from dispute decisions.
+- **Implemented** — [Monthly test sales](studforge-checkout.md#sprint-9--my-test-sales) for listings and bounties, payment details, a full-month CSV and a **Needs attention** filter. Track quotes, buyer refunds, checked processing fees and bank payouts separately.
+- **Implemented in test mode** — [Monthly Stripe activity, reversal handling and support](studforge-operations.md). Verified buyer feedback, seller standards, independent enforcement and appeals are available in the pilot. Platform access and recovery require separate finance enrollment.
+- **Before a paid pilot** — Approve eligibility, claim deadlines, hold duration, appeals, refunds, return costs and a loss reserve. The [proposed buyer protection terms](studforge-operations.md#proposed-protection-before-taking-real-money) are planning assumptions.
 - **Exit test** — Work through a month spanning a refund in the next period, a failed bank payout, missing fee data and a disputed delivery. A seller and an authorized support reviewer should each be able to explain the discrepancy, resolve the test case once and leave a trace. Never initiate a payment from a report.
 
 ## Proposed path to a small US pilot

@@ -1,4 +1,5 @@
 const actions={
+    reversed:'Review reversed Stripe activity',
     refundFailed:'Review failed refund in Stripe',refundPending:'Check refund status',
     labelReview:'Review label refund in Shippo',labelPending:'Check label refund',
     payoutFailed:'Review original bank payout',payoutPending:'Check payout status',
@@ -67,7 +68,8 @@ export function salesView({btn,esc,money,trade,mode}) {
         const pos=months.indexOf(month),sum=salesSummary(data.rows),sales=rows();
         const simulation=mode()==='simulate';
         return `<section class="mk-desk mk-sales">
-            <div class="stock-actions">${back}<h3>My test sales</h3>${btn('testSalesRefresh','Refresh sales')}</div>
+            <div class="stock-actions">${back}<h3>My test sales</h3>${btn('testSalesRefresh','Refresh sales')}
+                ${simulation?'':btn('testOpsMonth','Stripe activity',month)}</div>
             <div class="mk-month">${pos<months.length-1?btn('testSalesMonth','‹ Earlier',pos+1):'<span></span>'}
                 <strong>${monthLabel(month)}</strong>${pos>0?btn('testSalesMonth','Later ›',pos-1):'<span></span>'}</div>
             <small>Grouped by payment date in UTC. Refunds and payouts update the original month.</small>

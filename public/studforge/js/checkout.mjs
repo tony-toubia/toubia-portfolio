@@ -1,4 +1,4 @@
-import { testDesk } from './test-desk.mjs?v=4';
+import { testDesk } from './test-desk.mjs?v=5';
 import { parcels, fees, deliveryIssues } from './checkout-core.mjs?v=2';
 
 export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
@@ -27,7 +27,7 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
     }
     function list() {
         if (desk.showingSales()) return notice()+desk.render();
-        return `<div class="stock-actions">${btn('home','← Marketplace')}<h3>Test orders</h3>${btn('testOrders','Refresh')}${desk.showingReceipt()?'':btn('testSales','My test sales')}</div>
+        return `<div class="stock-actions">${btn('home','← Marketplace')}<h3>Test orders</h3>${btn('testOrders','Refresh')}${desk.showingReceipt()?'':btn('testSales','My test sales')+btn('testOpsHelp','Support')+(mode()==='sandbox'?btn('testOpsMonth','Stripe activity'):'')}</div>
             ${notice()}${desk.showingReceipt()?'':rows.length?rows.map((r,i)=>`<button type="button" data-act="mk-openTest" data-arg="${i}" class="stock-row mk-card">
                 ${thumb(r.cover)}<span class="mk-name"><small class="mk-selling">${r.seller?'Selling':'Buying'} · ${statusName(r)}</small>
                 <strong>${esc(r.title)}</strong>${reminder(r)?'<small class="mk-selling">'+reminder(r)+'</small>':''}<small>${r.kind==='offer'?'Bounty':'Listing'} · Hold ends ${when(r.deadline)}</small></span>
@@ -200,6 +200,9 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
             before?`<p>${state==='open'?'Refresh here to check payment directly with Stripe. ':''}${mode()==='sandbox' && state==='quoted'?'Open Stripe by '+when(quote.expires-1830)+'. ':''}Quote expires ${when(quote.expires)}. ${seller?'Waiting for the buyer.':'Review the total before continuing.'}</p>
                 ${seller?(state==='quoted'?btn('testRequote','Change parcel'):''):
                 btn('testPay',(mode()==='simulate'?'Simulate payment':'Open Stripe test checkout')+' · '+money(quote.total),'','stock-primary')}`:shipping()}
+            ${row.id && ['open','label','issuing','paid','review'].includes(state)?
+                '<div class="stock-actions">'+(!seller && (row.delivery?.delivered || row.refund)?btn('testOpsReviewReceipt','★ Seller review'):'')+
+                    btn('testOpsContact','Get help')+'</div>':''}
             ${cancelPanel()}
             ${payoutPanel()}
             ${row.releaseBlocked && !seller && !row.refund && (row.delivery?.accepted||row.decision==='release')?'<p>The test is still processing. Refresh later to release the stock.</p>':''}
@@ -220,8 +223,8 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
         w.print();
     }
     async function act(action,key) {
-        if (action.startsWith('testSales') || ['testSale','testEvidence','testReviewEvidence','testPhoto','testRemovePhoto','testFees','testRuleRefund','testRuleRelease','testReconcile','testReceipt','testReceiptMore','testRead','testResume'].includes(action)) {
-            const page=await desk.act(action,key,row?.id);
+        if (action.startsWith('testOps') || action.startsWith('testSales') || ['testSale','testEvidence','testReviewEvidence','testPhoto','testRemovePhoto','testFees','testRuleRefund','testRuleRelease','testReconcile','testReceipt','testReceiptMore','testRead','testResume'].includes(action)) {
+            const page=await desk.act(action,key,row?.id,row);
             return page==='refresh'?act('testOrders'):page;
         }
         if (action==='testMoreLines') { limit+=30; return 'checkout'; }

@@ -19,7 +19,7 @@
 </style>
 <dialog open id="collection">
 <header><div><small>STUDFORGE / LOCAL</small><h2>Checkout demo</h2></div>
-<div class="stock-actions"><button data-role="seller">Seller</button><button data-role="buyer">Buyer</button><button data-role="reviewer">Reviewer</button></div></header>
+<div class="stock-actions"><button data-role="seller">Seller</button><button data-role="buyer">Buyer</button><button data-role="reviewer">Reviewer</button><button data-role="appeal">Appeals</button></div></header>
 <div id="guide" role="status"></div>
 <div id="stock-view"></div>
 </dialog>
@@ -32,7 +32,7 @@ const trade=async(method,fields)=>{
     const data=await res.json().catch(()=>({}));
     if (!res.ok) throw Error(data.error||'Please refresh the demo.');
     delivery=data.order?.delivery;
-    if (data.order || data.rows) state=data.order?.state||data.rows?.[0]?.state;
+    if (data.order || method==='testOrders') state=data.order?.state||data.rows?.[0]?.state;
     return data;
 };
 const btn=(act,name,key='',cls='')=>`<button type="button" class="${cls}" data-act="${act}" data-key="${key}">${name}</button>`;
@@ -54,9 +54,9 @@ async function run(action,key) {
         const page=await panel.act(action,key);
         if (!page) return;
         view.innerHTML=page==='checkout'?panel.detail():panel.list()+
-            (!state && who!=='reviewer'?btn('restart','Reserve sample again','','stock-primary'):'');
+            (!state && !['reviewer','appeal'].includes(who)?btn('restart','Reserve sample again','','stock-primary'):'');
         view.scrollTop=0;
-        guide.textContent=who==='reviewer'?'Review escalated test cases. The reviewer cannot participate in the order.':page==='orders'?'Review your notifications and receipts.':({reserved:who==='seller'?'1 / 5 · Choose a parcel and get a quote.':'Switch to Seller to choose a parcel.',
+        guide.textContent=['reviewer','appeal'].includes(who)?'Review escalated test cases. The reviewer cannot participate in the order.':page==='orders'?'Review your notifications and receipts.':({reserved:who==='seller'?'1 / 5 · Choose a parcel and get a quote.':'Switch to Seller to choose a parcel.',
             estimate:who==='seller'?'Review your estimate and send the quote.':'Switch to Seller to approve the estimate.',
             quoted:who==='buyer'?'2 / 5 · Review the total and simulate payment.':'Switch to Buyer to review and pay.',
             paid:who==='seller'?'3 / 5 · Create your sample label.':'Switch to Seller to create a sample label.',
