@@ -1,3 +1,4 @@
+import Stripe from 'stripe';
 import { statement } from '../../src/lib/studforge/test-statement.mjs';
 import { support } from '../../src/lib/studforge/test-support.mjs';
 // Temporary check on the private test preview only. Never create a checkout,
@@ -30,7 +31,17 @@ if (env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='codex/studforge-m
                 try {
                     const lines=await services.readMonth(acct,first,end);
                     console.log('S9 '+name+' test activity read '+lines.length);
-                } catch(e) {console.log('S9 '+name+' unavailable '+(Number(e.statusCode)||0));}
+                } catch(e) {
+                    const permissions=err=>(String(err?.message).match(/(?:rak_[a-z_]+|[a-z_]+_read)\b/g)||[]).slice(0,10).join(',');
+                    console.log('S9 '+name+' unavailable '+(Number(e.statusCode)||0)+' '+permissions(e));
+                    try {
+                        const stripe=new Stripe(env.STUDFORGE_STRIPE_TEST_KEY,{maxNetworkRetries:0,timeout:5000});
+                        await stripe.balanceTransactions.list({limit:1,created:{gte:first,lt:end}},acct?{stripeAccount:acct}:{});
+                        console.log('S9 '+name+' basic read OK');
+                    } catch (err) {
+                        console.log('S9 '+name+' basic read '+(Number(err.statusCode)||0)+' '+permissions(err));
+                    }
+                }
             }
         } else console.log('S9 no verified test payout');
     } catch(e) {console.log('S9 setup unavailable '+(Number(e.statusCode)||0));}
