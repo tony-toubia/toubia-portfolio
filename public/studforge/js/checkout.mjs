@@ -43,7 +43,7 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,mode}) {
                 ${cost('StudForge · '+q.percent+'%',-q.commission)}${cost('Card processing',-q.processing)}
                 ${cost('Before monthly and payout costs',q.proceeds,true)}</dl>
                 <details><summary>One sale this month · ${money(q.singleSale)}</summary>
-                <p>This assumes ${money(q.monthly)} once per active payout month and ${money(q.payout)} for one bank payout. Grouping payments spreads the cost. No transfers in test mode.</p></details>`:''}`;
+                <p>This assumes ${money(q.monthly)} once per active payout month and ${money(q.payout)} for one bank payout. Grouping payments spreads the cost. No real money moves.</p></details>`:''}`;
     }
     function shipping() {
         if (!row.seller) return `<p>${row.state==='label'?'Your seller has a test label. A label alone does not confirm shipment.':'Waiting for the seller to prepare a test label.'}</p>`;
@@ -62,11 +62,29 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,mode}) {
                 btn('testPrint','Print sample / save PDF','','stock-primary')}
             <small>${esc(tracking)} · No carrier acceptance</small></div>`;
     }
+    function payoutPanel() {
+        if (mode()!=='sandbox' || !row.seller || row.state!=='label') return '';
+        const status=row.disbursement?.status;
+        const descriptions={
+            initiated:'The transfer has not been confirmed. Resume to check the original request.',
+            transferred:'Transferred to the seller’s Stripe balance. Retry when the funds are available to send to the test bank.',
+            pending:'Transferred to the seller. Stripe is preparing the bank payout.',
+            in_transit:'The test bank payout is in transit.',
+            paid:'Stripe confirmed the test bank payout.',
+            failed:'The test bank payout failed. Review it in Stripe.',
+            canceled:'The test bank payout was canceled. Review it in Stripe.',
+        };
+        const amount=money(row.disbursement?.amount??row.quote.proceeds);
+        return `<div class="mk-shipping"><h3>Test payout · ${amount}</h3>
+            <p>${descriptions[status]||'Transfer the item price minus the listed commission and estimated processing cost to your Stripe test account, then pay your test bank. Monthly and payout costs are examples only.'}</p>
+            ${!status||['initiated','transferred'].includes(status)?btn('testPayout',status?'Resume test payout':'Run test payout','','stock-primary'):''}
+            ${status?btn('testFunds','Check payout status'):''}</div>`;
+    }
     function detail() {
         const {state,quote,seller}=row;
         const before=['quoted','open'].includes(state);
         const refresh=before && quote.expires<=Date.now()/1000+(mode()==='sandbox' && state==='quoted'?1830:0);
-        const end=['paid','review','label'].includes(state);
+        const end=['paid','review','label'].includes(state) && !row.releaseBlocked;
         return `<div class="stock-actions">${btn('testOrders','← Test orders')}${btn('testRefresh','Refresh')}</div>
             ${notice()}<section class="stock-progress mk-checkout">
             <small class="mk-selling">${seller?'SELLING':'BUYING'} · ${names[state]}</small>
@@ -81,6 +99,8 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,mode}) {
             before?`<p>${state==='open'?'Refresh here to check payment directly with Stripe. ':''}${mode()==='sandbox' && state==='quoted'?'Open Stripe by '+when(quote.expires-1830)+'. ':''}Quote expires ${when(quote.expires)}. ${seller?'Waiting for the buyer.':'Review the total before continuing.'}</p>
                 ${seller?(state==='quoted'?btn('testRequote','Change parcel'):''):
                 btn('testPay',(mode()==='simulate'?'Simulate payment':'Open Stripe test checkout')+' · '+money(quote.total),'','stock-primary')}`:shipping()}
+            ${payoutPanel()}
+            ${row.releaseBlocked && !seller?'<p>The test is still processing. Refresh later to release the stock.</p>':''}
             <p>Reserved until ${esc(new Date(row.deadline*1000).toLocaleString())}.</p>
             ${end?btn('testEnd','End test & release stock','','stock-danger'):''}</section>`;
     }
@@ -115,6 +135,7 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,mode}) {
         }
         if (action==='testPrint') { sample(); return; }
         if (action==='testEnd' && !confirm('End this test and release the reserved stock? Neither inventory will change.')) return;
+        if (action==='testPayout' && !confirm('Send '+money(row.quote.proceeds)+' through Stripe to the seller’s test bank? This uses sandbox funds only.')) return;
         if (action==='testSetup' && !confirm('Set up or check your Stripe sandbox account? Use only Stripe test information.')) return;
         const target=action==='openTest'?rows[Number(key)]:action==='testListing'?{kind:'listing',ref:key}:
             action==='testOffer'?{kind:'offer',ref:key}:row;

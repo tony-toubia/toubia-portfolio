@@ -8,6 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import { createHash, randomUUID, randomBytes, generateKeyPairSync, sign } from 'node:crypto';
 import { isoCBOR } from '@simplewebauthn/server/helpers';
 import { testServices, d1Query, d1Request } from '../../src/lib/studforge/market-d1.mjs';
+import { checkoutPanel } from '../../public/studforge/js/checkout.mjs';
 import { marketplace } from '../../public/studforge/js/market.mjs';
 import { snapshot } from '../../public/studforge/js/market-core.mjs';
 import { matchStock, offerPicks, forPlanning } from '../../public/studforge/js/bounty-match.mjs';
@@ -1157,4 +1158,52 @@ test('Connect rejects unsafe charges and inactive payouts, resumes after transfe
     client.balance=balance;
     assert.equal((await act('seller','testPayout')).body.report.status,'pending');
     assert.deepEqual(calls.map(x=>x[0]),['transfer','payout']);
+});
+
+test('Only the seller can see test bank controls and neither party can close mid-payout',async t=>{
+    const {act,input,getPayout}=await readyPayout(t);
+    async function view(who) {
+        const panel=checkoutPanel({
+            trade:(action,fields)=>act(who,action,fields).then(r=>r.body),
+            btn:(action,label)=>'<button>'+label+'</button>',mode:()=>'sandbox',
+            esc:String,thumb:()=>'',money:n=>'$'+(n/100).toFixed(2),when:String,
+        });
+        await panel.act('testListing',input.ref);
+        return panel.detail();
+    }
+    assert.match(await view('seller'),/Run test payout/);
+    assert.doesNotMatch(await view('first'),/payout|22\.33/i);
+    await act('seller','testPayout');
+    const pending=await view('seller');
+    assert.match(pending,/Check payout status/);
+    assert.doesNotMatch(pending,/End test|Run test payout/);
+    const buyer=await view('first');
+    assert.match(buyer,/still processing/);
+    assert.doesNotMatch(buyer,/End test|payout|22\.33/i);
+    for (const who of ['seller','first']) assert.equal((await act(who,'testEnd')).status,409);
+    getPayout().status='paid';
+    await act('seller','testFunds');
+    const paid=await view('seller');
+    assert.match(paid,/Stripe confirmed the test bank payout/);
+    assert.match(paid,/End test/);
+    assert.doesNotMatch(paid,/Run test payout|Resume test payout/);
+    assert.doesNotMatch(await view('first'),/payout|22\.33/i);
+    assert.match(await view('first'),/End test/);
+});
+
+test('Unconfirmed transfers reuse a single request key and stale retries require review',async t=>{
+    const {act,client,calls,db}=await readyPayout(t);
+    const create=client.transfers.create;
+    client.transfers.create=async(...args)=>{
+        await create(...args);
+        throw Error('Lost transfer response');
+    };
+    assert.equal((await act('seller','testPayout')).status,503);
+    assert.equal((await act('seller','testFunds')).body.report.status,'initiated');
+    assert.equal((await act('seller','testPayout')).status,503);
+    assert.deepEqual(calls[0],calls[1]);
+    db.exec('UPDATE sf_test_disbursements SET created=unixepoch()-86400');
+    client.transfers.create=create;
+    assert.equal((await act('seller','testPayout')).status,409);
+    assert.equal(calls.length,2);
 });

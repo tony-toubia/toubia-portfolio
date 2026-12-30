@@ -30,6 +30,7 @@ function present(row,owner,mode) {
         result.quote=seller?{...publicQuote,monthly,payout,processing,proceeds,commission,singleSale}:publicQuote;
         if (!seller || state!=='paid') delete result.quote.requoted;
     }
+    if (['initiated','transferred','pending','in_transit'].includes(row.payout_status)) result.releaseBlocked=true;
     if (seller && mode==='sandbox' && row.payout_status) {
         result.disbursement={status:row.payout_status,amount:row.payout_amount};
     }
