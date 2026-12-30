@@ -84,6 +84,10 @@ The sprint count is a planning estimate. The last milestone is a go/no-go review
 
 Provider setup and business reviews can extend this schedule. Multi-seller fulfillment, a public launch, camera counting and shop subscriptions remain separate growth work.
 
+## Construction and physical testing
+
+The [engineering pilot](studforge-engineering.md) covers local pattern extraction during import, selected LEGO booklet links, design checks, a local support model and opt-in notes about real builds. Check completed prototypes with real pieces before using these observations to recommend designs for purchase. Keep practice inventory, build notes and seller listings separate.
+
 ## Camera-assisted counting · Photo pilot
 
 [Photo review](studforge-photo-inventory.md) covers loose stock and an individual kit checklist in test mode. Start with 5–15 pieces. A local image processor suggests common shapes and colors, with explicit review and one reversible save. Verify on physical devices before expanding. Video remains a proposal.

@@ -7,6 +7,7 @@ import {buildEngineering,measure,rectangle,fit} from './engineering.mjs';
 import {expandBricks} from './build-guides.mjs';
 import {displayGuide} from '../../public/studforge/js/assembly-core.mjs';
 import {references,manualMatch} from '../../public/studforge/js/manual-links.mjs';
+import {booklet} from './manual-restore.mjs';
 import {designKey,cleanNotes} from '../../public/studforge/js/build-notes.mjs';
 
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
@@ -79,19 +80,27 @@ test('all current imports regenerate the checked-in profiles, with a separate mi
 
 test('manual references require a matching guide revision and a recorded LEGO edition',()=>{
     const books=read('docs/studforge-manuals.json');
-    assert.equal(new Set(books.map(b=>b.id)).size,10);
+    const models=read('public/studforge/data/omr/index.json').models;
+    assert.equal(new Set(books.map(b=>b.id)).size,books.length);
+    assert.ok(books.length>=10);
     for(const {id,files} of books) for(const file of files) {
+        assert.ok(booklet(id,file).pathname.endsWith('/'+id+'-'+file.url.split('/').at(-1)));
+        assert.throws(()=>booklet(id+1,file));
+        assert.throws(()=>booklet(id,{...file,url:'https://example.org/pdf/'+id+'/1.pdf'}));
         assert.ok(file.url.startsWith('https://assets.prod.dbix.i.lego.com/pdf/'+id+'/'));
         assert.match(file.sha256,/^[0-9a-f]{64}$/);
         assert.ok(file.candidatePages>0&&file.candidatePages<=file.pages);
     }
     for(const [id,[revision,file,rows]] of Object.entries(references)) {
         const edition=books.find(b=>b.id===parseInt(id)).files.find(f=>f.url.endsWith('/'+file+'.pdf'));
-        const plan=displayGuide(read('public/studforge/data/guides/'+id+'.json'),expandBricks(kit(id)));
-        if(revision!==plan.revision) {
-            assert.equal(manualMatch(plan,0),undefined);
+        assert.ok(edition);
+        const current=models.find(model=>model.id===id)?.guide;
+        if(revision!==current) {
+            assert.equal(manualMatch({id,revision:current,original:[rows[0][0]]},0),undefined);
             continue;
         }
+        const plan=displayGuide(read('public/studforge/data/guides/'+id+'.json'),expandBricks(kit(id)));
+        assert.equal(plan.revision,current);
         for(const [start,page,numbers] of rows) for(const [j,n] of numbers.entries()) {
             assert.ok(edition&&page<=edition.pages);
             const i=plan.original.indexOf(start+j);
