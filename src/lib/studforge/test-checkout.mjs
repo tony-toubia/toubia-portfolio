@@ -1,3 +1,4 @@
+import { recordDelivery } from './test-delivery.mjs';
 import { randomUUID } from 'node:crypto';
 import { fees, parcels } from '../../../public/studforge/js/checkout-core.mjs';
 
@@ -11,17 +12,39 @@ const active=`EXISTS (SELECT 1 FROM sf_test_holds h WHERE h.kind=sf_test_orders.
 const scope=`JOIN sf_accounts a ON a.id=h.buyer JOIN sf_accounts s ON s.id=h.seller
     LEFT JOIN sf_test_orders t ON t.kind=h.kind AND t.ref=h.ref AND t.deadline=h.deadline
         AND t.buyer=h.buyer AND t.seller=h.seller AND t.state NOT IN ('closed','void')
+    LEFT JOIN sf_test_delivery e ON e.order_id=t.id
     LEFT JOIN sf_test_disbursements d ON d.order_id=t.id
     WHERE a.origin=? AND s.origin=? AND (h.buyer=? OR h.seller=?)`;
 
 async function find(q,owner,origin,kind,ref) {
-    return q(`SELECT h.*,t.id,t.mode,t.quote,t.state,t.session,t.label,t.paid,d.status AS payout_status,d.amount AS payout_amount FROM sf_test_holds h ${scope}
+    const picks=ref?"(SELECT picks FROM sf_offers WHERE h.kind='offer' AND id=h.ref AND supplier=h.seller) AS picks,":'';
+    return q(`SELECT h.*,${picks}t.id,t.mode,t.quote,t.state,t.session,t.label,t.paid,e.transit_at,e.delivered_at,e.issue_at,
+        e.issue_reason,e.accepted_at,d.status AS payout_status,d.amount AS payout_amount FROM sf_test_holds h ${scope}
         ${ref?'AND h.kind=? AND h.ref=?':''} ORDER BY h.deadline LIMIT 100`,origin,origin,owner,owner,...(ref?[kind,ref]:[]));
+}
+// The bounty preview describes demand. Show the accepted allocation, grouped
+// across private bins. For partial sets the listed omissions are intentional.
+function inspection(row,source) {
+    if (row.kind==='offer') {
+        const groups=new Map();
+        for (const {key,condition,qty,units} of JSON.parse(row.picks)) {
+            if (!key) return {kind:'kit',condition,units,owned:units,lines:[]};
+            const id=JSON.stringify([key,condition]);
+            if (!groups.has(id)) groups.set(id,{key,condition,qty:0});
+            groups.get(id).qty+=qty;
+        }
+        const lines=[...groups.values()];
+        return {kind:'parts',lines,units:lines.reduce((n,p)=>n+p.qty,0)};
+    }
+    const {condition,units,owned,lines}=source;
+    if (source.ref.kind==='copy') return {kind:'kit',condition,units,owned,lines};
+    return {kind:'parts',units,lines:[{key:source.cover,condition,qty:units}]};
 }
 function present(row,owner,mode) {
     const {kind,ref,deadline,cents,id,state}=row;
     const seller=row.seller===owner;
-    const {title,cover}=JSON.parse(row.preview).source;
+    const {source}=JSON.parse(row.preview);
+    const {title,cover}=source;
     const result={kind,ref,deadline,cents,id,state:state||'reserved',seller,title,cover};
     if (id && row.mode!==mode) return {...result,state:'paused'};
     if (state==='estimate' && !seller) return {...result,state:'reserved',id:null};
@@ -35,6 +58,10 @@ function present(row,owner,mode) {
         result.disbursement={status:row.payout_status,amount:row.payout_amount};
     }
     if (row.label) {
+        if (Object.hasOwn(row,'picks')) result.inspection=inspection(row,source);
+        if (seller && row.transit_at && !row.accepted_at) result.releaseBlocked=true;
+        result.delivery={transit:row.transit_at,delivered:row.delivered_at,accepted:row.accepted_at,
+            issue:row.issue_at,reason:row.issue_reason};
         const label=JSON.parse(row.label);
         result.label=seller?{pdf:label.pdf,qr:label.qr,tracking:label.tracking}:{tracking:label.tracking};
     }
@@ -226,7 +253,9 @@ export async function testCheckout(q,owner,origin,input,services) {
             const updated=await read();
             return updated?ok({...result.body,mode,order:present(updated,owner,mode)}):stale();
         }
-        if (action==='testQuote' && seller) result=await createQuote(q,row,input,services);
+        if (['testTransit','testDelivered','testIssue','testAcceptDelivery','testResolveIssue'].includes(action))
+            result=await recordDelivery(q,row,seller,input,services,active);
+        else if (action==='testQuote' && seller) result=await createQuote(q,row,input,services);
         else if (!row.id) return stale();
         else if (action==='testApprove' && seller && row.state==='estimate') {
             const result=await q(`UPDATE sf_test_orders SET state='quoted' WHERE id=? AND state='estimate'
@@ -247,8 +276,10 @@ export async function testCheckout(q,owner,origin,input,services) {
                 AND (state<>'open' OR json_extract(quote,'$.expires')<=unixepoch()) RETURNING id`,id,row.state)).length) return stale();
         } else if (action==='testEnd' && ['label','paid','review'].includes(row.state)) {
             const closed=await q(`UPDATE sf_test_orders SET state='closed' WHERE id=? AND state=? AND ${active}
+                AND (buyer=? OR NOT EXISTS (SELECT 1 FROM sf_test_delivery e WHERE e.order_id=sf_test_orders.id
+                    AND e.transit_at IS NOT NULL AND e.accepted_at IS NULL))
                 AND NOT EXISTS (SELECT 1 FROM sf_test_disbursements WHERE order_id=sf_test_orders.id
-                    AND status NOT IN ('paid','failed','canceled')) RETURNING id`,id,row.state);
+                    AND status NOT IN ('paid','failed','canceled')) RETURNING id`,id,row.state,owner);
             return closed.length?ok({closed:true}):stale();
         } else return stale();
     } catch (err) {

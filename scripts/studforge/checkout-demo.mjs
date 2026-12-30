@@ -11,7 +11,7 @@ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
 const load=name=>JSON.parse(gunzipSync(read('public/studforge/data/collection/'+name+'.json.gz')));
 const catalog=inventoryCatalog(load('catalog'),load('manifests'));
 const db=new DatabaseSync(':memory:');
-for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment','0005_test_checkout','0006_test_payouts'])
+for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment','0005_test_checkout','0006_test_payouts','0007_test_delivery'])
     db.exec(read('db/studforge/d1/'+name+'.sql').toString());
 const q=async(sql,...values)=>db.prepare(sql).all(...values.map(String));
 const host='127.0.0.1:4346', origin='http://'+host;
@@ -36,7 +36,8 @@ const assets=new Map([['/',['text/html','scripts/studforge/checkout-demo.html']]
     ['/kit.png',['image/png','public/studforge/thumbnails/21319-1.png']]]);
 for (const name of ['checkout','checkout-core']) assets.set('/'+name+'.mjs',['text/javascript','public/studforge/js/'+name+'.mjs']);
 for (const name of ['collection','style','market']) assets.set('/'+name+'.css',['text/css','public/studforge/css/'+name+'.css']);
-const allowed=['testOrders','testOrder','testQuote','testApprove','testRequote','testPay','testLabel','testEnd'];
+const allowed=['testOrders','testOrder','testQuote','testApprove','testRequote','testPay','testLabel','testEnd',
+    'testTransit','testDelivered','testIssue','testAcceptDelivery','testResolveIssue'];
 createServer(async(req,res)=>{
     const reply=(code,body='',type='application/json')=>{
         res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
