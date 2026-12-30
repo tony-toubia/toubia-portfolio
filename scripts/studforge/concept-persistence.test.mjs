@@ -24,7 +24,7 @@ function gallery(storage = new Map(), search = '') {
         localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
         document: { head: new Node('head'), body: new Node('body'), createElement: tag => new Node(tag), addEventListener() {} }, navigator: { clipboard: { writeText: async s => clipboard.push(s) } } };
     context.window = context; vm.createContext(context);
-    for (const file of ['colors','parts-catalog','forge-grid','forge-modules','brick-art','arena','design-options','blueprint','forge-builders','forge-builders-2','forge-builders-3','models-db','generator','library-core','concept-core']) vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js', `${file}.js`), 'utf8'), context);
+    for (const file of ['colors','parts-catalog','bond','forge-grid','forge-modules','brick-art','arena','design-options','blueprint','forge-builders','forge-builders-2','forge-builders-3','models-db','generator','library-core','concept-core']) vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js', `${file}.js`), 'utf8'), context);
     vm.runInContext('window.testGenerator = new BrickGenerator()', context);
     const sf = { state: { prompt: '', variant: 0, opts: {} }, model: null, viewer: {}, on: (key, fn) => (events[key] ||= []).push(fn), emit: key => (events[key] || []).forEach(fn => fn()), toast: msg => notices.push(msg), headerAction() {}, shareItem() {}, setPrompt: p => sf.state.prompt = p, closeMake() {},
         forge(prompt, variant, opts) { sf.state = { prompt, variant, opts }; sf.model = context.testGenerator.generateFromPrompt(prompt, variant, opts); sf.emit('model'); return sf.model; } };
@@ -197,6 +197,23 @@ test('all built-in prompt examples have supported options with no near-duplicate
             shapes.push(shape);
         }
     }
+});
+
+test('new wall layout persists without changing older saved blueprints',()=>{
+    const app=gallery();
+    const wall={name:'Wall',base:{w:16,d:2,color:'LIGHT_GREY'},ops:[
+        {op:'box',x0:0,x1:15,z0:0,z1:0,y0:1,y1:6,color:'RED'},
+        {op:'box',x0:0,x1:15,z0:1,z1:1,y0:1,y1:6,color:'WHITE'},
+    ]};
+    const prior=app.sf.forge('wall',0,{blueprint:wall,concept});
+    const current=app.sf.forge('wall',0,{blueprint:wall,concept,bond:1});
+    assert.notEqual(JSON.stringify(current.bricks),JSON.stringify(prior.bricks));
+    app.sf.gallery.save();
+    const entry=app.sf.gallery.list()[0];
+    assert.equal(entry.opts.bond,1);
+    app.sf.gallery.open(entry);
+    assert.equal(JSON.stringify(app.sf.model.bricks),JSON.stringify(current.bricks));
+    assert.equal(JSON.stringify(app.sf.forge('wall',0,{blueprint:wall,concept}).bricks),JSON.stringify(prior.bricks));
 });
 
 test('approved blueprint saves and reopens with identical pieces and safe concept metadata', () => {

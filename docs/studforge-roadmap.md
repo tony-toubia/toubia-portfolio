@@ -84,13 +84,17 @@ The sprint count is a planning estimate. The last milestone is a go/no-go review
 
 Provider setup and business reviews can extend this schedule. Multi-seller fulfillment, a public launch, camera counting and shop subscriptions remain separate growth work.
 
+## Construction and physical testing
+
+The [engineering pilot](studforge-engineering.md) covers local pattern extraction during import, selected LEGO booklet links, design checks, a local support model and opt-in notes about real builds. Check completed prototypes with real pieces before using these observations to recommend designs for purchase. Keep practice inventory, build notes and seller listings separate.
+
 ## Camera-assisted counting · Photo pilot
 
-[Loose parts photo review](studforge-photo-inventory.md) is available on the test preview. Start with 5–15 pieces. A local image processor suggests common shapes and colors, with explicit review and one reversible save. Verify on physical devices before expanding. Video and kit-specific matching remain proposals.
+[Photo review](studforge-photo-inventory.md) covers loose stock and an individual kit checklist in test mode. Start with 5–15 pieces. A local image processor suggests common shapes and colors, with explicit review and one reversible save. Verify on physical devices before expanding. Video remains a proposal.
 
 ### Next steps
 
-Try narrowing matches to a selected set and inventory version. [Brickit](https://apps.apple.com/us/app/brickit-your-brick-collection/id1477221636) illustrates the spread-and-scan interaction. For StudForge the test is whether reviewing suggestions beats manual entry without losing exact part, print, color or figure identity.
+Compare loose and kit-specific counting. [Brickit](https://apps.apple.com/us/app/brickit-your-brick-collection/id1477221636) illustrates the spread-and-scan interaction. For StudForge the test is whether reviewing suggestions beats manual entry without losing exact part, print, color or figure identity.
 
 1. Start with 10–20 loose pieces separated on a matte, contrasting background under diffuse light. Show a top-down framing guide and allow a second view for ambiguous molds. Keep images local and transient. Evaluate on-device detection and matching first. Any future hosted model comparison would require a separate opt-in before uploading a photo.
 2. Mark each detected piece once. Rank candidates from the selected catalog inventory, allow unknowns and flag overlapping pieces. Compare a general vision model with a specialist part matcher on the same labeled trays. Include distractors, look-alike colors, printed tiles, nearly identical molds and figures. A plausible render alone cannot establish an exact match.

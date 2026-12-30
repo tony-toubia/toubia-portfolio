@@ -629,6 +629,7 @@ function init() {
             <p>${!gap.uncounted ? 'Complete' : copy.reviewed ? fmt(gap.uncounted)+' missing · '+fmt(gap.available)+' available loose · '+fmt(gap.short)+' still needed'
                 : fmt(gap.uncounted)+' left to count · '+fmt(gap.available)+' available loose'}</p></div>
             <div class="stock-actions">${gap.available && !copy.sale ? button('move', 'Move from loose (' + fmt(gap.available) + ')','','stock-primary') : ''}
+            ${cameraPilot && !copy.sale && !held(copy.id) && Object.keys(gap.missing).some(k=>k.startsWith('p:')) ? button('startScan','Scan into kit','','stock-primary') : ''}
             ${gap.uncounted && !copy.sale ? button('review',copy.reviewed ? 'Reopen count' : 'Finish count') : ''}
             ${gap.uncounted && copy.reviewed ? button('missing','Missing CSV') : ''}${copy.reviewed && gap.short && gap.available ? button('short','Still needed CSV') : ''}
             ${gap.uncounted && copy.reviewed && !copy.sale ? button('shopping','Shopping list') : ''}
@@ -661,15 +662,22 @@ function init() {
     }
 
     async function startScan() {
-        if(!cameraPilot || page!=='loose') return;
-        const {loosePhoto}=await import('./loose-photo.mjs?v=1');
-        if (!modal.open || page!=='loose') return;
+        if(!cameraPilot || !['loose','check'].includes(page)) return;
+        const origin=page;
+        const {loosePhoto,kitScan,countScan}=await import('./loose-photo.mjs?v=2');
+        if (!modal.open || page!==origin) return;
+        const kit=origin==='check'?kitScan(catalog,current()):null;
+        if(kit && held(kit.id)) throw Error('This set is reserved.');
         const owner=cloud?.owner||'device';
         if(!photoHistory.has(owner)) photoHistory.set(owner,new Set());
         scanner=loosePhoto({view,button,escape,itemLabel,searchParts,showPhotos,catalog,binFields,
-            label:db.label,say,saved:photoHistory.get(owner),
+            label:db.label,say,saved:photoHistory.get(owner),kit,
             save:async (rows,stamp)=>{
-                await save(draft=>addLots(draft,rows),'loose');
+                if(kit) await save(draft=>{
+                    if(held(kit.id)) throw Error('This set is reserved.');
+                    countScan(draft,catalog,kit,rows,countItem);
+                },'check',kit.id);
+                else await save(draft=>addLots(draft,rows),'loose');
                 lastPhoto={owner,stamp,revision:db.revision};
             }});
         go('scan');

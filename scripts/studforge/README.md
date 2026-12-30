@@ -22,6 +22,12 @@ The Collection backfill runs [community-previews.mjs](community-previews.mjs) af
 
 Run `node scripts/studforge/piece-coverage.mjs --report` to refresh both `.cache/studforge-missing-pieces.csv` and `.cache/studforge-community-previews.csv`. The second file keeps the original ID, color, quantities, source and disclosure for each new fallback so a more accurate model can replace it later. A source skipped in `piece-skips.json` can still have a labeled preview.
 
+## Construction patterns
+
+A successful backfill updates [the engineering audit](../../docs/studforge-engineering.json) and [the design profile](../../public/studforge/data/engineering.json) before the asset publishing step. Rebuilding assembly guides also refreshes both files. Include them with the model index in the same change. If a run stops after saving a kit, run `npm run studforge:engineering` from the repository root and verify with `npm run studforge:engineering -- --check` before resuming publication.
+
+The [engineering pilot and manual index](../../docs/studforge-engineering.md) describe coverage, tests and booklet checks. Importing a kit needs neither manual downloads nor an AI key. A changed guide revision hides its old printed links until someone reviews them again.
+
 ## Assembly guides
 
 The regular backfill worker generates a versioned [assembly guide](../../docs/studforge-instructions.md) for each new import or rebuild. Commit the corresponding `public/studforge/data/guides/<id>.json` and `data/omr/index.json` together. These files reference placements in the existing model and ship with the site. No extra asset upload is needed for guide-only changes. The usual asset release still applies to new kits.

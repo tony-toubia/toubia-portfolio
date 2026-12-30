@@ -41,7 +41,7 @@ export function compile(data, source, frontAngle = 0) {
     return compileNodes(data,traceSource(data,source,frontAngle));
 }
 
-function expandBricks(data) {
+export function expandBricks(data) {
     return data.bricks.map(b => {
         const [partId,,,flag,geometryId] = data.parts[b[0]];
         return {partId,geometryId,color:data.colors[b[1]],segment:flag==='segment',
@@ -170,4 +170,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     await publishFile(fileURLToPath(new URL('data/omr/index.json',root)),JSON.stringify(index));
     console.log(counters);
+    const {buildEngineering}=await import('./engineering.mjs');
+    await buildEngineering();
 }

@@ -1,4 +1,5 @@
 import {hasGuide, displayGuide, frame, inventory, validateGuide} from './assembly-core.mjs?v=2';
+import {manualMatch} from './manual-links.mjs?v=1';
 
 function init() {
     const sf = window.studForge;
@@ -15,8 +16,9 @@ function init() {
         <aside><small data-status></small><h3 aria-live="polite"></h3><p data-help></p>
             <label><input type="checkbox" checked> Highlight placements</label>
             <button data-isolate aria-pressed="false">Show new pieces only</button>
+            <a data-printed hidden target="_blank" rel="noopener noreferrer"></a>
             <div class="sg-parts"></div>
-            <a target="_blank" rel="noopener">LEGO instructions ↗</a></aside>
+            <a data-manual target="_blank" rel="noopener">LEGO instructions ↗</a></aside>
         <footer><button data-prev>← Back</button><span></span><input type="range" min="1" aria-label="Guide step"><button data-next>Next →</button></footer>`;
     document.body.appendChild(dialog);
     const el = selector => dialog.querySelector(selector);
@@ -84,7 +86,7 @@ function init() {
         bounds.getCenter(group.position).multiplyScalar(-scale);
         studio.close();
         studio.present(stage,group,scope.name);
-        if (step.flip) studio.action('flip');
+        if (step.flip || manualMatch(plan,index)?.underside) studio.action('flip');
     }
 
     function paint() {
@@ -102,15 +104,21 @@ function init() {
             }
             const n = active.filter(i => !model.bricks[i].segment).length;
             const first = active.length === f.visible.length;
+            const printed=manualMatch(plan,index),link=el('[data-printed]');
+            link.hidden=!printed;
+            if(printed) {
+                link.href=printed.url;
+                link.textContent='LEGO step '+printed.number+' · PDF p. '+printed.page+' ↗';
+            } else link.removeAttribute('href');
             el('[data-status]').textContent = scope.name + ' · ' + (step.inferred || model.stepKind === 'layers' ? 'Estimated order' : 'Community model');
             el('h3').textContent = child ? (first ? 'Set in place' : step.join.length > 1 ? 'Attach ×' + step.join.length : 'Attach') + ' · ' + child.name :
                 copies > 1 ? 'Make ' + copies + ' copies' :
-                step.flip ? 'Turn over and add ' + n + (n===1 ? ' piece' : ' pieces') :
+                step.flip || printed?.underside ? 'Underside · Add ' + n + (n===1 ? ' piece' : ' pieces') :
                 n ? 'Add ' + n + (n===1 ? ' piece' : ' pieces') : 'Check the detail';
             el('[data-help]').textContent = isolated ? 'Showing this step in its original colors.' :
                 child ? 'Fit the finished assembly in place. No extra pieces needed.' :
                 copies>1 ? 'Build one as shown. The quantities below cover all copies.' :
-                step.flip ? 'The view is flipped to show the underside.' :
+                step.flip || printed?.underside ? 'The view is flipped to show the underside.' :
                 n ? 'Use the parts shown below.' : 'Check the shape against the model. No additional pieces needed.';
             list.replaceChildren();
             images.prune();
@@ -163,9 +171,16 @@ function init() {
             let start = 0;
             try { start = parseInt(localStorage.getItem(key),10) || 0; } catch {}
             el('#sg-title').textContent = model.name;
-            el('a').href = 'https://www.lego.com/en-us/service/building-instructions/'+id.split('-')[0];
+            el('[data-manual]').href = 'https://www.lego.com/en-us/service/building-instructions/'+id.split('-')[0];
             slider.max = plan.steps.length;
             jump.replaceChildren(new Option('Jump to assembly…',''),new Option('Start of guide','0'));
+            const pages=new Set();
+            for(let i=0;i<plan.steps.length;i++) {
+                const printed=manualMatch(plan,i);
+                if(!printed||pages.has(printed.url)) continue;
+                pages.add(printed.url);
+                jump.add(new Option('LEGO p. '+printed.page+' · Step '+printed.number,String(i)));
+            }
             const seen = new Set();
             plan.steps.forEach((s,i) => {
                 const m = plan.modules[s.at];

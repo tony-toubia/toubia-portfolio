@@ -124,7 +124,7 @@
 
         /* ── tiling ───────────────────────────────────────────── */
 
-        tile() {
+        tile(bond = false) {
             const out = [], used = new Set();
             const byY = new Map();
             for (const c of this.cells.values()) { if (!byY.has(c.y)) byY.set(c.y, []); byY.get(c.y).push(c); }
@@ -158,7 +158,7 @@
                 const plateOK = (x, z, color) => { const c = avail(x, y, z); return !!c && c.color === color; };
                 greedy(byY.get(y), y, !preferX, flip, y === baseY ? BASE_SIZES : PLATE_SIZES, plateOK, 1);
             }
-            return out.concat(this.parts);
+            return (bond && window.StudForgeBond ? window.StudForgeBond.bond(out) : out).concat(this.parts);
         }
     }
 

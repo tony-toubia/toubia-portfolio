@@ -130,11 +130,37 @@ function tone([r,g,b]) {
     const l=Math.max(45,r,g,b);
     return [r/l,g/l,b/l,(r+g+b)/600];
 }
-export function ranker(catalog) {
+// Remaining capacity is scoped to one physical copy and inventory revision.
+export function kitScan(catalog,copy) {
+    const v=catalog.manifest(copy.inventory);
+    if(copy.sale || copy.fingerprint!==v.fingerprint) throw Error('Reopen this checklist before scanning.');
+    const remaining=new Map();
+    for(const [key,n] of Object.entries(v.requirements)) {
+        const needed=n-(copy.have[key]||0);
+        if(key.startsWith('p:') && needed>0) remaining.set(key,needed);
+    }
+    if(!remaining.size) throw Error('All individual parts are counted. Check minifigures separately.');
+    return {id:copy.id,inventory:v.id,remaining,
+        title:v.name+' · #'+v.number+' · v'+v.version+(copy.bin?' · '+copy.bin:'')};
+}
+
+export function countScan(draft,catalog,kit,rows,countItem) {
+    const copy=draft.copies.find(c=>c.id===kit.id);
+    if(!copy || copy.inventory!==kit.inventory) throw Error('This copy changed. Reopen its checklist.');
+    const {remaining}=kitScan(catalog,copy);
+    for(const {key,qty} of rows) {
+        if(!remaining.has(key)||!Number.isInteger(qty)||qty<1||qty>remaining.get(key))
+            throw Error('This count exceeds the remaining parts. Review your matches.');
+        remaining.delete(key);
+    }
+    for(const {key,qty} of rows) countItem(draft,catalog,copy.id,key,qty+(copy.have[key]||0));
+}
+
+export function ranker(catalog,remaining) {
     const palette=new Map();
     const basic=new Set(footprints.flatMap(d=>d.slice(2)).concat(['98138','6141','3062b','4032a','4150','14769','3941']));
     for(const key of catalog.index.keys) {
-        if(!key.startsWith('p:')) continue;
+        if(!key.startsWith('p:') || (remaining && !remaining.has(key))) continue;
         const [,part,color]=key.split(':');
         if(!basic.has(part)) continue;
         const [shade,hex]=catalog.index.colors[color];
@@ -142,7 +168,7 @@ export function ranker(catalog) {
         if(!palette.has(part)) palette.set(part,[]);
         palette.get(part).push({key,color,value:tone(hex.slice(1).match(/../g).map(x=>parseInt(x,16)))});
     }
-    return (p,scale)=>{
+    return (p,scale,allowed=()=>true)=>{
         if(p.manual||p.clipped||p.fill<.66) return [];
         const round=p.fill<.86 && p.long/p.short<1.16;
         const sizes=round?[[1,1,'6141','3062b','98138'],[2,2,'4032a','3941','14769','4150']]:footprints;
@@ -155,10 +181,10 @@ export function ranker(catalog) {
             for (const part of d.slice(2)) {
                 const colors=palette.get(part);
                 if (!colors) continue;
-                const options=colors.map(({value,key,color})=>({key,
+                const options=colors.filter(({key})=>allowed(key)).map(({value,key,color})=>({key,
                     diff:value.reduce((s,v,i)=>s+(shade[i]-v)**2,0)+(common.has(color)?0:.065)}))
                     .sort((a,b)=>a.diff-b.diff);
-                if(options[0].diff<.30) result.push({key:options[0].key,size:dimensions(d)});
+                if(options[0]?.diff<.30) result.push({key:options[0].key,size:dimensions(d)});
             }
         }
         return result;
