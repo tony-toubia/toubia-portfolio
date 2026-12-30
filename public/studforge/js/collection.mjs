@@ -70,7 +70,8 @@ function init() {
     const tabs = { sets:'My sets', loose:'Loose parts', market:'Marketplace', builds:'What can I build?', backup:'Import & export' };
     const api = accounts(), login = modal.querySelector('#stock-login');
     const membershipPanel=membership({api,view,button,escape});
-    let testMember=false;
+    let testMember=false, cameraPilot=false, scanner, lastPhoto;
+    const photoHistory=new Map();
     const undo = modal.querySelector('#stock-undo');
     const inspect = modal.querySelector('#stock-inspect'), photos = modal.querySelector('#stock-photos');
     photos.checked = preference('photos') !== 'off';
@@ -363,6 +364,9 @@ function init() {
         login.hidden = !session.configured;
         login.textContent = session.owner ? 'Account' : 'Sign in';
         membershipPanel.reset();
+        scanner?.clear();
+        scanner=null;lastPhoto=null;
+        cameraPilot=session.provider==='passkey' && ['simulate','sandbox'].includes(session.checkout);
         testMember=session.provider==='passkey' && !!session.checkout;
         provider = session.provider;
         inviteOnly = session.inviteOnly;
@@ -399,7 +403,10 @@ function init() {
             await reconnect(session);
             const number = physicalSet(id);
             const copies = stock().copies.filter(c => c.number === number);
-            if (toMarket==='account' && session.configured) go('account');
+            if (toMarket==='scan') {
+                go('loose');
+                if (cameraPilot) await guarded(startScan);
+            } else if (toMarket==='account' && session.configured) go('account');
             else if (toMarket && (!cloud || provider==='passkey')) await enterMarket();
             else if (copies.length === 1) go('check', copies[0].id);
             else if (copies.length) go('sets', '', number);
@@ -423,6 +430,7 @@ function init() {
             ${button('recover','Download saved data')} ${cloud ? button('logout','Sign out') : ''}</div>`;
     }
     function go(next, key = '', search = '') {
+        if (page==='scan' && next!=='scan') scanner?.clear();
         if (next!=='account') membershipPanel.reset();
         if (page === 'market' && next !== 'market') market.clear();
         if (next === 'shopping') {
@@ -652,10 +660,25 @@ function init() {
         }, 'No items match this filter.');
     }
 
+    async function startScan() {
+        if(!cameraPilot || page!=='loose') return;
+        const {loosePhoto}=await import('./loose-photo.mjs?v=1');
+        if (!modal.open || page!=='loose') return;
+        const owner=cloud?.owner||'device';
+        if(!photoHistory.has(owner)) photoHistory.set(owner,new Set());
+        scanner=loosePhoto({view,button,escape,itemLabel,searchParts,showPhotos,catalog,binFields,
+            label:db.label,say,saved:photoHistory.get(owner),
+            save:async (rows,stamp)=>{
+                await save(draft=>addLots(draft,rows),'loose');
+                lastPhoto={owner,stamp,revision:db.revision};
+            }});
+        go('scan');
+    }
     function loose() {
         const lots = stock().lots;
         return `<div class="stock-actions"><h3>${fmt(total(lots))} loose · ${fmt(lots.reduce((s,l) => s + l.sale,0))} for sale</h3>
-            ${button('pick','+ Add parts','','stock-primary')}</div>
+            ${cameraPilot?button('startScan','Scan pieces','','stock-primary'):''}
+            ${button('pick','+ Add parts','',cameraPilot?'':'stock-primary')}</div>
             ${lots.length ? toolbar('Search parts',{all:'All stock',dup:'Duplicates',sale:'For sale',free:'Free to build'}) :
             `<div class="stock-empty"><h3>Start a parts bin</h3><p>Look up a part number or import a list of loose pieces. Keep assembled sets separate.</p>${button('backup','Import CSV')}</div>`}`;
     }
@@ -804,12 +827,12 @@ function init() {
     }
     function paint() {
         modal.querySelector('#stock-source').textContent = db.label;
-        undo.hidden = !db.canUndo || page === 'partial' || page === 'market';
+        undo.hidden = !db.canUndo || page === 'scan' || page === 'partial' || page === 'market';
         modal.querySelector('#stock-title').textContent = page === 'market' ? 'Marketplace' : 'My collection';
-        const active = {check:'sets', add:'sets', partial:'sets', shopping:'sets',returnItem:'sets',editCopy:'sets', find:'sets', editLot:'loose', newLot:'loose', pick:'loose'}[page] || page;
+        const active = {scan:'loose',check:'sets', add:'sets', partial:'sets', shopping:'sets',returnItem:'sets',editCopy:'sets', find:'sets', editLot:'loose', newLot:'loose', pick:'loose'}[page] || page;
         nav.innerHTML = Object.entries(tabs).filter(([k])=>k!=='market'||!cloud||provider==='passkey').map(([k,label]) => button(k,label,'',active===k?'active':'')).join('');
         if (page === 'market') return market.render();
-        const screens = { sets, loose, backup, account, shopping, partial:partialView, editCopy:() => editCopy(current()), editLot, newLot:editLot,
+        const screens = { sets, loose, scan:()=>scanner.render(), backup, account, shopping, partial:partialView, editCopy:() => editCopy(current()), editLot, newLot:editLot,
             returnItem:() => button('check','← Checklist',selected) + headline(vOf(current())) + itemLabel(returnKey) + moveForm(current().have[returnKey],current().bin),
             find:() => button('sets','← My sets') + '<h3>Add a set</h3>' + toolbar('Set number or name'),
             pick:() => button('loose','← Loose parts') + '<h3>Find a part or figure</h3>' + toolbar('Rebrickable ID, part name or color'),
@@ -853,6 +876,11 @@ function init() {
     }
     async function act(action, key) {
         const copy = current();
+        if (action==='startScan') return startScan();
+        if (page==='scan') {
+            if(action.startsWith('scan-')) return scanner.act(action.slice(5),key);
+            if(!scanner.discard()) return;
+        }
         if (page==='account' && testMember && action.startsWith('member')) {
             const outcome=await membershipPanel.act(action,key,cloud?.owner);
             if (!modal.open) {membershipPanel.reset();return;}
@@ -885,7 +913,10 @@ function init() {
                 view.querySelector('#stock-list').classList.toggle('stock-visual', layout==='grid');
                 break;
             case 'undo': {
+                const undoPhoto=lastPhoto?.revision===db.revision?lastPhoto:null;
                 await db.undo();
+                if(undoPhoto) photoHistory.get(undoPhoto.owner)?.delete(undoPhoto.stamp);
+                lastPhoto=null;
                 pending = null;
                 refresh();
                 if (page === 'check' && current()) go('check',selected);
@@ -1007,20 +1038,23 @@ function init() {
         view.scrollTop = scroll;
     }
     modal.addEventListener('cancel', e => {
-        if (busy || (page==='market' && !market.discard()) || (page==='partial' && partial && Object.keys(partial.missing).length && !confirm('Discard this unsaved missing list?'))) e.preventDefault();
+        if (busy || (page==='scan' && !scanner.discard()) || (page==='market' && !market.discard()) || (page==='partial' && partial && Object.keys(partial.missing).length && !confirm('Discard this unsaved missing list?'))) e.preventDefault();
     });
     modal.addEventListener('keydown', e => {
         e.stopPropagation();
         if (e.key === 'Enter' && (e.target.dataset.count || e.target.dataset.gap)) e.target.blur();
     });
     modal.addEventListener('click', e => {
+        if(page==='scan' && e.target.id==='scan-tray' && scanner.marking())
+            return guarded(()=>scanner.mark(e));
         const target = e.target.closest('[data-act]');
         if (target?.dataset.act === 'inspect') {
             if (!busy) openInspection(target.dataset.arg, !!target.closest('#stock-list'));
         } else if (target) guarded(() => act(target.dataset.act,target.dataset.arg));
     });
-    modal.addEventListener('close', () => { membershipPanel.reset(); if(page==='account' || page==='market') view.replaceChildren(); pending = email = partial = chosen = plan = null; market.clear(); });
+    modal.addEventListener('close', () => { scanner?.clear(); membershipPanel.reset(); if(page==='account' || page==='market' || page==='scan') view.replaceChildren(); pending = email = partial = chosen = plan = null; market.clear(); });
     view.addEventListener('input', e => {
+        if(page==='scan') return scanner.input(e.target);
         if (e.target.id === 'stock-search') { query = e.target.value; limit = 60; paintList(); }
         const t = e.target;
         if (t.dataset.gap) {
@@ -1038,6 +1072,16 @@ function init() {
     });
     view.addEventListener('change', e => {
         const t = e.target;
+        if (page==='scan') {
+            if(t.id==='scan-camera'||t.id==='scan-file') {
+                const file=t.files[0];
+                t.value='';
+                return guarded(()=>scanner.load(file));
+            }
+            if(t.id==='scan-scale') return guarded(()=>scanner.act('scale',t.value));
+            if(t.name==='condition'||t.name==='bin') scanner.input(t);
+            return;
+        }
         if (t.id === 'stock-version' || t.id === 'stock-other') {
             const expanded = view.querySelector('#stock-diff')?.open;
             const bin = view.querySelector('[name=bin]').value, condition = view.querySelector('[name=condition]').value;
@@ -1126,7 +1170,8 @@ function init() {
     paintPanel();
     // Restore the library badges without downloading the catalog on initial load.
     device = deviceStorage();
-    if (new URLSearchParams(location.search).get('market')==='test') open(undefined,true);
+    if (new URLSearchParams(location.search).get('inventory')==='scan') open(undefined,'scan');
+    else if (new URLSearchParams(location.search).get('market')==='test') open(undefined,true);
     api.status().then(session => {
         if (!db) accessLabel(session);
         return session.owner ? api.storage(session.owner).read() : device.read();

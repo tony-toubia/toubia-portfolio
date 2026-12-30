@@ -84,9 +84,13 @@ The sprint count is a planning estimate. The last milestone is a go/no-go review
 
 Provider setup and business reviews can extend this schedule. Multi-seller fulfillment, a public launch, camera counting and shop subscriptions remain separate growth work.
 
-## Camera-assisted counting · Proposed pilot
+## Camera-assisted counting · Photo pilot
 
-Try this first on a selected set and inventory version. [Brickit](https://apps.apple.com/us/app/brickit-your-brick-collection/id1477221636) illustrates the spread-and-scan interaction. For StudForge the test is whether reviewing suggestions beats manual entry without losing exact part, print, color or figure identity.
+[Loose parts photo review](studforge-photo-inventory.md) is available on the test preview. Start with 5–15 pieces. A local image processor suggests common shapes and colors, with explicit review and one reversible save. Verify on physical devices before expanding. Video and kit-specific matching remain proposals.
+
+### Next steps
+
+Try narrowing matches to a selected set and inventory version. [Brickit](https://apps.apple.com/us/app/brickit-your-brick-collection/id1477221636) illustrates the spread-and-scan interaction. For StudForge the test is whether reviewing suggestions beats manual entry without losing exact part, print, color or figure identity.
 
 1. Start with 10–20 loose pieces separated on a matte, contrasting background under diffuse light. Show a top-down framing guide and allow a second view for ambiguous molds. Keep images local and transient. Evaluate on-device detection and matching first. Any future hosted model comparison would require a separate opt-in before uploading a photo.
 2. Mark each detected piece once. Rank candidates from the selected catalog inventory, allow unknowns and flag overlapping pieces. Compare a general vision model with a specialist part matcher on the same labeled trays. Include distractors, look-alike colors, printed tiles, nearly identical molds and figures. A plausible render alone cannot establish an exact match.
@@ -95,7 +99,7 @@ Try this first on a selected set and inventory version. [Brickit](https://apps.a
 
 ### Loose pieces and guided video
 
-Offer **Collection → Scan pieces** with two goals. **Check a kit** narrows matches to the selected inventory. **Catalog loose parts** creates draft lots for a chosen bin. Keep an “unknown” tray for later identification. An absent piece in a photo never proves a kit is missing it.
+Extend **My collection → Loose parts → Scan pieces** to offer two goals. **Check a kit** narrows matches to the selected inventory. **Catalog loose parts** creates draft lots for a chosen bin. Keep an “unknown” tray for later identification. An absent piece in a photo never proves a kit is missing it.
 
 Show this checklist before capture and keep a sample tray visible in the guide.
 
