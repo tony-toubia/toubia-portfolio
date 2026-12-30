@@ -11,7 +11,7 @@ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
 const load=name=>JSON.parse(gunzipSync(read('public/studforge/data/collection/'+name+'.json.gz')));
 const catalog=inventoryCatalog(load('catalog'),load('manifests'));
 const db=new DatabaseSync(':memory:');
-for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment','0005_test_checkout','0006_test_payouts','0007_test_delivery','0008_test_resolution','0009_test_readiness'])
+for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment','0005_test_checkout','0006_test_payouts','0007_test_delivery','0008_test_resolution','0009_test_readiness','0010_test_operations','0011_test_recovery'])
     db.exec(read('db/studforge/d1/'+name+'.sql').toString());
 const q=async(sql,...values)=>db.prepare(sql).all(...values.map(String));
 const port=Number(process.env.STUDFORGE_DEMO_PORT||4346);
@@ -19,9 +19,9 @@ if (!Number.isInteger(port) || port<1024 || port>65535) throw Error('Invalid dem
 const host='127.0.0.1:'+port, origin='http://'+host;
 const services=testServices({STUDFORGE_CHECKOUT:'simulate'},'http://localhost:'+port);
 const action=(owner,action,body)=>marketAction(q,owner,origin,{...body,owner,action},()=>catalog,services);
-for (const owner of ['buyer','seller','reviewer'])
+for (const owner of ['buyer','seller','reviewer','appeal'])
     await q('INSERT INTO sf_accounts(id,origin,credential,public_key,counter) VALUES(?,?,?,?,0)',owner,origin,owner,'test');
-await q("INSERT INTO sf_test_reviewers(owner) VALUES('reviewer')");
+await q("INSERT INTO sf_test_reviewers(owner) VALUES('reviewer'),('appeal')");
 const stock=blank(), version=catalog.manifest(catalog.index.sets['21319-1'][2][0].id);
 const copy=addCopy(stock,version,true);
 copy.sale=true;
@@ -37,9 +37,9 @@ async function reserve() {
 await reserve();
 const assets=new Map([['/',['text/html','scripts/studforge/checkout-demo.html']],
     ['/kit.png',['image/png','public/studforge/thumbnails/21319-1.png']]]);
-for (const name of ['checkout','checkout-core','test-desk']) assets.set('/'+name+'.mjs',['text/javascript','public/studforge/js/'+name+'.mjs']);
+for (const name of ['checkout','checkout-core','test-desk','test-sales','test-operations','test-trust']) assets.set('/'+name+'.mjs',['text/javascript','public/studforge/js/'+name+'.mjs']);
 for (const name of ['collection','style','market']) assets.set('/'+name+'.css',['text/css','public/studforge/css/'+name+'.css']);
-const allowed=['testOrders','testOrder','testQuote','testApprove','testRequote','testPay','testLabel','testEnd',
+const allowed=['testSales','testOrders','testOrder','testQuote','testApprove','testRequote','testPay','testLabel','testEnd',
     'testTransit','testDelivered','testIssue','testAcceptDelivery','testResolveIssue','testCancel','testRefund','testRetryRefund',
     'testEscalate','testRuleRefund','testRuleRelease','testRead','testReconcile','testReceipt','testResume',
     'testFailure','testReturn','testEvidence','testPhoto','testRemovePhoto'];
@@ -62,9 +62,9 @@ createServer(async(req,res)=>{
             if (raw.length>760000) return reply(413);
         }
         const {who,method,fields}=JSON.parse(raw);
-        if (!['buyer','seller','reviewer'].includes(who)) return reply(403);
+        if (!['buyer','seller','reviewer','appeal'].includes(who)) return reply(403);
         if (method==='restart') { await reserve(); return reply(200,'{}'); }
-        if (!allowed.includes(method)) return reply(400);
+        if (!allowed.includes(method) && !String(method).startsWith('testOps')) return reply(400);
         const result=await action(who,method,fields);
         reply(result.status,JSON.stringify(result.body));
     } catch { reply(400,'{}'); }

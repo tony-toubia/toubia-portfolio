@@ -142,3 +142,26 @@
 #collection .mk-desk small { color:#b2c2d6; }
 #collection .mk-desk .stock-actions { flex-wrap:wrap; margin:5px 0 0; }
 #collection .mk-desk .mk-bill div { flex-wrap:wrap; }
+#collection .mk-sales .mk-month { display:grid; grid-template-columns:1fr auto 1fr; gap:6px; align-items:center; text-align:center; }
+#collection .mk-sales .mk-month button { font-size:13px; padding-inline:5px; }
+#collection .mk-sales-numbers { display:grid; grid-template-columns:repeat(auto-fit,minmax(102px,1fr)); gap:7px; }
+#collection .mk-sales-numbers div { background:#0b141f; border-radius:10px; padding:12px 9px; color:#b2c2d6; font-size:13px; }
+#collection .mk-sales-numbers b { display:block; color:#fff; font-size:18px; font-variant-numeric:tabular-nums; margin-top:3px; }
+#collection .mk-sales-numbers div:last-child b { color:var(--mint,#8affce); }
+#collection .mk-sales h4 { margin:16px 0 8px; }
+#collection .mk-sale { display:flex; justify-content:space-between; align-items:center; text-align:left; gap:10px; padding:12px; background:#0b141f; }
+#collection .mk-sale span { display:grid; gap:4px; min-width:0; }
+#collection .mk-sale span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+#collection .mk-sale strong { color:#ffdb55; font-weight:500; font-size:14px; }
+#collection .mk-sale small { font-size:13px; }
+#collection .mk-sale:hover { border-color:var(--lego-yellow); }
+#collection .mk-desk .mk-score, #collection .mk-name .mk-score { color:#ffda63; font-size:14px; font-weight:600; }
+#collection .mk-standards { border-left:3px solid #ffda63; }
+#collection .mk-standards p { margin:10px 0; font-size:14px; line-height:1.5; }
+#collection .mk-history { padding-left:20px; }
+#collection .mk-history li { padding:4px 0; }
+#collection .mk-history small { display:block; }
+#collection .mk-desk summary { overflow-wrap:anywhere; cursor:pointer; }
+#collection .mk-desk .mk-update { overflow-wrap:anywhere; }
+#collection .mk-desk .stock-actions button { min-height:42px; }
+#collection .mk-desk .mk-month { margin:12px 0; }

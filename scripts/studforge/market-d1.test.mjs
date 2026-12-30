@@ -40,6 +40,8 @@ function setup(t) {
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0007_test_delivery.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0008_test_resolution.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0009_test_readiness.sql').toString());
+    for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0010_test_operations.sql').toString());
+    for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0011_test_recovery.sql').toString());
     async function q(sql,...params) {
         try { return db.prepare(sql).all(...params.map(String)); }
         catch(e) {
@@ -1966,4 +1968,372 @@ test('case controls reflect the reviewer role and require a delivery for a relea
     await reviewer.act('testReviewEvidence',0);
     assert.match(reviewer.list(),/No photos submitted/);
     assert.doesNotMatch(reviewer.list(),/Add test photo/);
+});
+
+import { salesSummary, salesCSV } from '../../public/studforge/js/test-sales.mjs';
+import { salesStatement } from '../../src/lib/studforge/test-sales.mjs';
+
+test('sales are private to the authenticated test seller, preview and mode',async t=>{
+    const f=await paidTestOrder(t,'offer');
+    const {act,db,trade}=f;
+    const sale=(await act('seller','testSales')).body;
+    assert.equal(sale.rows.length,1);
+    assert.equal(sale.rows[0].kind,'offer');
+    assert.equal(sale.rows[0].commission,250);
+    assert.equal(sale.rows[0].chargeFee,null);
+    assert.equal(sale.rows[0].flag,'label');
+    assert.doesNotMatch(JSON.stringify(sale),/Secret shelf|Secret drawer|recipient|session|tracking|photo|rate|seller|buyer/i);
+    assert.equal((await trade('seller','testSales')).status,403);
+    assert.equal((await act('first','testSales',{owner:'seller'})).status,409);
+    for (const other of ['first','second']) {
+        const response=(await act(other,'testSales',{seller:'seller'})).body;
+        assert.deepEqual(response.rows,[]);
+        assert.deepEqual(response.months,[]);
+    }
+    assert.equal((await salesStatement(f.q,'seller',origin,'live')).status,400);
+    assert.deepEqual((await salesStatement(f.q,'seller',origin,'sandbox')).body.rows,[]);
+    for (const month of ['2026-13','2025-1','2026-12-01',null,{},['2026-01']])
+        assert.equal((await act('seller','testSales',{month})).status,400);
+    db.exec("UPDATE sf_accounts SET origin='https://elsewhere.example' WHERE id='first'");
+    assert.deepEqual((await act('seller','testSales')).body.rows,[]);
+});
+
+test('UTC sales include old payments beyond history and preserve refunds in their original month',async t=>{
+    const {act,db}=await paidTestOrder(t);
+    assert.equal((await act('first','testCancel')).status,200);
+    db.exec("UPDATE sf_test_orders SET paid=unixepoch('2026-12-31 23:59:59')");
+    const insert=db.prepare(`INSERT INTO sf_test_orders(id,kind,ref,buyer,seller,mode,deadline,state,quote,paid)
+        SELECT ?,kind,ref,buyer,seller,mode,deadline,'closed',quote,unixepoch('2027-01-01') FROM sf_test_orders
+        WHERE id IN (SELECT order_id FROM sf_test_refunds) LIMIT 1`);
+    for (let i=0;i<48;i++) insert.run(randomUUID());
+    const current=(await act('seller','testSales')).body;
+    assert.deepEqual(current.months,['2027-01','2026-12']);
+    assert.equal(current.rows.length,48);
+    assert.equal(current.rows[0].title,null);
+    assert.equal(salesSummary(current.rows).paid,48*3000);
+    const earlier=(await act('seller','testSales',{month:'2026-12'})).body;
+    assert.equal(earlier.rows.length,1);
+    const totals=salesSummary(earlier.rows);
+    assert.equal(totals.returned,3000);
+    assert.equal(totals.paid-totals.returned,0);
+    assert.equal(totals.proceeds,0);
+    assert.equal(totals.verified,0);
+    assert.deepEqual((await act('seller','testSales',{month:'2026-11'})).body.rows,[]);
+    const {receipt}=(await act('seller','testReceipt',{id:current.rows[0].id})).body;
+    assert.equal(receipt.contents,null);
+    assert.equal(receipt.bill.total,3000);
+    assert.equal((await act('first','testReceipt',{id:current.rows[0].id})).status,409);
+});
+
+test('test sales report discrepancies, count transfers once and remove failed payouts from bank totals',async t=>{
+    const f=await readyPayout(t);
+    const {act,db,input,calls}=f;
+    const sale=async()=> (await act('seller','testSales')).body.rows[0];
+    assert.equal((await sale()).flag,'payoutReady');
+    await act('seller','testPayout');
+    assert.equal((await sale()).paidOut,0);
+    f.getPayout().status='paid';
+    await act('seller','testFunds');
+    await act('seller','testEnd');
+    assert.equal((await sale()).flag,'verify');
+    for (const [kind,amount,fee] of [['charge',3000,125],['transfer',-2233,0],['payout',-2233,0]])
+        db.prepare('INSERT INTO sf_test_finance(order_id,kind,amount,fee,net,available) VALUES(?,?,?,?,?,1)')
+            .run(input.id,kind,amount,fee,amount-fee);
+    const row=await sale();
+    assert.equal(row.flag,'variance');
+    assert.equal(row.variance,8);
+    assert.equal(row.proceeds,2233);
+    assert.equal(salesSummary([row]).paidOut,2233);
+    db.exec("UPDATE sf_test_disbursements SET status='failed'");
+    assert.equal((await sale()).flag,'payoutFailed');
+    assert.equal((await sale()).paidOut,0);
+    assert.equal(calls.length,2);
+});
+
+test('seller can filter, open an order and return to the month with no private fields in exported rows',async t=>{
+    const f=await paidTestOrder(t);
+    await dispute(f);
+    const panel=checkoutPanel({trade:(action,data)=>f.act('seller',action,data).then(r=>r.body),
+        btn:(_,label)=>'<button>'+label+'</button>',mode:()=>'simulate',
+        esc:String,thumb:()=>'',money:n=>'$'+(n/100).toFixed(2),when:String});
+    await panel.act('testOrders');
+    await panel.act('testSales');
+    assert.match(panel.list(),/Needs attention · 1/);
+    await panel.act('testSalesFilter','follow');
+    assert.match(panel.list(),/Review buyer report/);
+    await panel.act('testSale',0);
+    assert.match(panel.list(),/Back to month/);
+    assert.match(panel.list(),/Test payment/);
+    assert.match(panel.list(),/Open active order/);
+    await panel.act('openTest',0);
+    assert.match(panel.detail(),/Back to month/);
+    await panel.act('testSalesRefresh');
+    assert.match(panel.list(),/Download month CSV/);
+    const {rows}= (await f.act('seller','testSales')).body;
+    const csv=salesCSV([{...rows[0],title:'\t=1+1,"test"\n',tracking:'tracking-private',photo:'photo-private'}]);
+    assert.match(csv,/"' =1\+1,""test"" "/);
+    assert.doesNotMatch(csv,/tracking-private|photo-private|Secret shelf|Secret drawer/);
+    assert.equal(csv.trim().split('\r\n').length,2);
+    assert.match(csv,/,25\.00,5\.00,30\.00,0\.00,/);
+});
+
+function enroll(db,owner) {
+    db.prepare('INSERT OR IGNORE INTO sf_accounts(id,origin,credential,public_key,counter) VALUES(?,?,?,?,0)').run(owner,origin,owner,'test');
+    db.prepare('INSERT OR IGNORE INTO sf_sessions(token_hash,owner,expires) VALUES(?,?,unixepoch()+300)').run(hash(owner).toString('hex'),owner);
+    db.prepare('INSERT INTO sf_test_reviewers VALUES(?)').run(owner);
+}
+for (const kind of ['listing','offer']) test('verified buyer reviews and seller reputation · '+kind,async t=>{
+    const {act,trade,db,input}=await paidTestOrder(t,kind);
+    const review=(who,stars=1,detail='wrong')=>act(who,'testOpsRate',{stars,detail});
+    assert.equal((await review('first')).status,409);
+    for (const action of ['testLabel','testTransit','testDelivered']) await act('seller',action);
+    for (const who of ['second','seller']) assert.equal((await review(who)).status,409);
+    for (const bad of [0,1.1,'5',6]) assert.equal((await review('first',bad)).status,400);
+    assert.equal((await review('first',1,'<script>')).status,400);
+    assert.equal((await act('first','testReceipt')).body.receipt.rating.eligible,true);
+    assert.equal((await review('first')).status,200);
+    assert.equal((await review('first',5,'matched')).status,409);
+    const action=kind==='listing'?'browse':'offers';
+    const {rows}=(await trade('first',action,{},{services:sim})).body;
+    assert.deepEqual(rows[0].trust,{reviews:[{stars:1,detail:'wrong',n:1}],restricted:false});
+    assert.equal((await trade('first',action)).body.rows[0].trust,undefined);
+    assert.equal((await trade('first','testOpsRate',{id:input.id})).status,403);
+    assert.equal(db.prepare('SELECT count(*) n FROM sf_test_restricted').get().n,0);
+    assert.equal(db.prepare('SELECT count(*) n FROM sf_test_refunds').get().n,0);
+});
+
+test('support is private, assigned once, independent of refunds, with a separate seller appeal',async t=>{
+    const f=await paidTestOrder(t);
+    const {db,act,trade}=f;
+    await dispute(f);
+    const open=()=>act('first','testOpsOpen',{category:'accuracy'});
+    const {ticket}=(await open()).body;
+    assert.ok(ticket);
+    assert.equal((await open()).status,409);
+    const queue=async who=>(await act(who,'testOpsHelp')).body;
+    assert.deepEqual(await queue('second'),{rows:[],flags:[]});
+    for (const who of ['first','second','third','seller']) enroll(db,who);
+    const update=(who,event,revision,id=ticket)=>act(who,'testOpsUpdate',{ticket:id,revision,event});
+    for (const who of ['first','seller']) assert.equal((await update(who,'claimed',0)).status,409);
+    assert.equal((await update('second','claimed',0)).status,200);
+    assert.equal((await update('third','claimed',0)).status,409);
+    assert.equal((await update('third','fixed',1)).status,409);
+    assert.equal((await update('second','terminated',1)).status,409);
+    assert.equal((await update('second','referred',1)).status,200);
+    assert.equal(db.prepare('SELECT decision FROM sf_test_cases').get().decision,null);
+    await act('first','testEscalate');
+    assert.equal((await act('second','testRuleRefund')).status,200);
+    assert.equal((await update('second','terminated',2)).status,200);
+    assert.equal((await update('second','terminated',3)).status,409);
+    assert.equal((await trade('seller','publish',f.sale,{services:sim})).status,403);
+    assert.equal((await trade('seller','sendOffer',{}, {services:sim})).status,403);
+    const cases=await queue('seller');
+    assert.deepEqual(cases.rows[0].history.map(e=>e.event),['opened','claimed','referred','terminated']);
+    assert.doesNotMatch(JSON.stringify(cases),/Secret|acct_|tracking|@|\.pdf|third|second/);
+    assert.equal((await act('first','testOpsAppeal',{ticket})).status,409);
+    const appeal=(await act('seller','testOpsAppeal',{ticket})).body.ticket;
+    assert.ok(appeal);
+    assert.equal((await act('seller','testOpsAppeal',{ticket})).status,409);
+    assert.equal((await update('second','claimed',0,appeal)).status,409);
+    assert.equal((await update('third','claimed',0,appeal)).status,200);
+    assert.equal((await update('third','overturned',1,appeal)).status,200);
+    assert.equal(db.prepare('SELECT count(*) n FROM sf_test_restricted').get().n,0);
+    assert.equal(db.prepare('SELECT count(*) n FROM sf_test_refunds').get().n,1);
+});
+
+test('support can surface expired paid holds, hand off and resolve without releasing stock',async t=>{
+    const {act,db,input}=await paidTestOrder(t);
+    db.exec('UPDATE sf_test_orders SET deadline=1');
+    enroll(db,'second'); enroll(db,'third');
+    const {flags}=(await act('second','testOpsHelp')).body;
+    assert.equal(flags.find(r=>r.category==='expired').id,input.id);
+    const {ticket}=(await act('second','testOpsOpen',{category:'expired'})).body;
+    let revision=0;
+    for (const [who,event] of [['second','claimed'],['second','returned'],['third','claimed'],['third','explained']])
+        assert.equal((await act(who,'testOpsUpdate',{event,revision:revision++,ticket})).status,200);
+    assert.equal(db.prepare('SELECT state FROM sf_test_orders').get().state,'paid');
+});
+
+const date9=day=>Date.parse(day+'T12:00:00Z')/1000;
+function txn9(name,type,source,amount,fee=0,day='2027-01-03') {
+    return {object:'balance_transaction',id:'txn_'+name,currency:'usd',source,type,amount,fee,net:amount-fee,
+        created:date9(day),available_on:date9(day)+86400,status:'available'};
+}
+
+test('monthly Stripe posting separates platform costs, partial reversals and failed bank returns',async t=>{
+    const {act,client,db,calls,getPayout}=await readyPayout(t);
+    await act('seller','testPayout');
+    getPayout().status='failed';
+    await act('seller','testFunds');
+    db.prepare('UPDATE sf_test_orders SET paid=?').run(date9('2027-01-03'));
+    db.prepare('UPDATE sf_test_disbursements SET created=?').run(date9('2027-01-03'));
+    enroll(db,'second');
+    const month=(who='second',side='platform',m='2027-01')=>act(who,'testOpsMonth',{side,month:m,account:'acct_fake'});
+    assert.equal((await month()).status,403);
+    db.exec("INSERT INTO sf_test_finance_readers VALUES('second')");
+    const batches=[];
+    client.balanceTransactions={list:async(params,opts)=>{
+        batches.push([params,opts]);
+        if (opts.stripeAccount) return {data:[
+            txn9('bank','payout','po_test',-2233),txn9('return','payout_failure','po_test',2233),
+            txn9('deposit','payment',{source_transfer:'tr_test'},2233)],has_more:false};
+        if (params.starting_after) return {data:[
+            txn9('reverse','transfer_refund',{transfer:'tr_test'},1000),
+            txn9('monthly','stripe_fee',null,-200),txn9('unknown','charge','ch_other',560)],has_more:false};
+        return {data:[txn9('card','charge','ch_test',3000,117),txn9('sent','transfer','tr_test',-2233)],has_more:true};
+    }};
+    const r=(await month()).body;
+    assert.equal(r.rows.length,5);
+    assert.equal(r.net,2010);
+    assert.equal(r.accountCosts,200);
+    assert.equal(r.recovered,1000);
+    assert.equal(r.fees,117);
+    assert.equal(r.checks,2);
+    assert.deepEqual(r.exceptions,[]);
+    assert.equal(batches[1][0].starting_after,'txn_sent');
+    assert.equal(batches[0][0].created.lt,date9('2027-02-01')-43200);
+    assert.doesNotMatch(JSON.stringify(r),/acct_|ch_|tr_|po_test|txn_|Secret/);
+    await month();
+    assert.equal(db.prepare('SELECT count(*) n FROM sf_test_activity').get().n,3);
+    assert.equal((await month('first','seller')).body.unavailable,'notConnected');
+    const bank=(await month('seller','seller')).body;
+    assert.equal(bank.net,2233);
+    assert.equal(bank.returned,2233);
+    assert.equal(bank.recovered,0);
+    assert.equal(batches.at(-1)[1].stripeAccount,'acct_seller');
+    assert.equal((await act('seller','testPayout')).status,409);
+    assert.equal((await act('seller','testSales',{month:'2027-01'})).body.rows[0].flag,'reversed');
+    assert.equal((await act('second','testOpsHelp')).body.flags[0].category,'balance');
+    assert.equal((await act('seller','testOpsOpen',{category:'balance'})).status,200);
+    assert.deepEqual((await act('first','testOpsHelp')).body,{rows:[],flags:[]});
+    assert.equal(calls.length,2);
+});
+
+test('following-month refund, fee gaps, mismatches, and incomplete reads never produce false matches',async t=>{
+    const {act,db,client,calls}=await readyPayout(t,false);
+    db.exec("INSERT INTO sf_test_finance_readers VALUES('second')");
+    db.prepare('UPDATE sf_test_orders SET paid=?').run(date9('2026-12-31'));
+    db.prepare(`INSERT INTO sf_test_refunds(order_id,reason,started,amount,charge,refund,status,postage)
+        SELECT id,'cancel',?,3000,'ch_test','re_test','succeeded','none' FROM sf_test_orders`).run(date9('2027-01-01'));
+    const query=async(month='2027-01')=>(await act('second','testOpsMonth',{month,side:'platform'})).body;
+    const refund=txn9('next','refund','re_test',-3000);
+    client.balanceTransactions={list:async()=>({data:[refund],has_more:false})};
+    assert.equal((await query()).net,-3000);
+    client.balanceTransactions.list=async()=>({data:[],has_more:false});
+    assert.equal((await query()).exceptions[0].flag,'removed');
+    assert.equal((await query('2026-12')).exceptions[0].kind,'charge');
+    for (const bad of [{fee:undefined},{created:date9('2026-12-01')},{source:{livemode:true}},{currency:'cad'},{net:9}]) {
+        client.balanceTransactions.list=async()=>({data:[{...refund,...bad}],has_more:false});
+        assert.equal((await query()).unavailable,'incomplete');
+    }
+    client.balanceTransactions.list=async()=>({data:[txn9('bad','refund','re_test',-2999)],has_more:false});
+    assert.equal((await query()).rows[0].flag,'mismatch');
+    client.balanceTransactions.list=async()=>{throw {statusCode:403};};
+    assert.equal((await query()).unavailable,'permissions');
+    assert.equal(calls.length,0);
+});
+
+test('a refund and failed payout are both mandatory for independent, single-use recovery',async t=>{
+    const f=await readyPayout(t);
+    const {act,db,client,getPayout,session}=f;
+    await act('seller','testPayout');
+    getPayout().status='failed';
+    await act('seller','testFunds');
+    enroll(db,'second');
+    const {ticket}=(await act('seller','testOpsOpen',{category:'balance'})).body;
+    await act('second','testOpsUpdate',{event:'claimed',ticket,revision:0});
+    const recover=(who='second',amount=2233)=>act(who,'testOpsRecover',{ticket,revision:1,amount});
+    assert.equal((await recover()).status,409);
+    db.exec("INSERT INTO sf_test_finance_readers VALUES('second'),('seller')");
+    assert.equal((await recover('seller')).status,409);
+    assert.equal((await recover('second',1)).status,409);
+    assert.equal((await recover()).status,409);
+    const state=async()=>(await act('second','testOpsHelp')).body.rows[0];
+    assert.equal((await state()).recoverable,2233);
+    session.payment_intent.latest_charge.amount_refunded=3000;
+    const refund={id:'re_test',currency:'usd',charge:'ch_test',status:'pending',amount:3000};
+    client.refunds={list:async()=>({data:[refund],has_more:false})};
+    assert.equal((await recover()).status,409);
+    refund.status='succeeded';
+    const transfer=await client.transfers.retrieve('tr_test');
+    let attempts=0;
+    client.transfers.createReversal=async(id,p,opt)=>{
+        attempts++;
+        assert.equal(id,'tr_test');
+        assert.equal(opt.idempotencyKey,'sf-test-recover-'+f.input.id);
+        transfer.reversed=true;
+        transfer.amount_reversed=2233;
+        transfer.reversals={data:[{...p,id:'trr_demo',currency:'usd',transfer:id,object:'transfer_reversal'}]};
+        throw Error('Response lost');
+    };
+    assert.equal((await recover()).status,503);
+    assert.equal((await state()).checking,1);
+    assert.equal((await act('second','testOpsUpdate',{event:'fixed',ticket,revision:1})).status,409);
+    assert.equal((await recover()).body.recovered,2233);
+    assert.equal((await recover()).status,409);
+    assert.equal((await state()).event,'recovered');
+    assert.equal((await act('seller','testPayout')).status,409);
+    assert.equal(attempts,1);
+    assert.equal(db.prepare('SELECT count(*) n FROM sf_test_refunds').get().n,0);
+    assert.equal(db.prepare('SELECT count(*) n FROM sf_test_recovery WHERE confirmed IS NOT NULL').get().n,1);
+});
+
+test('buyer can rate, open support and see its progress in the panel without deciding the dispute',async t=>{
+    const f=await paidTestOrder(t);
+    await dispute(f);
+    enroll(f.db,'second');
+    const previous=globalThis.confirm;
+    t.after(()=>{ if(previous) globalThis.confirm=previous; else delete globalThis.confirm; });
+    globalThis.confirm=()=>true;
+    const panel=who=>checkoutPanel({trade:(action,data)=>f.act(who,action,data).then(r=>r.body),
+        btn:(_,label)=>'<button>'+label+'</button>',mode:()=>'simulate',
+        esc:String,thumb:()=>'',money:String,when:String});
+    const buyer=panel('first');
+    await buyer.act('testOrders');
+    await buyer.act('openTest',0);
+    assert.match(buyer.detail(),/Seller review/);
+    await buyer.act('testOpsReviewReceipt');
+    assert.match(buyer.list(),/Review this seller/);
+    await buyer.act('testOpsStars','2');
+    await buyer.act('testOpsDetail','wrong');
+    await buyer.act('testOpsRate');
+    assert.match(buyer.list(),/2 \/ 5 · Wrong items/);
+    await buyer.act('testOrders');
+    await buyer.act('openTest',0);
+    await buyer.act('testOpsContact');
+    await buyer.act('testOpsTopic','accuracy');
+    await buyer.act('testOpsOpen');
+    assert.match(buyer.list(),/Unassigned/);
+    assert.doesNotMatch(buyer.list(),/Claim case/);
+    const staff=panel('second');
+    await staff.act('testOpsHelp');
+    assert.match(staff.list(),/Claim case/);
+    await staff.act('testOpsUpdate','0-claimed');
+    assert.match(staff.list(),/Assigned to me/);
+    assert.doesNotMatch(staff.list(),/Terminate selling/);
+    await staff.act('testOpsUpdate','0-explained');
+    await buyer.act('testOpsHelp');
+    assert.match(buyer.list(),/Explained/);
+    assert.equal(f.db.prepare('SELECT decision FROM sf_test_cases').get().decision,null);
+});
+
+test('restricted test key matches original transfer, deposit, external refund and both reversal legs without source expansion',async t=>{
+    const {act,client,db}=await readyPayout(t);
+    await act('seller','testPayout');
+    db.exec("INSERT INTO sf_test_finance_readers VALUES('second')");
+    const transfer=await client.transfers.retrieve('tr_test');
+    Object.assign(transfer,{destination_payment:'py_test',amount_reversed:500,
+        reversals:{data:[{id:'trr_test',object:'transfer_reversal',transfer:'tr_test',amount:500,currency:'usd',destination_payment_refund:'pyr_test'}]}});
+    client.balanceTransactions={list:async(params,options)=>{
+        assert.equal(params.expand,undefined);
+        return {has_more:false,data:options.stripeAccount?
+            [txn9('in','payment','py_test',2233),txn9('out','payment_refund','pyr_test',-500)]:
+            [txn9('reverse','transfer_refund','trr_test',500),txn9('refund','refund','re_test',-3000)]};
+    }};
+    client.refunds={retrieve:async id=>({id,charge:'ch_test',currency:'usd',object:'refund',amount:3000})};
+    const view=async(side,who)=>(await act(who,'testOpsMonth',{month:'2027-01',side})).body.rows;
+    assert.deepEqual((await view('seller','seller')).map(l=>l.flag),[undefined,'reversal']);
+    assert.deepEqual((await view('platform','second')).map(l=>l.flag),['reversal','external']);
+    transfer.destination='acct_wrong';
+    assert.deepEqual((await view('seller','seller')).map(l=>l.flag),['unmatched','unmatched']);
 });

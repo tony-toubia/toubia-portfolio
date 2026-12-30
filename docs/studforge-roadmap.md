@@ -49,9 +49,30 @@ The Marketplace tab supports previewing and saving offers and requests on the sa
 ## Marketplace Sprint 8 · Test readiness
 
 - [Payment reconciliation](studforge-checkout.md#sprint-8--test-payment-reconciliation). Signed Stripe events and manual receipt checks can refresh existing test refunds and bank payouts, including a late failure after closure. Seller estimates and payout details stay private. A failure needs review and cannot start a second payment.
-- The isolated receiver verifies signed test events and queues updates for the next authenticated order check. Confirm Stripe delivery separately for the platform and connected accounts. The test preview remains protected.
+- The isolated receiver verifies signed test events and queues updates for the next authenticated order check. Both the platform refund and the connected account payout destinations received signed test updates. The test preview remains protected.
 - The test pilot adds seller reminders and receipt balance checks, validation of fixed US addresses, test tracking lookups, shipping exceptions, and private dispute photos with automatic expiry. See the [test walkthrough](studforge-checkout.md#tracking-evidence-and-balances).
 - Before a paid pilot, enable and verify Shippo signing, reconcile monthly statements, review taxes and seller requirements, establish support and moderation policies, and test recovery, privacy and abuse controls. Real payments, postage and permanent stock changes need a separate launch decision.
+
+## Marketplace Sprint 9 · Seller operations in test mode
+
+A seller should be able to explain a month of test orders, identify problems and get help before a paid pilot.
+
+- **Implemented** — [Monthly test sales](studforge-checkout.md#sprint-9--my-test-sales) for listings and bounties, payment details, a full-month CSV and a **Needs attention** filter. Track quotes, buyer refunds, checked processing fees and bank payouts separately.
+- **Implemented in test mode** — [Monthly Stripe activity, reversal handling and support](studforge-operations.md). Verified buyer feedback, seller standards, independent enforcement and appeals are available in the pilot. Platform access and recovery require separate finance enrollment.
+- **Before a paid pilot** — Approve eligibility, claim deadlines, hold duration, appeals, refunds, return costs and a loss reserve. The [proposed buyer protection terms](studforge-operations.md#proposed-protection-before-taking-real-money) are planning assumptions.
+- **Exit test** — Work through a month spanning a refund in the next period, a failed bank payout, missing fee data and a disputed delivery. A seller and an authorized support reviewer should each be able to explain the discrepancy, resolve the test case once and leave a trace. Never initiate a payment from a report.
+
+## Proposed path to a small US pilot
+
+The sprint count is a planning estimate. The last milestone is a go/no-go review with separate approval required to move real money or mail a parcel.
+
+| Sprint | Outcome | Verification before a paid pilot |
+| --- | --- | --- |
+| 10 | Safer membership and support | Test account recovery on physical devices, member reporting, moderation, abuse controls, data retention and privacy boundaries. |
+| 11 | Fulfillment and inventory | Verify signed Shippo events, handle private shipping addresses and returns, and rehearse opt-in stock updates with retries and competing claims on disposable inventory. |
+| 12 | Pilot rehearsal and business review | Exercise the full workflow with a small invite-only group in test mode. Review seller eligibility, tax handling, pricing, catalog rights, dispute policy, monitoring, security and rollback with the appropriate advisers. |
+
+Provider setup and business reviews can extend this schedule. Multi-seller fulfillment, a public launch, camera counting and shop subscriptions remain separate growth work.
 
 ## Camera-assisted counting · Proposed pilot
 

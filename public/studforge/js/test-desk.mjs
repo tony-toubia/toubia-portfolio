@@ -1,6 +1,10 @@
+import { operations } from './test-operations.mjs?v=1';
+import { salesView } from './test-sales.mjs?v=2';
 import { deliveryIssues } from './checkout-core.mjs?v=2';
 
 const events={
+    payout_recovery_review:'Checking transfer recovery',payout_recovered:'Test seller transfer recovered',
+    rated:'Verified buyer review recorded',
     quoted:'Quote ready',paid:'Payment confirmed',label:'Shipping label created',review:'Label needs review',
     closed:'Reservation released',cancelled:'Order canceled',void:'Quote withdrawn',transit:'Carrier scan',
     delivered:'Delivery scan',issue:'Buyer reported a problem',accepted:'Buyer accepted the items',
@@ -16,9 +20,11 @@ function outcome(r,money) {
     if (r.delta) return (r.delta>0?'+':'−')+Math.abs(r.delta).toLocaleString()+' pieces · Test inventory';
     if (r.state==='void') return 'Quote withdrawn';
     if (r.state==='closed') return r.paid?'Test ended':'Canceled';
-    return 'Hold expired';
+    return r.paid?'Test payment received':'Hold expired';
 }
-export function testDesk({btn,esc,when,money,trade,itemLabel}) {
+export function testDesk({btn,esc,when,money,trade,itemLabel,mode}) {
+    const ops=operations({trade,btn,esc,money});
+    const sales=salesView({btn,esc,money,trade,mode});
     let evidence,caseId;
     async function choosePhoto() {
         const picker=document.createElement('input');
@@ -53,6 +59,7 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
             ${evidence.member&&items.length?btn('testRemovePhoto','Remove photo'):''}
             ${btn('testOrders','Back to orders')}</div></section>`;
     }
+    let openOrders=new Map();
     let notices=[],history=[],reviews=[],receipt,receiptId,limit=30,checked=false;
     const bankLabel={
         initiated:'Transfer started',transferred:'Transferred to seller',pending:'Bank payout pending',
@@ -90,28 +97,36 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
             ${checked?'<small role="status">Checked against Stripe test records.</small>':''}</section>`;
     }
     function load(data) {
+        openOrders=new Map((data.rows||[]).flatMap((r,i)=>r.seller && r.id && r.state!=='paused'?[[r.id,i]]:[]));
         notices=data.notices||[];
         history=data.history||[];
         reviews=data.reviews||[];
         receipt=null;
         evidence=caseId=null;
+        sales.clear();
+        ops.clear();
     }
     const count=()=>notices.filter(n=>n.unread).length;
     function render() {
+        if (ops.active()) return ops.render();
         if (evidence) return photos();
         if (receipt) {
             const r=receipt, info=r.contents;
             return `<section class="mk-desk"><h3>${esc(r.title)}</h3>
                 <strong>${outcome(r,money)}</strong>
+                <div class="stock-actions">${ops.summary(r.rating)}${r.bill?btn('testOpsContact','Get help'):''}</div>
                 ${bill(r)}
                 ${r.issue_reason?`<p>${esc(deliveryIssues[r.issue_reason])} · ${r.decision==='release'?'Seller release approved':r.decision==='accepted'?'Resolved by buyer':r.decision==='refund'?'Refund approved':'In review'}</p>`:''}
                 ${r.postage==='review'?'<p>Check the original label refund with Shippo. Do not create a second request.</p>':''}
                 ${r.postage==='succeeded'?'<p>Unused label refund confirmed.</p>':''}
-                <p>${info.kind==='kit'?`${info.owned} of ${info.units} · ${esc(info.condition)}${info.lines.length?' · Listed omissions':' · Complete'}`:`${info.units} pieces agreed`}</p>
+                ${info?`<p>${info.kind==='kit'?`${info.owned} of ${info.units} · ${esc(info.condition)}${info.lines.length?' · Listed omissions':' · Complete'}`:`${info.units} pieces agreed`}</p>
                 ${info.lines.slice(0,limit).map(l=>`<div class="stock-row">${itemLabel?itemLabel(l.key):esc(l.key)}<span class="mk-cost">× ${l.qty} ${esc(l.condition||'')}</span></div>`).join('')}
                 ${info.lines.length>limit?btn('testReceiptMore','Show more pieces'):''}
-                <small>Test inventory only. Your collection is unchanged.</small>${btn('testOrders','Back to orders')}</section>`;
+                <small>Test inventory only. Your collection is unchanged.</small>`:'<p>This payment predates itemized receipts.</p>'}
+                ${sales.active() && openOrders.has(receiptId)?btn('openTest','Open active order',openOrders.get(receiptId),'stock-primary'):''}
+                ${sales.active()?btn('testSalesRefresh','← Back to month'):btn('testOrders','Back to orders')}</section>`;
         }
+        if (sales.active()) return sales.render();
         const unread=count();
         return `${reviews.map((r,i)=>`<section class="mk-desk"><h3>Independent review · ${esc(r.title)}</h3>
             <b>${esc(deliveryIssues[r.issue_reason])} · ${r.units} pieces · ${money(r.total)}</b>
@@ -122,7 +137,7 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
             <div class="stock-actions">${btn('testReviewEvidence','View case photos',i)}${btn('testRuleRefund','Refund buyer',i)}${r.delivered_at?btn('testRuleRelease','Approve seller release',i):''}</div></section>`).join('')}
             ${notices.length?`<details class="mk-desk"><summary>Notifications · ${unread?unread+' unread':'Up to date'}</summary>
             ${unread?btn('testRead','Mark read'):''}
-            ${notices.map(n=>`<div class="mk-update"><span>${n.unread?'● ':''}${esc(events[n.event]||'Order updated')}</span>
+            ${notices.map(n=>`<div class="mk-update"><span>${n.unread?'● ':''}${esc(events[n.event]||(n.event.startsWith('help_')?'Support case updated':'Order updated'))}</span>
             <small>${esc(n.title||'Test order')} · ${when(n.created)}</small></div>`).join('')}</details>`:''}
             ${history.length?`<details class="mk-desk" open><summary>Test inventory &amp; receipts</summary>
             <p>Test entries only. Your collection is unchanged.</p>
@@ -132,7 +147,20 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
                 <div class="stock-actions">${btn('testReceipt','View receipt',i)}
                 ${['requested','pending'].includes(r.status)||['requested','checking','queued'].includes(r.postage)?btn('testResume','Check refund',i):''}</div></div>`).join('')}</details>`:''}`;
     }
-    async function act(action,key,orderId) {
+    async function act(action,key,orderId,source) {
+        if (action==='testOpsReviewReceipt') {
+            receipt=(await trade('testReceipt',{id:orderId})).receipt;
+            receiptId=orderId;
+            if (receipt.rating?.eligible) return ops.act('testOpsReview',key,source);
+            return 'orders';
+        }
+        if (action.startsWith('testOps')) return ops.act(action,key,receipt?
+            {id:receiptId,title:receipt.title,seller:!!receipt.bill?.seller}:source);
+        if (action.startsWith('testSales')) {
+            const next=await sales.act(action,key);
+            receipt=receiptId=null;
+            return next;
+        }
         if (action==='testEvidence' || action==='testReviewEvidence') {
             caseId=action==='testEvidence'?orderId:reviews[key].id;
             evidence=await trade('testEvidence',{id:caseId});
@@ -153,9 +181,11 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
         if (action==='testReceiptMore') { limit+=30; return 'orders'; }
         if (action==='testRead') {
             await trade(action,{through:Math.max(...notices.map(n=>n.id))});
-        } else if (action==='testReceipt') {
-            receiptId=history[key].id;
-            receipt=(await trade(action,{id:receiptId})).receipt;
+        } else if (action==='testReceipt' || action==='testSale') {
+            const selected=action==='testSale'?sales.id(key):history[key].id;
+            if (!selected) return;
+            receipt=(await trade('testReceipt',{id:selected})).receipt;
+            receiptId=selected;
             checked=false;
             limit=30;
             return 'orders';
@@ -176,5 +206,5 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
         }
         return 'refresh';
     }
-    return {load,render,act,count,showingReceipt:()=>!!receipt || !!evidence};
+    return {load,render,act,count,showingSales:()=>sales.active() || ops.active(),showingReceipt:()=>ops.active() || !!receipt || !!evidence || sales.active()};
 }

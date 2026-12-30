@@ -1,3 +1,4 @@
+import { ratingInfo } from './test-trust.mjs';
 import { checkPayment } from './test-reconciliation.mjs';
 import { resumeRefund } from './test-refunds.mjs';
 
@@ -18,7 +19,8 @@ export async function desk(q,owner,origin,mode) {
         CASE WHEN t.seller=? THEN n.seller_read ELSE n.buyer_read END IS NULL AS unread
         FROM sf_test_notices n JOIN sf_test_orders t ON t.id=n.order_id
         LEFT JOIN sf_test_receipts p ON p.order_id=t.id ${scope}
-        AND (t.seller=? OR n.event NOT LIKE 'payout_%')
+        AND (t.seller=? OR (n.event NOT LIKE 'payout_%' AND NOT EXISTS(SELECT 1 FROM sf_test_support h
+            WHERE h.order_id=n.order_id AND h.category IN ('balance','appeal') AND n.event LIKE 'help_'||h.id||'_%')))
         ORDER BY unread DESC,n.id DESC LIMIT 50`,owner,...args,owner);
     const history=await q(`SELECT t.id,p.title,p.units,i.delta,r.amount,r.status,r.postage,t.state,
         CASE WHEN t.seller=? THEN d.status END AS bank_status,
@@ -97,14 +99,16 @@ export async function deskAction(q,owner,origin,input,services) {
             c.decision,e.issue_reason,e.transit_at,e.delivered_at,e.accepted_at,c.decided,
             t.quote,t.seller,d.status AS bank_status,d.amount AS bank_amount,
             d.payout IS NOT NULL AS has_payout,r.refund IS NOT NULL AS has_refund
-            FROM sf_test_orders t JOIN sf_test_receipts p ON p.order_id=t.id
+            FROM sf_test_orders t LEFT JOIN sf_test_receipts p ON p.order_id=t.id
             LEFT JOIN sf_test_inventory i ON i.order_id=t.id AND i.owner=?
             LEFT JOIN sf_test_disbursements d ON d.order_id=t.id
             LEFT JOIN sf_test_refunds r ON r.order_id=t.id LEFT JOIN sf_test_cases c ON c.order_id=t.id
-            LEFT JOIN sf_test_delivery e ON e.order_id=t.id ${scope} AND t.id=?`,owner,...args,id);
+            LEFT JOIN sf_test_delivery e ON e.order_id=t.id ${scope} AND t.id=?
+            AND (p.order_id IS NOT NULL OR (t.paid IS NOT NULL AND t.seller=?))`,owner,...args,id,owner);
         if (!data) return conflict();
         const {quote,seller,bank_status,bank_amount,has_payout,has_refund,...receipt}=data;
-        receipt.contents=JSON.parse(data.contents);
+        if (data.contents) receipt.contents=JSON.parse(data.contents);
+        else receipt.title='Test payment · No itemized receipt';
         if (data.paid) {
             const {items,shipping,total,commission,processing,proceeds}=JSON.parse(quote);
             receipt.bill={items,shipping,total};
@@ -119,6 +123,8 @@ export async function deskAction(q,owner,origin,input,services) {
             }
             if (mode==='sandbox' && has_refund) receipt.check='refund';
         }
+        const rating=await ratingInfo(q,owner,origin,mode,id);
+        if (rating) receipt.rating=rating;
         return ok({receipt});
     }
     return conflict();

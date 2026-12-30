@@ -1,3 +1,7 @@
+import { rate } from './test-trust.mjs';
+import { support } from './test-support.mjs';
+import { statement } from './test-statement.mjs';
+import { salesStatement } from './test-sales.mjs';
 import { drainTestInbox } from './test-inbox.mjs';
 import { checkCarrier } from './test-shipping.mjs';
 import { casePhotos } from './test-evidence.mjs';
@@ -205,9 +209,14 @@ function setupError(stage,err) {
 }
 
 export async function testCheckout(q,owner,origin,input,services) {
-    if (!services) return error(403,'Test checkout is disabled here.');
+    if (!['simulate','sandbox'].includes(services?.mode)) return error(403,'Test checkout is disabled here.');
     const {action,kind,ref,id}=input;
     const {mode}=services;
+    if (action==='testOpsRecover' && mode==='sandbox' && services.reverseTransfer) return services.reverseTransfer(q,owner,origin,input);
+    if (action==='testOpsRate') return rate(q,owner,origin,mode,input);
+    if (action==='testOpsMonth') return statement(q,owner,origin,services,input);
+    if (action.startsWith('testOps')) return support(q,owner,origin,mode,input);
+    if (action==='testSales') return salesStatement(q,owner,origin,mode,input.month);
     if (['testOrders','testOrder'].includes(action))
         await drainTestInbox(q,origin,owner,services,confirmTestEvent);
     if (['testEvidence','testPhoto','testRemovePhoto'].includes(action))
@@ -243,6 +252,9 @@ export async function testCheckout(q,owner,origin,input,services) {
             return error(503,'Stripe could not confirm the test payment. Refresh to check again.');
         }
     }
+    if (['testQuote','testPay','testApprove','testSetup'].includes(action) &&
+        (await q('SELECT 1 FROM sf_test_restricted WHERE seller=? AND mode=?',row.seller,mode)).length)
+        return error(403,'Selling is disabled. Open Support to review the decision.');
     // Only the seller can reconcile a previous attempt. Reading an order
     // never buys another label, even if the provider reports a failure.
     if (action==='testOrder' && seller && mode==='sandbox' && row.mode===mode && row.paid &&
