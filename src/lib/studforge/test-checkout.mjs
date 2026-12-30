@@ -214,6 +214,11 @@ export async function testCheckout(q,owner,origin,input,services) {
             }
             return ok({ready:true});
         }
+        if (action==='testPermissions' && seller && mode==='sandbox' && row.state==='label' && row.paid) {
+            const [saved]=await q('SELECT account FROM sf_test_sellers WHERE seller=?',owner);
+            if (!saved || saved.account!==JSON.parse(row.quote).recipient) return stale();
+            return ok({report:await services.permissions(saved.account,row.session,id)});
+        }
         if (action==='testQuote' && seller) result=await createQuote(q,row,input,services);
         else if (!row.id) return stale();
         else if (action==='testApprove' && seller && row.state==='estimate') {

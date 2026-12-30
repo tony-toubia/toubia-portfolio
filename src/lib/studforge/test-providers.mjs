@@ -104,6 +104,25 @@ function connect(stripe,origin) {
             if (link.livemode!==false || new URL(link.url).origin!=='https://connect.stripe.com') throw Error('Invalid link');
             return link.url;
         },
+        async permissions(account,session,id) {
+            const ctx={stripeAccount:account};
+            const get=async fn=>{
+                try { return await fn(); }
+                catch (err) { return err.statusCode===403?'denied':'unavailable'; }
+            };
+            const [payment,transfers,balance,payouts,capabilities]=await Promise.all([
+                get(async()=>!!(await stripe.checkout.sessions.retrieve(session,{expand:['payment_intent.latest_charge']})).payment_intent?.latest_charge?.id),
+                get(async()=>!!(await stripe.transfers.list({limit:1,transfer_group:'sf-test-'+id})).data),
+                get(async()=>(await stripe.balance.retrieve({},ctx)).livemode===false),
+                get(async()=>!!(await stripe.payouts.list({limit:1},ctx)).data),
+                get(async()=>{
+                    const acct=await stripe.v2.core.accounts.retrieve(account,{include:['configuration.recipient']});
+                    const caps=acct.configuration?.recipient?.capabilities?.stripe_balance;
+                    return {transfers:caps?.stripe_transfers?.status==='active',payouts:caps?.payouts?.status==='active'};
+                }),
+            ]);
+            return {payment,transfers,balance,payouts,capabilities};
+        },
         async ready(id) {
             const acct=await stripe.v2.core.accounts.retrieve(id,{include:['configuration.recipient','identity']});
             return acct.livemode===false && acct.id===id && acct.identity?.country?.toLowerCase()==='us'
