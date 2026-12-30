@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import { testWebhook } from '../../src/lib/studforge/test-webhook.mjs';
 import { confirmTestEvent } from '../../src/lib/studforge/test-checkout.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -1564,4 +1565,194 @@ test('Unquoted reservations, hidden estimates and unpaid quotes cancel without p
         assert.equal((await f.act('first','testOrders')).body.rows.length,0);
         assert.equal(f.db.prepare('SELECT COUNT(*) n FROM sf_test_refunds').get().n,0);
     }
+});
+
+const connectSecret='whsec_connect_test';
+function sender(f) {
+    const stripe=new Stripe(sandbox.STUDFORGE_STRIPE_TEST_KEY);
+    const client={...f.client,webhooks:stripe.webhooks};
+    const services=testServices({...sandbox,STUDFORGE_STRIPE_TEST_CONNECT_WEBHOOK:connectSecret},
+        'https://preview.vercel.app',{client});
+    return async(event,{connected=!!event.account,secret=connected?connectSecret:sandbox.STUDFORGE_STRIPE_TEST_WEBHOOK,
+        host=new URL(origin).host,scope=origin,raw,config=services}={})=>{
+        const payload=JSON.stringify(event);
+        const signature=stripe.webhooks.generateTestHeaderString({payload,secret});
+        const req=new Request(origin+'/api/studforge/test-webhook'+(connected?'?connect=1':''),{
+            method:'POST',headers:{host,'stripe-signature':signature},body:raw??payload,
+        });
+        return (await testWebhook(req,f.q,scope,config)).status;
+    };
+}
+function bankEvent(f) {
+    return {id:'evt_test',type:'payout.paid',account:'acct_seller',livemode:false,
+        data:{object:{...f.getPayout(),object:'payout',status:'paid'}}};
+}
+
+test('Signed test updates require the right endpoint, connected account, signature, origin and object',async t=>{
+    const f=await readyPayout(t);
+    await f.act('seller','testPayout');
+    const send=sender(f), event=bankEvent(f);
+    assert.equal(testServices({...sandbox,STUDFORGE_STRIPE_TEST_CONNECT_WEBHOOK:sandbox.STUDFORGE_STRIPE_TEST_WEBHOOK},
+        'https://preview.vercel.app'),null);
+    assert.equal(await send(event,{config:sim}),404);
+    assert.equal(await send(event,{config:f.services}),404);
+    assert.equal(await send(event,{secret:sandbox.STUDFORGE_STRIPE_TEST_WEBHOOK}),400);
+    assert.equal(await send(event,{host:'other.example.org'}),404);
+    assert.equal(await send(event,{raw:' '.repeat(262145)}),400);
+    assert.equal(await send(event,{raw:JSON.stringify(event)+' '}),400);
+    f.getPayout().status='paid';
+    assert.equal(await send(event,{connected:false}),204);
+    assert.equal(await send(event,{scope:'https://other.example.org',host:'other.example.org'}),204);
+    for (const patch of [{livemode:true},{account:'acct_else'},{account:undefined},{type:'charge.updated'}])
+        assert.equal(await send({...event,...patch},{connected:true}),204);
+    for (const patch of [{id:'po_unknown'},{object:'charge'},{livemode:true},{amount:2},{currency:'gbp'},
+        {metadata:{order:f.input.id,transfer:'tr_other'}}])
+        assert.equal(await send({...event,data:{object:{...event.data.object,...patch}}}),204);
+    assert.equal((await f.read('seller')).disbursement.status,'pending');
+    assert.equal(await send(event),204);
+    assert.equal((await f.read('seller')).disbursement.status,'paid');
+    assert.equal(f.calls.length,2);
+});
+
+test('Payout events read current status and reconcile a late bank failure even after closure exactly once',async t=>{
+    const f=await readyPayout(t);
+    await f.act('seller','testPayout');
+    const send=sender(f), event=bankEvent(f);
+    // A signed paid event is not proof of payment. Verify the current test record.
+    assert.equal(await send(event),204);
+    assert.equal((await f.read('seller')).disbursement.status,'pending');
+    f.getPayout().status='paid';
+    assert.equal(await send(event),204);
+    f.getPayout().status='pending';
+    assert.equal((await f.act('seller','testFunds')).body.report.status,'paid');
+    assert.equal((await f.act('seller','testEnd')).status,200);
+    f.getPayout().status='failed';
+    const failure={...event,id:'evt_failure',type:'payout.failed'};
+    assert.deepEqual(await Promise.all([send(failure),send(failure)]),[204,204]);
+    f.getPayout().status='paid';
+    assert.equal(await send(event),204);
+    const seller=(await f.act('seller','testOrders')).body;
+    assert.equal(seller.history[0].bank_status,'failed');
+    assert.equal(seller.notices.filter(n=>n.event==='payout_failed').length,1);
+    const buyer=(await f.act('first','testOrders')).body;
+    assert.equal(buyer.history[0].bank_status,undefined);
+    assert.ok(!buyer.notices.some(n=>n.event.startsWith('payout_')));
+    assert.equal(f.db.prepare('SELECT count(*) n FROM sf_test_moves').get().n,1);
+    assert.equal(f.calls.length,2);
+});
+
+test('Receipt checks are read-only, private, and available after the reservation is closed',async t=>{
+    const f=await readyPayout(t);
+    await f.act('seller','testPayout');
+    f.getPayout().status='paid';
+    await f.act('seller','testFunds');
+    await f.act('seller','testEnd');
+    const buyer=(await f.act('first','testReceipt')).body.receipt;
+    assert.deepEqual(buyer.bill,{items:2500,shipping:500,total:3000});
+    assert.equal(buyer.check,undefined);
+    for (const who of ['first','second'])
+        assert.equal((await f.act(who,'testReconcile',{kind:'payout'})).status,409);
+    assert.equal((await f.act('seller','testReconcile',{kind:'refund'})).status,409);
+    const seller=(await f.act('seller','testReceipt')).body.receipt;
+    assert.equal(seller.check,'payout');
+    assert.equal(seller.bill.seller.proceeds,2233);
+    assert.doesNotMatch(JSON.stringify(seller),/acct_|cs_test|tr_test|po_test|ch_test|test_tx/);
+    const panel=checkoutPanel({trade:(action,data)=>f.act('seller',action,data).then(r=>r.body),
+        btn:(action,label)=>'<button>'+label+'</button>',mode:()=>'sandbox',
+        esc:String,thumb:()=>'',money:n=>'$'+(n/100).toFixed(2),when:String});
+    await panel.act('testOrders');
+    await panel.act('testReceipt',0);
+    assert.match(panel.list(),/Bank payout paid/);
+    f.getPayout().status='failed';
+    await panel.act('testReconcile');
+    assert.match(panel.list(),/Bank payout failed/);
+    assert.match(panel.list(),/Needs review/);
+    assert.match(panel.list(),/Checked against Stripe/);
+    assert.equal(f.calls.length,2);
+});
+
+test('Payout verification failures are retryable, never commit an unverified response or disclose errors',async t=>{
+    const f=await readyPayout(t);
+    await f.act('seller','testPayout');
+    const send=sender(f), event=bankEvent(f);
+    f.client.payouts.retrieve=async()=>{throw Error('private');};
+    assert.equal(await send(event),503);
+    const result=await f.act('seller','testReconcile',{kind:'payout'});
+    assert.equal(result.status,503);
+    assert.doesNotMatch(result.body.error,/private/);
+    f.client.payouts.retrieve=async()=>({...f.getPayout(),livemode:true,status:'paid'});
+    assert.equal(await send(event),503);
+    assert.equal((await f.read('seller')).disbursement.status,'pending');
+    assert.equal(f.calls.length,2);
+});
+
+test('Signed platform refunds repair a missing response without another refund or postage request',async t=>{
+    const f=await readyPayout(t,false);
+    let current,creates=0,labels=0;
+    f.client.refunds={create:async data=>{
+        creates++;
+        current={...data,object:'refund',id:'re_test',currency:'usd',status:'succeeded'};
+        throw Error('lost response');
+    },retrieve:async id=>{assert.equal(id,'re_test');return current;}};
+    f.services.voidLabel=async()=>{labels++;return {id:'sample',status:'succeeded'};};
+    assert.equal((await f.act('first','testCancel')).status,503);
+    const send=sender(f),event={livemode:false,id:'evt_refund',type:'refund.updated',data:{object:{...current}}};
+    assert.equal(await send({...event,account:'acct_seller'}),204);
+    assert.equal(await send(event,{secret:connectSecret}),400);
+    for (const patch of [{amount:1},{charge:'ch_other'},{currency:'cad'},{livemode:true},{object:'payout'}])
+        assert.equal(await send({...event,data:{object:{...current,...patch}}}),204);
+    assert.equal((await f.read('seller')).refund.status,'requested');
+    assert.equal((await f.act('first','testReconcile',{kind:'refund'})).status,409);
+    assert.equal(await send(event),204);
+    assert.equal(await send(event),204);
+    assert.equal((await f.read('first')).refund.status,'succeeded');
+    const desk=(await f.act('first','testOrders')).body;
+    assert.equal(desk.history[0].postage,'requested');
+    assert.equal(labels,0);
+    assert.equal((await f.act('seller','testResume')).status,200);
+    assert.equal(labels,1);
+    assert.equal(creates,1);
+    assert.equal((await f.act('second','testReconcile',{kind:'refund'})).status,409);
+    const receipt=(await f.act('first','testReconcile',{kind:'refund'})).body.receipt;
+    assert.equal(receipt.status,'succeeded');
+    assert.equal(receipt.check,'refund');
+    assert.equal(receipt.bill.total,receipt.amount);
+    current.status='pending';
+    assert.equal(await send(event),204);
+    assert.equal((await f.act('seller','testReceipt')).body.receipt.status,'succeeded');
+    current.status='failed';
+    assert.equal(await send({...event,type:'refund.failed'}),204);
+    assert.equal((await f.act('first','testReceipt')).body.receipt.status,'failed');
+    assert.equal(creates,1);
+    assert.equal(labels,1);
+    assert.equal(f.db.prepare('SELECT count(*) n FROM sf_test_moves').get().n,0);
+});
+
+test('Failed bank payout blocks early close even from a stale tab and does not allow a replacement',async t=>{
+    const f=await readyPayout(t);
+    await f.act('seller','testPayout');
+    f.getPayout().status='failed';
+    await f.act('seller','testFunds');
+    for (const who of ['seller','first']) {
+        const order=await f.read(who);
+        assert.equal(order.canClose,undefined);
+        assert.equal(order.releaseBlocked,true);
+        assert.equal((await f.act(who,'testEnd')).status,409);
+    }
+    assert.equal((await f.act('seller','testPayout')).body.report.status,'failed');
+    assert.equal(f.calls.length,2);
+});
+
+test('Simulation receipts show a full return to zero and never suggest an external check',async t=>{
+    const f=await paidTestOrder(t,'offer');
+    await f.act('first','testCancel');
+    const panel=checkoutPanel({trade:(action,data)=>f.act('first',action,data).then(r=>r.body),
+        btn:(action,label)=>'<button>'+label+'</button>',mode:()=>'simulate',
+        esc:String,thumb:()=>'',money:n=>'$'+(n/100).toFixed(2),when:String});
+    await panel.act('testOrders');
+    await panel.act('testReceipt',0);
+    assert.match(panel.list(),/Refund including shipping/);
+    assert.match(panel.list(),/Buyer total<\/dt><dd>\$0\.00/);
+    assert.doesNotMatch(panel.list(),/proceeds|card fee|Check refund status|Check payout status/);
+    assert.equal((await f.act('first','testReconcile',{kind:'refund'})).status,409);
 });

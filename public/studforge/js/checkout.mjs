@@ -1,4 +1,4 @@
-import { testDesk } from './test-desk.mjs?v=1';
+import { testDesk } from './test-desk.mjs?v=2';
 import { parcels, fees, deliveryIssues } from './checkout-core.mjs?v=2';
 
 export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
@@ -146,7 +146,7 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
             const {status,postage}=row.refund;
             return `<section class="mk-desk"><h3>Test refund · ${money(row.quote.total)}</h3>
                 <p>${status==='failed'?'The refund failed. Check the original Stripe transaction.':status==='succeeded'?
-                'Buyer refunded. Waiting for the unused label refund.':'The refund has not been confirmed yet. Shipping and seller payment are blocked.'}</p>
+                postage==='requested'?'Buyer refunded. Resume to request the unused label refund.':'Buyer refunded. Waiting for the unused label refund.':'The refund has not been confirmed yet. Shipping and seller payment are blocked.'}</p>
                 ${postage==='checking'?'<small>Checking original label request. Do not resubmit it.</small>':''}
                 ${status==='failed'?'':btn('testRetryRefund','Check or resume refund')}</section>`;
         }
@@ -160,7 +160,9 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
         const {state,quote,seller}=row;
         const before=['quoted','open'].includes(state);
         const refresh=before && quote.expires<=Date.now()/1000+(mode()==='sandbox' && state==='quoted'?1830:0);
-        const end=!row.releaseBlocked && (row.disbursement?.status==='paid' || row.delivery?.accepted || row.decision==='release' || (state==='review' && mode()==='simulate'));
+        const end=!row.releaseBlocked && (mode()==='simulate'
+            ? row.delivery?.accepted || row.decision==='release' || state==='review'
+            : row.canClose);
         return `<div class="stock-actions">${btn('testOrders','← Test orders')}${btn('testRefresh','Refresh')}</div>
             ${notice()}<section class="stock-progress mk-checkout">
             <small class="mk-selling">${seller?'SELLING':'BUYING'} · ${statusName(row)}</small>
@@ -196,7 +198,7 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
         w.print();
     }
     async function act(action,key) {
-        if (['testRuleRefund','testRuleRelease','testReceipt','testReceiptMore','testRead','testResume'].includes(action)) {
+        if (['testRuleRefund','testRuleRelease','testReconcile','testReceipt','testReceiptMore','testRead','testResume'].includes(action)) {
             const page=await desk.act(action,key);
             return page==='refresh'?act('testOrders'):page;
         }

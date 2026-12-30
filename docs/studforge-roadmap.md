@@ -45,7 +45,12 @@ The Marketplace tab supports previewing and saving offers and requests on the sa
 
 - The local demo and protected preview show simulated transit and delivery, buyer review of the agreed items, an issue hold with retained history, and buyer approval before any new seller payout. No real shipping or stock movement. See the [delivery walkthrough](studforge-checkout.md#test-delivery-and-review).
 - The test pilot supports pre-scan cancellations, full payment refunds, unused label refunds, independent review, in-app notifications and a paired inventory journal for listings and accepted bounty offers. The local demo has a dedicated reviewer. See the [resolution walkthrough](studforge-checkout.md#cancellations-disputes-and-test-inventory).
-- Sprint 8 remains a separately approved paid pilot. Require verified carrier updates, financial reconciliation, dispute evidence, address privacy, support and compliance review before enabling it.
+
+## Marketplace Sprint 8 · Test readiness
+
+- Started with [payment reconciliation](studforge-checkout.md#sprint-8--test-payment-reconciliation). Signed Stripe events and manual receipt checks can refresh existing test refunds and bank payouts, including a late failure after closure. Seller estimates and payout details stay private. A failure needs review and cannot start a second payment.
+- Next, verify both Stripe event destinations end to end on an isolated test endpoint. Then add authenticated carrier updates, tracking exceptions, dispute evidence with limited access and retention, and private US address validation with fictional addresses.
+- Outstanding finance and operations work includes actual fee and balance reconciliation, seller action reminders, tax, support and moderation, abuse controls, recovery and security review. Keep all commerce in test mode. Real payments, postage and permanent stock changes need a separate launch decision.
 
 ## Camera-assisted counting · Proposed pilot
 

@@ -1,5 +1,5 @@
 import { refundServices } from './test-refunds.mjs';
-import { payoutTest, verifiedCharge } from './test-payouts.mjs';
+import { payoutTest, verifiedCharge, refreshPayout } from './test-payouts.mjs';
 import Stripe from 'stripe';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
@@ -10,6 +10,8 @@ export function sandboxMode(env, origin) {
     if (env.STUDFORGE_CHECKOUT==='simulate') return 'simulate';
     if (env.STUDFORGE_CHECKOUT==='sandbox' && /^[sr]k_test_[a-zA-Z0-9]+$/.test(env.STUDFORGE_STRIPE_TEST_KEY)
         && (!env.STUDFORGE_STRIPE_TEST_WEBHOOK || /^whsec_\w+$/.test(env.STUDFORGE_STRIPE_TEST_WEBHOOK))
+        && (!env.STUDFORGE_STRIPE_TEST_CONNECT_WEBHOOK || (/^whsec_\w+$/.test(env.STUDFORGE_STRIPE_TEST_CONNECT_WEBHOOK)
+            && env.STUDFORGE_STRIPE_TEST_CONNECT_WEBHOOK!==env.STUDFORGE_STRIPE_TEST_WEBHOOK))
         && /^shippo_test_\w+$/.test(env.STUDFORGE_SHIPPO_TEST_KEY)) return 'sandbox';
     return '';
 }
@@ -160,5 +162,8 @@ export function testServices(env,origin,{send=fetch,client}={}) {
     };
     const stripe=client||new Stripe(env.STUDFORGE_STRIPE_TEST_KEY,{maxNetworkRetries:1,timeout:10000});
     return {mode,...refundServices(stripe,verifiedCharge),...connect(stripe,origin),...shippo(env.STUDFORGE_SHIPPO_TEST_KEY,send),
+        refreshPayout:(q,record)=>refreshPayout(q,stripe,record),
+        verifyConnect:env.STUDFORGE_STRIPE_TEST_CONNECT_WEBHOOK ?
+            (body,signature)=>stripe.webhooks.constructEvent(body,signature,env.STUDFORGE_STRIPE_TEST_CONNECT_WEBHOOK) : null,
         verify:env.STUDFORGE_STRIPE_TEST_WEBHOOK ? (body,signature)=>stripe.webhooks.constructEvent(body,signature,env.STUDFORGE_STRIPE_TEST_WEBHOOK) : null};
 }
