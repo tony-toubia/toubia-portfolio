@@ -42,6 +42,7 @@ function setup(t) {
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0009_test_readiness.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0010_test_operations.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0011_test_recovery.sql').toString());
+    for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0012_test_members.sql').toString());
     async function q(sql,...params) {
         try { return db.prepare(sql).all(...params.map(String)); }
         catch(e) {
@@ -2336,4 +2337,294 @@ test('restricted test key matches original transfer, deposit, external refund an
     assert.deepEqual((await view('platform','second')).map(l=>l.flag),['reversal','external']);
     transfer.destination='acct_wrong';
     assert.deepEqual((await view('seller','seller')).map(l=>l.flag),['unmatched','unmatched']);
+});
+
+// Use real WebAuthn verification with distinct disposable software credentials.
+function authenticator() {
+    let counter=0;
+    const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'P-256'});
+    const {x,y}=publicKey.export({format:'jwk'});
+    const cose=isoCBOR.encode(new Map([[1,2],[3,-7],[-1,1],[-2,Buffer.from(x,'base64url')],[-3,Buffer.from(y,'base64url')]]));
+    const id=randomBytes(32), rpID=new URL(origin).hostname;
+    const b64 = value=>Buffer.from(value).toString('base64url');
+    return ({options},registration,site=origin)=>{
+        assert.equal(registration?options.rp.id:options.rpId,rpID);
+        const client=Buffer.from(JSON.stringify({type:registration?'webauthn.create':'webauthn.get',
+            challenge:options.challenge,origin:site,crossOrigin:false}));
+        const data=Buffer.concat([hash(rpID),Buffer.from([registration?69:5,0,0,0,registration?0:++counter])]);
+        const response={clientDataJSON:b64(client)};
+        if (registration) {
+            const authData=Buffer.concat([data,Buffer.alloc(16),Buffer.from([0,32]),id,cose]);
+            response.attestationObject=b64(isoCBOR.encode(new Map([['fmt','none'],['attStmt',new Map()],['authData',authData]])));
+        } else {
+            response.authenticatorData=b64(data);
+            response.signature=b64(sign('sha256',Buffer.concat([data,hash(client)]),privateKey));
+        }
+        return {id:b64(id),rawId:b64(id),type:'public-key',response,clientExtensionResults:{}};
+    };
+}
+
+async function memberFixture(t) {
+    const f=setup(t),first=authenticator();
+    const begin=(purpose,extra={},sid)=>f.call(sid,'POST',{action:'begin',purpose,...extra},{services:sim});
+    const finish=(start,purpose,key,extra={},sid,site=origin)=>f.call(sid,'POST',
+        {action:'finish',purpose,...extra,response:key(start.body,['register','bind','restore'].includes(purpose),site)},
+        {services:sim,cookies:new Map([[start.cookie.name,start.cookie],['sf_passkey_session',{value:sid}]])});
+    const created=await finish(await begin('register'),'register',first);
+    const owner=created.body.owner,sid=created.cookie.value;
+    const info=(value=sid)=>f.call(value,'POST',{owner,security:true,action:'security'},{services:sim});
+    const login=async key=>finish(await begin('login'),'login',key);
+    const fields={owner,security:true};
+    const verify=async(purpose,key,target='',value=sid)=>{
+        const data={...fields,target};
+        const start=await begin(purpose,data,value);
+        return start.cookie?finish(start,purpose,key,data,value):start;
+    };
+    return {...f,begin,finish,info,login,verify,owner,sid,first,fields};
+}
+
+test('verified spare passkey recovers a collection, retires lost key and invalidates old sessions',async t=>{
+    const {begin,finish,info,first,fields,sid,verify,login,owner,db}=await memberFixture(t);
+    const second=authenticator();
+    const old=(await info()).body.keys[0].id;
+    assert.equal((await verify('remove',first,old)).status,403);
+    assert.equal((await begin('bind',fields,sid)).status,403);
+    const setup=await verify('add',first);
+    assert.equal(setup.body.options.excludeCredentials.length,1);
+    assert.equal((await finish(setup,'bind',second,fields,'seller')).status,403);
+    assert.equal((await finish(setup,'bind',second,fields,sid)).status,200);
+    assert.equal((await finish(setup,'bind',second,fields,sid)).status,403);
+    const spare=await login(second);
+    assert.equal(spare.body.owner,owner);
+    assert.equal((await info()).body.sessions,2);
+    assert.doesNotMatch(JSON.stringify((await info()).body),/credential|public_key|token_hash/);
+    assert.equal((await verify('remove',first,old)).status,403);
+    await verify('rotate',first);
+    assert.equal((await verify('remove',second,old,spare.cookie.value)).body.signedOut,true);
+    assert.equal((await info()).status,401);
+    assert.equal((await info(spare.cookie.value)).status,401);
+    assert.equal((await login(first)).status,401);
+    const active=(await login(second)).cookie.value;
+    const data=(await info(active)).body;
+    assert.equal(data.keys.length,1);
+    assert.equal(data.issued,null);
+    assert.equal(data.events.some(e=>e.event==='removed'),true);
+    assert.equal(db.prepare('SELECT count(*) n FROM sf_collections WHERE owner=?').get(owner).n,1);
+    const other=await login(second);
+    assert.equal((await verify('signout',second,'',active)).status,200);
+    assert.equal((await info(other.cookie.value)).status,401);
+    assert.equal((await info(active)).status,200);
+});
+
+test('offline recovery rotates once, requires verified registration and preserves private inventory',async t=>{
+    const {begin,finish,info,first,verify,login,owner,db,call,stock,sid}=await memberFixture(t);
+    assert.equal((await call(sid,'PUT',{owner,stock,revision:0},{services:sim})).status,200);
+    const {code}=(await verify('rotate',first)).body;
+    assert.equal(code.length,43);
+    assert.doesNotMatch(JSON.stringify((await info()).body),new RegExp(code));
+    assert.notEqual(db.prepare('SELECT digest FROM sf_test_codes').get().digest,code);
+    const start=await begin('restore',{code});
+    const other=await begin('restore',{code});
+    assert.equal((await finish(start,'restore',authenticator(),{},null,'https://wrong.example')).status,403);
+    assert.equal((await finish(start,'restore',authenticator())).status,403);
+    const stale=await begin('restore',{code});
+    const key=authenticator();
+    const result=await finish(other,'restore',key);
+    assert.equal(result.body.restored,true);
+    assert.notEqual(result.body.code,code);
+    assert.equal(result.cookie,undefined);
+    assert.equal((await finish(stale,'restore',authenticator())).status,403);
+    assert.equal((await begin('restore',{code})).status,403);
+    assert.equal((await login(first)).status,401);
+    assert.equal((await info()).status,401);
+    const active=await login(key);
+    assert.equal(active.body.owner,owner);
+    assert.deepEqual((await call(active.cookie.value,'GET')).body.stock,stock);
+    const secondCode=result.body.code;
+    assert.equal((await verify('revoke',key,'',active.cookie.value)).status,200);
+    assert.equal((await begin('restore',{code:secondCode})).status,403);
+    assert.equal((await call(null,'POST',{purpose:'restore',action:'begin',code:secondCode},{inviteOnly:true})).status,401);
+});
+
+test('staff cannot use a saved recovery code and public recovery attempts are capped',async t=>{
+    const {begin,finish,first,verify,owner,db}=await memberFixture(t);
+    const {code}=(await verify('rotate',first)).body;
+    const pending=await begin('restore',{code});
+    db.prepare('INSERT INTO sf_test_reviewers(owner) VALUES(?)').run(owner);
+    assert.equal((await finish(pending,'restore',authenticator())).status,403);
+    assert.equal((await verify('rotate',first)).status,403);
+    for (let i=0;i<7;i++) assert.equal((await begin('restore',{code})).status,403);
+    assert.equal((await begin('restore',{code})).status,429);
+});
+
+function safetyFixture(f) {
+    const {trade,db}=f;
+    for (const name of ['staff','alternate']) enroll(db,name);
+    const act=(who,action,params={})=>trade(who,'testSafety'+action,{confirm:true,...params},{services:sim});
+    const listing=(who='first')=>act(who,'Report',{kind:'listing',id:f.sale.id,reason:'misleading'});
+    const queue=async who=>(await act(who,'')).body.reports;
+    return {act,listing,queue};
+}
+
+test('a report stays private, a decision blocks stale reservations, an independent appeal restores visibility',async t=>{
+    const f=setup(t);
+    const {act,listing,queue}=safetyFixture(f);
+    await f.put();await f.publish();
+    const browse=async who=>(await f.trade(who,'browse',{},{services:sim})).body.rows;
+    assert.equal((await listing('seller')).status,409);
+    assert.equal((await listing()).status,200);
+    assert.equal((await listing()).status,409);
+    assert.equal((await browse('second')).length,1);
+    assert.deepEqual(await queue('second'),[]);
+    assert.deepEqual(await queue('seller'),[]);
+    const [{id}]=await queue('staff');
+    for (const who of ['seller','first']) {
+        enroll(f.db,who);
+        assert.equal((await act(who,'Claim',{id})).status,409);
+    }
+    assert.equal((await act('staff','Inspect',{id})).status,409);
+    assert.equal((await act('staff','Claim',{id})).status,200);
+    assert.equal((await act('alternate','Claim',{id})).status,409);
+    assert.equal((await act('alternate','Inspect',{id})).status,409);
+    const details=(await act('staff','Inspect',{id})).body;
+    assert.equal(details.cents,2400);
+    assert.doesNotMatch(JSON.stringify(details),/Secret|credential|stock|first|seller/);
+    const resolve=who=>act(who,'Decide',{id,outcome:'paused'});
+    assert.equal((await resolve('alternate')).status,409);
+    assert.equal((await resolve('staff')).status,200);
+    assert.equal((await resolve('staff')).status,409);
+    assert.equal((await queue('first'))[0].outcome,'reviewed');
+    assert.equal((await queue('seller'))[0].outcome,'paused');
+    assert.equal((await browse('second')).length,0);
+    assert.equal((await f.trade('second','reserve',{id:f.sale.id},{services:sim})).status,409);
+    assert.equal((await f.trade('seller','postRequest',{},{services:sim})).status,403);
+    assert.equal((await act('first','Appeal',{id})).status,409);
+    assert.equal((await act('seller','Appeal',{id})).status,200);
+    assert.equal((await act('staff','Take',{id})).status,409);
+    assert.equal((await act('alternate','Take',{id})).status,200);
+    const rule=()=>act('alternate','Rule',{id,outcome:'restored'});
+    assert.equal((await rule()).status,200);
+    assert.equal((await rule()).status,409);
+    assert.equal((await browse('second')).length,1);
+    assert.equal((await f.trade('second','reserve',{id:f.sale.id},{services:sim})).status,200);
+});
+
+test('bounties and offers can be flagged without revealing inventory, private IDs or bin locations',async t=>{
+    const f=setup(t);
+    const {act,queue}=safetyFixture(f);
+    await f.put();
+    const quote=await proposal(f);
+    assert.equal((await f.trade('seller','sendOffer',quote,{services:sim})).status,200);
+    const report={kind:'offer',id:quote.id,reason:'spam'};
+    assert.equal((await act('second','Report',report)).status,409);
+    assert.equal((await act('seller','Report',report)).status,409);
+    assert.equal((await act('first','Report',report)).status,200);
+    const [{id}]=await queue('staff');
+    await act('staff','Claim',{id});
+    const offer=await act('staff','Inspect',{id});
+    assert.equal(offer.body.cents,1234);
+    assert.doesNotMatch(JSON.stringify(offer.body),/picks|Secret|tracking|supplier|stock|bounty/);
+    await act('staff','Decide',{id,outcome:'hidden'});
+    for (const action of ['counterOffer','acceptOffer'])
+        assert.equal((await f.trade('first',action,{id:quote.id,round:0,cents:1220,delivery:'ship',confirm:true},{services:sim})).status,409);
+    await act('second','Report',{kind:'bounty',id:quote.bounty,reason:'privacy'});
+    const bounty=(await queue('staff')).find(r=>r.kind==='bounty');
+    await act('staff','Claim',{id:bounty.id});
+    await act('staff','Decide',{id:bounty.id,outcome:'hidden'});
+    assert.deepEqual((await f.trade('seller','requests',{},{services:sim})).body.rows,[]);
+    assert.equal((await f.trade('first','requests',{},{services:sim})).body.rows.length,1);
+});
+
+test('safety controls preserve a paid hold, order actions and existing disclosures',async t=>{
+    const f=await paidTestOrder(t);
+    const {listing,act,queue}=safetyFixture(f);
+    await listing('second');
+    const [{id}]=await queue('staff');
+    await act('staff','Claim',{id});
+    await act('staff','Decide',{id,outcome:'paused'});
+    assert.equal((await f.trade('first','browse',{},{services:sim})).body.rows[0].reserved,1);
+    assert.equal((await f.act('seller','testLabel')).status,200);
+    assert.equal((await f.act('first','testCancel')).status,200);
+    assert.equal((await f.act('seller','testReceipt')).body.receipt.status,'succeeded');
+    f.db.exec('UPDATE sf_test_reports SET decided=1');
+    assert.equal(f.db.prepare('SELECT count(*) n FROM sf_test_paused').get().n,0);
+    assert.equal(f.db.prepare('SELECT count(*) n FROM sf_test_hidden').get().n,1);
+});
+
+test('abuse limits, production isolation, expiring photos and privacy cleanup',async t=>{
+    const f=setup(t);
+    const {act,listing}=safetyFixture(f);
+    await f.put();await f.publish();
+    assert.equal((await f.trade('seller','testSafety')).status,403);
+    assert.equal((await f.trade('seller','testSafety',{},{inviteOnly:true,services:sim})).status,403);
+    await listing();
+    for (let i=0;i<7;i++) await listing();
+    assert.equal((await listing()).status,429);
+    for (let i=0;i<30;i++) await f.trade('first','reserve',{id:'bad'},{services:sim});
+    assert.equal((await f.trade('first','reserve',{id:'bad'},{services:sim})).status,429);
+    assert.equal((await f.trade('first','testOrders',{},{services:sim})).status,200);
+    f.db.exec(`UPDATE sf_listings SET photo='sample',withdrawn=1;
+        INSERT INTO sf_test_key_events(owner,event,recorded) VALUES ('first','removed',1);
+        DELETE FROM sf_test_sweep;`);
+    await act('seller','Report',{kind:'listing',id:randomUUID(),reason:'spam'});
+    assert.equal(f.db.prepare('SELECT photo FROM sf_listings').get().photo,'sample');
+    assert.equal(f.db.prepare('SELECT count(*) n FROM sf_test_key_events').get().n,0);
+    f.db.exec("UPDATE sf_test_reports SET outcome='dismissed',decided=1; DELETE FROM sf_test_sweep;");
+    await act('second','Report',{kind:'listing',id:randomUUID(),reason:'spam'});
+    assert.equal(f.db.prepare('SELECT photo FROM sf_listings').get().photo,null);
+    assert.equal(f.db.prepare('SELECT count(*) n FROM sf_test_reports').get().n,0);
+    assert.equal(f.db.prepare('SELECT count(*) n FROM sf_collections').get().n,5);
+});
+
+test('reports block unpaid checkout after a hold, without blocking release',async t=>{
+    const f=await reservation(t);
+    const {listing,act,queue}=safetyFixture(f);
+    f.input.id=(await f.act('seller','testQuote',parcel)).body.order.id;
+    await f.act('seller','testApprove');
+    await listing('second');
+    const [{id}]=await queue('staff');
+    await act('staff','Claim',{id});
+    await act('staff','Decide',{id,outcome:'hidden'});
+    assert.equal((await f.act('first','testPay',{total:3000})).status,403);
+    assert.equal((await f.act('first','testCancel')).status,200);
+    assert.equal(f.db.prepare('SELECT count(*) n FROM sf_test_orders WHERE paid IS NOT NULL').get().n,0);
+});
+
+test('safety screen connects the listing, reviewer and appeal without exposing the reporter',async t=>{
+    const f=setup(t);
+    safetyFixture(f);
+    await f.put();await f.publish();
+    const previous=globalThis.confirm;
+    t.after(()=>{ if(previous) globalThis.confirm=previous; else delete globalThis.confirm; });
+    globalThis.confirm=()=>true;
+    async function screen(owner) {
+        const view={querySelector:()=>null};
+        const market=marketplace({view,escape:String,button:(_,name)=>name,fmt:String,thumb:()=>'',itemLabel:String,
+            showPhotos:()=>{},say:()=>{},catalog:()=>cat,stock:()=>owner==='seller'?f.stock:blank(),revision:()=>1,
+            owner:()=>owner,pilot:()=>true,checkout:()=>sim.mode,device:()=>({readDrafts:()=>({stock:[]})}),trade:async(action,params)=>{
+                const result=await f.trade(owner,action,params,{services:sim});
+                assert.equal(result.status,200,action);
+                return result.body;
+            }});
+        await market.open();
+        return async(action,key)=>{await market.act(action,key);return view.innerHTML;};
+    }
+    const buyer=await screen('first'),seller=await screen('seller'),reviewer=await screen('staff'),appeals=await screen('alternate');
+    await buyer('browse');
+    assert.match(await buyer('detail',f.sale.id),/Report listing/);
+    await buyer('safetyReport','listing-'+f.sale.id);
+    await buyer('safetyReason','misleading');
+    assert.match(await buyer('safetySend'),/Your report/);
+    assert.match(await reviewer('safety'),/Claim report/);
+    await reviewer('safetyClaim','0');
+    assert.match(await reviewer('safetyInspect','0'),/Hide item/);
+    await reviewer('safetyDecide','0-hidden');
+    const notice=await seller('safety');
+    assert.match(notice,/Request independent appeal/);
+    assert.doesNotMatch(notice,/first|Secret|credential/);
+    await seller('safetyAppeal','0');
+    assert.match(await appeals('safety'),/Claim appeal/);
+    await appeals('safetyTake','0');
+    await appeals('safetyInspect','0');
+    assert.match(await appeals('safetyRule','0-restored'),/Restriction removed/);
 });

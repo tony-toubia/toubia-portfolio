@@ -1,4 +1,5 @@
-import { reputation, standards } from './test-trust.mjs?v=1';
+import { moderation } from './test-moderation.mjs?v=1';
+import { reputation, standards } from './test-trust.mjs?v=2';
 import { checkoutPanel } from './checkout.mjs?v=7';
 import { countOwned, listable, snapshot, isCurrent, selling, options, requested, terms } from './market-core.mjs?v=3';
 import { matchStock, demand, offerPicks } from './bounty-match.mjs?v=2';
@@ -77,6 +78,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         search=''; limit=40;
     }
     function home() {
+        safety.reset();
         offers=[]; requests=[]; selectedOffer=null; quote=null; stage='home'; dirty=false; draft=null; amounts=null; tab='all'; search=''; limit=40;
     }
     async function open(ref) {
@@ -172,6 +174,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     }
     const when = seconds => esc(new Date(seconds*1000).toLocaleString());
     const minutes = () => checkout()==='sandbox'?60:15;
+    const safety=moderation({trade,btn,esc,money,when});
     const panel=checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode:checkout});
     const offerLabel = row => {
         if (row.state==='pending') return row.held?'Another offer on hold':row.respond?
@@ -348,6 +351,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
                 ${row.cents>row.details.cents?'<p class="mk-alert">This total exceeds the requested budget.</p>':''}
                 ${row.details.notes?`<p class="mk-notes">Request · ${esc(row.details.notes)}</p>`:''}
             </section>
+            ${!preview && checkout() && !row.sent?safety.pick('offer',row.id):''}
             ${preview?'':negotiation(row)+fulfillment(row)}
             <section class="stock-progress mk-match"><h3>Offered items</h3>
                 ${row.sent?'<p>Only you can see bin locations.</p>':''}
@@ -404,7 +408,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round">${icons[name]}</svg>
             <span><b>${title}</b><small>${hint}</small></span><span aria-hidden="true">→</span></button>`;
         return `${pilot()&&owner()?`<div class="stock-actions">${btn('requests','Bounty board','','stock-primary')}${btn('browse','Member listings')}${btn('offers','My offers')}${btn('folder','Track fulfillment','fulfillment')}</div>
-            ${checkout()?panel.notice()+'<div class="stock-actions">'+btn('testOrders',panel.unread()?'Test orders · '+panel.unread()+' unread →':'Test orders →','','stock-primary')+btn('testSales','My test sales')+btn('testOpsHelp','Support')+'</div>'+standards():''}
+            ${checkout()?panel.notice()+'<div class="stock-actions">'+btn('testOrders',panel.unread()?'Test orders · '+panel.unread()+' unread →':'Test orders →','','stock-primary')+btn('testSales','My test sales')+btn('testOpsHelp','Support')+btn('safety','Safety')+'</div>'+standards():''}
             <p>US shipping only. Keep contact and payment details private. No real payments or postage.</p>`:
             `<section class="stock-progress"><h3>Try Marketplace as a guest</h3>
             <p>Prepare a private listing or a request for missing pieces here. Only signed-in members can publish, respond and track handoffs.</p>
@@ -581,6 +585,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
                 ${d.deadline?detailRow('Deadline',d.deadline):''}
             </dl>${d.notes?`<p class="mk-notes">${esc(d.notes)}</p>`:''}</div>
             ${lines ? lineTable(lines,({gaps:'Requested pieces',copy:'Missing from this copy',bin:'Included lots'})[kind()]) : ''}
+            ${live && checkout() && !draft.mine?safety.pick(bounty?'bounty':'listing',draft.id):''}
             ${current?matchPanel():''}
             ${bounty?bountyControls() : live ? controls() : `<p>Private to this browser. Saving doesn’t change your inventory.</p>
             <div class="stock-actions">${current ? btn('edit','Edit details') : ''}
@@ -597,7 +602,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     function render() {
         clear();
         say();
-        view.innerHTML=({orders:panel.list,checkout:panel.detail,home:dashboard,pick:picker,edit:editor,preview:review,saved:review,browse:listings,detail:review,board:requestBoard,request:review,offers:inbox,offer:offerDetail,counter:counterForm,makeOffer:offerForm,reviewOffer:offerDetail})[stage]();
+        view.innerHTML=({safety:safety.render,orders:panel.list,checkout:panel.detail,home:dashboard,pick:picker,edit:editor,preview:review,saved:review,browse:listings,detail:review,board:requestBoard,request:review,offers:inbox,offer:offerDetail,counter:counterForm,makeOffer:offerForm,reviewOffer:offerDetail})[stage]();
         const form = view.querySelector('#market-form');
         if (form) {
             if (kind()==='gaps') form.insertAdjacentHTML('afterbegin',choices());
@@ -649,6 +654,11 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         say(blob?'Cover photo ready. Save the draft to keep it.':'Photo removed from this draft.');
     }
     async function act(action,key) {
+        if (checkout() && action.startsWith('safety')) {
+            const next=await safety.act(action,key,stage);
+            if (next) { stage=next; render(); }
+            return;
+        }
         if (checkout() && (action.startsWith('test') || action==='openTest' || action==='zoomQR')) {
             const next=await panel.act(action,key);
             if (next) { stage=next; render(); }
@@ -770,5 +780,5 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         if (action==='withdrawOffer') say('Offer withdrawn.');
         if (action==='withdraw') say('Listing withdrawn. Your inventory is still marked for sale.');
     }
-    return {open,render,act,discard,clear,preview};
+    return {open,render,act,discard,clear:()=>{clear();safety.reset();},preview};
 }
