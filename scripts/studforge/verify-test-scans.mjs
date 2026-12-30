@@ -16,9 +16,19 @@ if (env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='codex/studforge-m
     await attempt('hosted refund',async()=>{
         const [record]=await q('SELECT session FROM sf_tmp7_523f39b19 WHERE id=?',id);
         const row={id,session:record.session,kind:'listing',cents:75,quote:JSON.stringify(quote)};
+        const session=await services.retrieve(row.session);
+        if(session.livemode!==false||session.metadata.order!==id||session.amount_total!==100||session.payment_status!=='paid')return 'unpaid';
+        console.log('S7 verified hosted paid');
         const charge=await services.verifiedCharge(row);
+        console.log('S7 verified charge confirmed');
         const rec={order_id:id,charge,amount:100};
-        const r=await services.refund(rec);
+        let r;
+        try { r=await services.refund(rec); } catch(e) {
+            if (e?.statusCode===403) {
+                console.log('S7 unavailable refund permission '+(e.message.match(/rak_[a-z_]+_write/g)||[]).join(' ').replaceAll('_',' '));
+            }
+            throw e;
+        }
         console.log('S7 verified checkout refund '+r.status);
         const confirmed=await services.refund({...rec,refund:r.id});
         return confirmed.status;
