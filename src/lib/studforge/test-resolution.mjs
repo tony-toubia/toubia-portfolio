@@ -1,3 +1,4 @@
+import { ratingInfo } from './test-trust.mjs';
 import { checkPayment } from './test-reconciliation.mjs';
 import { resumeRefund } from './test-refunds.mjs';
 
@@ -18,7 +19,8 @@ export async function desk(q,owner,origin,mode) {
         CASE WHEN t.seller=? THEN n.seller_read ELSE n.buyer_read END IS NULL AS unread
         FROM sf_test_notices n JOIN sf_test_orders t ON t.id=n.order_id
         LEFT JOIN sf_test_receipts p ON p.order_id=t.id ${scope}
-        AND (t.seller=? OR n.event NOT LIKE 'payout_%')
+        AND (t.seller=? OR (n.event NOT LIKE 'payout_%' AND NOT EXISTS(SELECT 1 FROM sf_test_support h
+            WHERE h.order_id=n.order_id AND h.category IN ('balance','appeal') AND n.event LIKE 'help_'||h.id||'_%')))
         ORDER BY unread DESC,n.id DESC LIMIT 50`,owner,...args,owner);
     const history=await q(`SELECT t.id,p.title,p.units,i.delta,r.amount,r.status,r.postage,t.state,
         CASE WHEN t.seller=? THEN d.status END AS bank_status,
@@ -121,6 +123,8 @@ export async function deskAction(q,owner,origin,input,services) {
             }
             if (mode==='sandbox' && has_refund) receipt.check='refund';
         }
+        const rating=await ratingInfo(q,owner,origin,mode,id);
+        if (rating) receipt.rating=rating;
         return ok({receipt});
     }
     return conflict();

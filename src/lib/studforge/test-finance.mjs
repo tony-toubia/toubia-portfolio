@@ -44,6 +44,7 @@ export async function reconcileFees(q,stripe,row) {
             lines.push(entry('payout',payout,-d.amount));
         }
     }
+    await q('INSERT OR IGNORE INTO sf_test_charges(order_id,charge) VALUES(?,?)',row.id,charge.id);
     await q(`INSERT OR REPLACE INTO sf_test_finance(order_id,kind,amount,fee,net,available)
         SELECT ?,json_extract(value,'$.kind'),json_extract(value,'$.amount'),json_extract(value,'$.fee'),
         json_extract(value,'$.net'),json_extract(value,'$.available') FROM json_each(?)`,row.id,JSON.stringify(lines));

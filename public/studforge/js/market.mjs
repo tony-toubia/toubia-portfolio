@@ -1,4 +1,5 @@
-import { checkoutPanel } from './checkout.mjs?v=6';
+import { reputation, standards } from './test-trust.mjs?v=1';
+import { checkoutPanel } from './checkout.mjs?v=7';
 import { countOwned, listable, snapshot, isCurrent, selling, options, requested, terms } from './market-core.mjs?v=3';
 import { matchStock, demand, offerPicks } from './bounty-match.mjs?v=2';
 const names = {copy:'Set',lot:'Loose lot',bin:'Mixed bin',gaps:'Missing pieces',kit:'Whole kit',piece:'Piece or figure'};
@@ -110,6 +111,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
                 (lot ? button('editLot','Review loose lot',ref.id) : button('editCopy','Manage copy',ref.id));
         }
         return `<section class="stock-progress"><h3>Share with pilot members</h3>
+            ${checkout()?standards(true):''}
             <p>The photo, notes, price and item details above will be visible for 30 days. Check for personal information. Your private bin and other inventory stay hidden.</p>
             <p>Publishing locks this inventory record until you withdraw it or it expires. One member can hold the whole offer for ${minutes()} minutes.</p>
             ${checkout()?panel.estimate('listing',draft.details.cents):''}
@@ -125,7 +127,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             <p>Reserve a bundle for ${minutes()} minutes. The buyer pays US shipping separately.</p>
             ${feed.length ? feed.map(row=>`<button type="button" class="mk-card stock-row" data-act="mk-detail" data-arg="${esc(row.id)}">
                 ${cover(row)}<span class="mk-name"><small class="mk-selling">${row.mine?'Your listing':row.reserved?'Held for you':row.until_time?'On hold':names[row.source.ref.kind]} · ${esc(options.delivery[row.details.delivery])}</small>
-                <strong>${heading(row.source)}</strong><small>${detail(row.source)} · ${label(row.source.condition)} · ${row.source.owned ? fmt(row.source.units-row.source.owned)+' missing' : '× '+fmt(row.details.quantity)}</small></span>
+                <strong>${heading(row.source)}</strong><small>${detail(row.source)} · ${label(row.source.condition)} · ${row.source.owned ? fmt(row.source.units-row.source.owned)+' missing' : '× '+fmt(row.details.quantity)}</small>${reputation(row.trust)}</span>
                 <span class="mk-cost">${money(row.details.cents)}</span></button>`).join('') :
                 '<div class="stock-empty">No listings yet. Open a saved set or loose lot draft to publish the first one.</div>'}
             ${more?btn('next','Load more','','stock-more'):''}`;
@@ -133,6 +135,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     function controls() {
         const expiry = stamp => esc(new Date(stamp*1000).toLocaleString());
         return `<section class="stock-progress"><h3>${draft.mine?'Your listing':draft.reserved?'Held for you':draft.until_time?'On hold':'Available'}</h3>
+            ${reputation(draft.trust,true)}
             <p>${draft.until_time?'Hold ends '+expiry(draft.until_time):'Listing expires '+expiry(draft.expires)}</p>
             ${draft.details.priceBasis!=='items'?'<p>Older terms. Withdraw and repost to enable US checkout.</p>':''}
             <div class="stock-actions">${btn('browse','Refresh listings')}
@@ -140,7 +143,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
                 btn('testListing','Open test order',draft.id,'stock-primary'):''}
             ${draft.reserved ? btn('release','Release hold') : draft.until_time ? '' :
                 draft.mine ? btn('withdraw','Withdraw listing','','stock-danger') :
-                draft.details.priceBasis==='items'?btn('reserve','Reserve for '+minutes()+' minutes','','stock-primary'):''}</div></section>`;
+                !draft.trust?.restricted && draft.details.priceBasis==='items'?btn('reserve','Reserve for '+minutes()+' minutes','','stock-primary'):''}</div></section>`;
     }
     async function publish() {
         if (!publishable() || !confirm('Confirm you are an adult and publish the displayed offer to other members? Your photo and notes will be visible.')) return;
@@ -192,7 +195,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             <p>Only you and the other member see offer terms. Shipping is quoted separately on new orders.</p>
             ${offers.map(row=>`<button type="button" class="stock-row mk-card" data-act="mk-offer" data-arg="${esc(row.id)}">
                 ${cover(row)}<span class="mk-name"><small class="mk-wanted">${row.sent?'Sent':'Received'} · ${offerLabel(row)}</small>
-                <strong>${heading(row.source)}</strong><small>${coverage(row)} · ${options.delivery[row.delivery]}</small>
+                <strong>${heading(row.source)}</strong><small>${coverage(row)} · ${options.delivery[row.delivery]}</small>${row.sent?'':reputation(row.trust)}
                 ${row.state==='accepted'?`<small>Until ${when(row.until_time)}</small>`:''}</span>
                 <span class="mk-cost">${money(row.cents)}<small>Total</small></span></button>`).join('')||
                 `<div class="stock-empty">No offers here yet. Open a bounty to see which items you can offer.</div>`}
@@ -285,7 +288,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         if (row.state==='accepted') return btn('releaseOffer','Release reservation','','stock-danger');
         if (row.state!=='pending') return '';
         if (!row.respond) return btn('withdrawOffer',row.round?'Withdraw counteroffer':'Withdraw offer','','stock-danger');
-        if (row.details.priceBasis!=='items') return btn('declineOffer','Decline');
+        if (row.trust?.restricted || row.details.priceBasis!=='items') return btn('declineOffer','Decline');
         return (row.held?'':btn('acceptOffer','Accept & reserve','','stock-primary')+
             (row.round<12?btn('counter','Counteroffer'):''))+btn('declineOffer','Decline');
     }
@@ -333,6 +336,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         return `<div class="stock-actions">${preview?btn('editOffer','← Edit offer'):btn('backOffers','← My offers')}
                 <h3>${preview?'Review your offer':offerLabel(row)}</h3></div>
             <section class="stock-progress mk-match">
+                ${preview && checkout()?standards(true):reputation(row.trust,true)}
                 <small>${preview?'PRIVATE PREVIEW':row.sent?'SENT OFFER':'RECEIVED OFFER'}</small>
                 <div class="stock-lead">${cover(row)}<div><h3>${heading(row.source)}</h3><p>${detail(row.source)}</p></div></div>
                 <dl class="mk-facts"><div><dt>${row.details.priceBasis?'Items before shipping':'Previous delivered total'}</dt><dd>${money(row.cents)}</dd></div>
@@ -400,7 +404,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round">${icons[name]}</svg>
             <span><b>${title}</b><small>${hint}</small></span><span aria-hidden="true">→</span></button>`;
         return `${pilot()&&owner()?`<div class="stock-actions">${btn('requests','Bounty board','','stock-primary')}${btn('browse','Member listings')}${btn('offers','My offers')}${btn('folder','Track fulfillment','fulfillment')}</div>
-            ${checkout()?panel.notice()+'<div class="stock-actions">'+btn('testOrders',panel.unread()?'Test orders · '+panel.unread()+' unread →':'Test orders →','','stock-primary')+btn('testSales','My test sales')+'</div>':''}
+            ${checkout()?panel.notice()+'<div class="stock-actions">'+btn('testOrders',panel.unread()?'Test orders · '+panel.unread()+' unread →':'Test orders →','','stock-primary')+btn('testSales','My test sales')+btn('testOpsHelp','Support')+'</div>'+standards():''}
             <p>US shipping only. Keep contact and payment details private. No real payments or postage.</p>`:
             `<section class="stock-progress"><h3>Try Marketplace as a guest</h3>
             <p>Prepare a private listing or a request for missing pieces here. Only signed-in members can publish, respond and track handoffs.</p>

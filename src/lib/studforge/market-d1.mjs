@@ -1,3 +1,4 @@
+import { reputation } from './test-trust.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { generateRegistrationOptions, generateAuthenticationOptions,
     verifyRegistrationResponse, verifyAuthenticationResponse } from '@simplewebauthn/server';
@@ -149,10 +150,16 @@ export async function marketAction(q, owner, origin, input, catalog, services=nu
     }
     if (['sendOffer','counterOffer','acceptOffer'].includes(input.action) && input.priceBasis!=='items')
         return fail(400,'Reopen Marketplace and review item prices before continuing.');
+    if (services && ['publish','sendOffer'].includes(input.action) &&
+        (await q('SELECT 1 FROM sf_test_restricted WHERE seller=? AND mode=?',owner,services.mode)).length)
+        return fail(403,'Selling is disabled. Open test orders → Support to review or appeal the decision.');
     if (input.action === 'publish') return publish(q, owner, input, catalog);
     if (['offers','sendOffer','acceptOffer','withdrawOffer','declineOffer','releaseOffer',
-        'counterOffer','packOffer','dispatchOffer','receiveOffer'].includes(input.action))
-        return offerAction(q,owner,origin,input,catalog);
+        'counterOffer','packOffer','dispatchOffer','receiveOffer'].includes(input.action)) {
+        const response=await offerAction(q,owner,origin,input,catalog);
+        if (input.action==='offers') await reputation(q,origin,services?.mode,response.body.rows,true);
+        return response;
+    }
     if (['postRequest','requests','closeRequest'].includes(input.action))
         return bountyAction(q,owner,origin,input,catalog);
     if (input.action === 'browse') {
@@ -165,6 +172,7 @@ export async function marketAction(q, owner, origin, input, catalog, services=nu
             WHERE a.origin=? AND l.withdrawn IS NULL AND l.expires>unixepoch()
             AND (?='' OR (l.created,l.id)<(SELECT created,id FROM sf_listings WHERE id=?))
             ORDER BY l.created DESC,l.id DESC LIMIT 9`,owner,owner,origin,before,before);
+        await reputation(q,origin,services?.mode,rows);
         return ok({rows:rows.slice(0,8).map(({preview,...row})=>({...row,...JSON.parse(preview)})),more:rows.length>8});
     }
     if (!uuid(input.id)) return invalid();

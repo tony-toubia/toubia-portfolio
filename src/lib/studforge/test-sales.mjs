@@ -7,6 +7,7 @@ const period="strftime('%Y-%m',t.paid,'unixepoch')";
 const validMonth=value=>typeof value==='string' && /^20\d{2}-(0[1-9]|1[0-2])$/.test(value);
 
 function followUp(r,mode) {
+    if (r.reversed) return 'reversed';
     if (r.refund==='failed') return 'refundFailed';
     if (r.refund==='pending' || r.refund==='requested') return 'refundPending';
     if (r.postage==='review') return 'labelReview';
@@ -54,6 +55,9 @@ export async function salesStatement(q,owner,origin,mode,month) {
         json_extract(t.quote,'$.items') AS items,json_extract(t.quote,'$.shipping') AS shipping,
         json_extract(t.quote,'$.total') AS total,json_extract(t.quote,'$.processing') AS processing,
         json_extract(t.quote,'$.commission') AS commission,json_extract(t.quote,'$.proceeds') AS proceeds,
+        EXISTS(SELECT 1 FROM sf_test_recovery WHERE order_id=t.id) OR
+        EXISTS(SELECT 1 FROM sf_test_activity f WHERE f.order_id=t.id AND f.kind IN
+            ('recovery','transferReturn','refundReturn','bankReturn','withdrawal','dispute')) AS reversed,
         d.status AS bank,d.amount AS bankAmount,r.status AS refund,r.amount AS refundAmount,r.postage,
         c.order_id IS NOT NULL AND c.decision IS NULL AS openCase,m.order_id IS NOT NULL AS accepted,
         sh.status IN ('failure','returned') AND e.delivered_at IS NULL AS deliveryProblem,
