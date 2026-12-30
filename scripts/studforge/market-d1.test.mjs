@@ -1542,7 +1542,8 @@ test('Independent decision can retry the same test charge from order history', a
     }};
     const first=await act('second','testRuleRefund');
     assert.equal(first.status,503);
-    assert.match(first.body.error,/permissions/);
+    assert.match(first.body.error,/permissions for Charges and Refunds \(Write\)/);
+    assert.doesNotMatch(first.body.error,/forbidden/);
     assert.equal((await act('second','testRuleRelease')).status,409);
     assert.equal((await act('first','testResume')).status,200);
     assert.equal(attempts,2);

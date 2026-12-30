@@ -87,7 +87,7 @@ export async function resumeRefund(q,row,services) {
             if (rec.status!=='succeeded') return null;
         }
     } catch (err) {
-        return {status:503,body:{error:err?.statusCode===403?'Check Stripe test refund permissions. The payout is blocked.':
+        return {status:503,body:{error:err?.statusCode===403?'Check Stripe test key permissions for Charges and Refunds (Write). Payout stays blocked. Resume this refund after access is restored.':
             'Stripe could not confirm the test refund. Refresh the order before retrying.'}};
     }
     if (['requested','queued'].includes(rec.postage)) {
