@@ -5,6 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {publishFile} from './publish-file.mjs';
 import {expandBricks} from './build-guides.mjs';
 import {displayGuide,validateGuide} from '../../public/studforge/js/assembly-core.mjs';
+import {connections,summarize} from '../../public/studforge/js/technic-bench.mjs';
 import {contact} from './guide-order.mjs';
 
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8'));
@@ -154,7 +155,7 @@ function benchmark(rows) {
 export function analyseLibrary(root='public/studforge') {
     const models=read(root+'/data/omr/index.json').models;
     const names=read(root+'/data/ldraw/manifest.json').parts;
-    const rows=[],seen=new Set();
+    const rows=[],seen=new Set(),studies=[];
     for(const m of models.slice().sort((a,b)=>order(a.id,b.id))) {
         if(!/^[\w-]+$/.test(m.id)||seen.has(m.id)||m.file!==m.id+'.json') throw Error('Invalid engineering source '+m.id);
         seen.add(m.id);
@@ -169,6 +170,8 @@ export function analyseLibrary(root='public/studforge') {
         const result=measure(data,names,plan);
         const missing=[...new Set([...(m.missing||[]),...(data.source?.missing||[])])];
         const eligible=['CC BY 2.0','CC BY 4.0'].includes(m.licence)&&!!m.authors?.length&&!!m.url&&!missing.includes('Parts');
+        const study=connections(expandBricks(data));
+        if(eligible)studies.push({id:m.id,study});
         // The legacy importer used "character" as a catch-all (including cranes).
         const subject=m.subject==='character'&&!/BrickHeadz/i.test(m.theme)?'other':m.subject;
         rows.push({id:m.id,subject:subject||'other',guide:m.guide||null,missing,eligible,...result});
@@ -182,12 +185,16 @@ export function analyseLibrary(root='public/studforge') {
         }))};
     const profile={version:1,source:'LDraw OMR community reconstructions. Credits and licences in data/omr/index.json.',
         totals:combine(eligible),subjects,support:fit(eligible)};
-    return {audit,profile};
+    const technic={version:1,source:profile.source,kits:studies.length,
+        shafts:studies.reduce((s,k)=>s+k.study.rods.length,0),
+        groups:summarize(studies)};
+    return {audit,profile,technic};
 }
 
 export async function buildEngineering(check=false) {
-    const {audit,profile}=analyseLibrary();
-    for(const [file,content] of [['docs/studforge-engineering.json',audit],['public/studforge/data/engineering.json',profile]]) {
+    const {audit,profile,technic}=analyseLibrary();
+    for(const [file,content] of [['docs/studforge-engineering.json',audit],['public/studforge/data/engineering.json',profile],
+        ['public/studforge/data/technic.json',technic]]) {
         const text=JSON.stringify(content,null,2)+'\n';
         if(check) {
             if(fs.readFileSync(file,'utf8').replaceAll('\r\n','\n')!==text) throw Error('Outdated '+file+'. Run npm run studforge:engineering');
