@@ -32,6 +32,7 @@
     const compactOpts = (opts) => {
         const o = {};
         if (!opts) return o;
+        if (opts.fasteners===1) o.fasteners=1;
         if (opts.colors && Object.keys(opts.colors).length) o.colors = opts.colors;
         if (typeof opts.scale === 'number') o.scale = opts.scale;
         if (opts.features && Object.keys(opts.features).length) o.features = opts.features;
@@ -79,6 +80,14 @@
         const prompt = (sp.get('idea') || '').trim();
         if (!prompt) return null;
         const variant = Math.max(0, parseInt(sp.get('v') || '0', 10) || 0);
+        if (!sp.has('o') && sp.has('guide')) {
+            const target = sp.get('guide');
+            if (target === 'roof' && window.StudForgeArena?.matches(prompt.slice(0, 200))) {
+                const choice = window.StudForgeDesign.options(window.studForge.generator, prompt.slice(0, 200), variant)[0];
+                if (choice) return { prompt: prompt.slice(0, 200), variant, opts: choice.opts };
+            }
+            if (['wheels', 'hinge'].includes(target)) return {prompt:prompt.slice(0,200),variant,opts:{fasteners:1}};
+        }
         const opts = sp.get('o') ? (b64url.decode(sp.get('o')) || {}) : {};
         return { prompt: prompt.slice(0, 200), variant, opts: compactOpts(opts) };
     };
@@ -86,7 +95,7 @@
     const syncUrl = (prompt, variant, opts, ref) => {
         try {
             const sp = new URLSearchParams(location.search);
-            sp.delete('preview'); sp.delete('idea'); sp.delete('v'); sp.delete('o'); sp.delete('ref'); sp.delete('build');
+            sp.delete('preview'); sp.delete('guide'); sp.delete('idea'); sp.delete('v'); sp.delete('o'); sp.delete('ref'); sp.delete('build');
             const rest = sp.toString();
             const query = shareQuery(prompt, variant, opts, ref) ?? `build=${encodeURIComponent(resumeId(window.studForge.model, opts))}`;
             history.replaceState(history.state, '', `${location.pathname}?${rest ? rest + '&' : ''}${query}${location.hash}`);
@@ -345,7 +354,7 @@
         // The unified library owns browsing; this module owns local saves and sharing.
         const openEntry = (e) => {
             if (e.ref && sf.reference) sf.reference.load(e.ref);
-            else { sf.setPrompt(e.prompt); sf.forge(e.prompt, e.variant | 0, { ...compactOpts(e.opts) }); }
+            else { sf.setPrompt(e.prompt); sf.forge(e.prompt, e.variant | 0, { fasteners:e.tags?.includes('Starter idea') ? 1 : 0, ...compactOpts(e.opts) }); }
             if (sf.closeMake) sf.closeMake();
         };
         const removeEntry = (e) => {
@@ -382,7 +391,7 @@
         if (!sf || !share) return;
         try {
             sf.setPrompt(share.prompt);
-            sf.forge(share.prompt, share.variant, share.opts);
+            sf.forge(share.prompt, share.variant, {fasteners:0,...share.opts});
             if (e && e.detail && typeof e.detail === 'object') e.detail.handled = true;
         } catch (err) { console.error('StudForge share link', err); }
     };

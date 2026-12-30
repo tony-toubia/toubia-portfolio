@@ -299,7 +299,7 @@ class BrickGenerator {
             id: `forge-${one.seed.toString(36)}`, name, category: one.category, icon: one.icon, kind: one.kind, prompt: promptText, variant, seed: one.seed,
             title: one.result.title, features: one.result.features, lead: brief && brief.description ? String(brief.description).slice(0, 220) + ' ' : null,
             options, palette: one.P, opts: { colors: opts.colors || {}, scale: opts.scale || null, features }, brief, matchKey: one.key,
-            construction: one.ctx.construction,
+            construction: one.ctx.construction, fasteners:opts.fasteners,
         });
     }
 
@@ -334,6 +334,7 @@ class BrickGenerator {
         if (!opts.concept && !art) H.dress({ g: built.g, P, rnd, chance: ctx.chance, pick: ctx.pick });
         const model = this.assemble(built.g, {
             id: `forge-${seed.toString(36)}`, name: bp.name, category: bp.category || 'Custom Creation', icon: '✨', kind: 'blueprint', prompt: promptText, variant, seed,
+            fasteners: art ? 0 : opts.fasteners,
             bond: !art && (opts.bond === 1 || opts.bond === 2) ? opts.bond : 0,
             title: bp.name, features: built.feats, lead: bp.description ? bp.description + ' ' : null,
             options: [], palette: P, opts: { colors: opts.colors || {}, scale: opts.scale || null, features: opts.features || {} }, brief: opts.brief || null, matchKey: 'blueprint',
@@ -420,6 +421,7 @@ class BrickGenerator {
         // Finish exposed top plates with tiles where real sets of the subject do (only on real-set profiles).
         const cons = meta.construction || null;
         const tops = cons && this.constructionReal(cons) && window.FORGE.construction ? window.FORGE.construction.finishTops(bricks, cons) : null;
+        const repairs = meta.fasteners === 1 ? window.StudForgeContacts?.repair(bricks,window.LEGO_PARTS) : null;
         const b = g.bounds();
         const steps = new Set(bricks.map((p) => p.layer)).size;
         const pieces = bricks.length;
@@ -431,6 +433,7 @@ class BrickGenerator {
         const description = (meta.lead || `A ${pieces}-piece ${(meta.title || meta.name).toLowerCase()} with ${list}. `) + `${w}×${d} studs, ${Math.round(h / 3)} bricks tall, built in ${steps} steps.`;
         return { id: meta.id, name: meta.name, category: meta.category, icon: meta.icon, difficulty, estTime: `${mins} mins`, description, bricks, kind: meta.kind, prompt: meta.prompt, variant: meta.variant || 0, seed: meta.seed || 0, dims: { w, d, h: Math.round(h / 3) }, steps,
             options: meta.options || [], palette: { ...(meta.palette || {}) }, opts: meta.opts || { colors: {}, scale: null, features: {} }, brief: meta.brief || null, matchKey: meta.matchKey || null, anchor: anchored.stats,
+            ...(repairs?.length ? {repairs} : {}),
             construction: cons ? { subject: cons.id, source: cons.source, n: cons.n, tops } : null };
     }
 
@@ -575,6 +578,7 @@ class BrickGenerator {
         const seed = (this.hash(full.text) + variant * 7919) >>> 0;
         return this.assemble(g, {
             id: `forge-${seed.toString(36)}`, name: this.name(full, title, variant), category: 'Scene', icon: first.icon, kind: 'scene', prompt: promptText, variant, seed,
+            fasteners:opts.fasteners,
             title, features: built.flatMap((x) => x.result.features.slice(0, 2)), lead: lead + '. ',
             options, palette: first.P, opts: { colors: opts.colors || {}, scale: opts.scale || null, features }, brief: null, matchKey: built.map((x) => x.key).join('+'),
         });

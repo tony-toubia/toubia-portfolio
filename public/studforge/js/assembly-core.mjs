@@ -6,7 +6,9 @@ export const hasGuide = ref => /^[\w-]+$/.test(ref?.setId || '') && /^[0-9a-f]{1
 export function signature(bricks) {
     let value = 2166136261;
     for (const b of bricks) {
-        const key = JSON.stringify([b.partId,b.geometryId,b.color,!!b.segment,b.x,b.y,b.z,...b.matrix]);
+        const key = JSON.stringify([b.partId,b.geometryId,b.color,!!b.segment,b.x,b.y,b.z,...(b.matrix||[
+            b.rotX||0,b.rotY||0,b.rotZ||0,b.fp,b.links,!!b.ghost,
+        ])]);
         for (let i = 0; i < key.length; i++) value = Math.imul(value ^ key.charCodeAt(i), 16777619);
     }
     return (value >>> 0).toString(16);
