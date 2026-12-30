@@ -13,11 +13,14 @@ if (env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='codex/studforge-m
     const id='sf-refund-check-7-523f39b19';
     const q=d1Query(env.STUDFORGE_D1_ACCOUNT_ID,env.STUDFORGE_D1_DATABASE_ID,env.STUDFORGE_D1_TOKEN);
     const quote={...fees('listing',75,25),service:'USPS test',recipient:'test-only'};
-    await attempt('isolated checkout',async()=>{
-        await q('CREATE TABLE IF NOT EXISTS sf_tmp7_523f39b19 (id TEXT PRIMARY KEY, session TEXT, link TEXT)');
-        if ((await q('SELECT 1 FROM sf_tmp7_523f39b19 WHERE id=?',id)).length) return 'exists';
-        const r=await services.checkout(id,{...quote,expires:Math.floor(Date.now()/1000)+2300});
-        await q('INSERT INTO sf_tmp7_523f39b19(id,session,link) VALUES (?,?,?)',id,r.id,r.url);
-        return 'created';
+    await attempt('hosted refund',async()=>{
+        const [record]=await q('SELECT session FROM sf_tmp7_523f39b19 WHERE id=?',id);
+        const row={id,session:record.session,kind:'listing',cents:75,quote:JSON.stringify(quote)};
+        const charge=await services.verifiedCharge(row);
+        const rec={order_id:id,charge,amount:100};
+        const r=await services.refund(rec);
+        console.log('S7 verified checkout refund '+r.status);
+        const confirmed=await services.refund({...rec,refund:r.id});
+        return confirmed.status;
     });
 }
