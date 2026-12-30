@@ -94,7 +94,7 @@ class BrickBuilder {
         const lying = !!(options.rotX || options.rotZ);
         const colorDef = window.LEGO_COLORS[colorKey];
         const isTrans = !!(colorDef && colorDef.category === 'Transparent');
-        const mesh = new THREE.Mesh(this.getGeometry(part, lying), this.getMaterial(colorKey, part.isTire ? 'rubber' : 'plastic'));
+        const mesh = new THREE.Mesh(this.getGeometry(part, lying, options.swivel), this.getMaterial(colorKey, part.isTire ? 'rubber' : 'plastic'));
         mesh.castShadow = !isTrans;   // glass throws a faint shadow at most; a solid one looks wrong
         mesh.receiveShadow = true;
         mesh.userData = {
@@ -107,10 +107,10 @@ class BrickBuilder {
     }
 
     /** Merged body + studs, cached per part. `centered` puts the pivot at the body's centre, for parts lying on their side. */
-    getGeometry(part, centered) {
-        const key = part.id + (centered ? ':c' : '');
+    getGeometry(part, centered, swivel=false) {
+        const key = part.id + (centered ? ':c' : '') + (swivel ? ':edge' : '');
         if (this.geometryCache.has(key)) return this.geometryCache.get(key);
-        const pieces = [this.bodyGeometry(part)];
+        const pieces = [swivel?this.hingeGeometry(part,true):this.bodyGeometry(part)];
         if (part.hasStuds && !part.isTile) pieces.push(...this.studGeometries(part));
         const geom = this.merge(pieces);
         if (centered) geom.translate(0, -part.height / 2, 0);
@@ -369,13 +369,21 @@ class BrickBuilder {
 
     /* ── hinges & turntables ─────────────────────────────────── */
 
-    hingeGeometry(part) {
+    hingeGeometry(part,edge=false) {
         const g = this.gap / 2, h = part.height, w = part.width, l = part.length, pieces = [];
         const knuckle = (xc, thick, zAxis, yAxis, zEnd, yBase) => {   // a rounded ear: box up to the axis, then a cylinder along X
             pieces.push(this.box(xc - thick / 2, xc + thick / 2, yBase, yAxis, Math.min(zAxis, zEnd), Math.max(zAxis, zEnd)));
             pieces.push(this.cyl(0.2, thick, 'x', xc, yAxis, zAxis, 12));
         };
-        if (part.isHinge === 'base' && h > 0.4) {
+        if (edge && (part.id==='2429'||part.id==='2430')) {
+            // Grid-built swivels share the boundary between two four-stud runs.
+            const lower=part.id==='2429',sign=lower?1:-1;
+            const y=lower?0:h/2;
+            pieces.push(this.box(-.5+g,.5-g,0,h,lower?-2+g:0,lower?0:2-g));
+            pieces.push(this.box(-.5+g,.5-g,y,y+h/2,lower?0:-2,lower?2:0));
+            pieces.push(this.cyl(.5-g,h/2,'y',0,y+h/4,sign*2,24));
+            if(lower) pieces.push(this.cyl(.14,h/2,'y',0,3*h/4,sign*2,16));
+        } else if (part.isHinge === 'base' && h > 0.4) {
             // Two end cheeks hold the axle. The centre is free for the moving top.
             pieces.push(this.plateBody(part, 0, 0.35));
             for (const s of [-1, 1]) {

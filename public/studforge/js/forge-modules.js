@@ -251,6 +251,9 @@ window.FORGE.modules = window.FORGE.modules || {};
      */
     H.hingeMount = (ctx, x, z, y, color, angle, { face = 'front', count = 1, overhang = false } = {}) => {
         const fr = frame(ctx.g, x, z, face), deck = y + 3;
+        // One shared identity keeps a row of bearings on the same rigid lid.
+        // Resolve the actual pivot from the base after translations and anchoring.
+        const unit = {face,count};
         // Side-facing modules keep their closed pose (the viewer applies Rx after Ry).
         const a = fb(fr) ? angle : 0, s = Math.sin(a), c = Math.cos(a);
         const attach = (id, tint, u, v, plate, opts = {}) => {
@@ -265,9 +268,11 @@ window.FORGE.modules = window.FORGE.modules || {};
                 dy: (half - 0.48 * part.width - dist * s + rise * (c - 1)) / PLATE,
             } : {};
             fr.part(id, tint, u, v, plate, { ...opts, ...pose });
+            ctx.g.parts.at(-1).motionUnit=unit;
         };
         for (let u = 0; u < count * 2; u += 2) {
             fr.part('3937', color, u, 0, y, { rotY: PI / 2 });
+            ctx.g.parts.at(-1).bearing=unit;
             attach(overhang ? '6134' : '3938', color, u, 0, y + 2, {
                 rotY: overhang ? 0 : PI / 2, links: [[u, y + 1, 0], [u + 1, y + 1, 0]],
             });
@@ -406,6 +411,7 @@ window.FORGE.modules = window.FORGE.modules || {};
     H.hingedWing = (ctx, x, z, y, o = {}) => {
         const { g, P } = ctx, fr = frame(g, x, z, o.face);
         const span = Math.max(4, o.span || 6), side = o.side === -1 ? -1 : 1, color = o.color || P.primary, sweep = o.sweep || 0;
+        const unit={side,sweep,face:fr.face,swivel:true};
         // s runs outward along the wing from the root column (s = 0); side -1 mirrors it onto -u.
         const box = (s0, s1, v, l) => ({ u: Math.min(side * s0, side * s1), v, w: Math.abs(s1 - s0) + 1, l });
         // Render only: swing a piece about the swivel pin (at s = 0.5, v = 0.5) by `sweep`, keeping its footprint.
@@ -417,9 +423,11 @@ window.FORGE.modules = window.FORGE.modules || {};
         const put = (id, s0, s1, v0, l, yy, rotY, extra = {}) => {
             const b = box(s0, s1, v0, l), sw = swung(s0, s1, v0, l);
             fr.part(id, color, b.u, b.v, yy, { rotY: rotY + (sw.rot || 0), w: b.w, l: b.l, du: sw.du, dv: sw.dv, ...extra });
+            g.parts.at(-1).motionUnit=unit;
         };
         // Swivel base inside the body (its pin at the root column), swivel top outside, linked to the base's end.
         fr.part('2429', color, box(-3, 0, 0, 1).u, 0, y, { rotY: PI / 2, w: 4, l: 1 });
+        g.parts.at(-1).bearing=unit;
         put('2430', 1, 4, 0, 1, y, PI / 2, { links: [[0, y, 0]] });
         // Wing plates over the swivel top, a wedge plate at the tip, a spar on top bridging the joints.
         for (const [off, n] of (span > 4 ? PLATES.split(span - 4) : [])) put(n === 1 ? '3023' : PLATES.two[n], 1 + off, off + n, 0, 2, y + 1, n === 1 ? 0 : PI / 2);
@@ -438,6 +446,7 @@ window.FORGE.modules = window.FORGE.modules || {};
         for (const [off, n] of PLATES.split(span - 3)) {
             const b = box(2 + off, 1 + off + n, row, 1), sw = swung(2 + off, 1 + off + n, row, 1);
             fr.part(PLATES.one[n], sparColor, b.u, b.v, y + 2, { rotY: (n > 1 ? PI / 2 : 0) + (sw.rot || 0), w: b.w, l: b.l, du: sw.du, dv: sw.dv });
+            g.parts.at(-1).motionUnit=unit;
         }
         return { feats: [sweep ? 'swept wings on swivel hinges' : 'wings on hinge plates with wedge tips'], root: fr.cell(0, 0), tip: fr.cell(side * span, 0) };
     };

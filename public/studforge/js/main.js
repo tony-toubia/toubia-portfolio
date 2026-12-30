@@ -303,7 +303,7 @@ document.addEventListener('DOMContentLoaded', () => {
     /* ── forging ──────────────────────────────────────────────── */
     function forge(prompt, v = 0, opts = {}) {
         document.querySelectorAll('.inspo-pill').forEach((p) => p.classList.remove('active'));
-        if(opts.fasteners===undefined) opts={...opts,fasteners:1};
+        if(opts.fasteners===undefined) opts={...opts,fasteners:2};
         emit('forging', { prompt, variant: v, opts });
         const model = generator.generateFromPrompt(prompt, v, opts);
         state.prompt = prompt; state.variant = v; state.opts = opts;

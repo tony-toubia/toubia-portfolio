@@ -29,7 +29,7 @@ export function cleanNotes(rows,last) {
 
 function noteControls(root,{go,pause,guide}) {
     root.innerHTML=`<details class="sf-trial"><summary>Physical build notes</summary>
-        <p>After trying this step with real pieces, record what happened. Notes stay in this browser for this design.</p>
+        <p>After trying this step with real pieces, record what happened. Notes stay on this device. They help rank this exact design in future previews.</p>
         <label><b></b><select aria-label="Physical build outcome"><option value="">Choose a result</option>
         ${Object.entries(reasons).map(([id,text])=>'<option value="'+id+'">'+text+'</option>').join('')}</select></label>
         <button type="button" data-save>Save result</button> <button type="button" data-delete>Remove</button>

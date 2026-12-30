@@ -51,7 +51,10 @@ window.FORGE = window.FORGE || { builders: [], helpers: {} };
     H.dress = (ctx) => {
         const { g, P, chance, rnd } = ctx, b = g.bounds();
         if (b.x1 - b.x0 < 6 || b.z1 - b.z0 < 6) return;
-        const y = b.y0, free = (x, z) => g.top(x, z) === y;
+        const wheels=g.checkClearance?g.parts.filter(p=>window.LEGO_PARTS[p.partId]?.isWheel):[];
+        // Leave a clear lane for the tread and the half-stud shift onto a pin.
+        const y = b.y0, free = (x, z) => g.top(x, z) === y && !wheels.some(p=>
+            Math.abs(p.x-x)<=(p.fp.w+1)/2&&Math.abs(p.z-z)<=(p.fp.l+2)/2);
         const base = g.get(b.x0 + 1, y, b.z0 + 1), ground = base ? base.color : null;
         if (!ground) return;
         const natural = ground === P.ground || ground === 'TAN' || ground === 'GREEN' || ground === 'WHITE';
@@ -989,8 +992,9 @@ window.FORGE = window.FORGE || { builders: [], helpers: {} };
             if (!P.explicit) body = { taxi: 'YELLOW', cab: 'YELLOW', 'police car': 'WHITE', ambulance: 'WHITE', 'fire truck': 'RED', 'fire engine': 'RED', 'school bus': 'YELLOW', tractor: 'GREEN', 'ice cream truck': 'WHITE', 'garbage truck': 'GREEN' }[match] || body;
             const feats = [];
             // A road plate with a centre line, so the model has a stage.
-            g.box(-3, W + 2, -2, L + 1, 0, 0, 'DARK_GREY', { noBrick: true });
-            for (let z = -1; z <= L; z += 3) g.part('3069', 'YELLOW', -3, z, 1, { rotY: 0 });
+            const edge=g.checkClearance&&(tractor||size==='large')?4:3;
+            g.box(-edge, W + 2, -2, L + 1, 0, 0, 'DARK_GREY', { noBrick: true });
+            for (let z = -1; z <= L; z += 3) g.part('3069', 'YELLOW', -edge, z, 1, { rotY: 0 });
             // The chassis: axle plates with wheels and tyres, two cross-bonded plate layers, the body on top.
             let ch, wheels;
             if (tractor) {

@@ -72,6 +72,12 @@
                 const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...joint.axis).normalize(), degrees * Math.PI / 180);
                 for (const index of joint.members) {
                     const mesh = viewer.brickMeshes[index], home = rest[index];
+                    if (!degrees) {
+                        mesh.position.fromArray(home.position);
+                        mesh.quaternion.copy(home.quaternion);
+                        mesh.updateMatrix();
+                        continue;
+                    }
                     mesh.position.fromArray(core.rotatePoint(home.position, joint.pivot, joint.axis, degrees));
                     mesh.quaternion.copy(home.quaternion).premultiply(q); mesh.updateMatrix();
                 }
@@ -135,6 +141,7 @@
             if (hovered || hoverFrame) resetHover();
             if (!active) setActive(true);
             if (!active) { updateControls(); return; }
+            if (rig.generated) for (const id of Object.keys(values)) if(id!==control.id) values[id]=0;
             hovered = null; selected = control.id; values[control.id] = core.clamp(value, control); apply(); updateControls();
         }
         function install(model) {
@@ -144,8 +151,8 @@
             if (!rig) { panel.body.innerHTML = ''; return; }
             panel.body.innerHTML = '<p class="sfpose-tip">Hover over a movable assembly to see its connected pieces in gold, then drag to rotate its joint. You can also choose an angle slider, or tap Joints on a touch screen. Fixed bricks stay attached; drag them to rotate the view.</p>'
                 + '<button type="button" class="action-btn secondary" data-toggle aria-pressed="false">↻ SHOW MOVABLE ASSEMBLIES</button><div class="sfpose-controls">'
-                + rig.controls.map(c => `<label data-select="${c.id}"><span>${c.label}<output data-value="${c.id}">0°</output></span><small>${c.joints.reduce((n, j) => n + j.members.length, 0)} connected pieces</small><input type="range" min="${c.min}" max="${c.max}" step="1" value="0" data-angle="${c.id}" aria-label="${c.label}"></label>`).join('')
-                + '</div><button type="button" class="action-btn tertiary" data-reset>RESET POSE</button><p class="sfpose-tip">Demonstration poses. Building steps and parts lists use the original assembly.</p>';
+                + rig.controls.map(c => `<label data-select="${c.id}"><span>${c.label}<output data-value="${c.id}">0°</output></span><small>${c.joints.reduce((n, j) => n + j.members.length, 0)} connected pieces${c.rangeNote?' · '+c.rangeNote:''}</small><input type="range" min="${c.min}" max="${c.max}" step="1" value="0" data-angle="${c.id}" aria-label="${c.label}"></label>`).join('')
+                + '</div><button type="button" class="action-btn tertiary" data-reset>RESET POSE</button><p class="sfpose-tip">' + (rig.generated ? 'Estimated clearance for one joint at a time. Switching joints resets the previous pose.' : 'Demonstration poses. Building steps and parts lists use the original assembly.') + '</p>';
         }
         button.addEventListener('click', () => setActive(!active));
         panel.body.addEventListener('click', e => {

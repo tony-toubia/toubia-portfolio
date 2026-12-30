@@ -69,7 +69,7 @@ class StudForgeStudio {
         const lift=lying ? window.LEGO_PARTS[b.partId].width * .5 * .96 : 0;
         const pos = new THREE.Vector3(b.x || 0, (b.y || 0)+lift, b.z || 0);
         const m = baked && Array.isArray(b.matrix) && b.matrix.length === 9 ? b.matrix : null;
-        const mesh = this.brickBuilder.createBrickMesh(b.partId, b.color, { layer, position: pos, matrix: m, fp: b.fp, baked, rotX:b.rotX,rotZ:b.rotZ,geometryId: b.geometryId, baseplate: BrickBuilder.isBaseplate(b) });
+        const mesh = this.brickBuilder.createBrickMesh(b.partId, b.color, { layer, position: pos, matrix: m, fp: b.fp, baked, swivel:b.swivel, rotX:b.rotX,rotZ:b.rotZ,geometryId: b.geometryId, baseplate: BrickBuilder.isBaseplate(b) });
         mesh.userData.geometryId = b.geometryId;
         mesh.userData.segment = !!b.segment;
         if (m) {

@@ -36,9 +36,35 @@ The [edition index](studforge-manuals.json) records each source URL, size, SHA-2
 
 For a generated 3D design choose **Build → Open assembly guide**. The [guide planner](../public/studforge/js/custom-guide.mjs) runs locally. It uses the placement grid for catalog parts, including explicit links and inserts. The [contact check](../public/studforge/js/build-contacts.js) distinguishes studs from smooth tiles and the inclined part of a rotated slope. An entire disconnected stack can be loose even if the top piece has a connection. Unknown contacts, decorative offsets and linked parts are excluded from automatic substitutions.
 
-New builds use `fasteners:1`. A known loose support may change to a studded plate with matching footprint and color. A 1×1 cheese slope can become two 1×1 plates, changing the silhouette and adding one part while preserving the height. The parts list includes these substitutions. Saved recipes and old share links without a version keep the prior behavior. Imported sets and mosaics bypass the repair pass.
+Versions 1 and 2 of the fastener check can change a known loose support to a studded plate with matching footprint and color. A 1×1 cheese slope can become two 1×1 plates, changing the silhouette and adding one part while preserving the height. The parts list includes these substitutions. Saved recipes and old share links without a version keep the prior behavior. Imported sets and mosaics bypass the repair pass.
 
 The [regression sample](../scripts/studforge/concept-persistence.test.mjs) covers 34 local prompts at variants 0–2. With the local knowledge and construction profiles loaded, 24 of the 102 examples had 55 flagged smooth contacts. The same check found zero after substitutions. The first ordering pass asked the builder to hold parts by hand at 141 steps. Pairing hanging parts with a supported plate or inserting from below reduced this to 57. These are counts of detected issues and flagged guide steps. They do not establish the strength, fit or stability of the finished builds.
+
+## Support review, joints and design comparison
+
+Open a generated 3D design and expand **Build → Build checks**. **Review flagged steps** jumps to the first flagged placement. Gold marks parts to inspect. **Next check** cycles through the affected steps without replacing the normal guide bookmark. The ordinary guide still highlights the full group of pieces. Use **Joints** on a finished build to test the available motion. In **Preview ideas**, compare the support prompts and previous build results shown below each candidate.
+
+### Support screening
+
+New recipes use `fasteners:2`. Versions 0 and 1 keep the earlier placements. Imported kit profiles and mosaics have their own paths. The [screen](../public/studforge/js/structure.js) propagates occupied volume from known upright parts down through recognized studs, dividing it equally across contacts. A single stud carrying eight or more plate cells is flagged. For longer partial supports the screen tests the estimated load center against the convex hull of the bearing cells. A similar whole-group balance check covers fully known grounded groups only. A window pillar can be flagged even with lateral bracing, and unknown contacts can hide a problem. These thresholds are heuristics. The calculation omits plastic density, the part's internal shape, clutch, transferred moments, and dynamic force.
+
+Up to 2,500 pieces, try merging adjacent painted rectangles along each axis and shifting a seam to span another stud. An alternative has to improve aligned seams or support flags without increasing any tracked risk count or the number of disconnected groups. The pass leaves holes, color and explicit placements intact. Independent changes in the vehicle builder reserve more space for tread, which can change scenery and the width of a road.
+
+### Moving parts
+
+The [mechanics check](../public/studforge/js/mechanics.js) attaches moving members when the generator creates a hinge, then verifies the bearing links after anchoring. A row of lid bearings shares one axis. Each supported 3937 hinge or forward-facing wing swivel gets a rotation check at rest and every half degree out to the first obstruction or travel cap. Body boxes use separating axes with a 0.015-unit tolerance. The result rounds inward to whole degrees. The swivel has a viewer-specific joint shape to line up its two halves on the grid. Wheels and tires use the pin axis and a full-turn circular envelope. An extra fixed link prevents motion. Only one generated control moves at once. Wheels on the same control spin together. Imported motions remain on their existing paths.
+
+This does not check the exact meshes, stud tips, every axle or hinge type, combinations of simultaneous poses, gear ratios, load under motion, or the fit of physical swivel components. Keep a real parts test on the release checklist.
+
+### Choosing among alternatives
+
+The [local comparison](../public/studforge/js/design-ranking.mjs) orders ready designs and accepted AI drafts after their usual checks. A blocked mechanism, loose group or balance warning has the strongest effect. Negative physical results for the exact design lower its priority even if other steps succeeded. Within each group the score considers the fraction of flagged supports, parts spanning more than one support and matches to the five most common contact pairs. Subjects require five kits with contacts and at least 100 supported pieces, otherwise the comparison uses the combined profile. This is the existing importer-generated engineering profile. When it is unavailable the local checks still work.
+
+Guide notes use the layout and guide revision. Playback notes use the layout key. Entries are read locally at comparison time. Deleting a result removes its effect. No additional AI requests, training, account changes or feedback uploads are involved. A suggested build is a relative pick among the displayed options. It can have support warnings.
+
+### Repeatable test sample
+
+Run `node scripts/studforge/compare-designs.mjs` to compare 34 prompts at three variants with both local profiles loaded. Both sides use the same vehicle and joint fixes. Only reinforcement changes. In the test run it changed 34 of 102 builds, reducing parts from 17,629 to 17,381, aligned seam positions from 9,549 to 8,667 and flagged support or balance locations from 1,319 to 1,302. The script checks the color of every occupied cell, rejects overlaps and checks each risk count per model. Across these examples 27 designs exposed 123 moving groups, counting wheels individually. This is an internal regression sample. No real builds were performed.
 
 ## Wall comparison
 
