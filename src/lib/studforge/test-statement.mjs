@@ -13,7 +13,7 @@ export async function readMonth(stripe,account,start,end) {
     let cursor;
     // Refuse a truncated statement, even if one of the later pages fails.
     for (let page=0;page<20;page++) {
-        const params={created:{gte:start,lt:end},limit:100,expand:['data.source']};
+        const params={created:{gte:start,lt:end},limit:100};
         if (cursor) params.starting_after=cursor;
         const batch=await stripe.balanceTransactions.list(params,options);
         if (!Array.isArray(batch?.data) || typeof batch.has_more!=='boolean' ||
@@ -31,6 +31,41 @@ export async function readMonth(stripe,account,start,end) {
         if (!batch.has_more) return rows;
     }
     throw Error('Statement too large');
+}
+
+// Fetch the minimum links missing from the basic statement. Expanding every
+// balance source requires a broader permission and can expose unrelated data.
+async function linkSources(services,balances,orders,refs,platform) {
+    const bySource=new Map(balances.filter(b=>typeof b.source==='string').map(b=>[b.source,b]));
+    const needsTransfers=balances.some(b=>typeof b.source==='string' &&
+        (platform?b.type==='transfer_refund':['payment','payment_refund'].includes(b.type)));
+    if (needsTransfers && services.transferLinks) {
+        const transfers=orders.filter(o=>o.transfer && o.created && o.amount>0);
+        // Keep provider calls bounded. Unresolved links remain visible as exceptions.
+        for (let i=0;i<Math.min(transfers.length,60);i+=5) {
+            await Promise.all(transfers.slice(i,Math.min(i+5,60)).map(async o=>{
+                let links;
+                try {links=await services.transferLinks(o);}
+                catch {return;}
+                const deposit=bySource.get(links.deposit);
+                if (!platform && deposit?.type==='payment') deposit.source={source_transfer:o.transfer};
+                for (const rev of links.reversals) {
+                    const line=bySource.get(platform?rev.id:rev.destination_payment_refund);
+                    if (!line || line.type!==(platform?'transfer_refund':'payment_refund') ||
+                        rev.amount!==(platform?line.amount:-line.amount)) continue;
+                    line.source={transfer:o.transfer,source_transfer:o.transfer};
+                }
+            }));
+        }
+    }
+    if (platform && services.refundLink) {
+        const external=balances.filter(b=>['refund','refund_failure'].includes(b.type) &&
+            typeof b.source==='string' && b.source.startsWith('re_') && !refs.refund.has(b.source));
+        for (const line of external.slice(0,12)) {
+            try {line.source=await services.refundLink(line.source);}
+            catch { /* Keep the original unmatched source. */ }
+        }
+    }
 }
 
 function match(b,side,refs) {
@@ -96,9 +131,9 @@ export async function statement(q,owner,origin,services,{month,side='seller'}) {
     const orders=await q(`SELECT t.id,t.kind,t.session,t.quote,json_extract(t.quote,'$.items') AS cents,t.paid,p.title,json_extract(t.quote,'$.total') AS total,
         json_extract(t.quote,'$.processing') AS estimate,coalesce(d.charge,r.charge,x.charge) AS charge,
         r.refund,r.amount AS refundAmount,r.started,r.status AS refundState,d.transfer,d.payout,
-        d.status,d.amount,d.created FROM sf_test_orders t LEFT JOIN sf_test_receipts p ON p.order_id=t.id
+        d.status,d.amount,d.created,d.recipient FROM sf_test_orders t LEFT JOIN sf_test_receipts p ON p.order_id=t.id
         LEFT JOIN sf_test_disbursements d ON d.order_id=t.id LEFT JOIN sf_test_refunds r ON r.order_id=t.id
-        LEFT JOIN sf_test_charges x ON x.order_id=t.id ${scope}`,...args);
+        LEFT JOIN sf_test_charges x ON x.order_id=t.id ${scope} ORDER BY d.created DESC`,...args);
     // Legacy sales may lack a transfer/refund reference. Check the original
     // Checkout Session. Neither metadata nor a matching amount alone is proof.
     if (platform) for (const row of orders.filter(o=>!o.charge && inPeriod(o.paid,start,end)).slice(0,12)) {
@@ -113,6 +148,7 @@ export async function statement(q,owner,origin,services,{month,side='seller'}) {
     catch (e) {
         return ok({...base,unavailable:e?.statusCode===403?'permissions':'incomplete'});
     }
+    await linkSources(services,balances,orders,refs,platform);
     const entries=[],counts=new Map();
     const rows=balances.map(b=>{
         const {kind,row,valid}=match(b,side,refs);

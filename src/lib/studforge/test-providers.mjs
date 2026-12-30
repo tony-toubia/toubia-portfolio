@@ -3,7 +3,7 @@ import { readMonth } from './test-statement.mjs';
 import { carrierEvent } from './test-carrier-event.mjs';
 import { reconcileFees } from './test-finance.mjs';
 import { refundServices } from './test-refunds.mjs';
-import { payoutTest, verifiedCharge, readCharge, refreshPayout } from './test-payouts.mjs';
+import { payoutTest, verifiedCharge, readCharge, refreshPayout, checkTransfer } from './test-payouts.mjs';
 import Stripe from 'stripe';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
@@ -182,6 +182,18 @@ export function testServices(env,origin,{send=fetch,client}={}) {
     return {mode,...refundServices(stripe,verifiedCharge),...connect(stripe,origin),...shippo(env.STUDFORGE_SHIPPO_TEST_KEY,send),
         reverseTransfer:(q,owner,requestOrigin,input)=>recover(q,stripe,owner,requestOrigin,input),
         readMonth:(account,start,end)=>readMonth(stripe,account,start,end),
+        async transferLinks(row) {
+            const transfer=await stripe.transfers.retrieve(row.transfer);
+            checkTransfer(transfer,{...row,order_id:row.id},'audit');
+            const reversals=(transfer.reversals?.data||[]).filter(r=>r.object==='transfer_reversal' &&
+                r.transfer===row.transfer && r.currency==='usd' && r.livemode!==true && r.id?.startsWith('trr_'));
+            return {deposit:transfer.destination_payment,reversals};
+        },
+        async refundLink(id) {
+            const r=await stripe.refunds.retrieve(id);
+            if (r?.id!==id || r.object!=='refund' || r.livemode===true) throw Error('Unmatched test refund');
+            return {id,charge:r.charge,amount:r.amount,currency:r.currency};
+        },
         // Resolve historical charges from the saved test session only.
         statementCharge:async row=>(await readCharge(stripe,row,JSON.parse(row.quote),true)).id,
         reconcileFees:(q,row)=>reconcileFees(q,stripe,row),

@@ -2316,3 +2316,24 @@ test('buyer can rate, open support and see its progress in the panel without dec
     assert.match(buyer.list(),/Explained/);
     assert.equal(f.db.prepare('SELECT decision FROM sf_test_cases').get().decision,null);
 });
+
+test('restricted test key matches original transfer, deposit, external refund and both reversal legs without source expansion',async t=>{
+    const {act,client,db}=await readyPayout(t);
+    await act('seller','testPayout');
+    db.exec("INSERT INTO sf_test_finance_readers VALUES('second')");
+    const transfer=await client.transfers.retrieve('tr_test');
+    Object.assign(transfer,{destination_payment:'py_test',amount_reversed:500,
+        reversals:{data:[{id:'trr_test',object:'transfer_reversal',transfer:'tr_test',amount:500,currency:'usd',destination_payment_refund:'pyr_test'}]}});
+    client.balanceTransactions={list:async(params,options)=>{
+        assert.equal(params.expand,undefined);
+        return {has_more:false,data:options.stripeAccount?
+            [txn9('in','payment','py_test',2233),txn9('out','payment_refund','pyr_test',-500)]:
+            [txn9('reverse','transfer_refund','trr_test',500),txn9('refund','refund','re_test',-3000)]};
+    }};
+    client.refunds={retrieve:async id=>({id,charge:'ch_test',currency:'usd',object:'refund',amount:3000})};
+    const view=async(side,who)=>(await act(who,'testOpsMonth',{month:'2027-01',side})).body.rows;
+    assert.deepEqual((await view('seller','seller')).map(l=>l.flag),[undefined,'reversal']);
+    assert.deepEqual((await view('platform','second')).map(l=>l.flag),['reversal','external']);
+    transfer.destination='acct_wrong';
+    assert.deepEqual((await view('seller','seller')).map(l=>l.flag),['unmatched','unmatched']);
+});
