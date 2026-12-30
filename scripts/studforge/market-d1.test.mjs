@@ -2810,16 +2810,16 @@ test('private US presets only, immutable quote and no contact details in either 
     const f=await reservation(t),{act,input,read,db}=f;
     assert.equal((await act('first','testPlace',{place:'private house'})).status,409);
     assert.equal((await act('second','testPlace',{place:'studio'})).status,409);
-    assert.equal((await act('first','testPlace',{place:'studio'})).body.order.address.zip,'94105');
+    assert.equal((await act('first','testPlace',{place:'studio'})).body.order.address.zip,'94103');
     input.id=(await act('seller','testQuote',{...parcel,address_to:{country:'GB'}})).body.order.id;
     await act('seller','testApprove');
     assert.equal((await act('first','testPlace',{place:'default'})).status,409);
     db.exec("UPDATE sf_test_routes SET place='default'");
-    assert.equal((await read('first')).address.zip,'94105');
+    assert.equal((await read('first')).address.zip,'94103');
     assert.equal((await read('seller')).address.zip,'94117');
-    assert.doesNotMatch(JSON.stringify(await read('seller')),/94105|Mission|studio|email|phone/);
-    assert.doesNotMatch(JSON.stringify((await act('first','testOrders')).body),/94105|Mission|94117|Clayton|studio/);
-    assert.doesNotMatch(db.prepare('SELECT quote FROM sf_test_orders').get().quote,/94105|Mission|Clayton|example.com|private house/);
+    assert.doesNotMatch(JSON.stringify(await read('seller')),/94103|Mission|studio|email|phone/);
+    assert.doesNotMatch(JSON.stringify((await act('first','testOrders')).body),/94103|Mission|94117|Clayton|studio/);
+    assert.doesNotMatch(db.prepare('SELECT quote FROM sf_test_orders').get().quote,/94103|Mission|Clayton|example.com|private house/);
 });
 
 test('automatic stock updates require independent consent, support undo and skip competing claims',async t=>{
@@ -2913,7 +2913,7 @@ test('USPS return uses original sample addresses once and is_return, no member c
     }});
     const rate=await provider.rate({length:4,width:3,height:2,weight:12},false,{sender:'studio',buyer:'default'},true);
     assert.equal(rate.id,'return_rate');
-    assert.equal(shipment.address_from.zip,'94105');
+    assert.equal(shipment.address_from.zip,'94103');
     assert.equal(shipment.address_to.zip,'75202');
     assert.deepEqual(shipment.extra,{is_return:true});
     await assert.rejects(provider.rate({},false,{sender:'not a preset'},true));

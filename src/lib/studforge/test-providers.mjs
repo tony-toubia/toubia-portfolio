@@ -25,7 +25,7 @@ const from={name:'StudForge test sender',phone:'+14155550123',email:'studforge-s
     street1:'215 Clayton St',city:'San Francisco',state:'CA',zip:'94117',country:'US'};
 const to={name:'StudForge test buyer',phone:'+12145550124',email:'studforge-buyer@example.com',
     street1:'1412 Main St',city:'Dallas',state:'TX',zip:'75202',country:'US'};
-const studio={street1:'965 Mission St',city:'San Francisco',state:'CA',zip:'94105',country:'US'};
+const studio={street1:'965 Mission St #572',city:'San Francisco',state:'CA',zip:'94103',country:'US'};
 export function sampleAddress(selling,place) {
     const base=selling?from:to;
     if (!['studio','default'].includes(place)) throw Error('Unknown US test address');
