@@ -1435,7 +1435,7 @@ test('Stripe retries use one refund key, matching paid charge and amount, then r
     client.refunds={
         create:async(data,opts)=>{
             requests.push({data,opts});
-            response={...data,livemode:false,id:'re_test',currency:'usd',status};
+            response={...data,object:'refund',id:'re_test',currency:'usd',status};
             // Simulate a lost response after Stripe booked the refund.
             session.payment_intent.latest_charge.amount_refunded=3000;
             if (requests.length===1) throw Error('private');
@@ -1473,9 +1473,9 @@ test('Stripe retries use one refund key, matching paid charge and amount, then r
 test('Refund response binding rejects live, wrong charge, wrong metadata or amount and duplicate label refunds',async t=>{
     const {client,act,services,input}=await readyPayout(t,false);
     let patch, attempts=0;
-    client.refunds={create:async data=>({...data,livemode:false,currency:'usd',id:'re_1',status:'succeeded',...patch})};
+    client.refunds={create:async data=>({...data,object:'refund',currency:'usd',id:'re_1',status:'succeeded',...patch})};
     services.voidLabel=async()=>{attempts++;throw Error('timeout');};
-    for (patch of [{livemode:true},{charge:'ch_else'},{metadata:{order:'wrong'}},{amount:2},{currency:'eur'}]) {
+    for (patch of [{livemode:true},{livemode:null},{object:'charge'},{object:undefined},{charge:'ch_else'},{metadata:{order:'wrong'}},{amount:2},{currency:'eur'}]) {
         const action=patch.livemode?'testCancel':'testRetryRefund';
         assert.equal((await act('first',action)).status,503);
         assert.equal(attempts,0);
@@ -1538,7 +1538,7 @@ test('Independent decision can retry the same test charge from order history', a
     client.refunds={create:async data=>{
         attempts++;
         if (attempts===1) throw Object.assign(Error('forbidden'),{statusCode:403});
-        return {...data,id:'re_test',status:'succeeded',currency:'usd',livemode:false};
+        return {...data,object:'refund',id:'re_test',status:'succeeded',currency:'usd',livemode:false};
     }};
     const first=await act('second','testRuleRefund');
     assert.equal(first.status,503);

@@ -27,8 +27,10 @@ if (env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='codex/studforge-m
         console.log('S7 verified count '+entries.data.length+' more '+entries.has_more);
         const r=entries.data[0];
         if (!r || r.charge!==c.id || r.metadata?.order!==id || r.amount!==100 || r.currency!=='usd') return 'no match';
-        console.log('S7 verified refund type '+(r.object==='refund')+' live marker '+String(r.livemode)+' status '+r.status);
-        const found=await stripe.refunds.retrieve(r.id);
-        return found.id===r.id && found.amount===100 && found.currency==='usd' && found.charge===c.id && found.metadata?.order===id ? found.status : 'different';
+        if (!r.id?.startsWith('re_') || entries.data.length!==1 || entries.has_more || !c.refunded ||
+            c.amount_refunded!==100 || r.status!=='succeeded')return 'not fully confirmed';
+        // Existing refund ID required. This check must never issue a second refund.
+        const found=await services.refund({refund:r.id,charge:c.id,amount:100,order_id:id});
+        return found.id===r.id ? found.status : 'different';
     });
 }
