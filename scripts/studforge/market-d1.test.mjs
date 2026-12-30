@@ -39,6 +39,7 @@ function setup(t) {
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0006_test_payouts.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0007_test_delivery.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0008_test_resolution.sql').toString());
+    for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0009_test_readiness.sql').toString());
     async function q(sql,...params) {
         try { return db.prepare(sql).all(...params.map(String)); }
         catch(e) {
@@ -834,6 +835,11 @@ test('Connect and Shippo test contracts, signed webhooks, duplicate events, PDF 
             return {id:'cs_test_dummy',livemode:false,url:'https://checkout.stripe.com/test'};
         }}}};
     const send=async(url,init)=>{
+        if (url.endsWith('/addresses/')) {
+            const address=JSON.parse(init.body);
+            assert.equal(address.validate,true);
+            return Response.json({...address,validation_results:{is_valid:true}});
+        }
         requests.push({url,method:init.method,...JSON.parse(init.body||'{}')});
         assert.equal(init.headers.Authorization,'ShippoToken shippo_test_dummy');
         return Response.json({test:true,status:'SUCCESS',...(url.endsWith('shipments/')?
@@ -1755,4 +1761,209 @@ test('Simulation receipts show a full return to zero and never suggest an extern
     assert.match(panel.list(),/Buyer total<\/dt><dd>\$0\.00/);
     assert.doesNotMatch(panel.list(),/proceeds|card fee|Check refund status|Check payout status/);
     assert.equal((await f.act('first','testReconcile',{kind:'refund'})).status,409);
+});
+
+import receiver from './events/receiver.mjs';
+import sharp from 'sharp';
+import { createHmac } from 'node:crypto';
+
+function testReceiver(f) {
+    const env={TEST_ORIGIN:origin,PLATFORM_SECRET:sandbox.STUDFORGE_STRIPE_TEST_WEBHOOK,CONNECT_SECRET:connectSecret,
+        SHIPPO_SECRET:'sample-secret',TEST_DB:{
+            prepare:sql=>({run:()=>f.q(sql),bind:(...args)=>({run:()=>f.q(sql,...args),all:async()=>({results:await f.q(sql,...args)})})}),
+            batch:async list=>{for (const stmt of list) await stmt.bind().run();},
+        }};
+    const send=async (event,route='connect',secret=route==='connect'?env.CONNECT_SECRET:env.PLATFORM_SECRET)=>{
+        const payload=JSON.stringify(event);
+        const signature=Stripe.webhooks.generateTestHeaderString({payload,secret});
+        return (await receiver.fetch(new Request('https://events.example.org/stripe/'+route,{
+            method:'POST',headers:{'stripe-signature':signature},body:payload}),env)).status;
+    };
+    return {send,env};
+}
+
+test('separate test receiver checks signatures and queues only matching orders without personal data',async t=>{
+    const f=await readyPayout(t);
+    await f.act('seller','testPayout');
+    const {send,env}=testReceiver(f);
+    const event=bankEvent(f);
+    event.data.object.name='private-name';
+    const count=()=>f.db.prepare('SELECT count(*) AS n FROM sf_test_inbox').get().n;
+    assert.equal(await send(event,'platform',env.CONNECT_SECRET),400);
+    assert.equal(await send(event,'platform'),204);
+    assert.equal(await send({...event,livemode:true}),204);
+    env.TEST_ORIGIN='https://another.example.org';
+    assert.equal(await send(event),204);
+    assert.equal(count(),0);
+    env.TEST_ORIGIN=origin;
+    assert.equal(await send(event),204);
+    assert.equal(await send(event),204);
+    assert.equal(count(),1);
+    const item=()=>f.db.prepare('SELECT * FROM sf_test_inbox').get();
+    assert.doesNotMatch(item().payload,/private-name/);
+    await f.act('second','testOrders');
+    assert.equal(item().attempts,0);
+    const original=f.services.refreshPayout;
+    f.services.refreshPayout=async()=>{throw Error('temporary');};
+    assert.equal((await f.act('first','testOrders')).status,200);
+    assert.equal(item().attempts,1);
+    assert.equal(item().handled,null);
+    f.services.refreshPayout=original;
+    f.getPayout().status='paid';
+    f.db.exec('UPDATE sf_test_inbox SET retry=0');
+    assert.equal((await f.read('seller')).disbursement.status,'paid');
+    assert.equal(item().payload,'{}');
+    assert.ok(item().handled);
+    assert.equal(f.calls.length,2);
+    const session={...f.session,object:'checkout.session',customer_email:'secret@example.org'};
+    const platform={id:'evt_checkout',type:'checkout.session.completed',livemode:false,data:{object:session}};
+    assert.equal(await send(platform,'platform'),204);
+    assert.equal(count(),2);
+    assert.doesNotMatch(f.db.prepare("SELECT payload FROM sf_test_inbox WHERE id='evt_checkout'").get().payload,/customer|secret|payment_intent/);
+    await f.act('seller','testOrders');
+    assert.equal(f.db.prepare('SELECT count(handled) AS n FROM sf_test_inbox').get().n,2);
+    f.db.exec('UPDATE sf_test_inbox SET received=1');
+    await receiver.scheduled({},env);
+    assert.equal(count(),0);
+});
+
+test('signed test carrier scans ignore unknown labels, invalid signatures, duplicates and older scans',async t=>{
+    const f=await readyPayout(t,false);
+    const {env}=testReceiver(f);
+    const tracking='9400100111111111111111';
+    f.db.prepare("UPDATE sf_test_orders SET label=json_set(label,'$.tracking',?)").run(tracking);
+    const send=async (status,age=0,number=tracking,testMode=true,secret=env.SHIPPO_SECRET)=>{
+        const time=Math.floor(Date.now()/1000);
+        const payload=JSON.stringify({event:'track_updated',test:testMode,
+            data:{carrier:'usps',tracking_number:number,tracking_status:{status,status_date:new Date(Date.now()-age).toISOString()}}});
+        const sig=createHmac('sha256',secret).update(time+'.'+payload).digest('hex');
+        return (await receiver.fetch(new Request('https://events.example.org/shippo/tracking',{
+            method:'POST',headers:{'shippo-auth-signature':'t='+time+',v1='+sig},body:payload}),env)).status;
+    };
+    assert.equal(await send('DELIVERED',0,tracking,true,'wrong'),400);
+    assert.equal(await send('DELIVERED',0,tracking,false),204);
+    assert.equal(await send('DELIVERED',0,tracking+'1'),204);
+    assert.equal((await f.read('seller')).delivery.transit,null);
+    assert.equal(await send('FAILURE',10000),204);
+    const d=(await f.read('seller')).delivery;
+    assert.equal(d.exception,'failure');
+    assert.ok(d.transit);
+    assert.equal((await f.act('first','testCancel')).status,409);
+    assert.equal(await send('DELIVERED',30000),204);
+    assert.equal((await f.read('first')).delivery.delivered,null);
+    assert.equal(await send('DELIVERED'),204);
+    assert.ok((await f.read('first')).delivery.delivered);
+    assert.equal(await send('RETURNED'),204);
+    assert.equal((await f.read('first')).delivery.exception,undefined);
+    assert.equal((await f.act('first','testAcceptDelivery')).status,200);
+});
+
+test('returned test package can be disputed before delivery and cannot be released to the seller',async t=>{
+    const {act,db,read}=await paidTestOrder(t);
+    db.exec("INSERT INTO sf_test_reviewers VALUES('second')");
+    for (const action of ['testLabel','testTransit','testReturn']) assert.equal((await act('seller',action)).status,200);
+    assert.equal((await read('first')).delivery.exception,'returned');
+    assert.equal((await act('seller','testDelivered')).status,409);
+    assert.equal((await act('first','testIssue',{reason:'wrong'})).status,409);
+    assert.equal((await act('first','testIssue',{reason:'not_received'})).status,200);
+    assert.equal((await act('first','testResolveIssue')).status,409);
+    assert.equal((await act('first','testEscalate')).status,200);
+    assert.equal((await act('second','testRuleRelease')).status,409);
+    assert.equal((await act('second','testRuleRefund')).status,200);
+    assert.equal((await act('first','testReceipt')).body.receipt.status,'succeeded');
+    assert.ok((await act('seller','testOrders')).body.notices.some(n=>n.event==='returned'));
+});
+
+test('private case photos are sanitized, scoped, replaceable, expiring and deleted on resolution',async t=>{
+    const f=await paidTestOrder(t);
+    const {act,db}=f;
+    db.exec("INSERT INTO sf_test_reviewers VALUES('second'),('seller')");
+    const bytes=await sharp({create:{width:850,height:600,channels:3,background:'blue'}}).withMetadata().jpeg().toBuffer();
+    const photo='data:image/jpeg;base64,'+bytes.toString('base64');
+    assert.equal((await act('first','testPhoto',{photo})).status,409);
+    await dispute(f);
+    assert.equal((await act('first','testPhoto',{photo:'data:image/jpeg;base64,AA=='})).status,400);
+    assert.equal((await act('first','testPhoto',{photo,confirm:false})).status,409);
+    const result=await act('first','testPhoto',{photo});
+    assert.equal(result.status,200);
+    const cleaned=await sharp(Buffer.from(result.body.photos[0].photo.split(',')[1],'base64')).metadata();
+    assert.equal(cleaned.width,720);
+    assert.equal(cleaned.exif,undefined);
+    assert.equal((await act('seller','testEvidence')).body.photos.length,0);
+    assert.equal((await act('second','testEvidence')).status,409);
+    await act('seller','testPhoto',{photo});
+    await act('first','testEscalate');
+    assert.equal((await act('seller','testEvidence')).body.photos.length,1);
+    assert.equal((await act('second','testEvidence')).body.photos.length,2);
+    assert.equal((await act('second','testPhoto',{photo})).status,409);
+    assert.equal((await act('seller','testRemovePhoto')).body.photos.length,0);
+    assert.doesNotMatch(JSON.stringify((await act('second','testOrders')).body),/data:image/);
+    db.exec('UPDATE sf_test_evidence SET expires=1');
+    assert.equal((await act('second','testEvidence')).body.photos.length,0);
+    await act('first','testPhoto',{photo});
+    assert.equal((await act('second','testRuleRelease')).status,200);
+    assert.equal(db.prepare('SELECT count(*) n FROM sf_test_evidence').get().n,0);
+    assert.equal((await act('first','testEvidence')).status,409);
+});
+
+test('test fee audit is read only, scoped to seller and verifies each balance source',async t=>{
+    const f=await readyPayout(t);
+    await f.act('seller','testPayout');
+    const line=(source,amount,fee=0)=>({source,id:'txn_'+source,currency:'usd',amount,fee,net:amount-fee,available_on:1780000000,status:'available'});
+    const ch=f.session.payment_intent.latest_charge;
+    ch.balance_transaction=line(ch.id,3000,125);
+    const tr=await f.client.transfers.retrieve('tr_test');
+    tr.balance_transaction=line(tr.id,-2233);
+    f.getPayout().balance_transaction=line('po_test',-2233);
+    assert.equal((await f.act('first','testFees')).status,409);
+    const audit=await f.act('seller','testFees');
+    assert.equal(audit.status,200);
+    assert.deepEqual(audit.body.receipt.finance.map(x=>[x.kind,x.net]),[['charge',2875],['payout',-2233],['transfer',-2233]]);
+    assert.equal((await f.act('first','testReceipt')).body.receipt.finance,undefined);
+    assert.doesNotMatch(JSON.stringify(audit.body),/txn_|acct_|po_test|ch_test/);
+    tr.balance_transaction.source='tr_wrong';
+    assert.equal((await f.act('seller','testFees')).status,503);
+    assert.equal(f.calls.length,2);
+});
+
+test('Shippo checks both US fixtures before quoting and validates tracking responses',async()=>{
+    const calls=[];
+    const services=testServices(sandbox,'https://preview.vercel.app',{client:{},send:async(url,init)=>{
+        calls.push(url);
+        if (url.includes('tracks/')) return Response.json({carrier:'usps',tracking_number:'12345678',
+            tracking_status:{status:'TRANSIT',status_date:new Date().toISOString()}});
+        const address=JSON.parse(init.body);
+        return Response.json({...address,validation_results:{is_valid:address.state==='CA'}});
+    }});
+    await assert.rejects(services.rate({length:1,width:1,height:1,weight:1},false));
+    assert.equal(calls.length,2);
+    assert.ok(calls.every(url=>url.endsWith('/addresses/')));
+    await assert.rejects(services.tracking('../number'));
+    await assert.rejects(services.tracking('55555555'));
+    assert.equal((await services.tracking('12345678')).status,'transit');
+});
+
+test('case controls reflect the reviewer role and require a delivery for a release',async t=>{
+    const f=await paidTestOrder(t);
+    f.db.exec("INSERT INTO sf_test_reviewers VALUES('second')");
+    for (const step of ['testLabel','testTransit','testFailure']) await f.act('seller',step);
+    const panel=who=>checkoutPanel({trade:(action,data)=>f.act(who,action,data).then(r=>r.body),
+        btn:(_,label)=>'<button>'+label+'</button>',mode:()=>'simulate',
+        esc:String,thumb:()=>'',money:String,when:String});
+    const buyer=panel('first');
+    await buyer.act('testOrders');
+    await buyer.act('openTest',0);
+    assert.match(buyer.detail(),/Report item not received/);
+    await f.act('first','testIssue',{reason:'not_received'});
+    await f.act('first','testEscalate');
+    await buyer.act('testRefresh');
+    await buyer.act('testEvidence');
+    assert.match(buyer.list(),/Add test photo/);
+    const reviewer=panel('second');
+    await reviewer.act('testOrders');
+    assert.match(reviewer.list(),/Refund buyer/);
+    assert.doesNotMatch(reviewer.list(),/Approve seller release/);
+    await reviewer.act('testReviewEvidence',0);
+    assert.match(reviewer.list(),/No photos submitted/);
+    assert.doesNotMatch(reviewer.list(),/Add test photo/);
 });

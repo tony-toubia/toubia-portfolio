@@ -32,7 +32,7 @@ const trade=async(method,fields)=>{
     const data=await res.json().catch(()=>({}));
     if (!res.ok) throw Error(data.error||'Please refresh the demo.');
     delivery=data.order?.delivery;
-    state=data.order?.state||data.rows?.[0]?.state;
+    if (data.order || data.rows) state=data.order?.state||data.rows?.[0]?.state;
     return data;
 };
 const btn=(act,name,key='',cls='')=>`<button type="button" class="${cls}" data-act="${act}" data-key="${key}">${name}</button>`;
@@ -61,6 +61,8 @@ async function run(action,key) {
             quoted:who==='buyer'?'2 / 5 · Review the total and simulate payment.':'Switch to Buyer to review and pay.',
             paid:who==='seller'?'3 / 5 · Create your sample label.':'Switch to Seller to create a sample label.',
             label:delivery?.accepted?'Review complete. End the test to release the sample kit.':
+                delivery?.issue?'The case is open. Check case photos or switch to Reviewer after escalation.':
+                delivery?.exception?'Switch to Buyer to report the missing parcel.':
                 delivery?.delivered?(who==='buyer'?'5 / 5 · Check the items and accept or report a problem.':'Switch to Buyer to review delivery.'):
                 who==='seller'?'4 / 5 · Simulate the two carrier scans.':'Switch to Seller to simulate shipping.'})[state]||'Start again with a fresh reservation.';
     } catch(e) { guide.textContent=e.message; }

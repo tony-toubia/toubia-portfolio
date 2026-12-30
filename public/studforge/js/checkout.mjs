@@ -1,4 +1,4 @@
-import { testDesk } from './test-desk.mjs?v=2';
+import { testDesk } from './test-desk.mjs?v=3';
 import { parcels, fees, deliveryIssues } from './checkout-core.mjs?v=2';
 
 export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
@@ -15,11 +15,21 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
             ${f.percent}% commission and estimated card fees. Monthly and payout costs may reduce this to ${money(f.singleSale)}
             for a single sale.${f.singleSale<1?' Bundle more items to cover costs.':''}</p>`;
     }
+    function reminder(r) {
+        if (!r.seller || r.state==='paused') return '';
+        if (r.refund) return r.refund.status==='failed'?'Review the refund in Stripe':'Check refund progress';
+        if (r.delivery?.issue && !r.decision) return r.escalated?'Add a case photo if needed':'Respond to the buyer’s report';
+        if (r.delivery?.exception) return 'Check the shipping problem';
+        if (['failed','canceled'].includes(r.disbursement?.status)) return 'Review the original payout in Stripe';
+        if (mode()==='sandbox' && (r.delivery?.accepted || r.decision==='release') && !r.disbursement) return 'Ready for test payout';
+        return {reserved:'Prepare a shipping quote',estimate:'Approve or revise shipping',paid:'Create the label',
+            review:'Check label status',issuing:'Check label status'}[r.state]||'';
+    }
     function list() {
         return `<div class="stock-actions">${btn('home','← Marketplace')}<h3>Test orders</h3>${btn('testOrders','Refresh')}</div>
             ${notice()}${desk.showingReceipt()?'':rows.length?rows.map((r,i)=>`<button type="button" data-act="mk-openTest" data-arg="${i}" class="stock-row mk-card">
                 ${thumb(r.cover)}<span class="mk-name"><small class="mk-selling">${r.seller?'Selling':'Buying'} · ${statusName(r)}</small>
-                <strong>${esc(r.title)}</strong><small>${r.kind==='offer'?'Bounty':'Listing'} · Hold ends ${when(r.deadline)}</small></span>
+                <strong>${esc(r.title)}</strong>${reminder(r)?'<small class="mk-selling">'+reminder(r)+'</small>':''}<small>${r.kind==='offer'?'Bounty':'Listing'} · Hold ends ${when(r.deadline)}</small></span>
                 <span class="mk-cost">${money(r.quote?.total??r.cents)}<small>${r.quote?'With shipping':'Items'}</small></span></button>`).join(''):
             `<p>Reserve a listing or accept a bounty offer to try checkout.</p><div class="stock-actions">${btn('browse','Member listings')}${btn('offers','My offers')}</div>`}${desk.render()}`;
     }
@@ -28,7 +38,7 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
         return `${mode()==='sandbox'?`<p>Use only test information in Stripe. After onboarding, return here to quote.</p>
             ${btn('testSetup','Check Stripe test seller setup')}`:''}
             <form id="test-parcel" class="mk-package"><h3>Choose a sealed parcel</h3>
-            <p>US test route · San Francisco, CA → Dallas, TX</p>
+            <p>US test route · San Francisco, CA → Dallas, TX · No personal addresses</p>
             ${Object.entries(parcels).map(([key,p])=>`<label><input type="radio" name="parcel" value="${key}" required>
                 <span><b>${p.title}</b><small>${size(p)}</small></span>${mode()==='simulate'?`<strong>${money(p.sample)}</strong>`:''}</label>`).join('')}
             <label><input type="checkbox" name="packed" required>Weight and dimensions include all packaging.</label>
@@ -38,7 +48,7 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
     }
     function summary(q) {
         const parcel=parcels[q.parcel];
-        return `<p>${parcel.title} · ${size(parcel)}<br>San Francisco, CA → Dallas, TX</p>
+        return `<p>${parcel.title} · ${size(parcel)}<br>San Francisco, CA → Dallas, TX<br><small>${q.route==='verified'?'Shippo checked both test addresses':'Sample US route'} · No personal addresses</small></p>
             <dl class="mk-bill">${cost('Items',q.items)}${cost(esc(q.service),q.shipping)}${cost('Tax · test only',q.tax)}
                 ${cost('Buyer total',q.total,true)}</dl>
             ${row.seller?`<h3>Your estimate</h3><dl class="mk-bill">${cost('Item price',q.items)}
@@ -73,6 +83,7 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
         if (r.disbursement) return 'Test payout · '+esc(r.disbursement.status.replace('_',' '));
         if (d.accepted) return 'Buyer accepted';
         if (d.issue) return 'Problem reported';
+        if (d.exception) return d.exception==='returned'?'Returned to sender':'Delivery problem';
         if (d.delivered) return r.seller?'Waiting for buyer review':'Delivered · Review items';
         return d.transit?'In transit':'Label ready · Awaiting scan';
     }
@@ -103,17 +114,27 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
         if (row.decision==='release') action='<p>The reviewer approved release to the seller. The transfer is recorded in test inventory.</p>';
         else if (d.accepted) action='<p>The buyer accepted the order. Check test inventory for the receipt.</p>';
         else if (issue) action=`<p><strong>${esc(deliveryIssues[d.reason])}</strong> · ${row.escalated?'Independent review requested. The order remains on hold.':'The order is on hold. No refund has been issued.'}</p>
+            ${btn('testEvidence','Case photos')}
             ${row.escalated?'':`<div class="stock-actions">
                 ${row.seller?btn('testRefund','Refund buyer · '+money(row.quote.total),'','stock-danger'):
-                btn('testResolveIssue','Problem resolved · Accept items','','stock-primary')}
+                d.delivered?btn('testResolveIssue','Problem resolved · Accept items','','stock-primary'):''}
                 ${btn('testEscalate','Request independent review')}</div>`}`;
         else if (d.delivered) action=row.seller?'<p>The buyer needs to check the contents and confirm receipt.</p>':
             `<p>Check the kit or pieces against the order before accepting. Acceptance completes your review${mode()==='sandbox'?' and allows the seller to start a test payout':''}.</p>
              ${btn('testAcceptDelivery','I received the correct items','','stock-primary')}
              <details><summary>Report a problem</summary><div class="stock-actions">
              ${Object.entries(deliveryIssues).map(([key,label])=>btn('testIssue',label,key)).join('')}</div></details>`;
-        else action=`<p>${d.transit?'The test parcel is on its way.':'Waiting for a carrier scan. Creating a label alone does not confirm shipment.'}</p>
-            ${row.seller?(d.transit?btn('testDelivered','Simulate delivery'):btn('testTransit','Simulate carrier scan')):''}`;
+        else if (d.exception) action=`<p>${d.exception==='returned'?'Returned to sender.':'Delivery failed.'} Seller payment stays on hold.</p>
+            ${row.seller?'':btn('testIssue','Report item not received','not_received','stock-primary')}`;
+        else action=`<p>${d.transit?'The test parcel is on its way.':'Waiting for a carrier scan. Creating a label alone does not confirm shipment.'}</p>`;
+        if (!d.delivered && !row.escalated && d.exception!=='returned') {
+            if (mode()==='sandbox') action+=btn('testCarrier','Check Shippo tracking');
+            if (row.seller) {
+                action+=d.transit?btn('testDelivered','Simulate delivery'):btn('testTransit','Simulate carrier scan');
+                if (mode()==='simulate' && d.transit && !d.exception)
+                    action+=`<details><summary>Try a shipping problem</summary><div class="stock-actions">${btn('testFailure','Delivery failed')}${btn('testReturn','Returned to sender')}</div></details>`;
+            }
+        }
         return `<section class="mk-delivery"><h3>Test delivery</h3>
             <small>${mode()==='sandbox'?'Shippo test events':'Simulated scans'} · No parcel will be mailed</small>
             <ol aria-label="Shipment progress">${progress}</ol>
@@ -198,8 +219,8 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
         w.print();
     }
     async function act(action,key) {
-        if (['testRuleRefund','testRuleRelease','testReconcile','testReceipt','testReceiptMore','testRead','testResume'].includes(action)) {
-            const page=await desk.act(action,key);
+        if (['testEvidence','testReviewEvidence','testPhoto','testRemovePhoto','testFees','testRuleRefund','testRuleRelease','testReconcile','testReceipt','testReceiptMore','testRead','testResume'].includes(action)) {
+            const page=await desk.act(action,key,row?.id);
             return page==='refresh'?act('testOrders'):page;
         }
         if (action==='testMoreLines') { limit+=30; return 'checkout'; }
