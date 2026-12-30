@@ -1,5 +1,5 @@
+import Stripe from 'stripe';
 import { testServices,d1Query } from '../../src/lib/studforge/market-d1.mjs';
-import { fees } from '../../public/studforge/js/checkout-core.mjs';
 const env=process.env;
 const origin=env.STUDFORGE_D1_ORIGIN;
 if (env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='codex/studforge-marketplace-foundation' &&
@@ -12,15 +12,23 @@ if (env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='codex/studforge-m
     };
     const id='sf-refund-check-7-523f39b19';
     const q=d1Query(env.STUDFORGE_D1_ACCOUNT_ID,env.STUDFORGE_D1_DATABASE_ID,env.STUDFORGE_D1_TOKEN);
-    const quote={...fees('listing',75,25),service:'USPS test',recipient:'test-only'};
-    await attempt('hosted refund',async()=>{
+    await attempt('refund lookup',async()=>{
         const [record]=await q('SELECT session FROM sf_tmp7_523f39b19 WHERE id=?',id);
-        const row={id,session:record.session,kind:'listing',cents:75,quote:JSON.stringify(quote)};
-        const charge=await services.verifiedCharge(row);
-        const rec={order_id:id,charge,amount:100};
-        const r=await services.refund(rec);
-        console.log('S7 verified checkout refund '+r.status);
-        const confirmed=await services.refund({...rec,refund:r.id});
-        return confirmed.status;
+        if(!record?.session?.startsWith('cs_test_'))return 'wrong record';
+        const stripe=new Stripe(env.STUDFORGE_STRIPE_TEST_KEY,{timeout:10000,maxNetworkRetries:1});
+        const s=await stripe.checkout.sessions.retrieve(record.session,{expand:['payment_intent.latest_charge']});
+        const pi=s.payment_intent, c=pi?.latest_charge;
+        if (s.id!==record.session || s.livemode!==false || s.payment_status!=='paid' || s.currency!=='usd' ||
+            s.metadata?.order!==id || s.client_reference_id!==id || s.amount_total!==100 || s.metadata?.recipient!=='test-only' ||
+            pi?.transfer_group!=='sf-test-'+id || pi.livemode!==false || pi.amount_received!==100 ||
+            c?.livemode!==false || c.payment_intent!==pi.id || c.amount_captured!==100 || c.currency!=='usd')return 'mismatch';
+        console.log('S7 verified refunded cents '+Number(c.amount_refunded)+' full '+c.refunded);
+        const entries=await stripe.refunds.list({charge:c.id,limit:2});
+        console.log('S7 verified count '+entries.data.length+' more '+entries.has_more);
+        const r=entries.data[0];
+        if (!r || r.charge!==c.id || r.metadata?.order!==id || r.amount!==100 || r.currency!=='usd') return 'no match';
+        console.log('S7 verified refund type '+(r.object==='refund')+' live marker '+String(r.livemode)+' status '+r.status);
+        const found=await stripe.refunds.retrieve(r.id);
+        return found.id===r.id && found.amount===100 && found.currency==='usd' && found.charge===c.id && found.metadata?.order===id ? found.status : 'different';
     });
 }
