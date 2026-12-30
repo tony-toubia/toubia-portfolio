@@ -1,4 +1,5 @@
-import { payoutTest } from './test-payouts.mjs';
+import { refundServices } from './test-refunds.mjs';
+import { payoutTest, verifiedCharge } from './test-payouts.mjs';
 import Stripe from 'stripe';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
@@ -43,11 +44,26 @@ function shippo(key,send) {
         });
         if (!r.ok) throw Error('Test shipment unavailable');
         const result=await r.json();
-        if (query) return result;
+        if (query || path.startsWith('tracks/') || path==='refunds' || path.startsWith('refunds/')) return result;
         if (result.test!==true || result.status!=='SUCCESS') throw Error('Test shipment incomplete');
         return result;
     };
     return {
+        async voidLabel(transaction,id) {
+            if (!transaction || !/^[a-z0-9_-]+$/i.test(transaction) || (id && !/^[a-z0-9_-]+$/i.test(id))) throw Error('Bad reference');
+            const r=id?await request('refunds/'+id):await request('refunds',{transaction});
+            if (r.test!==true || !r.object_id || (id && id!==r.object_id) || (r.transaction?.object_id??r.transaction)!==transaction)
+                throw Error('Unconfirmed test label refund');
+            return {id:r.object_id,status:r.status==='SUCCESS'?'succeeded':r.status==='QUEUED'?'queued':'review'};
+        },
+        async scan(event) {
+            const status=event==='transit'?'TRANSIT':event==='delivered'?'DELIVERED':null;
+            if (!status) throw Error('Unknown test scan');
+            const number='SHIPPO_'+status;
+            const data=await request('tracks/shippo/'+number);
+            if (data.test===false || data.carrier!=='shippo' || data.tracking_number!==number ||
+                data.tracking_status?.status!==status) throw Error('Unconfirmed sample scan');
+        },
         async rate({length,width,height,weight},qr) {
             const shipment=await request('shipments',{address_from:from,address_to:to,
                 parcels:[{length:String(length),width:String(width),height:String(height),distance_unit:'in',weight:String(weight),mass_unit:'oz'}],
@@ -143,6 +159,6 @@ export function testServices(env,origin,{send=fetch,client}={}) {
         },
     };
     const stripe=client||new Stripe(env.STUDFORGE_STRIPE_TEST_KEY,{maxNetworkRetries:1,timeout:10000});
-    return {mode,...connect(stripe,origin),...shippo(env.STUDFORGE_SHIPPO_TEST_KEY,send),
+    return {mode,...refundServices(stripe,verifiedCharge),...connect(stripe,origin),...shippo(env.STUDFORGE_SHIPPO_TEST_KEY,send),
         verify:env.STUDFORGE_STRIPE_TEST_WEBHOOK ? (body,signature)=>stripe.webhooks.constructEvent(body,signature,env.STUDFORGE_STRIPE_TEST_WEBHOOK) : null};
 }

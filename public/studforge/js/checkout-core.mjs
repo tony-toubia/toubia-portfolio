@@ -17,3 +17,10 @@ export function fees(kind,items,shipping) {
     return {currency:'usd',version:1,items,shipping,tax,total,commission,percent,processing,proceeds,
         monthly,payout,singleSale:proceeds-monthly-payout};
 }
+
+export const deliveryIssues={
+    missing:'Missing pieces',
+    damaged:'Damaged items',
+    wrong:'Wrong items',
+    not_received:'Package not received',
+};

@@ -19,18 +19,19 @@
 </style>
 <dialog open id="collection">
 <header><div><small>STUDFORGE / LOCAL</small><h2>Checkout demo</h2></div>
-<div class="stock-actions"><button data-role="seller">Seller</button><button data-role="buyer">Buyer</button></div></header>
+<div class="stock-actions"><button data-role="seller">Seller</button><button data-role="buyer">Buyer</button><button data-role="reviewer">Reviewer</button></div></header>
 <div id="guide" role="status"></div>
 <div id="stock-view"></div>
 </dialog>
 <script type="module">
 import { checkoutPanel } from '/checkout.mjs';
 const guide=document.querySelector('#guide'),view=document.querySelector('#stock-view');
-let who='seller', busy=false, state;
+let who='seller', busy=false, state, delivery;
 const trade=async(method,fields)=>{
     const res=await fetch('/demo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({who,method,fields})});
     const data=await res.json().catch(()=>({}));
     if (!res.ok) throw Error(data.error||'Please refresh the demo.');
+    delivery=data.order?.delivery;
     state=data.order?.state||data.rows?.[0]?.state;
     return data;
 };
@@ -52,13 +53,16 @@ async function run(action,key) {
         }
         const page=await panel.act(action,key);
         if (!page) return;
-        view.innerHTML=page==='checkout'?panel.detail():page==='orders' && state?panel.list():btn('restart','Reserve sample again','','stock-primary');
+        view.innerHTML=page==='checkout'?panel.detail():panel.list()+
+            (!state && who!=='reviewer'?btn('restart','Reserve sample again','','stock-primary'):'');
         view.scrollTop=0;
-        guide.textContent=({reserved:who==='seller'?'1 / 3 · Choose a parcel and get a quote.':'Switch to Seller to choose a parcel.',
+        guide.textContent=who==='reviewer'?'Review escalated test cases. The reviewer cannot participate in the order.':page==='orders'?'Review your notifications and receipts.':({reserved:who==='seller'?'1 / 5 · Choose a parcel and get a quote.':'Switch to Seller to choose a parcel.',
             estimate:who==='seller'?'Review your estimate and send the quote.':'Switch to Seller to approve the estimate.',
-            quoted:who==='buyer'?'2 / 3 · Review the total and simulate payment.':'Switch to Buyer to review and pay.',
-            paid:who==='seller'?'3 / 3 · Create your sample label.':'Switch to Seller to create a sample label.',
-            label:'Test complete. End the test to release the sample kit.'})[state]||'Start again with a fresh reservation.';
+            quoted:who==='buyer'?'2 / 5 · Review the total and simulate payment.':'Switch to Buyer to review and pay.',
+            paid:who==='seller'?'3 / 5 · Create your sample label.':'Switch to Seller to create a sample label.',
+            label:delivery?.accepted?'Review complete. End the test to release the sample kit.':
+                delivery?.delivered?(who==='buyer'?'5 / 5 · Check the items and accept or report a problem.':'Switch to Buyer to review delivery.'):
+                who==='seller'?'4 / 5 · Simulate the two carrier scans.':'Switch to Seller to simulate shipping.'})[state]||'Start again with a fresh reservation.';
     } catch(e) { guide.textContent=e.message; }
     finally { busy=false; }
 }
@@ -67,7 +71,7 @@ document.addEventListener('click',e=>{
     if (!button) return;
     const {role,act,key,arg}=button.dataset;
     if (role) return run('role',role);
-    if (act) return run(act==='home'?'testOrders':act.replace(/^mk-/,''),key??arg);
+    if (act) return run(['home','browse','offers'].includes(act)?'testOrders':act.replace(/^mk-/,''),key??arg);
 });
 view.addEventListener('submit',e=>{e.preventDefault();run('testQuote',Object.fromEntries(new FormData(e.target)));});
 run('role','seller');

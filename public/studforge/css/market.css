@@ -119,3 +119,26 @@
 .mk-code-dialog { margin:auto; padding:16px; width:min(92vw,70vh,560px); border:0; border-radius:14px; background:white; color:black; text-align:center; }
 .mk-code-dialog button { width:100%; padding:14px; background:#151c28; color:white; border-radius:8px; }
 .mk-code-dialog::backdrop { background:#04060dec; }
+
+#collection .mk-delivery { display:grid; gap:10px; padding:14px; border-radius:14px; background:#121e2d; border:1px solid #85bcfd40; overflow-wrap:anywhere; min-width:0; }
+#collection .mk-delivery small { color:#aabfd4; }
+#collection .mk-delivery ol { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:0; margin:6px 0; list-style:none; }
+#collection .mk-delivery li { display:grid; align-content:start; justify-items:center; gap:6px; position:relative; text-align:center; font-size:13px; color:#aabacd; }
+#collection .mk-delivery li + li::before { content:''; height:2px; position:absolute; top:13px; right:calc(50% + 15px); width:calc(100% - 30px); background:currentColor; opacity:.55; }
+#collection .mk-delivery li span { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; background:#26364b; font-weight:700; }
+#collection .mk-delivery li.done { color:#72efb7; }
+#collection .mk-delivery li.done span { color:#092b23; background:#72efb7; }
+#collection .mk-delivery li.hold { color:#ffcf57; }
+#collection .mk-delivery summary { padding:10px 0; cursor:pointer; font-weight:bold; }
+#collection .mk-delivery .mk-bill div { flex-wrap:wrap; font-size:14px; }
+#collection .mk-delivery .mk-bill dd { white-space:normal; }
+#collection .mk-delivery .stock-actions { flex-wrap:wrap; }
+
+#collection .mk-desk { display:grid; gap:12px; margin:14px 0; padding:15px; border:1px solid #86b8ff40; background:#111d2b; border-radius:14px; overflow-wrap:anywhere; }
+#collection details.mk-desk { display:block; }
+#collection .mk-desk summary { cursor:pointer; font-weight:700; color:#ffdb55; padding:5px 0; }
+#collection .mk-desk summary + * { margin-top:12px; }
+#collection .mk-update { display:grid; gap:4px; margin-top:12px; padding-top:12px; border-top:1px solid #ffffff26; }
+#collection .mk-desk small { color:#b2c2d6; }
+#collection .mk-desk .stock-actions { flex-wrap:wrap; margin:5px 0 0; }
+#collection .mk-desk .mk-bill div { flex-wrap:wrap; }

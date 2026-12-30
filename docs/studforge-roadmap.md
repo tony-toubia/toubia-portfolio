@@ -40,7 +40,12 @@ The Marketplace tab supports previewing and saving offers and requests on the sa
 ## Marketplace Sprint 6 · US test checkout
 
 - [Run the checkout demo](studforge-checkout.md) or use two private test accounts. New quotes are for items only. The seller selects a parcel and reviews proceeds, the buyer approves the total, and the paid test order unlocks the seller’s QR and print options. No production checkout or stock deduction.
-- Sprint 7 covers carrier scans, exceptions, dispute handling, delivery review and inventory reconciliation. Sprint 8 is a separately approved paid pilot after financial, privacy, support and compliance review.
+
+## Marketplace Sprint 7 · Delivery review in test mode
+
+- The local demo and protected preview show simulated transit and delivery, buyer review of the agreed items, an issue hold with retained history, and buyer approval before any new seller payout. No real shipping or stock movement. See the [delivery walkthrough](studforge-checkout.md#test-delivery-and-review).
+- The test pilot supports pre-scan cancellations, full payment refunds, unused label refunds, independent review, in-app notifications and a paired inventory journal for listings and accepted bounty offers. The local demo has a dedicated reviewer. See the [resolution walkthrough](studforge-checkout.md#cancellations-disputes-and-test-inventory).
+- Sprint 8 remains a separately approved paid pilot. Require verified carrier updates, financial reconciliation, dispute evidence, address privacy, support and compliance review before enabling it.
 
 ## Camera-assisted counting · Proposed pilot
 
