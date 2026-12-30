@@ -1,4 +1,4 @@
-import { checkoutPanel } from './checkout.mjs?v=3';
+import { checkoutPanel } from './checkout.mjs?v=5';
 import { countOwned, listable, snapshot, isCurrent, selling, options, requested, terms } from './market-core.mjs?v=3';
 import { matchStock, demand, offerPicks } from './bounty-match.mjs?v=2';
 const names = {copy:'Set',lot:'Loose lot',bin:'Mixed bin',gaps:'Missing pieces',kit:'Whole kit',piece:'Piece or figure'};

@@ -6,11 +6,15 @@ const requireMatch=valid=>{ if (!valid) throw Error('Mismatched test record'); }
 const readLedger=async(q,id)=>(await q('SELECT * FROM sf_test_disbursements WHERE order_id=?',id))[0];
 
 export async function verifiedCharge(stripe,row,quote) {
+    return (await readCharge(stripe,row,quote,false)).id;
+}
+
+export async function readCharge(stripe,row,quote,audit) {
     const expected=fees(row.kind,row.cents,quote.shipping);
     requireMatch(quote.currency==='usd' && quote.items===row.cents && quote.total===expected.total &&
         quote.proceeds===expected.proceeds && Number.isSafeInteger(quote.proceeds) && quote.proceeds>0 &&
         row.session?.startsWith('cs_test_'));
-    const session=await stripe.checkout.sessions.retrieve(row.session,{expand:['payment_intent.latest_charge']});
+    const session=await stripe.checkout.sessions.retrieve(row.session,{expand:[audit?'payment_intent.latest_charge.balance_transaction':'payment_intent.latest_charge']});
     const intent=session.payment_intent, charge=intent?.latest_charge;
     requireMatch(session.id===row.session && session.livemode===false && session.mode==='payment' &&
         session.status==='complete' && session.payment_status==='paid' && session.currency==='usd' &&
@@ -20,21 +24,47 @@ export async function verifiedCharge(stripe,row,quote) {
         intent.amount_received===quote.total && intent.transfer_group==='sf-test-'+row.id &&
         charge?.livemode===false && charge.id?.startsWith('ch_') && charge.payment_intent===intent.id &&
         charge.paid && charge.captured && charge.amount_captured===quote.total && charge.currency==='usd' &&
-        charge.amount_refunded===0 && charge.disputed===false);
-    return charge.id;
+        (charge.amount_refunded===0 || audit && charge.amount_refunded===quote.total) && charge.disputed===false);
+    return charge;
 }
 
-function checkTransfer(t,record) {
+export function checkTransfer(t,record) {
     requireMatch(t?.livemode===false && t.id?.startsWith('tr_') && (!record.transfer || t.id===record.transfer) &&
         t.amount===record.amount && t.currency==='usd' && t.destination===record.recipient &&
         t.transfer_group==='sf-test-'+record.order_id && t.source_transaction===record.charge &&
         t.metadata?.order===record.order_id && t.amount_reversed===0 && t.reversed===false);
 }
 
-function checkPayout(p,record) {
+export function checkPayout(p,record) {
     requireMatch(p?.livemode===false && p.id?.startsWith('po_') && (!record.payout || p.id===record.payout) &&
         p.amount===record.amount && p.currency==='usd' && p.automatic===false && p.type==='bank_account' &&
         p.metadata?.order===record.order_id && p.metadata.transfer===record.transfer && statuses.includes(p.status));
+}
+
+// Both a signed notification and a manual refresh read the existing payout.
+// Never use the status from the notification. Delivery order is not guaranteed.
+export async function refreshPayout(q,stripe,record) {
+    requireMatch(record.payout?.startsWith('po_') && record.recipient?.startsWith('acct_') && record.transfer);
+    const payout=await stripe.payouts.retrieve(record.payout,{},{stripeAccount:record.recipient});
+    checkPayout(payout,record);
+    if (record.status===payout.status) return record;
+    const next={
+        pending:['in_transit','paid','failed','canceled'],
+        in_transit:['paid','failed','canceled'],
+        paid:['failed'],
+    };
+    // Recheck after a concurrent update. A bank failure can arrive after
+    // payment or even after the order was closed. Never issue a replacement.
+    for (let attempt=0;attempt<2;attempt++) {
+        if (!next[record.status]?.includes(payout.status)) break;
+        const [changed]=await q(`UPDATE sf_test_disbursements SET status=?
+            WHERE order_id=? AND payout=? AND recipient=? AND status=? RETURNING *`,
+            payout.status,record.order_id,record.payout,record.recipient,record.status);
+        if (changed) return changed;
+        record=await readLedger(q,record.order_id);
+        checkPayout(payout,record);
+    }
+    return record;
 }
 
 const report=record=>({status:record.status,amount:record.amount,transferred:!!record.transfer,bankPayout:!!record.payout});
@@ -108,13 +138,7 @@ export async function payoutTest(q,row,stripe,start,active) {
         }
         if (record.payout) {
             stage='payout status';
-            const payout=await stripe.payouts.retrieve(record.payout,{},ctx);
-            checkPayout(payout,record);
-            if (record.status!==payout.status) {
-                await q(`UPDATE sf_test_disbursements SET status=? WHERE order_id=? AND payout=? AND status=?`,
-                    payout.status,id,record.payout,record.status);
-                record=await readLedger(q,id);
-            }
+            record=await refreshPayout(q,stripe,record);
         }
         return complete(record);
     } catch (err) {

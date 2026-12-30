@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import { testWebhook } from '../../src/lib/studforge/test-webhook.mjs';
 import { confirmTestEvent } from '../../src/lib/studforge/test-checkout.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -38,6 +39,7 @@ function setup(t) {
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0006_test_payouts.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0007_test_delivery.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0008_test_resolution.sql').toString());
+    for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0009_test_readiness.sql').toString());
     async function q(sql,...params) {
         try { return db.prepare(sql).all(...params.map(String)); }
         catch(e) {
@@ -833,6 +835,11 @@ test('Connect and Shippo test contracts, signed webhooks, duplicate events, PDF 
             return {id:'cs_test_dummy',livemode:false,url:'https://checkout.stripe.com/test'};
         }}}};
     const send=async(url,init)=>{
+        if (url.endsWith('/addresses/')) {
+            const address=JSON.parse(init.body);
+            assert.equal(address.validate,true);
+            return Response.json({...address,validation_results:{is_valid:true}});
+        }
         requests.push({url,method:init.method,...JSON.parse(init.body||'{}')});
         assert.equal(init.headers.Authorization,'ShippoToken shippo_test_dummy');
         return Response.json({test:true,status:'SUCCESS',...(url.endsWith('shipments/')?
@@ -1564,4 +1571,399 @@ test('Unquoted reservations, hidden estimates and unpaid quotes cancel without p
         assert.equal((await f.act('first','testOrders')).body.rows.length,0);
         assert.equal(f.db.prepare('SELECT COUNT(*) n FROM sf_test_refunds').get().n,0);
     }
+});
+
+const connectSecret='whsec_connect_test';
+function sender(f) {
+    const stripe=new Stripe(sandbox.STUDFORGE_STRIPE_TEST_KEY);
+    const client={...f.client,webhooks:stripe.webhooks};
+    const services=testServices({...sandbox,STUDFORGE_STRIPE_TEST_CONNECT_WEBHOOK:connectSecret},
+        'https://preview.vercel.app',{client});
+    return async(event,{connected=!!event.account,secret=connected?connectSecret:sandbox.STUDFORGE_STRIPE_TEST_WEBHOOK,
+        host=new URL(origin).host,scope=origin,raw,config=services}={})=>{
+        const payload=JSON.stringify(event);
+        const signature=stripe.webhooks.generateTestHeaderString({payload,secret});
+        const req=new Request(origin+'/api/studforge/test-webhook'+(connected?'?connect=1':''),{
+            method:'POST',headers:{host,'stripe-signature':signature},body:raw??payload,
+        });
+        return (await testWebhook(req,f.q,scope,config)).status;
+    };
+}
+function bankEvent(f) {
+    return {id:'evt_test',type:'payout.paid',account:'acct_seller',livemode:false,
+        data:{object:{...f.getPayout(),object:'payout',status:'paid'}}};
+}
+
+test('Signed test updates require the right endpoint, connected account, signature, origin and object',async t=>{
+    const f=await readyPayout(t);
+    await f.act('seller','testPayout');
+    const send=sender(f), event=bankEvent(f);
+    assert.equal(testServices({...sandbox,STUDFORGE_STRIPE_TEST_CONNECT_WEBHOOK:sandbox.STUDFORGE_STRIPE_TEST_WEBHOOK},
+        'https://preview.vercel.app'),null);
+    assert.equal(await send(event,{config:sim}),404);
+    assert.equal(await send(event,{config:f.services}),404);
+    assert.equal(await send(event,{secret:sandbox.STUDFORGE_STRIPE_TEST_WEBHOOK}),400);
+    assert.equal(await send(event,{host:'other.example.org'}),404);
+    assert.equal(await send(event,{raw:' '.repeat(262145)}),400);
+    assert.equal(await send(event,{raw:JSON.stringify(event)+' '}),400);
+    f.getPayout().status='paid';
+    assert.equal(await send(event,{connected:false}),204);
+    assert.equal(await send(event,{scope:'https://other.example.org',host:'other.example.org'}),204);
+    for (const patch of [{livemode:true},{account:'acct_else'},{account:undefined},{type:'charge.updated'}])
+        assert.equal(await send({...event,...patch},{connected:true}),204);
+    for (const patch of [{id:'po_unknown'},{object:'charge'},{livemode:true},{amount:2},{currency:'gbp'},
+        {metadata:{order:f.input.id,transfer:'tr_other'}}])
+        assert.equal(await send({...event,data:{object:{...event.data.object,...patch}}}),204);
+    assert.equal((await f.read('seller')).disbursement.status,'pending');
+    assert.equal(await send(event),204);
+    assert.equal((await f.read('seller')).disbursement.status,'paid');
+    assert.equal(f.calls.length,2);
+});
+
+test('Payout events read current status and reconcile a late bank failure even after closure exactly once',async t=>{
+    const f=await readyPayout(t);
+    await f.act('seller','testPayout');
+    const send=sender(f), event=bankEvent(f);
+    // A signed paid event is not proof of payment. Verify the current test record.
+    assert.equal(await send(event),204);
+    assert.equal((await f.read('seller')).disbursement.status,'pending');
+    f.getPayout().status='paid';
+    assert.equal(await send(event),204);
+    f.getPayout().status='pending';
+    assert.equal((await f.act('seller','testFunds')).body.report.status,'paid');
+    assert.equal((await f.act('seller','testEnd')).status,200);
+    f.getPayout().status='failed';
+    const failure={...event,id:'evt_failure',type:'payout.failed'};
+    assert.deepEqual(await Promise.all([send(failure),send(failure)]),[204,204]);
+    f.getPayout().status='paid';
+    assert.equal(await send(event),204);
+    const seller=(await f.act('seller','testOrders')).body;
+    assert.equal(seller.history[0].bank_status,'failed');
+    assert.equal(seller.notices.filter(n=>n.event==='payout_failed').length,1);
+    const buyer=(await f.act('first','testOrders')).body;
+    assert.equal(buyer.history[0].bank_status,undefined);
+    assert.ok(!buyer.notices.some(n=>n.event.startsWith('payout_')));
+    assert.equal(f.db.prepare('SELECT count(*) n FROM sf_test_moves').get().n,1);
+    assert.equal(f.calls.length,2);
+});
+
+test('Receipt checks are read-only, private, and available after the reservation is closed',async t=>{
+    const f=await readyPayout(t);
+    await f.act('seller','testPayout');
+    f.getPayout().status='paid';
+    await f.act('seller','testFunds');
+    await f.act('seller','testEnd');
+    const buyer=(await f.act('first','testReceipt')).body.receipt;
+    assert.deepEqual(buyer.bill,{items:2500,shipping:500,total:3000});
+    assert.equal(buyer.check,undefined);
+    for (const who of ['first','second'])
+        assert.equal((await f.act(who,'testReconcile',{kind:'payout'})).status,409);
+    assert.equal((await f.act('seller','testReconcile',{kind:'refund'})).status,409);
+    const seller=(await f.act('seller','testReceipt')).body.receipt;
+    assert.equal(seller.check,'payout');
+    assert.equal(seller.bill.seller.proceeds,2233);
+    assert.doesNotMatch(JSON.stringify(seller),/acct_|cs_test|tr_test|po_test|ch_test|test_tx/);
+    const panel=checkoutPanel({trade:(action,data)=>f.act('seller',action,data).then(r=>r.body),
+        btn:(action,label)=>'<button>'+label+'</button>',mode:()=>'sandbox',
+        esc:String,thumb:()=>'',money:n=>'$'+(n/100).toFixed(2),when:String});
+    await panel.act('testOrders');
+    await panel.act('testReceipt',0);
+    assert.match(panel.list(),/Bank payout paid/);
+    f.getPayout().status='failed';
+    await panel.act('testReconcile');
+    assert.match(panel.list(),/Bank payout failed/);
+    assert.match(panel.list(),/Needs review/);
+    assert.match(panel.list(),/Checked against Stripe/);
+    assert.equal(f.calls.length,2);
+});
+
+test('Payout verification failures are retryable, never commit an unverified response or disclose errors',async t=>{
+    const f=await readyPayout(t);
+    await f.act('seller','testPayout');
+    const send=sender(f), event=bankEvent(f);
+    f.client.payouts.retrieve=async()=>{throw Error('private');};
+    assert.equal(await send(event),503);
+    const result=await f.act('seller','testReconcile',{kind:'payout'});
+    assert.equal(result.status,503);
+    assert.doesNotMatch(result.body.error,/private/);
+    f.client.payouts.retrieve=async()=>({...f.getPayout(),livemode:true,status:'paid'});
+    assert.equal(await send(event),503);
+    assert.equal((await f.read('seller')).disbursement.status,'pending');
+    assert.equal(f.calls.length,2);
+});
+
+test('Signed platform refunds repair a missing response without another refund or postage request',async t=>{
+    const f=await readyPayout(t,false);
+    let current,creates=0,labels=0;
+    f.client.refunds={create:async data=>{
+        creates++;
+        current={...data,object:'refund',id:'re_test',currency:'usd',status:'succeeded'};
+        throw Error('lost response');
+    },retrieve:async id=>{assert.equal(id,'re_test');return current;}};
+    f.services.voidLabel=async()=>{labels++;return {id:'sample',status:'succeeded'};};
+    assert.equal((await f.act('first','testCancel')).status,503);
+    const send=sender(f),event={livemode:false,id:'evt_refund',type:'refund.updated',data:{object:{...current}}};
+    assert.equal(await send({...event,account:'acct_seller'}),204);
+    assert.equal(await send(event,{secret:connectSecret}),400);
+    for (const patch of [{amount:1},{charge:'ch_other'},{currency:'cad'},{livemode:true},{object:'payout'}])
+        assert.equal(await send({...event,data:{object:{...current,...patch}}}),204);
+    assert.equal((await f.read('seller')).refund.status,'requested');
+    assert.equal((await f.act('first','testReconcile',{kind:'refund'})).status,409);
+    assert.equal(await send(event),204);
+    assert.equal(await send(event),204);
+    assert.equal((await f.read('first')).refund.status,'succeeded');
+    const desk=(await f.act('first','testOrders')).body;
+    assert.equal(desk.history[0].postage,'requested');
+    assert.equal(labels,0);
+    assert.equal((await f.act('seller','testResume')).status,200);
+    assert.equal(labels,1);
+    assert.equal(creates,1);
+    assert.equal((await f.act('second','testReconcile',{kind:'refund'})).status,409);
+    const receipt=(await f.act('first','testReconcile',{kind:'refund'})).body.receipt;
+    assert.equal(receipt.status,'succeeded');
+    assert.equal(receipt.check,'refund');
+    assert.equal(receipt.bill.total,receipt.amount);
+    current.status='pending';
+    assert.equal(await send(event),204);
+    assert.equal((await f.act('seller','testReceipt')).body.receipt.status,'succeeded');
+    current.status='failed';
+    assert.equal(await send({...event,type:'refund.failed'}),204);
+    assert.equal((await f.act('first','testReceipt')).body.receipt.status,'failed');
+    assert.equal(creates,1);
+    assert.equal(labels,1);
+    assert.equal(f.db.prepare('SELECT count(*) n FROM sf_test_moves').get().n,0);
+});
+
+test('Failed bank payout blocks early close even from a stale tab and does not allow a replacement',async t=>{
+    const f=await readyPayout(t);
+    await f.act('seller','testPayout');
+    f.getPayout().status='failed';
+    await f.act('seller','testFunds');
+    for (const who of ['seller','first']) {
+        const order=await f.read(who);
+        assert.equal(order.canClose,undefined);
+        assert.equal(order.releaseBlocked,true);
+        assert.equal((await f.act(who,'testEnd')).status,409);
+    }
+    assert.equal((await f.act('seller','testPayout')).body.report.status,'failed');
+    assert.equal(f.calls.length,2);
+});
+
+test('Simulation receipts show a full return to zero and never suggest an external check',async t=>{
+    const f=await paidTestOrder(t,'offer');
+    await f.act('first','testCancel');
+    const panel=checkoutPanel({trade:(action,data)=>f.act('first',action,data).then(r=>r.body),
+        btn:(action,label)=>'<button>'+label+'</button>',mode:()=>'simulate',
+        esc:String,thumb:()=>'',money:n=>'$'+(n/100).toFixed(2),when:String});
+    await panel.act('testOrders');
+    await panel.act('testReceipt',0);
+    assert.match(panel.list(),/Refund including shipping/);
+    assert.match(panel.list(),/Buyer total<\/dt><dd>\$0\.00/);
+    assert.doesNotMatch(panel.list(),/proceeds|card fee|Check refund status|Check payout status/);
+    assert.equal((await f.act('first','testReconcile',{kind:'refund'})).status,409);
+});
+
+import receiver from './events/receiver.mjs';
+import sharp from 'sharp';
+import { createHmac } from 'node:crypto';
+
+function testReceiver(f) {
+    const env={TEST_ORIGIN:origin,PLATFORM_SECRET:sandbox.STUDFORGE_STRIPE_TEST_WEBHOOK,CONNECT_SECRET:connectSecret,
+        SHIPPO_SECRET:'sample-secret',TEST_DB:{
+            prepare:sql=>({run:()=>f.q(sql),bind:(...args)=>({run:()=>f.q(sql,...args),all:async()=>({results:await f.q(sql,...args)})})}),
+            batch:async list=>{for (const stmt of list) await stmt.bind().run();},
+        }};
+    const send=async (event,route='connect',secret=route==='connect'?env.CONNECT_SECRET:env.PLATFORM_SECRET)=>{
+        const payload=JSON.stringify(event);
+        const signature=Stripe.webhooks.generateTestHeaderString({payload,secret});
+        return (await receiver.fetch(new Request('https://events.example.org/stripe/'+route,{
+            method:'POST',headers:{'stripe-signature':signature},body:payload}),env)).status;
+    };
+    return {send,env};
+}
+
+test('separate test receiver checks signatures and queues only matching orders without personal data',async t=>{
+    const f=await readyPayout(t);
+    await f.act('seller','testPayout');
+    const {send,env}=testReceiver(f);
+    const event=bankEvent(f);
+    event.data.object.name='private-name';
+    const count=()=>f.db.prepare('SELECT count(*) AS n FROM sf_test_inbox').get().n;
+    assert.equal(await send(event,'platform',env.CONNECT_SECRET),400);
+    assert.equal(await send(event,'platform'),204);
+    assert.equal(await send({...event,livemode:true}),204);
+    env.TEST_ORIGIN='https://another.example.org';
+    assert.equal(await send(event),204);
+    assert.equal(count(),0);
+    env.TEST_ORIGIN=origin;
+    assert.equal(await send(event),204);
+    assert.equal(await send(event),204);
+    assert.equal(count(),1);
+    const item=()=>f.db.prepare('SELECT * FROM sf_test_inbox').get();
+    assert.doesNotMatch(item().payload,/private-name/);
+    await f.act('second','testOrders');
+    assert.equal(item().attempts,0);
+    const original=f.services.refreshPayout;
+    f.services.refreshPayout=async()=>{throw Error('temporary');};
+    assert.equal((await f.act('first','testOrders')).status,200);
+    assert.equal(item().attempts,1);
+    assert.equal(item().handled,null);
+    f.services.refreshPayout=original;
+    f.getPayout().status='paid';
+    f.db.exec('UPDATE sf_test_inbox SET retry=0');
+    assert.equal((await f.read('seller')).disbursement.status,'paid');
+    assert.equal(item().payload,'{}');
+    assert.ok(item().handled);
+    assert.equal(f.calls.length,2);
+    const session={...f.session,object:'checkout.session',customer_email:'secret@example.org'};
+    const platform={id:'evt_checkout',type:'checkout.session.completed',livemode:false,data:{object:session}};
+    assert.equal(await send(platform,'platform'),204);
+    assert.equal(count(),2);
+    assert.doesNotMatch(f.db.prepare("SELECT payload FROM sf_test_inbox WHERE id='evt_checkout'").get().payload,/customer|secret|payment_intent/);
+    await f.act('seller','testOrders');
+    assert.equal(f.db.prepare('SELECT count(handled) AS n FROM sf_test_inbox').get().n,2);
+    f.db.exec('UPDATE sf_test_inbox SET received=1');
+    await receiver.scheduled({},env);
+    assert.equal(count(),0);
+});
+
+test('signed test carrier scans ignore unknown labels, invalid signatures, duplicates and older scans',async t=>{
+    const f=await readyPayout(t,false);
+    const {env}=testReceiver(f);
+    const tracking='9400100111111111111111';
+    f.db.prepare("UPDATE sf_test_orders SET label=json_set(label,'$.tracking',?)").run(tracking);
+    const send=async (status,age=0,number=tracking,testMode=true,secret=env.SHIPPO_SECRET)=>{
+        const time=Math.floor(Date.now()/1000);
+        const payload=JSON.stringify({event:'track_updated',test:testMode,
+            data:{carrier:'usps',tracking_number:number,tracking_status:{status,status_date:new Date(Date.now()-age).toISOString()}}});
+        const sig=createHmac('sha256',secret).update(time+'.'+payload).digest('hex');
+        return (await receiver.fetch(new Request('https://events.example.org/shippo/tracking',{
+            method:'POST',headers:{'shippo-auth-signature':'t='+time+',v1='+sig},body:payload}),env)).status;
+    };
+    assert.equal(await send('DELIVERED',0,tracking,true,'wrong'),400);
+    assert.equal(await send('DELIVERED',0,tracking,false),204);
+    assert.equal(await send('DELIVERED',0,tracking+'1'),204);
+    assert.equal((await f.read('seller')).delivery.transit,null);
+    assert.equal(await send('FAILURE',10000),204);
+    const d=(await f.read('seller')).delivery;
+    assert.equal(d.exception,'failure');
+    assert.ok(d.transit);
+    assert.equal((await f.act('first','testCancel')).status,409);
+    assert.equal(await send('DELIVERED',30000),204);
+    assert.equal((await f.read('first')).delivery.delivered,null);
+    assert.equal(await send('DELIVERED'),204);
+    assert.ok((await f.read('first')).delivery.delivered);
+    assert.equal(await send('RETURNED'),204);
+    assert.equal((await f.read('first')).delivery.exception,undefined);
+    assert.equal((await f.act('first','testAcceptDelivery')).status,200);
+});
+
+test('returned test package can be disputed before delivery and cannot be released to the seller',async t=>{
+    const {act,db,read}=await paidTestOrder(t);
+    db.exec("INSERT INTO sf_test_reviewers VALUES('second')");
+    for (const action of ['testLabel','testTransit','testReturn']) assert.equal((await act('seller',action)).status,200);
+    assert.equal((await read('first')).delivery.exception,'returned');
+    assert.equal((await act('seller','testDelivered')).status,409);
+    assert.equal((await act('first','testIssue',{reason:'wrong'})).status,409);
+    assert.equal((await act('first','testIssue',{reason:'not_received'})).status,200);
+    assert.equal((await act('first','testResolveIssue')).status,409);
+    assert.equal((await act('first','testEscalate')).status,200);
+    assert.equal((await act('second','testRuleRelease')).status,409);
+    assert.equal((await act('second','testRuleRefund')).status,200);
+    assert.equal((await act('first','testReceipt')).body.receipt.status,'succeeded');
+    assert.ok((await act('seller','testOrders')).body.notices.some(n=>n.event==='returned'));
+});
+
+test('private case photos are sanitized, scoped, replaceable, expiring and deleted on resolution',async t=>{
+    const f=await paidTestOrder(t);
+    const {act,db}=f;
+    db.exec("INSERT INTO sf_test_reviewers VALUES('second'),('seller')");
+    const bytes=await sharp({create:{width:850,height:600,channels:3,background:'blue'}}).withMetadata().jpeg().toBuffer();
+    const photo='data:image/jpeg;base64,'+bytes.toString('base64');
+    assert.equal((await act('first','testPhoto',{photo})).status,409);
+    await dispute(f);
+    assert.equal((await act('first','testPhoto',{photo:'data:image/jpeg;base64,AA=='})).status,400);
+    assert.equal((await act('first','testPhoto',{photo,confirm:false})).status,409);
+    const result=await act('first','testPhoto',{photo});
+    assert.equal(result.status,200);
+    const cleaned=await sharp(Buffer.from(result.body.photos[0].photo.split(',')[1],'base64')).metadata();
+    assert.equal(cleaned.width,720);
+    assert.equal(cleaned.exif,undefined);
+    assert.equal((await act('seller','testEvidence')).body.photos.length,0);
+    assert.equal((await act('second','testEvidence')).status,409);
+    await act('seller','testPhoto',{photo});
+    await act('first','testEscalate');
+    assert.equal((await act('seller','testEvidence')).body.photos.length,1);
+    assert.equal((await act('second','testEvidence')).body.photos.length,2);
+    assert.equal((await act('second','testPhoto',{photo})).status,409);
+    assert.equal((await act('seller','testRemovePhoto')).body.photos.length,0);
+    assert.doesNotMatch(JSON.stringify((await act('second','testOrders')).body),/data:image/);
+    db.exec('UPDATE sf_test_evidence SET expires=1');
+    assert.equal((await act('second','testEvidence')).body.photos.length,0);
+    await act('first','testPhoto',{photo});
+    assert.equal((await act('second','testRuleRelease')).status,200);
+    assert.equal(db.prepare('SELECT count(*) n FROM sf_test_evidence').get().n,0);
+    assert.equal((await act('first','testEvidence')).status,409);
+});
+
+test('test fee audit is read only, scoped to seller and verifies each balance source',async t=>{
+    const f=await readyPayout(t);
+    await f.act('seller','testPayout');
+    const line=(source,amount,fee=0)=>({source,id:'txn_'+source,currency:'usd',amount,fee,net:amount-fee,available_on:1780000000,status:'available'});
+    const ch=f.session.payment_intent.latest_charge;
+    ch.balance_transaction=line(ch.id,3000,125);
+    const tr=await f.client.transfers.retrieve('tr_test');
+    tr.balance_transaction=line(tr.id,-2233);
+    f.getPayout().balance_transaction=line('po_test',-2233);
+    assert.equal((await f.act('first','testFees')).status,409);
+    const audit=await f.act('seller','testFees');
+    assert.equal(audit.status,200);
+    assert.deepEqual(audit.body.receipt.finance.map(x=>[x.kind,x.net]),[['charge',2875],['payout',-2233],['transfer',-2233]]);
+    assert.equal((await f.act('first','testReceipt')).body.receipt.finance,undefined);
+    assert.doesNotMatch(JSON.stringify(audit.body),/txn_|acct_|po_test|ch_test/);
+    tr.balance_transaction.source='tr_wrong';
+    assert.equal((await f.act('seller','testFees')).status,503);
+    assert.equal(f.calls.length,2);
+});
+
+test('Shippo checks both US fixtures before quoting and validates tracking responses',async()=>{
+    const calls=[];
+    const services=testServices(sandbox,'https://preview.vercel.app',{client:{},send:async(url,init)=>{
+        calls.push(url);
+        if (url.includes('tracks/')) return Response.json({carrier:'usps',tracking_number:'12345678',
+            tracking_status:{status:'TRANSIT',status_date:new Date().toISOString()}});
+        const address=JSON.parse(init.body);
+        return Response.json({...address,validation_results:{is_valid:address.state==='CA'}});
+    }});
+    await assert.rejects(services.rate({length:1,width:1,height:1,weight:1},false));
+    assert.equal(calls.length,2);
+    assert.ok(calls.every(url=>url.endsWith('/addresses/')));
+    await assert.rejects(services.tracking('../number'));
+    await assert.rejects(services.tracking('55555555'));
+    assert.equal((await services.tracking('12345678')).status,'transit');
+});
+
+test('case controls reflect the reviewer role and require a delivery for a release',async t=>{
+    const f=await paidTestOrder(t);
+    f.db.exec("INSERT INTO sf_test_reviewers VALUES('second')");
+    for (const step of ['testLabel','testTransit','testFailure']) await f.act('seller',step);
+    const panel=who=>checkoutPanel({trade:(action,data)=>f.act(who,action,data).then(r=>r.body),
+        btn:(_,label)=>'<button>'+label+'</button>',mode:()=>'simulate',
+        esc:String,thumb:()=>'',money:String,when:String});
+    const buyer=panel('first');
+    await buyer.act('testOrders');
+    await buyer.act('openTest',0);
+    assert.match(buyer.detail(),/Report item not received/);
+    await f.act('first','testIssue',{reason:'not_received'});
+    await f.act('first','testEscalate');
+    await buyer.act('testRefresh');
+    await buyer.act('testEvidence');
+    assert.match(buyer.list(),/Add test photo/);
+    const reviewer=panel('second');
+    await reviewer.act('testOrders');
+    assert.match(reviewer.list(),/Refund buyer/);
+    assert.doesNotMatch(reviewer.list(),/Approve seller release/);
+    await reviewer.act('testReviewEvidence',0);
+    assert.match(reviewer.list(),/No photos submitted/);
+    assert.doesNotMatch(reviewer.list(),/Add test photo/);
 });

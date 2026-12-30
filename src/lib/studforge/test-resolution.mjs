@@ -1,3 +1,4 @@
+import { checkPayment } from './test-reconciliation.mjs';
 import { resumeRefund } from './test-refunds.mjs';
 
 const conflict=()=>({status:409,body:{error:'The test order changed or is unavailable. Refresh test orders.'}});
@@ -20,17 +21,22 @@ export async function desk(q,owner,origin,mode) {
         AND (t.seller=? OR n.event NOT LIKE 'payout_%')
         ORDER BY unread DESC,n.id DESC LIMIT 50`,owner,...args,owner);
     const history=await q(`SELECT t.id,p.title,p.units,i.delta,r.amount,r.status,r.postage,t.state,
+        CASE WHEN t.seller=? THEN d.status END AS bank_status,
         t.paid IS NOT NULL AS paid,t.deadline,c.decision,c.escalated,e.issue_reason,p.created
         FROM sf_test_orders t JOIN sf_test_receipts p ON p.order_id=t.id
         LEFT JOIN sf_test_inventory i ON i.order_id=t.id AND i.owner=?
+        LEFT JOIN sf_test_disbursements d ON d.order_id=t.id
         LEFT JOIN sf_test_refunds r ON r.order_id=t.id
         LEFT JOIN sf_test_cases c ON c.order_id=t.id
         LEFT JOIN sf_test_delivery e ON e.order_id=t.id ${scope}
         AND (i.delta IS NOT NULL OR t.state IN ('closed','void') OR r.status IS NOT NULL OR t.deadline<=unixepoch())
-        ORDER BY CASE WHEN r.status IN ('requested','pending') OR r.postage IN ('checking','queued') THEN 1 ELSE 0 END DESC,p.created DESC,p.rowid DESC LIMIT 40`,owner,...args);
+        ORDER BY CASE WHEN r.status IN ('requested','pending','failed') OR r.postage IN ('requested','checking','queued','review')
+            OR (t.seller=? AND d.status IN ('failed','canceled')) THEN 1 ELSE 0 END DESC,
+            p.created DESC,p.rowid DESC LIMIT 40`,owner,owner,...args,owner);
     const reviews=await q(`SELECT t.id,p.title,p.units,c.opened,c.escalated,e.transit_at,e.delivered_at,
         e.issue_reason,json_extract(t.quote,'$.total') AS total ${cases}
         ORDER BY c.escalated LIMIT 40`,origin,origin,mode,owner,origin);
+    for (const item of history) if (!item.bank_status) delete item.bank_status;
     return {notices,history,reviews};
 }
 
@@ -48,13 +54,22 @@ export async function deskAction(q,owner,origin,input,services) {
         return ok({refresh:true});
     }
     if (typeof id!=='string') return conflict();
+    if (action==='testFees') {
+        if (mode!=='sandbox' || !services.reconcileFees) return conflict();
+        const [row]=await q(`SELECT t.*,json_extract(t.quote,'$.items') AS cents FROM sf_test_orders t
+            ${scope} AND t.id=? AND t.seller=? AND t.paid IS NOT NULL`,...args,id,owner);
+        if (!row) return conflict();
+        try {await services.reconcileFees(q,row);}
+        catch {return {status:503,body:{error:'No verified test balance update. Check Stripe permissions and whether the transactions have settled.'}};}
+    }
     if (action==='testRuleRefund' || action==='testRuleRelease') {
         if (input.confirm!==true) return conflict();
         const result=await q(`UPDATE sf_test_cases SET reviewer=?,decision=?,decided=unixepoch()
             WHERE order_id=? AND order_id IN (SELECT t.id ${cases}
+              AND (?='testRuleRefund' OR e.delivered_at IS NOT NULL)
               AND NOT EXISTS(SELECT 1 FROM sf_test_disbursements WHERE order_id=t.id)
               AND NOT EXISTS(SELECT 1 FROM sf_test_refunds WHERE order_id=t.id))
-            RETURNING decision`,owner,action==='testRuleRefund'?'refund':'release',id,origin,origin,mode,owner,origin);
+            RETURNING decision`,owner,action==='testRuleRefund'?'refund':'release',id,origin,origin,mode,owner,origin,action);
         if (!result.length) return conflict();
         if (action==='testRuleRefund') {
             const [row]=await q(`SELECT *,json_extract(quote,'$.items') AS cents FROM sf_test_orders WHERE id=?`,id);
@@ -70,14 +85,41 @@ export async function deskAction(q,owner,origin,input,services) {
         const result=await resumeRefund(q,row,services);
         return result?.status>299?result:ok({refresh:true});
     }
-    if (action==='testReceipt') {
+    if (action==='testReconcile') {
+        try {
+            if (!await checkPayment(q,origin,services,id,owner,input.kind)) return conflict();
+        } catch {
+            return {status:503,body:{error:'Could not verify the latest Stripe test status. Check again shortly.'}};
+        }
+    }
+    if (['testReceipt','testReconcile','testFees'].includes(action)) {
         const [data]=await q(`SELECT p.contents,p.units,p.title,t.state,t.paid,i.delta,r.amount,r.postage,r.status,
-            c.decision,e.issue_reason,e.transit_at,e.delivered_at,e.accepted_at,c.decided
+            c.decision,e.issue_reason,e.transit_at,e.delivered_at,e.accepted_at,c.decided,
+            t.quote,t.seller,d.status AS bank_status,d.amount AS bank_amount,
+            d.payout IS NOT NULL AS has_payout,r.refund IS NOT NULL AS has_refund
             FROM sf_test_orders t JOIN sf_test_receipts p ON p.order_id=t.id
             LEFT JOIN sf_test_inventory i ON i.order_id=t.id AND i.owner=?
+            LEFT JOIN sf_test_disbursements d ON d.order_id=t.id
             LEFT JOIN sf_test_refunds r ON r.order_id=t.id LEFT JOIN sf_test_cases c ON c.order_id=t.id
             LEFT JOIN sf_test_delivery e ON e.order_id=t.id ${scope} AND t.id=?`,owner,...args,id);
-        return data?ok({receipt:{...data,contents:JSON.parse(data.contents)}}):conflict();
+        if (!data) return conflict();
+        const {quote,seller,bank_status,bank_amount,has_payout,has_refund,...receipt}=data;
+        receipt.contents=JSON.parse(data.contents);
+        if (data.paid) {
+            const {items,shipping,total,commission,processing,proceeds}=JSON.parse(quote);
+            receipt.bill={items,shipping,total};
+            if (seller===owner) {
+                receipt.bill.seller={commission,processing,proceeds};
+                if (bank_status) receipt.bill.bank={status:bank_status,amount:bank_amount};
+                if (mode==='sandbox') {
+                    receipt.finance=await q(`SELECT kind,amount,fee,net,available,checked FROM sf_test_finance
+                        WHERE order_id=? ORDER BY kind`,id);
+                }
+                if (mode==='sandbox' && has_payout) receipt.check='payout';
+            }
+            if (mode==='sandbox' && has_refund) receipt.check='refund';
+        }
+        return ok({receipt});
     }
     return conflict();
 }

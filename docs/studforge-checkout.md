@@ -1,4 +1,4 @@
-# StudForge Sprints 6–7 · US test checkout and delivery
+# StudForge Sprints 6–8 · US test checkout and delivery
 
 ## Try a sale on this PC
 
@@ -13,7 +13,7 @@ Run `npm run studforge:checkout-demo` on Node 22.17+ with dependencies installed
 
 ## Marketplace with two test accounts
 
-Use a dedicated nonproduction D1 database with the [passkey setup](studforge-collections.md#cloudflare-d1-pilot). Apply the migrations through `0004_fulfillment.sql`, then `db/studforge/d1/0005_test_checkout.sql`, `db/studforge/d1/0006_test_payouts.sql`, `db/studforge/d1/0007_test_delivery.sql` and `db/studforge/d1/0008_test_resolution.sql` in order. Simulation and provider tests need all four test migrations. Apply them only on test D1. Use separate browser profiles for seller and buyer. Set the server variable `STUDFORGE_CHECKOUT=simulate` for the same sample flow. The exact D1 origin must be an HTTPS Vercel preview or HTTP localhost with a port. Leaving checkout unset disables all order endpoints. Production is blocked.
+Use a dedicated nonproduction D1 database with the [passkey setup](studforge-collections.md#cloudflare-d1-pilot). Apply the migrations through `0004_fulfillment.sql`, then `db/studforge/d1/0005_test_checkout.sql`, `db/studforge/d1/0006_test_payouts.sql`, `db/studforge/d1/0007_test_delivery.sql`, `db/studforge/d1/0008_test_resolution.sql` and `db/studforge/d1/0009_test_readiness.sql` in order. Simulation and provider tests need all five test migrations. Apply them only on test D1. Use separate browser profiles for seller and buyer. Set the server variable `STUDFORGE_CHECKOUT=simulate` for the same sample flow. The exact D1 origin must be an HTTPS Vercel preview or HTTP localhost with a port. Leaving checkout unset disables all order endpoints. Production is blocked.
 
 - Post a fresh listing or bounty. Prices and counters are for items only, in USD. Review and save old drafts again. Older delivered totals, pickup offers and prior holds cannot enter checkout. Withdraw or close and repost. Earlier shipped orders retain their receipt history.
 - Reserve a listing, or negotiate and accept an offer. Open **Marketplace → Test orders** in each account. Only the two members can see an order. The seller selects one of three weight and dimension presets, confirms the sealed parcel and selects the label option. The buyer waits for seller approval.
@@ -30,6 +30,7 @@ Use the same Stripe sandbox for Connect and Checkout. If seller creation returns
 | STUDFORGE_CHECKOUT | `sandbox` |
 | STUDFORGE_STRIPE_TEST_KEY | Dedicated Stripe sandbox key. Use restricted access with Write on Checkout Sessions, Accounts v2, Account Links, Transfers and **Charges and Refunds** on the platform account. A key that can create Checkout Sessions may still lack the permission to refund a paid order. Under Connect permissions, allow Balance Read and Payouts Write for the seller account. |
 | STUDFORGE_STRIPE_TEST_WEBHOOK | Use a signing secret for the provider-accessible test webhook. On the protected preview without a reachable endpoint, check Stripe directly. |
+| STUDFORGE_STRIPE_TEST_CONNECT_WEBHOOK | Optional separate signing secret for the connected-account test payout destination. |
 | STUDFORGE_SHIPPO_TEST_KEY | [Shippo test token](https://docs.goshippo.com/guides/testing) for a test account with USPS rates |
 
 On a protected preview, return to **Marketplace → Test orders**, then open or refresh the order. The server retrieves the [Checkout Session](https://docs.stripe.com/api/checkout/sessions/retrieve) directly from Stripe using the session ID already linked to that order. Both members can trigger this check. Only a matching paid test session can advance the order. This path requires only the two test API keys. With no webhook secret, the webhook endpoint is disabled.
@@ -56,6 +57,37 @@ The Shippo adapter selects an eligible USPS Ground Advantage or Priority Mail te
 - **Marketplace → Test orders** contains in-app notifications and the latest receipts. Open the marketplace or refresh the order list for updates. Read state belongs to each account. No email, phone or push messages are sent.
 - Receipt details show the original grouped allocation or kit count with declared omissions. Acceptance or an independent seller decision creates a single movement with opposite buyer and seller entries in `sf_test_inventory`. Refunds and cancellations leave no movement. The test journal never rewrites personal collection snapshots. The original hold releases on closing the exercise, a successful cancellation, or expiry.
 
+## Sprint 8 · Test payment reconciliation
+
+Open **Marketplace → Test orders → View receipt**. In simulation, complete one order and cancel a second paid order before the carrier scan. Compare buyer and seller views. A full refund includes shipping and leaves the buyer total at zero. The seller alone sees estimated commission, card processing and proceeds on a completed sale. The demo can also run on another loopback port via `STUDFORGE_DEMO_PORT`.
+
+A protected test deployment works without inbound notifications. When a provider reference is saved, **Check payout status** on the seller receipt or **Check refund status** on either receipt reads the existing Stripe test record. These checks also work on closed receipts. A provider check never submits another payment or label. The separate **Check refund** action in order history can resume unfinished work, including a previously requested unused label refund.
+
+### Signed test events on the protected preview
+
+Use separate [Stripe event destinations](https://docs.stripe.com/connect/webhooks?accounts-namespace=v2) in test mode with v1 snapshot events. Use the StudForge sandbox in [Workbench](https://dashboard.stripe.com/workbench/webhooks). Select **Add destination → Webhook endpoint** once per source. Use separate signing secrets on the Cloudflare test receiver. Keep the Vercel preview protected.
+
+| Source | URL path | Event types |
+| --- | --- | --- |
+| Your account | `https://studforge-test-events.tony-e40.workers.dev/stripe/platform` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `refund.created`, `refund.updated`, `refund.failed` |
+| Connected accounts | `https://studforge-test-events.tony-e40.workers.dev/stripe/connect` | `payout.created`, `payout.updated`, `payout.paid`, `payout.failed`, `payout.canceled` |
+
+The Worker configuration is in `scripts/studforge/events/wrangler.jsonc`. Check the preview origin and test D1 binding before deployment. Deploy with `wrangler deploy --config scripts/studforge/events/wrangler.jsonc`. Store the corresponding endpoint secrets as `PLATFORM_SECRET` and `CONNECT_SECRET` using the Worker's secret settings. Never use Stripe API keys in the receiver. The Vercel signing variables are only for the alternative direct route on an accessible test host.
+
+The receiver verifies the raw [Stripe signature](https://docs.stripe.com/webhooks/signature) and requires the correct test account scope. It ignores live data and uses the Stripe event ID to store only the order fields needed by the preview. Opening or refreshing test orders processes up to four queued notifications for that member at a time. For payouts and refunds the app matches the order, account or charge, currency and amount, then reads the current record from Stripe. A lost refund response can be matched by its original charge and order metadata. Unrelated events are ignored. Invalid signatures return 400. An unavailable receiver returns 503 for retry. An interrupted order update becomes eligible again after 90 seconds. Processed payloads are cleared. A daily cleanup deletes entries older than seven days. No raw event bodies are retained.
+
+Confirm both destinations with test events from Stripe. Look for HTTP 204 under **Event deliveries**, then check the channel, topic and timestamp in `sf_test_signals`. A signed sample with no matching order can prove delivery. Only a matching order can update a receipt. The **Events** tab also supports [resending a recent event](https://docs.stripe.com/webhooks#manual-retries). A 400 from an unsigned probe only proves the signature check is enabled.
+
+Use the seller receipt and notifications to review an unexpected [bank failure after a paid event](https://docs.stripe.com/api/events/types#event_types-payout.failed). Check the existing provider record. Never send replacement funds from a stale tab. In-app notices are unique by order and event. Repeated or delayed events cannot duplicate inventory entries.
+
+### Tracking, evidence and balances
+
+- Shippo checks both fixed US address fixtures using [address validation](https://docs.goshippo.com/api-reference/addresses/create-a-new-address) before quoting. The app never requests member addresses. **Check Shippo tracking** queries the saved test label only. Test labels may have no scans. The two sample scan buttons remain available.
+- The optional `/shippo/tracking` endpoint requires a separate [Shippo signing secret](https://docs.goshippo.com/tracking/webhook-security) named `SHIPPO_SECRET`. Leave it off until Shippo enables signed test notifications. Only a signed test USPS scan with a unique saved label match is eligible. Older scans cannot reverse delivery or a return.
+- In the demo, simulate transit, open **Try a shipping problem**, then choose **Returned to sender**. Switch to Buyer and report non-receipt. A confirmed exception allows a report before delivery. A reviewer cannot approve seller release without delivery. An escalated case freezes later scans.
+- Choose **Case photos** after reporting a problem. Each party can submit, replace or remove one test item photo. The server downsizes it and strips metadata. Only the submitter and an independent reviewer after escalation may read it. Photos are hidden after seven days, purged daily and deleted on resolution. Use no personal images or shipping labels. Keep real evidence disabled pending a retention and moderation review.
+- A seller can open a paid receipt and choose **Check test fees & balances**. StudForge verifies the original charge, linked transfer, bank payout and any successful refund against their [balance transactions](https://docs.stripe.com/api/balance_transactions/object). Only whole-cent totals and dates are saved. Compare the card fee with the estimate. The platform transfer and seller bank payout are separate accounts. Never subtract both from platform revenue. Missing or mismatched records leave the last dated check in place. A test balance check cannot determine real pricing or reconcile monthly account fees.
+
 ## Verify a seller payout in test mode
 
 1. In Stripe's hosted test onboarding, use the fictional US individual and test bank from [Stripe's Connect testing guide](https://docs.stripe.com/connect/testing?accounts-namespace=v2). Reopen the order and check setup. Use a [test card that makes funds immediately available](https://docs.stripe.com/testing#available-balance) at Checkout for a same-session payout test.
@@ -70,4 +102,4 @@ The original Sprint 6 preview test used a $25 listing and $12.49 USPS Ground Adv
 
 Use whole cents. Test commission is 6% for listings and 10% for bounties on items only. The buyer pays shipping with zero simulated tax. Model card costs at 2.9% of the buyer total plus $0.30. Show seller proceeds and a separate one-sale illustration including a $2 monthly active seller cost and a $0.25 plus 0.25% bank payout estimate. The example $25 listing with $5 sample postage yields $30 buyer total, $22.33 before recurring and payout costs, and $20.03 for a one-sale month. Block quotes with nonpositive single-sale proceeds. Monthly and payout costs are illustrative and excluded from the test transfer. Confirm actual [payment](https://stripe.com/pricing) and [Connect](https://stripe.com/connect/pricing) terms before a paid pilot.
 
-Before any live rollout, add private address validation, authenticated carrier events, dispute evidence uploads, financial reconciliation and explicit opt-in collection updates. Before Sprint 8, add signed event handling for payout changes, review Stripe’s notification banner for seller action items, and address seller obligations, tax, actual costs grouped by seller and payout period, support and moderation, security review, cleanup of test records, and explicit approval for real money and postage. Text filters cannot prevent all contact sharing, especially in photos.
+Before any live rollout, verify signed carrier updates and address handling with separately approved data, review the evidence policy, reconcile monthly statements and add opt-in collection updates. Before a paid pilot, verify the two test event destinations, review Stripe’s notification banner for seller action items, and address seller obligations, tax, actual costs grouped by seller and payout period, support and moderation, security review, cleanup of test records, and explicit approval for real money and postage. Text filters cannot prevent all contact sharing, especially in photos.
