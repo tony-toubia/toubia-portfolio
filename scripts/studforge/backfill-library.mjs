@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {publishFile} from './publish-file.mjs';
 import {publishGuide} from './build-guides.mjs';
+import {buildEngineering} from './engineering.mjs';
 import {afterImport,requireLibrary} from './assets.mjs';
 import {spawn,spawnSync} from 'node:child_process';
 import {parseRanking,parseSetPage,plain,selectQueuedSets} from './pipeline-core.mjs';
@@ -132,4 +133,7 @@ if(credits.status)throw new Error('Model credits could not be regenerated');
 console.log(JSON.stringify(report.summary));
 // Only after all local files and credits are ready. Upload failures fail
 // the batch without treating an imported model as a conversion failure.
-if(report.latestBatch.imported) await afterImport();
+if(report.latestBatch.imported) {
+    await buildEngineering();
+    await afterImport();
+}

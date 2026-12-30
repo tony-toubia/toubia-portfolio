@@ -31,6 +31,23 @@ test('curved plastic highlights ignore triangulation and stay off flat end caps'
 });
 const { StudForgePieceImages: Images, BrickBuilder: Builder } = context;
 const Studio = vm.runInContext('PieceStudio', context);
+
+test('guide placements use catalogue geometry for generated parts and preserve imported poses',()=>{
+    const original=context.LEGO_PARTS;
+    let options;
+    const fake={brickBuilder:{createBrickMesh(id,color,o){options=o;return new THREE.Group();}}};
+    try {
+        context.LEGO_PARTS={'3001':{width:2}};
+        const b={partId:'3001',y:1,rotX:Math.PI/2};
+        const part=Studio.prototype.createPlacement.call(fake,b,0);
+        assert.equal(part.position.y,1.96);
+        assert.equal(options.baked,false);
+        const kit=Studio.prototype.createPlacement.call(fake,{...b,baked:true,matrix:[1,0,0,0,1,0,0,0,1]},0);
+        assert.equal(kit.position.y,1);
+        assert.equal(kit.quaternion.w,1);
+        assert.equal(options.baked,true);
+    } finally {context.LEGO_PARTS=original;}
+});
 const {PiecePose, PieceInspector} = vm.runInContext('({PiecePose, PieceInspector})', context);
 
 function renderHarness() {

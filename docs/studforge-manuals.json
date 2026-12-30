@@ -1,0 +1,188 @@
+[
+  {
+    "id": 10214,
+    "page": "https://www.lego.com/en-us/service/building-instructions/10214",
+    "files": [
+      {
+        "title": "Tower Bridge (1/3)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/10214/6146168.pdf",
+        "bytes": 5041329,
+        "sha256": "c9f33849f5cf2bb1e8e4e5843aebdc396c3438645dfae58a76772ea0ff25a88b",
+        "pages": 64,
+        "headingPt": 38,
+        "candidatePages": 56
+      },
+      {
+        "title": "Tower Bridge (2/3)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/10214/6145769.pdf",
+        "bytes": 8355393,
+        "sha256": "448aa5c3bb562f4a8d98c85e5f57a4606fbfe487254f157dc78eda053438e101",
+        "pages": 60,
+        "headingPt": 38,
+        "candidatePages": 45
+      },
+      {
+        "title": "Tower Bridge (3/3)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/10214/6145771.pdf",
+        "bytes": 5851236,
+        "sha256": "c601c32ed72925ea4ea160101d669a5a348d24e717b914dc27be9d2052afbb9f",
+        "pages": 44,
+        "headingPt": 38,
+        "candidatePages": 20
+      }
+    ]
+  },
+  {
+    "id": 10240,
+    "page": "https://www.lego.com/en-us/service/building-instructions/10240",
+    "files": [
+      {
+        "title": "Red Five X-wing Starfighter™ (1/3)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/10240/6052406.pdf",
+        "bytes": 235449075,
+        "sha256": "02d979b54cbb22e271cf5a244b0ef31fa8364024214228853f9a02f0558f6848",
+        "pages": 76,
+        "headingPt": 38,
+        "candidatePages": 41
+      },
+      {
+        "title": "Red Five X-wing Starfighter™ (2/3)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/10240/6052407.pdf",
+        "bytes": 211295183,
+        "sha256": "e09e7491bf88b126cd550726121621661f9be21179bc1390e773edb88ac0a759",
+        "pages": 64,
+        "headingPt": 38,
+        "candidatePages": 28
+      },
+      {
+        "title": "Red Five X-wing Starfighter™ (3/3)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/10240/6052408.pdf",
+        "bytes": 115119634,
+        "sha256": "d98f111e207a344b1739d38fdb9edac117550eca7c2d5c00c70c397fc284814a",
+        "pages": 32,
+        "headingPt": 38,
+        "candidatePages": 10
+      }
+    ]
+  },
+  {
+    "id": 10251,
+    "page": "https://www.lego.com/en-us/service/building-instructions/10251",
+    "files": [
+      {
+        "title": "Brick Bank (1/1)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/10251/6150497.pdf",
+        "bytes": 54341461,
+        "sha256": "36192db2785b24846a6745432fa7601c4912fccfc72ffa63817377a946065912",
+        "pages": 172,
+        "headingPt": 38,
+        "candidatePages": 158
+      }
+    ]
+  },
+  {
+    "id": 10252,
+    "page": "https://www.lego.com/en-us/service/building-instructions/10252",
+    "files": [
+      {
+        "title": "Volkswagen Beetle (1/1)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/10252/6208510.pdf",
+        "bytes": 22741405,
+        "sha256": "5e933579738b93d11d79482e71e9d13a318ce10057dece75782c8f882bc206e9",
+        "pages": 132,
+        "headingPt": 38,
+        "candidatePages": 120
+      }
+    ]
+  },
+  {
+    "id": 10256,
+    "page": "https://www.lego.com/en-us/service/building-instructions/10256",
+    "files": [
+      {
+        "title": "Taj Mahal (1/1)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/10256/6226649.pdf",
+        "bytes": 33309073,
+        "sha256": "53ee82d5c9e33394f965e9490c4b45ebb310cb349e75980dbe7d18ba52fea9ac",
+        "pages": 184,
+        "headingPt": 26,
+        "candidatePages": 165
+      }
+    ]
+  },
+  {
+    "id": 10297,
+    "page": "https://www.lego.com/en-us/service/building-instructions/10297",
+    "files": [
+      {
+        "title": "Boutique Hotel (1/1)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/10297/6442574.pdf",
+        "bytes": 131387602,
+        "sha256": "6acc6496bae4e7dc62da67413e50142b3dfd19d7b9d3415694039cb0c35ea31a",
+        "pages": 296,
+        "headingPt": 26,
+        "candidatePages": 266
+      }
+    ]
+  },
+  {
+    "id": 21309,
+    "page": "https://www.lego.com/en-us/service/building-instructions/21309",
+    "files": [
+      {
+        "title": "LEGO® NASA Apollo Saturn V (1/1)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/21309/6207578.pdf",
+        "bytes": 29261402,
+        "sha256": "374e635213b73889d3f9f0f2f4b192623138d54888fea0fe659a19a274281f17",
+        "pages": 200,
+        "headingPt": 26,
+        "candidatePages": 161
+      }
+    ]
+  },
+  {
+    "id": 21318,
+    "page": "https://www.lego.com/en-us/service/building-instructions/21318",
+    "files": [
+      {
+        "title": "Tree House (1/1)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/21318/6294836.pdf",
+        "bytes": 101453681,
+        "sha256": "5ad316d9c0377ee00b17fa55bf32263245ca5257f85c9cb72cb26cf35cbcc542",
+        "pages": 436,
+        "headingPt": 26,
+        "candidatePages": 394
+      }
+    ]
+  },
+  {
+    "id": 75948,
+    "page": "https://www.lego.com/en-us/service/building-instructions/75948",
+    "files": [
+      {
+        "title": "Hogwarts™ Clock Tower (1/1)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/75948/6282798.pdf",
+        "bytes": 60552941,
+        "sha256": "fa66a07197a5c4f5ba537ce281c85205f312894ace024db9b15d9c9498da1dbc",
+        "pages": 176,
+        "headingPt": 26,
+        "candidatePages": 153
+      }
+    ]
+  },
+  {
+    "id": 75969,
+    "page": "https://www.lego.com/en-us/service/building-instructions/75969",
+    "files": [
+      {
+        "title": "Hogwarts™ Astronomy Tower (1/1)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/75969/6325886.pdf",
+        "bytes": 62214650,
+        "sha256": "ba5c0da1f4d2192dd0f8b6463e07c431347a828bd5891775f5a8c30791acda61",
+        "pages": 172,
+        "headingPt": 26,
+        "candidatePages": 153
+      }
+    ]
+  }
+]

@@ -18,8 +18,10 @@
     "studforge:motion": "node scripts/studforge/backfill-motion.mjs",
     "studforge:audit-steps": "node scripts/studforge/audit-steps.mjs",
     "studforge:guides": "node scripts/studforge/build-guides.mjs",
+    "studforge:engineering": "node scripts/studforge/engineering.mjs",
+    "studforge:manuals": "node scripts/studforge/manual-restore.mjs",
     "studforge:checkout-demo": "node scripts/studforge/checkout-demo.mjs",
-    "studforge:test": "node --test scripts/studforge/assembly-guide.test.mjs scripts/studforge/step-access.test.mjs scripts/studforge/pipeline.test.mjs scripts/studforge/library.test.mjs scripts/studforge/integration.test.mjs scripts/studforge/converter.test.mjs scripts/studforge/articulation.test.mjs scripts/studforge/articulation-hover.test.mjs scripts/studforge/parts-tray.test.mjs scripts/studforge/viewer-render.test.mjs scripts/studforge/motion-detection.test.mjs scripts/studforge/technic.test.mjs scripts/studforge/preview-scene.test.mjs scripts/studforge/concept-flow.test.mjs scripts/studforge/concept-persistence.test.mjs scripts/studforge/collection.test.mjs scripts/studforge/collection-route.test.mjs scripts/studforge/market-d1.test.mjs scripts/studforge/assets.test.mjs"
+    "studforge:test": "node --test scripts/studforge/engineering.test.mjs scripts/studforge/design-checks.test.mjs scripts/studforge/assembly-guide.test.mjs scripts/studforge/step-access.test.mjs scripts/studforge/pipeline.test.mjs scripts/studforge/library.test.mjs scripts/studforge/integration.test.mjs scripts/studforge/converter.test.mjs scripts/studforge/articulation.test.mjs scripts/studforge/articulation-hover.test.mjs scripts/studforge/parts-tray.test.mjs scripts/studforge/viewer-render.test.mjs scripts/studforge/motion-detection.test.mjs scripts/studforge/technic.test.mjs scripts/studforge/preview-scene.test.mjs scripts/studforge/concept-flow.test.mjs scripts/studforge/concept-persistence.test.mjs scripts/studforge/collection.test.mjs scripts/studforge/loose-photo.test.mjs scripts/studforge/collection-route.test.mjs scripts/studforge/market-d1.test.mjs scripts/studforge/assets.test.mjs"
   },
   "dependencies": {
     "@simplewebauthn/server": "14.2.1",

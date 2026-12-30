@@ -13,7 +13,7 @@ The audit covers the 231 community kits at 7a8551e8. It excludes starters and pe
 
 [Generated grid models](../public/studforge/js/forge-grid.js) normally use the bottom plate level. Grid connectivity and support repairs apply to the assembled result. They do not establish a feasible insertion path for each step.
 
-[Viewer](../public/studforge/js/viewer.js) condenses the distinct layer values into consecutive display numbers. The [steps panel and booklet](../public/studforge/js/instructions.js) reveal those same pieces in their final positions. A step can show the most common submodel name, but there is no separate action to attach a finished module. The [progress panel](../public/studforge/js/library-progress.js) links to the official instructions. There is no verified mapping between those pages and the viewer.
+[Viewer](../public/studforge/js/viewer.js) condenses the distinct layer values into consecutive display numbers. The [steps panel and booklet](../public/studforge/js/instructions.js) reveal those same pieces in their final positions. A step can show the most common submodel name, but there is no separate action to attach a finished module. The [progress panel](../public/studforge/js/library-progress.js) links to the official instructions. The standard playback timeline has no printed page mapping. The separate assembly guide now offers [reviewed page links on selected steps](studforge-engineering.md).
 
 ## What to investigate first
 
@@ -53,10 +53,18 @@ Run `node --test scripts/studforge/assembly-guide.test.mjs` to compare the gener
 
 The [source reader](../scripts/studforge/assembly-source.mjs) checks each occurrence against the compact model's part, inherited color and placement transform. The [compiler](../scripts/studforge/build-guides.mjs) preserves source groups, splits large additions into batches of up to eight and emits separate joins. Consecutive instances of the same leaf module can share a demonstration when resolved part and color sequences and handedness match. Renderer-only segments contribute no items to inventory.
 
-The [ordering heuristic](../scripts/studforge/guide-order.mjs) considers unstepped modules with more than eight placements. It checks simple upright rectangular supports, then uses height, proximity and distance from the center. It approximates other contacts and nested modules. Source turns are retained as metadata. Underside cues come from rectangular overlap. No printed steps have been matched, and insertion paths, stability, captive parts and general connector clearance remain unverified. Consecutive visual-only steps within a module share a single display step. Bookmarks retain the original source indexes.
+The [ordering heuristic](../scripts/studforge/guide-order.mjs) considers unstepped modules with more than eight placements. It checks simple upright rectangular supports, then uses height, proximity and distance from the center. It approximates other contacts and nested modules. Source turns are retained as metadata. Underside cues come from rectangular overlap. The guide also uses reviewed underside cues at selected printed steps. Insertion paths, stability, captive parts and general connector clearance remain unverified. Consecutive visual-only steps within a module share a single display step. Bookmarks retain the original source indexes.
+
+## Assembly guides for generated ideas
+
+Open **Build → Open assembly guide** for a custom design with a placement grid. The ordinary playback timeline still shows layers. The new guide shows a suggested order and a tray of up to six new pieces at a time. Use **Show new pieces only** to inspect a group, **Flip** to see its underside and **Record a build result** to log a problem or success for that step. Results, exports and bookmarks use the guide's own sequence. They stay separate from playback notes, inventory and imported kit progress.
+
+The planner tracks occupied columns across gaps, support contacts, clips and hinges. It keeps tires, glass and doors with their hosts. For hanging trim it checks for a connected upper plate and clear access from below. If that approach is blocked, it can pair the trim and upper plate before placing the pair. Check remaining warnings by hand. The planner can separate a connected roof or a wheeled vehicle from the rest of the model when the vertical path is clear in the grid. Use **Lift roof** or **Lift vehicle** at the join to inspect placement. Clearance is approximate. This does not simulate forces or every motion of the fingers and connectors.
+
+Local examples open at the [O2 roof](../public/studforge/index.html?idea=The%20O2%20Arena&guide=roof), [car wheels](../public/studforge/index.html?idea=blue%20car&guide=wheels) and [dragon hinge](../public/studforge/index.html?idea=red%20dragon&guide=hinge) when served by the app. A shortcut leaves an existing bookmark intact until you navigate to a different step. No AI request is required.
 
 ## Further work
 
-1. **Verify against official references.** Record edition, page, bag and step against manually reviewed ranges. Multiple guide steps can correspond to one printed step. Keep the manual link visible.
+1. **Expand the official references.** The first nine matched kits have selected edition, page and step links. Review more ranges and record bag boundaries. Multiple guide steps can correspond to one printed step. Keep the manual link visible.
 2. **Improve inferred order.** Check insertion clearance along connector axes, interior access, captive axles and stability. A collision-free reverse disassembly could help identify a feasible sequence.
 3. **Reconcile progress.** Keep checklist, timeline and booklet independent until completed placements can be reconciled by occurrence ID. Preserve existing progress if a match fails.

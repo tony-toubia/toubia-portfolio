@@ -7,6 +7,7 @@ import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {contact, supports} from './guide-order.mjs';
+import {measure} from './engineering.mjs';
 import {hasGuide,displayGuide,validateGuide,frame,inventory} from '../../public/studforge/js/assembly-core.mjs';
 
 const root = new URL('../../public/studforge/', import.meta.url);
@@ -82,6 +83,10 @@ test('import worker creates a guide for an unseen kit and a failed rebuild remov
         const plan = JSON.parse(fs.readFileSync(path.join(output,'data/guides/fixture-7.json')));
         assert.equal(row.guide,plan.revision);
         assert.equal(plan.steps.at(-1).join.length,2);
+        const {stats}=measure(model,{},plan);
+        assert.equal(stats.repeatGroups,1);
+        assert.equal(stats.repeatedCopies,1);
+        assert.equal(stats.pieces,4);
         const wrong = structuredClone(model);
         wrong.bricks[1][2]++;
         assert.throws(()=>compileLegacy(model,wrong,[],{}),/does not match/);

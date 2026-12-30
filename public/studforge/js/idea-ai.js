@@ -39,6 +39,9 @@
 .sfconcept .sfconcept-card { display:flex; flex-direction:column; align-items:stretch; border:2px solid #35455e; border-radius:14px; transition:border-color .15s; }
 .sfconcept .sfconcept-card:hover { border-color:#8596b3; }
 .sfconcept .sfconcept-card[aria-pressed="true"] { border-color:#ffd500; box-shadow:0 0 0 2px #ffd50026; }
+.sfconcept-card .sf-review { display:block; margin-top:auto; padding:9px 2px 1px; border-top:1px solid #394c68; color:#c7d9ef; font:500 13px/1.45 var(--font-body, sans-serif); }
+.sfconcept-card .sf-review b { display:block; color:#84e1b7; font-size:13px; margin-bottom:2px; }
+.sfconcept-card .sf-review.flag b { color:#ffce8f; }
 .sfconcept-card img { display:block; width:100%; aspect-ratio:1; border-radius:9px; background:#d1ddec; }
 .sfconcept-card small { color:#b9ccec; display:block; margin-top:12px; font:600 11px/1.4 var(--font-mono); }
 .sfconcept-card[aria-pressed="true"] small { color:#ffd500; }
@@ -81,6 +84,12 @@
     .sfconcept .sfconcept-cards { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; padding:3px; }
     .sfconcept .sfconcept-card { flex:0 0 87%; min-width:0; scroll-snap-align:start; }
     .sfconcept .sfconcept-card:only-child { flex-basis:100%; }
+    .sfconcept .sfconcept-card img { width:100%; height:min(51vw,27dvh); object-fit:contain; }
+    .sfconcept .sfconcept-close { position:static; }
+    .sfconcept .sfconcept-intro { padding-right:48px; font-size:13px; line-height:1.3; }
+    .sfconcept .sfconcept-card .sf-review { font-size:12px; }
+    .sfconcept .sfconcept-card small { margin-top:6px; }
+    .sfconcept .sfconcept-actions { background:#101a2c; }
     .sfconcept .sfconcept-reference img { max-height:65px; }
     .sfconcept-paths small { padding:4px 0; }
 }
@@ -236,6 +245,8 @@
             const a = draft && draft.anchor || {}, warnings = draft && draft.warnings || [];
             const report = { option, overlap:faults.includes('Two parts occupy the same space'), pieces: draft && draft.bricks && draft.bricks.length || 0, supports: a.struts || 0, longestSupport: a.maxStrut || 0, movedGroups: a.dropped || 0, unsupportedGroups: a.stuck || 0, skippedSections: warnings.length, gaps: [] };
             report.interior = faults.find(f=>/^(Solid|Empty) (arena )?interior/.test(f))?.split('.')[0];
+            report.smooth = faults.some(f=>f.includes('rests on smooth tile'));
+            report.slope = faults.some(f=>f.includes('misses the studs on the slope'));
             // Number-only footprint gaps help the designer repair unsupported painted decorations.
             // Measure actual curved surfaces. A gap is diagnostic context, not proof of failure: bridging plates can span empty space.
             const columns = new Map();
@@ -264,6 +275,8 @@
             for (const report of reports) {
                 const item = document.createElement('li'), problems = [];
                 if (report.interior) problems.push(report.interior);
+                if (report.smooth) problems.push('a loose piece sits on a smooth tile');
+                if (report.slope) problems.push('a piece misses the raised studs on a slope');
                 if (report.overlap) problems.push('overlapping parts');
                 if (report.supports) problems.push(`${report.supports} extra supports needed`);
                 if (report.movedGroups) problems.push(`${report.movedGroups} sections changed position`);
@@ -282,7 +295,13 @@
             if (Art.artwork(prompt)) return 'art';
             return Design.canSuggest(sf.generator,prompt) ? 'local' : 'custom';
         }
-        function optionCard(concept,draft,approved) {
+        async function ranked(items) {
+            const list=await window.StudForgeRanking?.compare(items)||items;
+            if(list.length>1&&list[0].review?.tier===0&&list[0].review.summary!=='Limited support data'&&
+                (list[1].review?.tier!==0||list[0].review.score-list[1].review.score>.01)) list[0].suggested=true;
+            return list;
+        }
+        function optionCard(concept,draft,approved,comparison) {
             const card=document.createElement('button');
             card.type='button'; card.className='sfconcept-card'; card.setAttribute('aria-pressed','false');
             let image;
@@ -306,6 +325,19 @@
                 (draft.dims ? '  ·  '+draft.dims.w+' × '+draft.dims.d+' studs' : ''));
             add('strong',concept.name);
             add('p',concept.description);
+            if(comparison?.review) {
+                const {review,suggested}=comparison;
+                const section=document.createElement('span');
+                section.className='sf-review'+(review.tier?' flag':'');
+                if(suggested||review.tier) {
+                    const title=document.createElement('b');
+                    title.textContent=suggested?'Suggested build':'Review before building';
+                    section.appendChild(title);
+                }
+                section.appendChild(document.createTextNode(review.summary));
+                if(review.matches) section.appendChild(document.createTextNode(' · '+review.matches+(review.matches===1?' common part pairing':' common part pairings')));
+                card.appendChild(section);
+            }
             card.addEventListener('click',()=>{
                 if(busy || edit.value.trim()!==conceptPrompt) return;
                 selection=approved; build.textContent='Build selected';
@@ -338,7 +370,7 @@
                     return {...c,seed:variant,opts,model:sf.generator.generateFromPrompt(prompt,variant,opts)};
                 });
             } else {
-                items=Design.options(sf.generator,prompt,variant);
+                items=await ranked(Design.options(sf.generator,prompt,variant));
             }
             if(mine!==revision || !dialog.open) return;
             status.textContent='Rendering the actual pieces…';
@@ -346,10 +378,10 @@
                 if(item.recipe && window.StudForgeConcept.quality(item.model).length) continue;
                 await new Promise(resolve=>requestAnimationFrame(resolve));
                 if(mine!==revision || !dialog.open) return;
-                optionCard(item,item.model,{name:item.name,direct:true,opts:item.opts,seed:item.seed});
+                optionCard(item,item.model,{name:item.name,direct:true,opts:item.opts,seed:item.seed},item);
             }
             status.textContent=cards.childElementCount ?
-                (currentPath==='art' ? 'Choose a finish. Each design uses the pictured reference.' : 'Choose a complete build or use Custom 3D for a design tailored to your description.') :
+                (currentPath==='art' ? 'Choose a finish. Each design uses the pictured reference.' : 'Choose a design to build.') :
                 'No ready build passed the checks. Try Custom 3D for a new design.';
         }
         async function previewConcepts(prompt, variant = 0, correction = '', path = pathFor(prompt)) {
@@ -388,13 +420,13 @@
                 if (!data || !B || !window.StudForgeConcept) { status.textContent = message(); return; }
                 paintReference(data);
                 status.textContent = data.message || 'Choose a sketch to continue.';
-                const rejected = [], reports = [], footprints = new Set();
+                const rejected = [], reports = [], footprints = new Set(), accepted = [];
                 for (const [index, concept] of data.concepts.slice(0, 3).entries()) {
                     const checked = B.validate({ ...concept.sketch, name: concept.name });
                     if (!checked.ok || !concept.selection) continue;
                     // The small structural sketch must already connect properly. A full design may
                     // only refine this approved structure, so floating sketches cannot be choices.
-                    const draft = sf.generator.generateFromPrompt(prompt, variant, { blueprint: checked.bp, concept: { id: concept.id, name: concept.name }, previewConcept: true });
+                    const draft = sf.generator.generateFromPrompt(prompt, variant, { fasteners:2, bond:2, blueprint: checked.bp, concept: { id: concept.id, name: concept.name }, previewConcept: true });
                     const faults = window.StudForgeConcept.quality(draft, data.identity || prompt);
                     if (draft?.dims) {
                         const fingerprint=JSON.stringify(draft.bricks.map(b=>[b.partId,b.x,b.y,b.z,b.rotY]).sort());
@@ -403,7 +435,13 @@
                         if(draft.dims.h<2) faults.push('Use a dimensional build with a distinct silhouette.');
                     }
                     if (faults.length) { const report = draftCheck(draft, concept.sketch, index + 1, faults); reports.push(report); rejected.push(`${concept.id}: ${faults.join('; ')}. Support measurements: ${JSON.stringify(report)}`); console.info('StudForge sketch assembly check', report); continue; }
-                    optionCard(concept,draft,{...concept,identity:data.identity,sources:data.sources,referenceStatus:data.referenceStatus});
+                    accepted.push({concept,model:draft});
+                }
+                const choices=await ranked(accepted);
+                if(mine!==revision||!dialog.open) return;
+                for(const item of choices) {
+                    const {concept,model}=item;
+                    optionCard(concept,model,{...concept,identity:data.identity,sources:data.sources,referenceStatus:data.referenceStatus},item);
                 }
                 showChecks(reports);
                 if (!cards.childElementCount && rejected.length && !correction) {
@@ -492,7 +530,7 @@
                         break;
                     }
                     const metadata = { id: approved.id, name: approved.name, identity: approved.identity, sources: approved.sources || [], referenceStatus: approved.referenceStatus, sketch: approved.sketch };
-                    const opts = { blueprint: d.blueprint, concept: metadata };
+                    const opts = { fasteners:2, bond:2, blueprint: d.blueprint, concept: metadata };
                     const candidate = sf.generator.generateFromPrompt(prompt, conceptVariant, opts), faults = window.StudForgeConcept.quality(candidate, approved.identity || prompt);
                     if (faults.length) {
                         previousBlueprint = d.blueprint;
@@ -508,7 +546,7 @@
                 if (approved.sketch && mine===revision && dialog.open) {
                     const {id,name,description,identity,sources,referenceStatus,sketch}=approved;
                     selection={direct:true,seed:conceptVariant,opts:{
-                        blueprint:{...sketch,name,description},
+                        fasteners:2,bond:2,blueprint:{...sketch,name,description},
                         concept:{id,name,identity,sources,referenceStatus,sketch},
                     }};
                     build.textContent='Build draft as shown';
@@ -525,7 +563,7 @@
             dialog.querySelector('.sfconcept-intro').textContent=photo?
                 'Make a tiled or raised mosaic here, or use OpenAI for a freestanding model. A single photo leaves the sides and back to interpretation.':
                 customMode?'Describe the shape, colors and features you want. Add a photo for a closer match. You’ll review the designs first.':
-                'Preview built-in designs on this device. Choose a build or ask the AI designer for a custom version.';
+                'Suggestions use support and movement checks, library examples and your build notes.';
         }
         function setupChoices(kind) {
             const path=pathFor(edit.value.trim());
