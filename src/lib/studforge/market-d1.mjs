@@ -1,3 +1,5 @@
+import { moderate, postingLimit } from './test-moderation.mjs';
+import { allowed, manage, restore, testMembers, testSignIn } from './test-members.mjs';
 import { reputation } from './test-trust.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { generateRegistrationOptions, generateAuthenticationOptions,
@@ -41,7 +43,7 @@ export function d1Query(account, database, secret, send = fetch) {
     };
 }
 
-async function passkey(q, origin, body, challengeCookie, inviteOnly) {
+async function passkey(q, origin, body, challengeCookie, inviteOnly, pilot) {
     const {action, purpose} = body, rpID = new URL(origin).hostname;
     if (!['register','login'].includes(purpose)) return signIn();
     if (action === 'begin') {
@@ -77,11 +79,16 @@ async function passkey(q, origin, body, challengeCookie, inviteOnly) {
         const key = result.registrationInfo.credential;
         // The invite pins the account ID at begin. Recheck it at finish and
         // consume it in the same statement via the sf_redeem_invite trigger.
-        const gate = inviteOnly ? ' FROM sf_invites WHERE owner=? AND origin=? AND expires>unixepoch()' : '';
+        const gate = inviteOnly ? ' FROM sf_invites WHERE owner=? AND origin=? AND expires>unixepoch()' :
+            pilot?' WHERE NOT EXISTS(SELECT 1 FROM sf_test_keys WHERE credential=?)':'';
         const added = await q(`INSERT OR IGNORE INTO sf_accounts(id,origin,credential,public_key,counter)
             SELECT ?,?,?,?,?${gate} RETURNING id`,owner,origin,key.id,Buffer.from(key.publicKey).toString('base64url'),
-            key.counter,...(inviteOnly?[owner,origin]:[]));
+            key.counter,...(inviteOnly?[owner,origin]:pilot?[key.id]:[]));
         if (!added.length) return signIn();
+    } else if (pilot) {
+        const verified=await testSignIn(q,origin,expected);
+        if (!verified) return signIn();
+        owner=verified.owner;
     } else {
         const [row] = await q('SELECT * FROM sf_accounts WHERE origin=? AND credential=?',origin,body.response.id);
         if (!row) return signIn();
@@ -94,7 +101,12 @@ async function passkey(q, origin, body, challengeCookie, inviteOnly) {
         if (!changed.length) return signIn();
     }
     const value = token();
-    await q('INSERT INTO sf_sessions(token_hash,owner,expires) VALUES (?,?,unixepoch()+2592000)',digest(value),owner);
+    if (pilot) {
+        const session=await q(`INSERT INTO sf_sessions(token_hash,owner,expires)
+            SELECT ?,owner,unixepoch()+2592000 FROM sf_test_keys WHERE owner=? AND credential=? AND retired IS NULL
+            RETURNING owner`,digest(value),owner,body.response.id);
+        if (!session.length) return signIn();
+    } else await q('INSERT INTO sf_sessions(token_hash,owner,expires) VALUES (?,?,unixepoch()+2592000)',digest(value),owner);
     return {...ok({owner}),cookie:authCookie(SESSION,value,2592000)};
 }
 
@@ -142,6 +154,13 @@ async function publish(q, owner, input, getCatalog) {
 
 export async function marketAction(q, owner, origin, input, catalog, services=null) {
     if (input.owner !== owner) return retry();
+    const pilot=testMembers(services);
+    if (pilot) {
+        if (typeof input.action==='string' && input.action.startsWith('testSafety'))
+            return moderate(q,owner,origin,services.mode,input);
+        const blocked=await postingLimit(q,owner,origin,input.action);
+        if (blocked) return blocked;
+    }
     if (typeof input.action==='string' && input.action.startsWith('test')) {
         const result=await testCheckout(q,owner,origin,input,services);
         if (result.status===200 && (result.body.closed || input.action==='testOrders'))
@@ -161,7 +180,7 @@ export async function marketAction(q, owner, origin, input, catalog, services=nu
         return response;
     }
     if (['postRequest','requests','closeRequest'].includes(input.action))
-        return bountyAction(q,owner,origin,input,catalog);
+        return bountyAction(q,owner,origin,input,catalog,pilot);
     if (input.action === 'browse') {
         const before = input.before || '';
         if (before && !uuid(before)) return invalid();
@@ -170,8 +189,11 @@ export async function marketAction(q, owner, origin, input, catalog, services=nu
             CASE WHEN l.hold_until>unixepoch() AND l.buyer=? THEN 1 ELSE 0 END AS reserved
             FROM sf_listings l JOIN sf_accounts a ON a.id=l.seller
             WHERE a.origin=? AND l.withdrawn IS NULL AND l.expires>unixepoch()
+            ${pilot?`AND (l.seller=? OR (l.buyer=? AND l.hold_until>unixepoch()) OR
+              (NOT EXISTS(SELECT 1 FROM sf_test_hidden WHERE kind='listing' AND ref=l.id)
+               AND NOT EXISTS(SELECT 1 FROM sf_test_paused WHERE owner=l.seller)))`:''}
             AND (?='' OR (l.created,l.id)<(SELECT created,id FROM sf_listings WHERE id=?))
-            ORDER BY l.created DESC,l.id DESC LIMIT 9`,owner,owner,origin,before,before);
+            ORDER BY l.created DESC,l.id DESC LIMIT 9`,owner,owner,origin,...(pilot?[owner,owner]:[]),before,before);
         await reputation(q,origin,services?.mode,rows);
         return ok({rows:rows.slice(0,8).map(({preview,...row})=>({...row,...JSON.parse(preview)})),more:rows.length>8});
     }
@@ -199,9 +221,16 @@ export async function marketAction(q, owner, origin, input, catalog, services=nu
 }
 
 /** @returns {Promise<{status:number, body:object, cookie?:{name:string,value:string,seconds:number}}>} */
-export async function d1Request(q, {method, origin, cookies, body, status, market, inviteOnly=false,services}, catalog) {
+export async function d1Request(q, {method, origin, cookies, body, status, market, inviteOnly=false,services,network='local'}, catalog) {
     const sid = cookies.get(SESSION)?.value;
-    if (method === 'POST' && !market) return passkey(q, origin, body, cookies.get(CHALLENGE)?.value, inviteOnly);
+    const pilot=!inviteOnly && testMembers(services);
+    const challenge=cookies.get(CHALLENGE)?.value;
+    if (method==='POST' && !market && !body?.security) {
+        if (pilot && body.purpose==='restore') return restore(q,origin,body,challenge,network);
+        if (pilot && body.action==='begin' && !await allowed(q,origin,'auth',network,45))
+            return fail(429,'Too many sign-in attempts. Try again in a few minutes.');
+        return passkey(q,origin,body,challenge,inviteOnly,pilot);
+    }
     if (method === 'DELETE') {
         if (sid) await q('DELETE FROM sf_sessions WHERE token_hash=?',digest(sid));
         return {...ok({owner:null}),cookie:authCookie(SESSION,'',0)};
@@ -210,7 +239,9 @@ export async function d1Request(q, {method, origin, cookies, body, status, marke
         WHERE s.token_hash=? AND a.origin=? AND s.expires>unixepoch()`,digest(sid),origin) : [];
     if (!user) return method === 'GET' ? ok({owner:null}) : signIn();
     const owner = user.id;
-    if (market && method === 'POST') return marketAction(q,owner,origin,body,catalog,services);
+    if (!market && method==='POST' && pilot && body.security===true)
+        return manage(q,origin,owner,sid,body,challenge);
+    if (market && method === 'POST') return marketAction(q,owner,origin,body,catalog,pilot?services:null);
     if (method === 'GET') {
         if (status) return ok({owner});
         const [row] = await q('SELECT revision,stock FROM sf_collections WHERE owner=?',owner);

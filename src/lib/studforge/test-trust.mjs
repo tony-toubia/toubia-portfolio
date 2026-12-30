@@ -33,7 +33,9 @@ export async function reputation(q,origin,mode,rows,offers=false) {
         JOIN sf_test_orders t ON t.id=v.order_id JOIN sf_accounts b ON b.id=t.buyer
         JOIN sf_accounts s ON s.id=t.seller WHERE t.mode=? AND b.origin=? AND s.origin=?)
         SELECT o.id,v.stars,v.detail,count(v.stars) AS n,
-        EXISTS(SELECT 1 FROM sf_test_restricted WHERE seller=${seller} AND mode=?) AS restricted
+        (EXISTS(SELECT 1 FROM sf_test_restricted WHERE seller=${seller} AND mode=?)
+          OR ${offers?'o.id IN (SELECT id FROM sf_test_blocked_offer)':`EXISTS(SELECT 1 FROM sf_test_hidden WHERE kind='listing' AND ref=o.id)
+            OR o.seller IN (SELECT owner FROM sf_test_paused)`}) AS restricted
         FROM ${table} o LEFT JOIN ratings v ON v.seller=${seller}
         WHERE o.id IN (SELECT value FROM json_each(?)) GROUP BY o.id,v.stars,v.detail`,
         mode,origin,origin,mode,JSON.stringify(rows.map(r=>r.id)));
