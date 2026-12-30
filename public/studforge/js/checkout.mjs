@@ -1,8 +1,8 @@
-import { testDesk } from './test-desk.mjs?v=3';
+import { testDesk } from './test-desk.mjs?v=4';
 import { parcels, fees, deliveryIssues } from './checkout-core.mjs?v=2';
 
 export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
-    const desk=testDesk({btn,esc,when,money,trade,itemLabel});
+    const desk=testDesk({btn,esc,when,money,trade,itemLabel,mode});
     let rows=[], row, limit=30;
     const names={reserved:'Needs shipping quote',estimate:'Review seller proceeds',quoted:'Ready for checkout',open:'Checkout started · Open to check payment',paid:'Test payment confirmed',
         issuing:'Checking label status',review:'Review label',label:'Test label ready',paused:'Test paused'};
@@ -26,7 +26,8 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
             review:'Check label status',issuing:'Check label status'}[r.state]||'';
     }
     function list() {
-        return `<div class="stock-actions">${btn('home','← Marketplace')}<h3>Test orders</h3>${btn('testOrders','Refresh')}</div>
+        if (desk.showingSales()) return notice()+desk.render();
+        return `<div class="stock-actions">${btn('home','← Marketplace')}<h3>Test orders</h3>${btn('testOrders','Refresh')}${desk.showingReceipt()?'':btn('testSales','My test sales')}</div>
             ${notice()}${desk.showingReceipt()?'':rows.length?rows.map((r,i)=>`<button type="button" data-act="mk-openTest" data-arg="${i}" class="stock-row mk-card">
                 ${thumb(r.cover)}<span class="mk-name"><small class="mk-selling">${r.seller?'Selling':'Buying'} · ${statusName(r)}</small>
                 <strong>${esc(r.title)}</strong>${reminder(r)?'<small class="mk-selling">'+reminder(r)+'</small>':''}<small>${r.kind==='offer'?'Bounty':'Listing'} · Hold ends ${when(r.deadline)}</small></span>
@@ -184,7 +185,7 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
         const end=!row.releaseBlocked && (mode()==='simulate'
             ? row.delivery?.accepted || row.decision==='release' || state==='review'
             : row.canClose);
-        return `<div class="stock-actions">${btn('testOrders','← Test orders')}${btn('testRefresh','Refresh')}</div>
+        return `<div class="stock-actions">${desk.showingSales()?btn('testSalesRefresh','← Back to month'):btn('testOrders','← Test orders')}${btn('testRefresh','Refresh')}</div>
             ${notice()}<section class="stock-progress mk-checkout">
             <small class="mk-selling">${seller?'SELLING':'BUYING'} · ${statusName(row)}</small>
             <div class="stock-lead">${thumb(row.cover)}<h3>${esc(row.title)}</h3></div>
@@ -219,7 +220,7 @@ export function checkoutPanel({trade,btn,esc,money,when,thumb,itemLabel,mode}) {
         w.print();
     }
     async function act(action,key) {
-        if (['testEvidence','testReviewEvidence','testPhoto','testRemovePhoto','testFees','testRuleRefund','testRuleRelease','testReconcile','testReceipt','testReceiptMore','testRead','testResume'].includes(action)) {
+        if (action.startsWith('testSales') || ['testSale','testEvidence','testReviewEvidence','testPhoto','testRemovePhoto','testFees','testRuleRefund','testRuleRelease','testReconcile','testReceipt','testReceiptMore','testRead','testResume'].includes(action)) {
             const page=await desk.act(action,key,row?.id);
             return page==='refresh'?act('testOrders'):page;
         }

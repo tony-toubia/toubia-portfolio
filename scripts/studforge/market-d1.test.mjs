@@ -1967,3 +1967,110 @@ test('case controls reflect the reviewer role and require a delivery for a relea
     assert.match(reviewer.list(),/No photos submitted/);
     assert.doesNotMatch(reviewer.list(),/Add test photo/);
 });
+
+import { salesSummary, salesCSV } from '../../public/studforge/js/test-sales.mjs';
+import { salesStatement } from '../../src/lib/studforge/test-sales.mjs';
+
+test('sales are private to the authenticated test seller, preview and mode',async t=>{
+    const f=await paidTestOrder(t,'offer');
+    const {act,db,trade}=f;
+    const sale=(await act('seller','testSales')).body;
+    assert.equal(sale.rows.length,1);
+    assert.equal(sale.rows[0].kind,'offer');
+    assert.equal(sale.rows[0].commission,250);
+    assert.equal(sale.rows[0].chargeFee,null);
+    assert.equal(sale.rows[0].flag,'label');
+    assert.doesNotMatch(JSON.stringify(sale),/Secret shelf|Secret drawer|recipient|session|tracking|photo|rate|seller|buyer/i);
+    assert.equal((await trade('seller','testSales')).status,403);
+    assert.equal((await act('first','testSales',{owner:'seller'})).status,409);
+    for (const other of ['first','second']) {
+        const response=(await act(other,'testSales',{seller:'seller'})).body;
+        assert.deepEqual(response.rows,[]);
+        assert.deepEqual(response.months,[]);
+    }
+    assert.equal((await salesStatement(f.q,'seller',origin,'live')).status,400);
+    assert.deepEqual((await salesStatement(f.q,'seller',origin,'sandbox')).body.rows,[]);
+    for (const month of ['2026-13','2025-1','2026-12-01',null,{},['2026-01']])
+        assert.equal((await act('seller','testSales',{month})).status,400);
+    db.exec("UPDATE sf_accounts SET origin='https://elsewhere.example' WHERE id='first'");
+    assert.deepEqual((await act('seller','testSales')).body.rows,[]);
+});
+
+test('UTC sales include old payments beyond history and preserve refunds in their original month',async t=>{
+    const {act,db}=await paidTestOrder(t);
+    assert.equal((await act('first','testCancel')).status,200);
+    db.exec("UPDATE sf_test_orders SET paid=unixepoch('2026-12-31 23:59:59')");
+    const insert=db.prepare(`INSERT INTO sf_test_orders(id,kind,ref,buyer,seller,mode,deadline,state,quote,paid)
+        SELECT ?,kind,ref,buyer,seller,mode,deadline,'closed',quote,unixepoch('2027-01-01') FROM sf_test_orders
+        WHERE id IN (SELECT order_id FROM sf_test_refunds) LIMIT 1`);
+    for (let i=0;i<48;i++) insert.run(randomUUID());
+    const current=(await act('seller','testSales')).body;
+    assert.deepEqual(current.months,['2027-01','2026-12']);
+    assert.equal(current.rows.length,48);
+    assert.equal(current.rows[0].title,null);
+    assert.equal(salesSummary(current.rows).paid,48*3000);
+    const earlier=(await act('seller','testSales',{month:'2026-12'})).body;
+    assert.equal(earlier.rows.length,1);
+    const totals=salesSummary(earlier.rows);
+    assert.equal(totals.returned,3000);
+    assert.equal(totals.paid-totals.returned,0);
+    assert.equal(totals.proceeds,0);
+    assert.equal(totals.verified,0);
+    assert.deepEqual((await act('seller','testSales',{month:'2026-11'})).body.rows,[]);
+    const {receipt}=(await act('seller','testReceipt',{id:current.rows[0].id})).body;
+    assert.equal(receipt.contents,null);
+    assert.equal(receipt.bill.total,3000);
+    assert.equal((await act('first','testReceipt',{id:current.rows[0].id})).status,409);
+});
+
+test('test sales report discrepancies, count transfers once and remove failed payouts from bank totals',async t=>{
+    const f=await readyPayout(t);
+    const {act,db,input,calls}=f;
+    const sale=async()=> (await act('seller','testSales')).body.rows[0];
+    assert.equal((await sale()).flag,'payoutReady');
+    await act('seller','testPayout');
+    assert.equal((await sale()).paidOut,0);
+    f.getPayout().status='paid';
+    await act('seller','testFunds');
+    await act('seller','testEnd');
+    assert.equal((await sale()).flag,'verify');
+    for (const [kind,amount,fee] of [['charge',3000,125],['transfer',-2233,0],['payout',-2233,0]])
+        db.prepare('INSERT INTO sf_test_finance(order_id,kind,amount,fee,net,available) VALUES(?,?,?,?,?,1)')
+            .run(input.id,kind,amount,fee,amount-fee);
+    const row=await sale();
+    assert.equal(row.flag,'variance');
+    assert.equal(row.variance,8);
+    assert.equal(row.proceeds,2233);
+    assert.equal(salesSummary([row]).paidOut,2233);
+    db.exec("UPDATE sf_test_disbursements SET status='failed'");
+    assert.equal((await sale()).flag,'payoutFailed');
+    assert.equal((await sale()).paidOut,0);
+    assert.equal(calls.length,2);
+});
+
+test('seller can filter, open an order and return to the month with no private fields in exported rows',async t=>{
+    const f=await paidTestOrder(t);
+    await dispute(f);
+    const panel=checkoutPanel({trade:(action,data)=>f.act('seller',action,data).then(r=>r.body),
+        btn:(_,label)=>'<button>'+label+'</button>',mode:()=>'simulate',
+        esc:String,thumb:()=>'',money:n=>'$'+(n/100).toFixed(2),when:String});
+    await panel.act('testOrders');
+    await panel.act('testSales');
+    assert.match(panel.list(),/Needs attention · 1/);
+    await panel.act('testSalesFilter','follow');
+    assert.match(panel.list(),/Review buyer report/);
+    await panel.act('testSale',0);
+    assert.match(panel.list(),/Back to month/);
+    assert.match(panel.list(),/Test payment/);
+    assert.match(panel.list(),/Open active order/);
+    await panel.act('openTest',0);
+    assert.match(panel.detail(),/Back to month/);
+    await panel.act('testSalesRefresh');
+    assert.match(panel.list(),/Download month CSV/);
+    const {rows}= (await f.act('seller','testSales')).body;
+    const csv=salesCSV([{...rows[0],title:'\t=1+1,"test"\n',tracking:'tracking-private',photo:'photo-private'}]);
+    assert.match(csv,/"' =1\+1,""test"" "/);
+    assert.doesNotMatch(csv,/tracking-private|photo-private|Secret shelf|Secret drawer/);
+    assert.equal(csv.trim().split('\r\n').length,2);
+    assert.match(csv,/,25\.00,5\.00,30\.00,0\.00,/);
+});

@@ -1,4 +1,4 @@
-import { checkoutPanel } from './checkout.mjs?v=5';
+import { checkoutPanel } from './checkout.mjs?v=6';
 import { countOwned, listable, snapshot, isCurrent, selling, options, requested, terms } from './market-core.mjs?v=3';
 import { matchStock, demand, offerPicks } from './bounty-match.mjs?v=2';
 const names = {copy:'Set',lot:'Loose lot',bin:'Mixed bin',gaps:'Missing pieces',kit:'Whole kit',piece:'Piece or figure'};
@@ -400,7 +400,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round">${icons[name]}</svg>
             <span><b>${title}</b><small>${hint}</small></span><span aria-hidden="true">→</span></button>`;
         return `${pilot()&&owner()?`<div class="stock-actions">${btn('requests','Bounty board','','stock-primary')}${btn('browse','Member listings')}${btn('offers','My offers')}${btn('folder','Track fulfillment','fulfillment')}</div>
-            ${checkout()?panel.notice()+'<div class="stock-actions">'+btn('testOrders',panel.unread()?'Test orders · '+panel.unread()+' unread →':'Test orders →','','stock-primary')+'</div>':''}
+            ${checkout()?panel.notice()+'<div class="stock-actions">'+btn('testOrders',panel.unread()?'Test orders · '+panel.unread()+' unread →':'Test orders →','','stock-primary')+btn('testSales','My test sales')+'</div>':''}
             <p>US shipping only. Keep contact and payment details private. No real payments or postage.</p>`:
             `<section class="stock-progress"><h3>Try Marketplace as a guest</h3>
             <p>Prepare a private listing or a request for missing pieces here. Only signed-in members can publish, respond and track handoffs.</p>

@@ -1,3 +1,4 @@
+import { salesView } from './test-sales.mjs?v=1';
 import { deliveryIssues } from './checkout-core.mjs?v=2';
 
 const events={
@@ -16,9 +17,10 @@ function outcome(r,money) {
     if (r.delta) return (r.delta>0?'+':'−')+Math.abs(r.delta).toLocaleString()+' pieces · Test inventory';
     if (r.state==='void') return 'Quote withdrawn';
     if (r.state==='closed') return r.paid?'Test ended':'Canceled';
-    return 'Hold expired';
+    return r.paid?'Test payment received':'Hold expired';
 }
-export function testDesk({btn,esc,when,money,trade,itemLabel}) {
+export function testDesk({btn,esc,when,money,trade,itemLabel,mode}) {
+    const sales=salesView({btn,esc,money,trade,mode});
     let evidence,caseId;
     async function choosePhoto() {
         const picker=document.createElement('input');
@@ -53,6 +55,7 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
             ${evidence.member&&items.length?btn('testRemovePhoto','Remove photo'):''}
             ${btn('testOrders','Back to orders')}</div></section>`;
     }
+    let openOrders=new Map();
     let notices=[],history=[],reviews=[],receipt,receiptId,limit=30,checked=false;
     const bankLabel={
         initiated:'Transfer started',transferred:'Transferred to seller',pending:'Bank payout pending',
@@ -90,11 +93,13 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
             ${checked?'<small role="status">Checked against Stripe test records.</small>':''}</section>`;
     }
     function load(data) {
+        openOrders=new Map((data.rows||[]).flatMap((r,i)=>r.seller && r.id && r.state!=='paused'?[[r.id,i]]:[]));
         notices=data.notices||[];
         history=data.history||[];
         reviews=data.reviews||[];
         receipt=null;
         evidence=caseId=null;
+        sales.clear();
     }
     const count=()=>notices.filter(n=>n.unread).length;
     function render() {
@@ -107,11 +112,14 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
                 ${r.issue_reason?`<p>${esc(deliveryIssues[r.issue_reason])} · ${r.decision==='release'?'Seller release approved':r.decision==='accepted'?'Resolved by buyer':r.decision==='refund'?'Refund approved':'In review'}</p>`:''}
                 ${r.postage==='review'?'<p>Check the original label refund with Shippo. Do not create a second request.</p>':''}
                 ${r.postage==='succeeded'?'<p>Unused label refund confirmed.</p>':''}
-                <p>${info.kind==='kit'?`${info.owned} of ${info.units} · ${esc(info.condition)}${info.lines.length?' · Listed omissions':' · Complete'}`:`${info.units} pieces agreed`}</p>
+                ${info?`<p>${info.kind==='kit'?`${info.owned} of ${info.units} · ${esc(info.condition)}${info.lines.length?' · Listed omissions':' · Complete'}`:`${info.units} pieces agreed`}</p>
                 ${info.lines.slice(0,limit).map(l=>`<div class="stock-row">${itemLabel?itemLabel(l.key):esc(l.key)}<span class="mk-cost">× ${l.qty} ${esc(l.condition||'')}</span></div>`).join('')}
                 ${info.lines.length>limit?btn('testReceiptMore','Show more pieces'):''}
-                <small>Test inventory only. Your collection is unchanged.</small>${btn('testOrders','Back to orders')}</section>`;
+                <small>Test inventory only. Your collection is unchanged.</small>`:'<p>This payment predates itemized receipts.</p>'}
+                ${sales.active() && openOrders.has(receiptId)?btn('openTest','Open active order',openOrders.get(receiptId),'stock-primary'):''}
+                ${sales.active()?btn('testSalesRefresh','← Back to month'):btn('testOrders','Back to orders')}</section>`;
         }
+        if (sales.active()) return sales.render();
         const unread=count();
         return `${reviews.map((r,i)=>`<section class="mk-desk"><h3>Independent review · ${esc(r.title)}</h3>
             <b>${esc(deliveryIssues[r.issue_reason])} · ${r.units} pieces · ${money(r.total)}</b>
@@ -133,6 +141,11 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
                 ${['requested','pending'].includes(r.status)||['requested','checking','queued'].includes(r.postage)?btn('testResume','Check refund',i):''}</div></div>`).join('')}</details>`:''}`;
     }
     async function act(action,key,orderId) {
+        if (action.startsWith('testSales')) {
+            const next=await sales.act(action,key);
+            receipt=receiptId=null;
+            return next;
+        }
         if (action==='testEvidence' || action==='testReviewEvidence') {
             caseId=action==='testEvidence'?orderId:reviews[key].id;
             evidence=await trade('testEvidence',{id:caseId});
@@ -153,9 +166,11 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
         if (action==='testReceiptMore') { limit+=30; return 'orders'; }
         if (action==='testRead') {
             await trade(action,{through:Math.max(...notices.map(n=>n.id))});
-        } else if (action==='testReceipt') {
-            receiptId=history[key].id;
-            receipt=(await trade(action,{id:receiptId})).receipt;
+        } else if (action==='testReceipt' || action==='testSale') {
+            const selected=action==='testSale'?sales.id(key):history[key].id;
+            if (!selected) return;
+            receipt=(await trade('testReceipt',{id:selected})).receipt;
+            receiptId=selected;
             checked=false;
             limit=30;
             return 'orders';
@@ -176,5 +191,5 @@ export function testDesk({btn,esc,when,money,trade,itemLabel}) {
         }
         return 'refresh';
     }
-    return {load,render,act,count,showingReceipt:()=>!!receipt || !!evidence};
+    return {load,render,act,count,showingSales:()=>sales.active(),showingReceipt:()=>!!receipt || !!evidence || sales.active()};
 }
