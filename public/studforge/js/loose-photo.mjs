@@ -1,4 +1,6 @@
-import { findPieces, estimatePitch, calibrate, ranker, scaleOptions, scanRows } from './loose-photo-core.mjs?v=1';
+import { findPieces, estimatePitch, calibrate, ranker, scaleOptions, scanRows } from './loose-photo-core.mjs?v=2';
+
+export {kitScan,countScan} from './loose-photo-core.mjs?v=2';
 
 async function decode(file) {
     if (!file || file.size>25*1024*1024 || !/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type))
@@ -31,8 +33,10 @@ const hint=`<ol class="scan-tips">
     <li><b>Use a plain, matte surface.</b> Try white paper for dark pieces or charcoal for light ones. Use soft daylight without flash or hard shadows.</li>
     <li><b>Shoot straight down.</b> Keep a clear border on all sides. Include a brick you know to set the scale. Tap to focus.</li></ol>`;
 
-export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPhotos,catalog,binFields,save,label,say,saved}) {
-    const suggest=ranker(catalog);
+export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPhotos,catalog,binFields,save,label,say,saved,kit}) {
+    const suggest=ranker(catalog,kit?.remaining);
+    const available=key=>!kit || (kit.remaining.get(key)||0)>tray.pieces.filter(p=>p.key===key).length;
+    const target=kit?esc(kit.title)+' · '+esc(label):esc(label);
     let tray,at=0,scale,anchor,summary=false,bin='',condition='used',adding=false,query='',pageSize=8;
     const btn=(act,name,arg='',primary=false)=>button('scan-'+act,name,arg,primary?'stock-primary':'');
     const pending=p=>!p.key&&!p.skip;
@@ -45,20 +49,21 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
     }
     function capture() {
         return `<section class="scan-start">
-            <div><small>PHOTO PILOT · LOOSE PARTS</small><h3>Scan your pieces</h3>
+            <div><small>PHOTO PILOT · ${kit?'KIT CHECK':'LOOSE PARTS'}</small><h3>${kit?'Scan uncounted parts':'Scan your pieces'}</h3>
+            ${kit?'<p>'+esc(kit.title)+'. Only use pieces you haven’t counted yet. Check figures separately.</p>':''}
             <p>Spread pieces apart on a plain sheet in soft light. Take a photo from above, then check each suggested match.</p>
             <div class="scan-guide" aria-hidden="true">${[8,2,4,2,6].map((n,i)=>`<span class="piece-${i}">${'<i></i>'.repeat(n)}</span>`).join('')}</div>
             <div class="stock-actions">${btn('camera','Take photo','',true)}${btn('file','Choose photo')}</div>
             <input id="scan-camera" type="file" accept="image/*" capture="environment" hidden>
             <input id="scan-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden>
             </div><div><h3>Set up your shot</h3>${hint}
-            <small>Your photo stays on this device. Save destination · ${esc(label)}.</small></div></section>`;
+            <small>Your photo stays on this device. Save destination · ${target}.</small></div></section>`;
     }
     function matches() {
-        const keys=query.trim()?searchParts(query).filter(k=>k.startsWith('p:')): [];
+        const keys=query.trim()?searchParts(query).filter(k=>k.startsWith('p:')&&available(k)): [];
         if (!query.trim()) return '';
         return keys.slice(0,pageSize).map(key=>option(key)).join('')+
-            (keys.length>pageSize?btn('more','More matches'):keys.length?'':'<p>No match. Try the part number alone.</p>');
+            (keys.length>pageSize?btn('more','More matches'):keys.length?'':kit?'<p>No remaining match for this kit. Check the number or skip extras.</p>':'<p>No match. Try the part number alone.</p>');
     }
     function option(key) {
         return `<div class="scan-option">${itemLabel(key)}${btn('choose','Confirm',key)}</div>`;
@@ -66,7 +71,7 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
     function review() {
         const {pieces,crowded,canvas}=tray;
         const p=pieces[at],count=total(),left=pieces.filter(pending).length;
-        const choices=p?suggest(p,scale):[];
+        const choices=p?suggest(p,scale,available):[];
         const pins=pieces.map((r,i)=>`<button type="button" data-act="scan-pick" data-arg="${i}"
             class="scan-pin ${r.key?'checked':r.skip?'skipped':''}" aria-current="${i===at}"
             aria-label="Piece ${i+1}, ${r.key?'confirmed':r.skip?'skipped':'unconfirmed'}"
@@ -101,15 +106,16 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
     function finalReview() {
         const rows=scanRows(tray.pieces,bin,condition,catalog);
         return `<section class="scan-summary"><h3>Check your count</h3>
-            <p>${total()} pieces · ${tray.pieces.length-total()} skipped · ${esc(label)}</p>
+            <p>${total()} pieces · ${tray.pieces.length-total()} skipped · ${target}</p>
             ${rows.map(row=>`<div class="scan-option">${itemLabel(row.key)}<strong>× ${row.qty}</strong></div>`).join('')}
-            <div class="scan-bin">${binFields({bin,condition})}</div>
-            <p>Only these pieces will be added. Nothing is listed for sale. You can undo the whole batch.</p>
-            <div class="stock-actions">${btn('back','Edit matches')}${btn('save','Add '+total()+' loose pieces','',true)}</div></section>`;
+            ${kit?'<p>Only these counts will increase. Unseen pieces stay uncounted. You can undo this batch.</p>':
+                `<div class="scan-bin">${binFields({bin,condition})}</div>
+                <p>Only these pieces will be added. Nothing is listed for sale. You can undo the whole batch.</p>`}
+            <div class="stock-actions">${btn('back','Edit matches')}${btn('save',kit?'Count '+total()+' in kit':'Add '+total()+' loose pieces','',true)}</div></section>`;
     }
     function render() {
         const step=summary?2:tray?1:0;
-        return `<div class="scan-head">${button('loose','← Loose parts')}<small>${steps.map((t,i)=>i===step?'<b>'+t+'</b>':t).join('  ›  ')}</small></div>
+        return `<div class="scan-head">${kit?button('check','← Checklist',kit.id):button('loose','← Loose parts')}<small>${steps.map((t,i)=>i===step?'<b>'+t+'</b>':t).join('  ›  ')}</small></div>
             ${summary?finalReview():tray?review():capture()}`;
     }
     function draw() {
@@ -185,7 +191,7 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
                 refresh();return;
             case 'choose':
             case 'skip': {
-                if(action==='choose' && (!key.startsWith('p:')||!catalog.known.has(key))) return;
+                if(action==='choose' && (!key.startsWith('p:')||!catalog.known.has(key)||!available(key))) return;
                 p.key=action==='choose'?key:null;
                 p.skip=action==='skip'&&!p.skip;
                 if(pending(p)) return select(at);

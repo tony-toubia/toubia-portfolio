@@ -2,8 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {inventoryCatalog,blank,addLots,checkCollection} from '../../public/studforge/js/collection-core.mjs';
-import {findPieces,estimatePitch,calibrate,ranker,scanRows,scaleOptions} from '../../public/studforge/js/loose-photo-core.mjs';
+import {inventoryCatalog,blank,addLots,checkCollection,addCopy,countItem} from '../../public/studforge/js/collection-core.mjs';
+import {findPieces,estimatePitch,calibrate,ranker,scanRows,scaleOptions,kitScan,countScan} from '../../public/studforge/js/loose-photo-core.mjs';
 
 const load=n=>JSON.parse(gunzipSync(readFileSync(new URL('../../public/studforge/data/collection/'+n+'.json.gz',import.meta.url))));
 const catalog=inventoryCatalog(load('catalog'),load('manifests'));
@@ -23,6 +23,34 @@ function tray(shapes=[],light=225) {
     return {width,height,data};
 }
 const red=[201,26,9],blue=[0,85,191],yellow=[242,205,55];
+test('photo kit review only fills remaining exact parts of a single editable copy',()=>{
+    const s=blank(),v=catalog.manifest(catalog.index.sets['21318-1'][2][0].id);
+    const a=addCopy(s,v),b=addCopy(s,v);
+    const [key,n]=Object.entries(v.requirements).find(([k,q])=>q>1&&k.startsWith('p:'));
+    countItem(s,catalog,a.id,key,n-1);
+    const kit=kitScan(catalog,a), before=structuredClone(s);
+    assert.equal(kit.remaining.get(key),1);
+    assert.ok([...kit.remaining.keys()].every(k=>k.startsWith('p:')));
+    const add=rows=>countScan(s,catalog,kit,rows,countItem);
+    for(const rows of [[{key,qty:2}],[{key,qty:1},{key,qty:1}],[{key,qty:1},{key:'p:no:0',qty:1}]]) {
+        assert.throws(()=>add(rows));
+        assert.deepEqual(s,before);
+    }
+    a.sale=true;
+    assert.throws(()=>add([{key,qty:1}]));
+    a.sale=false;
+    add([{key,qty:1}]);
+    assert.equal(a.have[key],n);
+    assert.equal(a.reviewed,false);
+    assert.deepEqual(b.have,{});
+    assert.equal(s.lots.length,0);
+    assert.throws(()=>add([{key,qty:1}]));
+    checkCollection(s,catalog);
+    const limited=ranker(catalog,new Map([['p:3001:4',1]]));
+    const piece=findPieces(tray([[220,130,144,72,red]])).pieces[0];
+    assert.deepEqual(limited(piece,36).map(x=>x.key),['p:3001:4']);
+    assert.deepEqual(limited(piece,36,()=>false),[]);
+});
 test('loose photo distinguishes rotated pieces in mixed light and matches catalog shades',()=>{
     const frame=tray([[113,82,144,72,red,.37],[355,98,108,72,blue,-.5],[223,238,72,36,yellow,.2]]);
     const {pieces,crowded}=findPieces(frame);
