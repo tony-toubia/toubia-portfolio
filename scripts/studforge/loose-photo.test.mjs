@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {inventoryCatalog,blank,addLots,checkCollection,addCopy,countItem} from '../../public/studforge/js/collection-core.mjs';
-import {findPieces,estimatePitch,calibrate,ranker,scanRows,scaleOptions,kitScan,countScan} from '../../public/studforge/js/loose-photo-core.mjs';
+import {splitPiece,findPieces,estimatePitch,calibrate,ranker,scanRows,scaleOptions,kitScan,countScan} from '../../public/studforge/js/loose-photo-core.mjs';
 
 const load=n=>JSON.parse(gunzipSync(readFileSync(new URL('../../public/studforge/data/collection/'+n+'.json.gz',import.meta.url))));
 const catalog=inventoryCatalog(load('catalog'),load('manifests'));
@@ -102,4 +102,40 @@ test('photo inventory includes only explicitly confirmed catalog pieces, grouped
     assert.equal(s.lots[0].sale,1);
     for(const list of [[],[{}],[mark,{}],[{skip:true}],[{key:'p:nope:0'}],[{key:'f:1'}]])
         assert.throws(()=>scanRows(list,'','new',catalog));
+});
+
+
+test('contact across colors and offset identical bricks keep separate outlines',()=>{
+    const mixed=tray([[120,105,120,60,red],[240,105,120,60,blue],[120,165,120,60,yellow]]);
+    const group=findPieces(mixed).pieces;
+    assert.equal(group.length,3);
+    for(const key of ['p:3001:4','p:3001:1','p:3001:14'])
+        assert.ok(group.some(p=>suggest(p,30).some(entry=>entry.key===key)));
+    const pair=tray([[135,105,150,75,red],[209,180,150,75,red]]);
+    const outlines=findPieces(pair).pieces;
+    assert.equal(outlines.length,2);
+    assert.ok(outlines.every(p=>p.long>128&&p.short<90));
+});
+test('repeated studs identify a 1 × 4 even with the side visible',()=>{
+    const frame=tray([[230,150,144,46,[244,170,0]]]);
+    for(let y=142;y<161;y++)for(let x=160;x<300;x++){
+        if(((x-158)%36-18)**2+(y-150)**2<90)frame.data.set([140,84,0],4*(y*frame.width+x));
+    }
+    const [part]=findPieces(frame).pieces;
+    assert.equal(part.grid,4);
+    const choices=suggest(part,null);
+    assert.equal(choices[0].key,'p:3010:14');
+    assert.ok(choices.some(c=>c.key==='p:3710:14'));
+    assert.equal(part.key,undefined);
+});
+test('a hand split only partitions the selected region and never copies a confirmation',()=>{
+    const frame=tray([[190,124,120,120,red]]);
+    const [parent]=findPieces(frame).pieces;
+    const a={x:165,y:124},b={x:215,y:124};
+    assert.equal(splitPiece(parent,frame,a,a),undefined);
+    const halves=splitPiece(parent,frame,a,b);
+    assert.equal(halves.length,2);
+    assert.ok(halves.every(p=>p.short<62 && p.long>108 && !p.key));
+    assert.throws(()=>scanRows(halves,'','used',catalog));
+    assert.equal(splitPiece({...parent,key:'p:3001:4'},frame,a,b),undefined);
 });

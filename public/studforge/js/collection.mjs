@@ -469,7 +469,8 @@ function init() {
         membershipPanel.reset();
         scanner?.clear();
         scanner=null;lastPhoto=null;
-        cameraPilot=session.provider==='passkey' && ['simulate','sandbox'].includes(session.checkout);
+        cameraPilot=(session.provider==='passkey' && ['simulate','sandbox'].includes(session.checkout)) ||
+            (session.configured===false && !session.owner && !session.error && !!(await window.StudForgeTechniquesReady));
         testMember=session.provider==='passkey' && !!session.checkout;
         provider = session.provider;
         inviteOnly = session.inviteOnly;
@@ -514,7 +515,7 @@ function init() {
             else if (toMarket==='choose') go('choose');
             else if (toMarket==='builds') go('builds');
             else if (toMarket==='shortages') go(openShortages().length?'shopping':'builds','almost');
-            else if (toMarket?.search) go('pick','',toMarket.search);
+            else if (typeof toMarket?.search==='string' && toMarket.search) go('pick','',toMarket.search);
             else if (toMarket==='scan') {
                 go('loose');
                 if (cameraPilot) await guarded(startScan);
@@ -776,7 +777,7 @@ function init() {
     async function startScan() {
         if(!cameraPilot || !['loose','check'].includes(page)) return;
         const origin=page;
-        const {loosePhoto,kitScan,countScan}=await import('./loose-photo.mjs?v=4');
+        const {loosePhoto,kitScan,countScan}=await import('./loose-photo.mjs?v=5');
         if (!modal.open || page!==origin) return;
         const kit=origin==='check'?kitScan(catalog,current()):null;
         if(kit && held(kit.id)) throw Error('This set is reserved.');

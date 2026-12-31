@@ -14,8 +14,52 @@ function background({width:w,height:h,data}) {
     return patches;
 }
 
+// Group by pigment before tracing outlines. Shaded sides vary much more
+// in brightness than hue. Keep the neutral bins separate from colored faces.
+function pigment(r,g,b) {
+    const hi=Math.max(r,g,b),lo=Math.min(r,g,b),span=hi-lo;
+    if(span<Math.max(36,hi*.27)) return hi<116?1:2;
+    const hue=(hi===r?(g-b):hi===g?2*span+b-r:4*span+r-g)/span;
+    if(hue<-.19) return 12;
+    if(hue<.40) return hi<126 && g>r*.23 ? 3 : 4;
+    if(hue<.55) return 5;
+    if(hue<1.22) return b>72 && hi>213 ? 14 : 6;
+    if(hue<1.69) return 7;
+    if(hue<2.66) return 8;
+    if(hue<3.35) return 9;
+    if(hue<3.83) return 10;
+    if(hue<4.92) return 11;
+    return 12;
+}
+
+// Small box mean suppresses JPEG noise and isolated stud shadows.
+function averaged({data,width:w,height:h},radius) {
+    const result=new Uint8Array(data.length),tmp=new Uint16Array(w*h);
+    for(let c=0;c<3;c++) {
+        for(let y=0;y<h;y++) {
+            let sum=0;
+            for(let x=-2*radius;x<w;x++) {
+                const row=y*w;
+                sum+=data[4*(row+Math.max(0,Math.min(w-1,x+radius)))+c];
+                if(x<0)continue;
+                tmp[row+x]=sum;
+                sum-=data[4*(row+Math.max(0,x-radius))+c];
+            }
+        }
+        for(let x=0;x<w;x++) {
+            let sum=0;
+            for(let y=-2*radius;y<h;y++) {
+                sum+=tmp[Math.max(0,Math.min(h-1,y+radius))*w+x];
+                if(y<0)continue;
+                result[4*(y*w+x)+c]=sum/((2*radius+1)**2);
+                sum-=tmp[Math.max(0,y-radius)*w+x];
+            }
+        }
+    }
+    return result;
+}
 function foreground(frame) {
-    const {data,width:w,height:h}=frame, mask=new Uint8Array(w*h);
+    const {width:w,height:h}=frame,data=averaged(frame,Math.max(1,Math.round(Math.min(w,h)/320))),mask=new Uint8Array(w*h);
     const [tl,tr,bl,br]=background(frame);
     for (let y=0;y<h;y++) {
         const a=y/h;
@@ -26,15 +70,32 @@ function foreground(frame) {
             const r=data[4*i]-left[0]-dx[0]*x,g=data[4*i+1]-left[1]-dx[1]*x,b=data[4*i+2]-left[2]-dx[2]*x;
             // A light neutral shadow should not join two adjacent pieces.
             const tint=Math.max(r,g,b)-Math.min(r,g,b);
-            if (tint>37 || Math.abs(r+g+b)>163) mask[i]=1;
+            if(tint>62 || Math.abs(r+g+b)>225){
+                const id=pigment(data[4*i],data[4*i+1],data[4*i+2]);
+                if(id<=2 && r+g+b<0 && r+g+b>-300 && data[4*i+2]<data[4*i]+12)continue;
+                mask[i]=id;
+            }
         }
     }
+    // Estimate local color support in a small window. A narrow shadow or
+    // compression fringe should not act as a bridge between two faces.
     const clean=new Uint8Array(w*h);
-    for (let y=1;y<h-1;y++) for (let x=1;x<w-1;x++) {
-        const i=y*w+x;
-        let n=0;
-        for(let k=i-w;k<=i+w;k+=w) n+=mask[k-1]+mask[k]+mask[k+1];
-        if(n>=5) clean[i]=1;
+    const radius=Math.max(1,Math.round(Math.min(w,h)/190));
+    for(let y=radius;y<h-radius;y++) for(let x=radius;x<w-radius;x++) {
+        const i=y*w+x,label=mask[i];
+        if(!label)continue;
+        let same=0;
+        for(let j=-radius;j<=radius;j++)for(let k=-radius;k<=radius;k++){
+            if(mask[i+j*w+k]===label)same++;
+        }
+        if(same<(2*radius+1)**2*(label===1 ? .79:label===6 ? .75:.68))continue;
+        let contrast=0;
+        for(let c=0;c<3;c++) {
+            const v=i*4+c;
+            for(const d of [4*radius,4*w*radius])
+                contrast=Math.max(contrast,Math.abs(data[v-d]-data[v+d]));
+        }
+        if(contrast<(label===1?74:label===9||label===10?100:80))clean[i]=label;
     }
     return clean;
 }
@@ -51,7 +112,7 @@ function describe(indices,n,{width:w,height:h,data}) {
         xs.push(u);ys.push(v);
         for(let c=0;c<3;c++) rgb[c].push(data[4*p+c]);
     }
-    let area=Infinity,short,long;
+    let area=Infinity,short,long,theta,cx,cy;
     for(let angle=0;angle<90;angle+=3) {
         const c=Math.cos(angle*Math.PI/180),s=Math.sin(angle*Math.PI/180);
         let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
@@ -60,10 +121,135 @@ function describe(indices,n,{width:w,height:h,data}) {
             l=Math.min(l,a);r=Math.max(r,a);t=Math.min(t,d);b=Math.max(b,d);
         }
         const u=r-l+1,v=b-t+1;
-        if(u*v<area) {area=u*v;short=Math.min(u,v);long=Math.max(u,v);}
+        if(u*v<area) {area=u*v;short=Math.min(u,v);long=Math.max(u,v);
+            theta=(u>=v?0:Math.PI/2)-angle*Math.PI/180;
+            cx=((l+r)*c+(t+b)*s)/2;cy=((t+b)*c-(l+r)*s)/2;
+        }
     }
-    const fill=n/area, clipped=x<=1||y<=1||right>=w-2||bottom>=h-2;
-    return {x,y,w:right-x+1,h:bottom-y+1,short,long,rgb:rgb.map(median),fill,clipped};
+    const edge=Math.max(2,Math.round(Math.min(w,h)/190)+1);
+    const corners=xs.some((x,i)=>Math.abs((x-cx)*Math.cos(theta)+(ys[i]-cy)*Math.sin(theta))>long*.39 &&
+        Math.abs((ys[i]-cy)*Math.cos(theta)-(x-cx)*Math.sin(theta))>short*.39);
+    const fill=n/area, clipped=x<=edge||y<=edge||right>=w-1-edge||bottom>=h-1-edge;
+    return {x,y,rectangular:corners,theta,cx,cy,w:right-x+1,h:bottom-y+1,short,long,rgb:rgb.map(median),fill,clipped};
+}
+
+// Try cuts at a narrow waist or a pair of opposed steps. Only accept
+// two substantial, rectangular faces that explain the outline better.
+function divide(points,p,frame) {
+    if(p.fill>.74 || p.short<40 || points.length<420)return;
+    const w=frame.width;
+    const sample=[],stride=Math.ceil(points.length/450);
+    for(let i=0;i<points.length;i+=stride)sample.push(points[i]);
+    const trials=[];
+    for(let a=0;a<180;a+=6){
+        const c=Math.cos(a*Math.PI/180),s=Math.sin(a*Math.PI/180);
+        let low=Infinity,high=-Infinity;
+        const projection=sample.map(i=>{
+            const v=i%w*c+Math.floor(i/w)*s;
+            low=Math.min(low,v);high=Math.max(high,v);
+            return v;
+        });
+        const step=(high-low)/24;
+        const bins=new Uint16Array(25);
+        for(const v of projection)bins[Math.floor((v-low)/step)]++;
+        for(let i=4;i<=20;i++){
+            const left=Math.max(...bins.subarray(0,i-1)),right=Math.max(...bins.subarray(i+1));
+            const gap=(bins[i-1]+bins[i])/(2*Math.min(left,right));
+            if(gap>.76)continue;
+            trials.push({gap,c,s,d:low+i*step});
+        }
+    }
+    let best,score=0;
+    for(const {c,s,d} of trials.sort((a,b)=>a.gap-b.gap).slice(0,20)){
+        const groups=[[],[]];
+        for(const i of sample)groups[+(i%w*c+Math.floor(i/w)*s>d)].push(i);
+        if(groups.some(g=>g.length<sample.length*.16))continue;
+        const [a,b]=groups.map(g=>describe(g,g.length,frame));
+        if(Math.min(a.short,b.short)<12 || Math.min(a.fill,b.fill)*stride<.62)continue;
+        const gain=points.length/(a.short*a.long+b.short*b.long)-p.fill;
+        if(gain<.115 || gain<=score)continue;
+        // A single L-shaped element has a shared outside edge at the elbow.
+        const offset=Math.abs((a.cx-b.cx)*s-(a.cy-b.cy)*c);
+        const along=Math.abs((a.cx-b.cx)*c+(a.cy-b.cy)*s);
+        if(offset<.28*Math.min(a.short,b.short)&&along<.9*Math.max(a.long,b.long))continue;
+        if(Math.max(a.long/a.short,b.long/b.short)>4.7)continue;
+        best={c,s,d};score=gain;
+    }
+    if(!best)return;
+    const groups=[[],[]];
+    for(const i of points)groups[+(i%w*best.c+Math.floor(i/w)*best.s>best.d)].push(i);
+    return groups;
+}
+
+// Repeated highlights and shadows along the long axis can distinguish a
+// studded strip from a smooth tile of similar proportions. Compare a full
+// interval with half an interval so a simple lighting gradient can't vote.
+function repeatedStuds(p,{width:w,height:h,data}) {
+    if(p.long<40 || p.fill<.52 || p.long/p.short<2.45)return;
+    const c=Math.cos(p.theta),s=Math.sin(p.theta);
+    let best=.48;
+    const rows=[];
+    for(let lane=-2;lane<=2;lane++) {
+        const values=[];
+        for(let x=0;x<p.long;x++){
+            const u=x-p.long*.5,v=lane*p.short*.1;
+            const i=Math.round(p.cx+c*u-s*v),j=Math.round(p.cy+s*u+c*v);
+            if(i<0||j<0||i>=w||j>=h)return;
+            const k=4*(j*w+i);
+            values.push((data[k]+2*data[k+1]+data[k+2])/4);
+        }
+        rows.push(values);
+    }
+    for(const studs of [3,4,5,6,8,10]) {
+        if(p.long/studs<p.short*.56 || p.long/studs>p.short*1.35)continue;
+        for(let step=Math.round(.91*p.long/studs);step<=1.1*p.long/studs;step++){
+            if(step<9)continue;
+            let same=0,offset=0,n=0;
+            for(const row of rows)for(let i=Math.ceil(.26*step);i<row.length-step*1.26;i++){
+                same+=Math.abs(row[i]-row[i+step]);
+                offset+=Math.abs(row[i]-row[i+Math.round(step/2)]);
+                n++;
+            }
+            const score=1-same/offset;
+            if(offset>n*8 && score>best){best=score;p.grid=studs;}
+        }
+    }
+}
+
+// Trim thin shadows that survive next to the actual face. Stay on
+// the original mask when no substantial interior survives erosion.
+function interior(points,frame,radius) {
+    const w=frame.width, core=[], region=new Set(points);
+    for(const i of points) {
+        let n=0;
+        for(const step of [1,w,w-1,w+1]) {
+            if(region.has(i+step*radius))n++;
+            if(region.has(i-step*radius))n++;
+        }
+        if(n>=6)core.push(i);
+    }
+    return core;
+}
+
+// Keep pixel membership off serializable inventory records. A manual cut
+// partitions this one region, including when other rotated boxes overlap.
+const members=new WeakMap();
+export function splitPiece(piece,frame,a,b) {
+    const pixels=members.get(piece);
+    if(!pixels || piece.key || piece.skip || Math.hypot(a.x-b.x,a.y-b.y)<7)return;
+    const groups=[[],[]],w=frame.width;
+    for(const i of pixels){
+        const x=i%w,y=Math.floor(i/w);
+        const nearer=(x-a.x)**2+(y-a.y)**2<(x-b.x)**2+(y-b.y)**2;
+        groups[+!nearer].push(i);
+    }
+    if(groups.some(g=>g.length<Math.max(45,pixels.length*.08)))return;
+    return groups.map(group=>{
+        const part=describe(group,group.length,frame);
+        members.set(part,group);
+        repeatedStuds(part,frame);
+        return part;
+    });
 }
 
 export function findPieces(frame) {
@@ -73,22 +259,37 @@ export function findPieces(frame) {
     let crowded=false;
     for (let i=w+1;i<mask.length-w-1;i++) {
         if (!mask[i]) continue;
+        const label=mask[i];
         let n=1;
         mask[i]=0;queue[0]=i;
         for(let j=0;j<n;j++) {
             const p=queue[j];
             for (let k=p-w;k<=p+w;k+=w) for(let u=k-1;u<=k+1;u++) {
-                if(mask[u]) {mask[u]=0;queue[n++]=u;}
+                if(mask[u]===label) {mask[u]=0;queue[n++]=u;}
             }
         }
         if(n<min) continue;
         if(n>w*h*.38) {crowded=true;continue;}
         const piece=describe(queue,n,frame);
-        if(piece.short<6 || piece.long>12*piece.short) continue;
-        pieces.push(piece);
-        if (pieces.length===40) {crowded=true;break;}
+        if(piece.fill<.32 || piece.short<10 || piece.long>12*piece.short) continue;
+        const groups=divide(queue.subarray(0,n),piece,frame);
+        const halves=groups?.map(g=>describe(g,g.length,frame));
+        if(halves?.every(a=>a.fill>=.60)){
+            halves.forEach((part,index)=>members.set(part,groups[index]));
+            pieces.push(...halves);
+        }
+        else if(piece.fill<.59 && piece.short>=32){
+            const inner=interior(queue.subarray(0,n),frame,Math.round(piece.short*.12));
+            const trimmed=inner.length>n*.28 && describe(inner,inner.length,frame);
+            pieces.push(trimmed && trimmed.fill>piece.fill+.07?trimmed:piece);
+        }else pieces.push(piece);
+        if(!members.has(pieces.at(-1)))members.set(pieces.at(-1),queue.slice(0,n));
+        if (pieces.length>=80) {crowded=true;break;}
     }
-    return {pieces,crowded:crowded || pieces.length>20};
+    const pitch=estimatePitch(pieces);
+    const kept=pieces.filter(p=>!pitch||p.short>=pitch*.62 && p.short*p.long*p.fill>=pitch*pitch*.73);
+    for(const p of kept)repeatedStuds(p,frame);
+    return {pieces:kept.slice(0,60),crowded:crowded || kept.length>20};
 }
 
 // Rank catalog families, not a single claimed ID. Height, prints and mold
@@ -169,25 +370,33 @@ export function ranker(catalog,remaining) {
         palette.get(part).push({key,color,value:tone(hex.slice(1).match(/../g).map(x=>parseInt(x,16)))});
     }
     return (p,scale,allowed=()=>true)=>{
-        if(p.manual||p.clipped||p.fill<.66) return [];
-        const round=p.fill<.86 && p.long/p.short<1.16;
+        if(p.manual||p.clipped||p.fill<(p.grid ? .53:scale ? .60:.66)) return [];
+        const round=p.fill<.86 && p.long/p.short<1.16 && !p.rectangular;
         const sizes=round?[[1,1,'6141','3062b','98138'],[2,2,'4032a','3941','14769','4150']]:footprints;
         const shade=tone(p.rgb);
-        const ranked=sizes.map(d=>({d,score:fit(p,d,scale)})).sort((a,b)=>a.score-b.score);
+        // Highly saturated warm colors lose blue in direct light. Keep a
+        // second close color available instead of assuming a precise shade.
+        const warm=shade[0]>.95 && shade[1]>.65 && shade[1]<.89 && shade[2]<.15;
+        const grid=p.grid && (!scale || Math.abs(p.long/scale-p.grid)<.75) && p.size==null;
+        const ranked=sizes.map(d=>({d,score:grid && d[0]===1 && d[1]===p.grid ? 0 : fit(p,d,scale)})).sort((a,b)=>a.score-b.score);
         if(ranked[0].score>(scale ? .46 : .23)) return [];
-        const result=[];
+        const result=[],alternates=[];
         for(const {d,score} of ranked.slice(0,2)) {
             if(score>ranked[0].score+.18) break;
-            for (const part of d.slice(2)) {
+            for (const part of d.slice(2,grid ? 4 : undefined)) {
                 const colors=palette.get(part);
                 if (!colors) continue;
                 const options=colors.filter(({key})=>allowed(key)).map(({value,key,color})=>({key,
-                    diff:value.reduce((s,v,i)=>s+(shade[i]-v)**2,0)+(common.has(color)?0:.065)}))
+                    diff:value.reduce((s,v,i)=>s+(shade[i]-v)**2,0)+(common.has(color)?0:.065)
+                        -(warm && color==='14' ? .115:0)}))
                     .sort((a,b)=>a.diff-b.diff);
-                if(options[0]?.diff<.30) result.push({key:options[0].key,size:dimensions(d)});
+                if(options[0]?.diff<.30){
+                    result.push({key:options[0].key,size:dimensions(d)});
+                    if(warm && options[1]?.diff<.18)alternates.push({key:options[1].key,size:dimensions(d)});
+                }
             }
         }
-        return result;
+        return result.concat(alternates);
     };
 }
 
