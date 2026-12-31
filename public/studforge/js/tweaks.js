@@ -124,7 +124,7 @@
         const featureOverrides = () => Object.keys(opts().features || {});
         const hasColorChanges = () => colorOverrides().length > 0 || Object.keys(patches).length > 0;
         // A real set (reference.js) is not forged, so it has no size or shape dials: only colours.
-        const isReference = () => !!(sf.model && sf.model.kind === 'reference');
+        const isReference = () => ['reference','mechanism'].includes(sf.model?.kind);
 
         /** Every brick showing `from` becomes `to`: palette roles via reforge, the rest patched directly. */
         function recolor(from, to) {
@@ -222,7 +222,7 @@
             b.addEventListener('click', () => { if (scaleId() === s.id) return; sf.reforge({ scale: s.scale }); click(); });
             sizeCtl.appendChild(b);
         }
-        const sizeNote = el('p', 'sft-hint', 'A real set is built at its own size.');
+        const sizeNote = el('p', 'sft-hint', 'This model has a fixed size.');
         sizeSec.body.append(sizeCtl, sizeNote);
         function renderSize() {
             const ref = isReference(), cur = scaleId();

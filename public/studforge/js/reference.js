@@ -408,10 +408,10 @@
         const showing = () => (homeMount ? !!sf.isHome : true);
         function buildEntries() {
             const state = window.StudForgeLibraryState ||= core.readState(storage);
-            entries = core.combineEntries(index || [], window.INSPIRATION_MODELS || [], sf.gallery?.list() || [], sf.gallery?.recent() || [], state.favorites);
+            entries = core.combineEntries(index || [], [window.StudForgeGridiron?.template,...(window.INSPIRATION_MODELS || [])].filter(Boolean), sf.gallery?.list() || [], sf.gallery?.recent() || [], state.favorites);
             for (const entry of entries) {
                 if (entry.ref && sf.collection?.owns(entry.ref)) entry.tags.push('In collection');
-                if (entry.ref && (entry.motionCount || window.StudForgeArticulation?.hasProfile(entry.ref))) entry.tags.push('Movable');
+                if (entry.motionCount || (entry.ref && window.StudForgeArticulation?.hasProfile(entry.ref))) entry.tags.push('Movable');
                 if (!entry.ref && !entry.thumb && (window.INSPIRATION_MODELS || []).some(idea => idea.id === entry.id)) entry.thumb = `thumbnails/${entry.id}.png`;
                 const theme = entry.category || String(entry.theme || '').split(' > ')[0];
                 const kind = KINDS.find(([, subjects]) => subjects.includes(entry.subject))?.[0];

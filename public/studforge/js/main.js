@@ -323,7 +323,33 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /* ── forging ──────────────────────────────────────────────── */
+    let pendingEquipment = 0;
+    async function loadEquipment(prompt, v, opts, token) {
+        const model = window.StudForgeGridiron.build();
+        const ids = [...new Set(model.bricks.map(b => b.partId))];
+        kitPendingUntil = Date.now() + 20000;
+        if (!currentModel) modelTitle.innerText = 'Loading KC Gridiron…';
+        else toast('Loading KC Gridiron…');
+        try {
+            for (const id of ids) if (BrickBuilder.bakedCache.get(id) === null) BrickBuilder.bakedCache.delete(id);
+            await BrickBuilder.preload(ids);
+            if (pendingEquipment !== token) return;
+            if (!ids.every(id => BrickBuilder.bakedCache.get(id)?.geometry)) throw Error('Missing part');
+            state.prompt = prompt; state.variant = v; state.opts = opts;
+            emit('forging', { prompt, variant:v, opts });
+            loadBlueprint(model);
+            return model;
+        } catch (e) {
+            if (pendingEquipment !== token) return;
+            if (!currentModel) openHome();
+            toast('Some football pieces could not load. Check your connection and try again.');
+        } finally {
+            if (pendingEquipment === token) kitPendingUntil = 0;
+        }
+    }
     function forge(prompt, v = 0, opts = {}) {
+        pendingEquipment++;
+        if (window.StudForgeGridiron?.matches(prompt) && !opts.blueprint) return loadEquipment(prompt, v, opts, pendingEquipment);
         document.querySelectorAll('.inspo-pill').forEach((p) => p.classList.remove('active'));
         if(opts.fasteners===undefined) opts={...opts,fasteners:2};
         emit('forging', { prompt, variant: v, opts });
@@ -350,6 +376,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function loadBlueprint(model) {
+        pendingEquipment++;
+        kitPendingUntil = 0;
         stopPlay();
         if (homeOpen) closeHome();
         viewer.sharedPose = false;
@@ -363,8 +391,8 @@ document.addEventListener('DOMContentLoaded', () => {
         modelBadge.innerText = `${model.icon} ${model.category.toUpperCase()}`;
         modelPieceCount.innerText = `${pieceCount(model)} pcs`;
         modelStepCount.innerText = `${viewer.maxLayer + 1} ${model.stepKind === 'layers' ? 'layers' : 'steps'}`;
-        $('btn-export-xml').textContent = model.kind === 'reference' ? '↓ EXPORT PARTS CSV' : '↓ BRICKLINK XML';
-        $('btn-export-xml').title = model.kind === 'reference' ? 'Download this model’s parts using LDraw identifiers' : 'Download a BrickLink Wanted List to buy the bricks';
+        $('btn-export-xml').textContent = ['reference','mechanism'].includes(model.kind) ? '↓ EXPORT PARTS CSV' : '↓ BRICKLINK XML';
+        $('btn-export-xml').title = ['reference','mechanism'].includes(model.kind) ? 'Download this model’s parts using LDraw identifiers' : 'Download a BrickLink Wanted List to buy the bricks';
         modelEstTime.innerText = `⏱️ ${model.estTime}`;
         if (modelDims) modelDims.innerText = model.dims ? `${model.dims.w}×${model.dims.d}×${model.dims.h} · ${model.difficulty.toUpperCase()}` : model.difficulty.toUpperCase();
         document.title = `${model.name} | StudForge`;
@@ -379,6 +407,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function showStep(step) {
         stepVal.innerText = `${currentModel.stepKind === 'layers' ? 'LAYER' : 'STEP'} ${step + 1} / ${viewer.maxLayer + 1}`;
         if (stepHint) stepHint.innerText = `+${viewer.stepCount(step)} pcs`;
+        if (stepHint && currentModel.stages) stepHint.innerText += ' · ' + currentModel.stages[step];
         const pct = viewer.maxLayer ? (step / viewer.maxLayer) * 100 : 100;
         stepSlider.style.setProperty('--fill', `${pct}%`);
     }
@@ -644,6 +673,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let kitPendingUntil = 0;
     const kitPending = () => Date.now() < kitPendingUntil;
     function openHome() {
+        pendingEquipment++;
+        kitPendingUntil = 0;
         closeMenus();
         if (makeIsOpen()) { body.classList.remove('make-open'); createBar.classList.remove('pop-open','tools-open'); if (activeSource) setSource(null); emit('make', false); }
         stopPlay();
@@ -701,7 +732,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     $('btn-export-xml').addEventListener('click', () => {
         if (!currentModel) return;
-        if (currentModel.kind === 'reference') {
+        if (['reference','mechanism'].includes(currentModel.kind)) {
             const quote = value => `"${String(value).replace(/"/g, '""')}"`;
             const rows = [['LDraw part ID', 'Part name', 'LDraw color', 'Color name', 'Quantity'],
                 ...bomParts.map(p => [p.partId, p.partName, window.LEGO_COLORS[p.colorKey]?.ldrawCode ?? p.colorKey, p.colorName, p.quantity])];
@@ -744,7 +775,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // loads in a moment). Otherwise: the library, with nothing forged behind it.
     if (!currentModel && !homeOpen) {
         if (browseOnStart) openHome();
-        else if (refLink) { modelTitle.innerText = 'Loading kit…'; modelPieceCount.innerText = ''; modelStepCount.innerText = ''; }
+        else if (refLink || kitPending()) { modelTitle.innerText = 'Loading kit…'; modelPieceCount.innerText = ''; modelStepCount.innerText = ''; }
         else {
             // A link this build cannot open by itself: show the first idea rather than an empty canvas.
             const first = window.INSPIRATION_MODELS[0];

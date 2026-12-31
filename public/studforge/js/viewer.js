@@ -328,11 +328,16 @@ class StudForgeViewer extends StudForgeStudio {
     }
 
     loadModel(modelData) {
-        const wasArt = this.artwork;
+        const wasArt = this.artwork || this.figure;
+        this.figure = modelData.kind==='mechanism';
         this.artwork = modelData.blueprint?.ops?.[0]?.op==='art' || modelData.kind==='mosaic';
         if (this.artwork || wasArt) {
             this.spherical.theta = this.home.theta = this.artwork ? 0 : Math.PI/4;
             this.spherical.phi = this.home.phi = this.artwork ? .05 : Math.PI/3;
+        }
+        if (this.figure) {
+            this.spherical.theta = this.home.theta = -.39;
+            this.spherical.phi = this.home.phi = 1.39;
         }
         this.brickBuilder.fitDetail(modelData.bricks);
         this.brickBuilder.heavyLeft = window.BrickBuilder.HEAVY_BUDGET;   // each model gets the lite tier's full heavy-part budget
@@ -384,7 +389,7 @@ class StudForgeViewer extends StudForgeStudio {
         this.centre = { x: cx, z: cz };
         this.height = maxY - minY;
         this.extent = this.artwork ? Math.max(modelData.dims.w,modelData.dims.d) : Math.max(maxX - minX, maxZ - minZ, (maxY - minY) * 1.1, 8);
-        this.target.set(0, Math.min(cy + lift, this.height * 0.42), 0);
+        this.target.set(0, this.figure ? cy + lift : Math.min(cy + lift, this.height * 0.42), 0);
         this.homeTarget.copy(this.target);
         this.fitShadow(Math.max(14, this.extent * 0.9));
         const s = Math.max(1, this.extent / 22);
@@ -613,6 +618,7 @@ class StudForgeViewer extends StudForgeStudio {
         // Leave vertical clearance for the dock under tall builds on short displays.
         const h = this.container.clientHeight || 1;
         const usable = Math.max(0.55, 1 - ((this.bottomPad || 72) + (this.viewShift ? 0 : 48)) / h);
+        if(this.figure) return Math.max(this.height*1.14/usable, this.extent*.64/aspect)/(2*Math.tan(this.camera.fov*Math.PI/360));
         if (this.artwork) return this.extent*1.04/(2*Math.tan(this.camera.fov*Math.PI/360)*Math.min(usable,aspect)) + this.height;
         const vertical = (this.height + this.extent * 0.30) / (2 * Math.tan(this.camera.fov * Math.PI / 360) * usable);
         return Math.max(fit, fit / aspect, vertical);
@@ -710,7 +716,7 @@ class StudForgeViewer extends StudForgeStudio {
             const w = this.container.clientWidth || 1, h = this.container.clientHeight || 1;
             if (shift) this.camera.setViewOffset(w, h, 0, shift, w, h); else this.camera.clearViewOffset();
         }
-        if (!this.artwork && !this.partsTray && !this.poseActive && !this.motionHover && !this.isDragging &&
+        if (!this.figure && !this.artwork && !this.partsTray && !this.poseActive && !this.motionHover && !this.isDragging &&
             this.explodeProgress === 0 && !this.isStepMode && !this.missingMask && !this.sharedPose && !this.reducedMotion?.matches) {
             this.spherical.theta += .0018;
             this.updateCameraPosition();

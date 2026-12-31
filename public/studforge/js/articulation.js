@@ -11,6 +11,7 @@
         sf.widget(button);
         const style = document.createElement('style');
         style.textContent = '.sfpose-controls label{display:block;margin:12px 0;font-size:14px}.sfpose-controls label>span{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}.sfpose-controls input{width:100%;accent-color:var(--lego-yellow)}.sfpose-controls output{color:var(--lego-yellow);font-family:var(--font-mono)}.sfpose-axis{position:absolute;bottom:64px;left:14px;max-width:calc(100% - 28px);padding:8px 12px;border:1px solid var(--lego-yellow);border-radius:8px;background:#151b27ed;color:var(--lego-yellow);font-size:13px;pointer-events:none;z-index:5}.sfpose-tip{font-size:13px;color:var(--text-secondary);line-height:1.5}';
+        style.textContent += '.sfpose-looks{display:flex;gap:6px;margin:10px 0}.sfpose-looks button{min-height:44px;flex:1;font-size:13px}.sfpose-looks button[aria-pressed=true]{background:var(--lego-yellow);color:#151b27}';
         document.head.appendChild(style);
         style.textContent += '.sfpose-controls label{padding:8px;border:1px solid transparent;border-radius:8px;cursor:pointer}.sfpose-controls label.on{border-color:var(--lego-yellow);background:#f2cd3712}.sfpose-controls small{display:block;color:var(--text-secondary);font-size:12px;margin-bottom:6px}';
         const hint = document.createElement('div'); hint.className = 'sfpose-axis'; hint.hidden = true; hint.setAttribute('role', 'status');
@@ -27,7 +28,9 @@
             if (highlighted === id) return;
             clearHighlights();
             const control = rig?.controls.find(c => c.id === id);
-            for (const joint of control?.joints || []) for (const index of joint.members) viewer.brickMeshes[index].traverse(mesh => {
+            if(!control) return;
+            const affected=rig.controls.filter(c=>c===control || core.ancestors(rig,c).includes(control));
+            for (const c of affected) for (const joint of c.joints) for (const index of joint.members) viewer.brickMeshes[index].traverse(mesh => {
                 if (!mesh.isMesh || !mesh.material?.clone) return;
                 const original = mesh.material, material = original.clone();
                 material.color.lerp(new THREE.Color(0xf2cd37), .6);
@@ -68,19 +71,34 @@
             if (!active || !rig) return;
             if (viewer.renderer?.shadowMap) viewer.renderer.shadowMap.needsUpdate = true;
             for (const control of rig.controls) for (const joint of control.joints) {
-                const degrees = values[control.id] * joint.factor;
-                const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...joint.axis).normalize(), degrees * Math.PI / 180);
+                const turns = [{id:control.id,joint}, ...core.ancestors(rig, control).map(c=>({id:c.id,joint:c.joints[0]}))]
+                    .filter(t=>values[t.id]).map(({id,joint:j})=>({
+                        pivot:new THREE.Vector3(...j.pivot),
+                        q:new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...j.axis).normalize(),values[id]*j.factor*Math.PI/180)
+                    }));
                 for (const index of joint.members) {
                     const mesh = viewer.brickMeshes[index], home = rest[index];
-                    if (!degrees) {
-                        mesh.position.fromArray(home.position);
-                        mesh.quaternion.copy(home.quaternion);
-                        mesh.updateMatrix();
-                        continue;
+                    mesh.position.fromArray(home.position);
+                    mesh.quaternion.copy(home.quaternion);
+                    for(const {pivot,q} of turns){
+                        mesh.position.sub(pivot).applyQuaternion(q).add(pivot);
+                        mesh.quaternion.premultiply(q);
                     }
-                    mesh.position.fromArray(core.rotatePoint(home.position, joint.pivot, joint.axis, degrees));
-                    mesh.quaternion.copy(home.quaternion).premultiply(q); mesh.updateMatrix();
+                    mesh.updateMatrix();
                 }
+            }
+            // The figure's lowest boot can change as the knees bend. Use
+            // the transformed sole bounds to keep the feet on the floor.
+            if (rig.soles && rig.soles.every(i=>viewer.brickMeshes[i]?.geometry?.boundingBox)) {
+                const box = new THREE.Box3();
+                for(const i of rig.soles) {
+                    const mesh=viewer.brickMeshes[i];
+                    box.union(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrix));
+                }
+                const y = baseY - box.min.y;
+                viewer.target.y += y - viewer.modelGroup.position.y;
+                viewer.modelGroup.position.y=y;
+                viewer.updateCameraPosition();
             }
             showHighlights();
         }
@@ -91,8 +109,12 @@
             }
             const toggle = panel.body.querySelector('[data-toggle]');
             if (toggle) { toggle.textContent = active ? '✓ JOINT MOVEMENT ON' : '↻ SHOW MOVABLE ASSEMBLIES'; toggle.setAttribute('aria-pressed', String(active)); }
-            button.classList.toggle('on', active); button.setAttribute('aria-pressed', String(active)); hint.hidden = !active && !hovered;
-            if (!drag && (active || hovered)) hint.textContent = `${rig.controls.find(c => c.id === (hovered || selected))?.label} · drag its gold pieces · fixed pieces orbit`;
+            button.classList.toggle('on', active); button.setAttribute('aria-pressed', String(active)); hint.hidden = !(active && selected) && !hovered;
+            if(rig?.poses) for(const preset of panel.body.querySelectorAll('[data-look]')){
+                const pose=rig.poses[preset.dataset.look];
+                preset.setAttribute('aria-pressed',String(active && rig.controls.every(c=>values[c.id]===(pose[c.id]??0))));
+            }
+            if (!drag && !hint.hidden) hint.textContent = `${rig.controls.find(c => c.id === (hovered || selected))?.label} · drag its gold pieces · fixed pieces orbit`;
             for (const control of rig?.controls || []) panel.body.querySelector(`[data-select="${control.id}"]`).classList.toggle('on', control.id === (hovered || (active ? selected : null)));
         }
         function endDrag() {
@@ -130,7 +152,7 @@
                     const mesh = viewer.brickMeshes[i]; if (!mesh) continue;
                     mesh.position.fromArray(rest[i].position); mesh.quaternion.copy(rest[i].quaternion); mesh.updateMatrix();
                 }
-                viewer.modelGroup.position.y = baseY; viewer.target.y -= rig?.lift || 0; viewer.updateCameraPosition();
+                viewer.target.y -= viewer.modelGroup.position.y - baseY; viewer.modelGroup.position.y = baseY; viewer.updateCameraPosition();
                 values = Object.fromEntries((rig?.controls || []).map(c => [c.id, 0]));
                 clearHighlights();
             }
@@ -146,16 +168,45 @@
         }
         function install(model) {
             rig = core.resolve(model); rest = []; values = Object.fromEntries((rig?.controls || []).map(c => [c.id, 0]));
-            selected = rig?.controls[0]?.id || null;
+            selected = rig?.poses ? null : rig?.controls[0]?.id || null;
             button.hidden = !rig; panel.section.hidden = !rig;
             if (!rig) { panel.body.innerHTML = ''; return; }
             panel.body.innerHTML = '<p class="sfpose-tip">Hover over a movable assembly to see its connected pieces in gold, then drag to rotate its joint. You can also choose an angle slider, or tap Joints on a touch screen. Fixed bricks stay attached; drag them to rotate the view.</p>'
+                + (rig.poses ? '<div class="sfpose-looks"></div>' : '')
                 + '<button type="button" class="action-btn secondary" data-toggle aria-pressed="false">↻ SHOW MOVABLE ASSEMBLIES</button><div class="sfpose-controls">'
-                + rig.controls.map(c => `<label data-select="${c.id}"><span>${c.label}<output data-value="${c.id}">0°</output></span><small>${c.joints.reduce((n, j) => n + j.members.length, 0)} connected pieces${c.rangeNote?' · '+c.rangeNote:''}</small><input type="range" min="${c.min}" max="${c.max}" step="1" value="0" data-angle="${c.id}" aria-label="${c.label}"></label>`).join('')
+                + rig.controls.map(c => `<label data-select="${c.id}"><span>${c.label}<output data-value="${c.id}">0°</output></span><small>${rig.controls.filter(k=>k===c||core.ancestors(rig,k).includes(c)).reduce((n,k)=>n+k.joints.reduce((a,j)=>a+j.members.length,0),0)} connected pieces${c.rangeNote?' · '+c.rangeNote:''}</small><input type="range" min="${c.min}" max="${c.max}" step="1" value="0" data-angle="${c.id}" aria-label="${c.label}"></label>`).join('')
                 + '</div><button type="button" class="action-btn tertiary" data-reset>RESET POSE</button><p class="sfpose-tip">' + (rig.generated ? 'Estimated clearance for one joint at a time. Switching joints resets the previous pose.' : 'Demonstration poses. Building steps and parts lists use the original assembly.') + '</p>';
+            if(rig.poses) {
+                panel.body.querySelector('.sfpose-tip').textContent='Try a pose or drag a limb. Use the sliders to fine-tune each joint.';
+                for(const name of Object.keys(rig.poses)){
+                    const preset=document.createElement('button');
+                    preset.type='button';preset.className='tool-chip';
+                    preset.textContent=name;preset.dataset.look=name;
+                    panel.body.querySelector('.sfpose-looks').append(preset);
+                }
+                if (model.id==='gridiron') {
+                    const study=document.createElement('a');
+                    study.href='story/gridiron-study.webp';
+                    study.style.cssText='display:block;padding:12px 0;font-size:14px;color:inherit;text-decoration:underline';
+                    study.target='_blank';study.rel='noopener';
+                    study.textContent='View the Mahomes head concept (still image) ↗';
+                    panel.body.append(study);
+                }
+            }
         }
-        button.addEventListener('click', () => setActive(!active));
+        button.addEventListener('click', () => {
+            setActive(!active);
+            if (active && rig?.poses) panel.show();
+        });
         panel.body.addEventListener('click', e => {
+            const look=e.target.closest('[data-look]')?.dataset.look;
+            if(look && rig?.poses && Object.hasOwn(rig.poses,look)) {
+                setActive(true);
+                if(!active)return;
+                for(const c of rig.controls) values[c.id]=core.clamp(rig.poses[look][c.id]??0,c);
+                selected=null;apply();updateControls();
+                return;
+            }
             const choice = rig?.controls.find(c => c.id === e.target.closest('[data-select]')?.dataset.select);
             if (choice) { selected = choice.id; setActive(true); if (active) { showHighlights(); updateControls(); } }
             if (e.target.closest('[data-toggle]')) setActive(!active);
@@ -189,7 +240,8 @@
                 const v = viewer.modelGroup.localToWorld(new THREE.Vector3(...p)).project(viewer.camera);
                 return { x: (v.x + 1) * rect.width / 2, y: (1 - v.y) * rect.height / 2 };
             };
-            const p0 = project(point.toArray()), p1 = project(core.rotatePoint(point.toArray(), joint.pivot, joint.axis, joint.factor));
+            const {pivot,axis}=core.globalJoint(rig,control,joint,values);
+            const p0 = project(point.toArray()), p1 = project(core.rotatePoint(point.toArray(), pivot, axis, joint.factor));
             let dx = p1.x - p0.x, dy = p1.y - p0.y, length = Math.hypot(dx, dy);
             // If looking along an edge-on tangent, use a predictable horizontal drag.
             if (length < .2) { dx = joint.factor; dy = 0; length = 1; }
