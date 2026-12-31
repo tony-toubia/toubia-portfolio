@@ -1,3 +1,4 @@
+import { clubMatches, readSurplus } from '../clubs/core.mjs';
 import { compareLots } from './vault-match.mjs';
 import { moderation } from './test-moderation.mjs?v=1';
 import { reputation, standards } from './test-trust.mjs?v=2';
@@ -35,7 +36,7 @@ async function coverPhoto(file) {
 }
 export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,showPhotos,say,guarded,
     searchParts,findSets,stock,catalog,device,revision,owner,pilot,checkout=()=>'',trade,available=stock}) {
-    let shopping=null, alertCount=0;
+    let shopping=null, alertCount=0, clubFile=null;
     let offers=[], offerFolder, offerBounty, moreOffers, quote, selectedOffer;
     let board, stage, mode, draft, dirty, amounts, search, limit, tab, feed=[], more, publication;
     let requests=[], hasMoreRequests=false, requestFilter='all', pickLimit=30;
@@ -80,6 +81,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         search=''; limit=40;
     }
     function home() {
+        clubFile=null;
         shopping=null;
         alertCount=0;
         requestFilter='all';
@@ -394,13 +396,28 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
                 row.sent && checkout()?panel.estimate('offer',row.cents):'<p>The buyer reviews shipping before checkout. No real payments.</p>'}
             <div class="stock-actions">${preview?btn('sendOffer','Send private offer','','stock-primary'):decision(row)+btn('refreshOffers','Refresh offers')}</div>`;
     }
+    function clubBoard(){
+        const matches=clubMatches(requests,clubFile);
+        return `<div class="stock-actions">${btn('clearClub','← Bounty board')}<h3>Club spares · test only</h3></div>
+        <p>Adult review only. These matches use the local spare file, not your personal collection. Each is a separate possibility. The same brick can appear in more than one match. Recheck quantities and condition before setting anything aside.</p>
+        <p>No offers, transfers, cash or kit credits. Close this view to clear the file.</p>
+        ${matches.map(({row,plan})=>`<details class="stock-progress"><summary>${heading(row.source)} · ${fmt(plan.found)} of ${fmt(plan.total)} pieces · ${fmt(plan.minimum)} minimum</summary>
+        <p>Closes ${when(row.expires)} · test budget ${money(row.details.cents)}</p>
+        ${plan.picks.map(p=>`<div class="stock-row">${itemLabel(p.key)}<b>× ${fmt(p.qty)}</b></div>`).join('')}
+        </details>`).join('')||'<p>No eligible matches on the pages checked. Only open loose-part requests that accept used pieces qualify.</p>'}
+        <div class="stock-actions">${hasMoreRequests?btn('nextRequests','Check more requests'):''}${btn('refreshClub','Refresh matches')}</div>`;
+    }
     function requestBoard() {
+        if(clubFile && owner() && pilot() && checkout()==='sandbox')return clubBoard();
         const free=available();
         const cards=requests.map(row=>({row,plan:row.mine||row.held?null:matchStock(free,row.source,row.details)}))
             .sort((a,b)=>Number(!!b.plan?.meets)-Number(!!a.plan?.meets) ||
                 (b.plan?.found||0)/(b.plan?.total||1)-(a.plan?.found||0)/(a.plan?.total||1))
             .filter(({row,plan})=>requestFilter==='all'||(requestFilter==='mine'?row.mine:plan?.meets));
         return `<div class="stock-actions">${back()}<h3>Bounty board</h3>${btn('offers','My offers')}${btn('requests','Refresh')}</div>
+            ${owner()&&pilot()&&checkout()==='sandbox'?`<details class="stock-progress"><summary>Compare club spares</summary>
+            <p>Adult leaders only. Choose the surplus file from Brick Club to compare used parts privately against the loaded test requests. No inventory changes or file uploads.</p>
+            <label>Club spare parts<input type="file" accept=".txt,text/plain" id="club-file"></label></details>`:''}
             ${tabs({all:'All requests',matches:'I can fill',mine:'My requests'},requestFilter,'requestFilter')}
             <p>Open a match to make a private offer. Reserved items, sale stock and pieces in sets are excluded from loose matches.</p>
             ${cards.map(({row,plan})=>`<button type="button" class="stock-row mk-card" data-act="mk-request" data-arg="${esc(row.id)}">
@@ -643,6 +660,17 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         say();
         view.setAttribute?.('data-stage',stage);
         view.innerHTML=({safety:safety.render,orders:panel.list,checkout:panel.detail,home:dashboard,pick:picker,edit:editor,preview:review,saved:review,browse:listings,detail:review,board:requestBoard,request:review,offers:inbox,offer:offerDetail,counter:counterForm,makeOffer:offerForm,reviewOffer:offerDetail})[stage]();
+        const spareInput=view.querySelector('#club-file');
+        if(spareInput)spareInput.onchange=()=>guarded(async()=>{
+            const file=spareInput.files[0];
+            if(!file)return;
+            spareInput.value='';
+            if(file.size>3500000)throw Error('Choose a club file under 3.5 MB.');
+            const text=await file.text();
+            if(!spareInput.isConnected || !owner() || !pilot() || checkout()!=='sandbox')return;
+            clubFile=readSurplus(text,catalog());
+            render();
+        });
         const form = view.querySelector('#market-form');
         if (form) {
             if (kind()==='gaps') form.insertAdjacentHTML('afterbegin',choices());
@@ -744,7 +772,9 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             case 'releaseOffer':
                 if (!await updateOffer(action,key)) return;
                 break;
-            case 'requests': requestFilter='all'; await loadRequests(); break;
+            case 'clearClub': clubFile=null; break;
+            case 'refreshClub': await loadRequests(); break;
+            case 'requests': clubFile=null; requestFilter='all'; await loadRequests(); break;
             case 'nextRequests': await loadRequests(true); break;
             case 'backBoard': stage='board'; break;
             case 'requestFilter': requestFilter=key; break;
@@ -823,5 +853,5 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         if (action==='withdrawOffer') say('Offer withdrawn.');
         if (action==='withdraw') say('Listing withdrawn. Your inventory is still marked for sale.');
     }
-    return {open,shop,render,act,discard,clear:()=>{clear();safety.reset();},preview};
+    return {open,shop,render,act,discard,clear:()=>{clubFile=null;clear();safety.reset();},preview};
 }

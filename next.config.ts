@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
+      { source: '/studforge/clubs', destination: '/studforge/clubs/club.html' },
       { source: '/studforge/parts-lab', destination: '/studforge/parts-lab/lab.html' },
       { source: '/studforge/parts-lab/admin', destination: '/studforge/parts-lab/lab.html' },
       { source: '/studforge/parts-lab/quote', destination: '/studforge/parts-lab/lab.html' },

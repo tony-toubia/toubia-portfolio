@@ -478,3 +478,84 @@ test('simulated cloud login, explicit initial copy, stale writes and account cha
     await assert.rejects(a.edit(d=>addLot(d,{key,qty:1})),/another tab/);
     assert.equal((await api.signOut()).owner,null);
 });
+
+import {clubStock, example, frequency, explore, plan, suggest, surplusFile, readSurplus, clubMatches, pickList} from '../../public/studforge/clubs/core.mjs';
+import {marketplace} from '../../public/studforge/js/market.mjs';
+
+test('club statistics count each set once across editions and colors',()=>{
+  const stats=frequency({index:{keys:['p:1:1','p:1:2','p:2:1'],sets:{
+    a:['A',2000,[{id:1},{id:2}]],b:['B',2001,[{id:3}]]}},data:{manifests:{
+    1:[0,20,1,5],2:[0,12,2,1],3:[1,4]}}});
+  assert.equal(stats.count,2);
+  assert.equal(stats.sets('p:1:1'),1);
+  assert.equal(stats.sets('p:1:2'),2);
+  assert.equal(stats.sets('p:1:1',true),2);
+  assert.equal(stats.sets('p:2:1',true),1);
+});
+
+test('club team plan cannot reuse stock or alter physical counts',()=>{
+  const stock=example(cat),before=structuredClone(stock),stats=frequency(cat);
+  const report=explore(stock,cat,stats);
+  assert.equal(report.total,63);
+  assert.ok(report.parts.every(p=>p.sets>0 && p.sets<=stats.count));
+  assert.equal(report.colors.reduce((s,row)=>s+row.qty,0),report.total);
+  const team=plan(stock,cat);
+  const picks=suggest(team,cat);
+  assert.ok(picks.length>=3 && picks.length<=4);
+  const {free,left}=plan(stock,cat,picks.map(v=>v.id));
+  assert.equal(left+picks.reduce((n,v)=>n+v.units,0),63);
+  const plane=index.sets['1859-1'][2][0].id;
+  assert.equal(pickList(cat,stock,plane).every(r=>!r.missing),true);
+  assert.throws(()=>plan(stock,cat,[plane,plane]),/more pieces/);
+  assert.ok(pickList(cat,free,picks[0].id).some(r=>r.missing));
+  assert.deepEqual(stock,before);
+});
+
+const clubKey='p:3001:4';
+const clubLot={key:clubKey,qty:10,sale:2,condition:'new',bin:'Room 10'};
+const clubRequest={source:{cover:clubKey,ref:{kind:'piece'},title:'Red brick'},
+  details:{quantity:5,minimum:60,condition:'any',priceBasis:'items',delivery:'ship',cents:200},expires:4102444800};
+
+test('only selected unused parts leave a club plan and eligibility respects every test request',()=>{
+  const free=clubStock(cat,[clubLot]);
+  assert.equal(free.lots[0].qty,8);
+  assert.throws(()=>surplusFile(free,[[clubKey,9]]));
+  const text=surplusFile(free,[[clubKey,3]]);
+  assert.doesNotMatch(text,/Room|new|owner/);
+  const spare=readSurplus(text,cat);
+  assert.equal(spare.lots[0].qty,3);
+  assert.throws(()=>readSurplus(text.replace('used','new'),cat));
+  assert.throws(()=>readSurplus(exportCSV(free.lots),cat));
+  const details=clubRequest.details;
+  const invalid=[{mine:true},{pending:1},{held:true},{expires:1},{details:{...details,delivery:'pickup'}},
+    {details:{...details,condition:'new'}},{details:{...details,minimum:80}}];
+  assert.equal(clubMatches(invalid.map(p=>({...clubRequest,...p})),spare).length,0);
+  const gaps={...clubRequest,source:{ref:{kind:'gaps'},lines:[{key:clubKey,qty:3,condition:'any'}]}};
+  assert.deepEqual(clubMatches([clubRequest,gaps],spare).map(m=>m.plan.found),[3,3]);
+  assert.equal(spare.lots[0].qty,3);
+});
+
+test('club matches stay inside the sandbox and do not create offers or change the leader collection',async()=>{
+  for(const mode of ['sandbox','live','']){
+    const calls=[],personal=blank(),input={isConnected:true};
+    const view={querySelector:s=>s==='#club-file'&&view.innerHTML.includes('id="club-file"')?input:null};
+    const market=marketplace({view,escape:String,button:(_,name)=>name,fmt:String,thumb:()=>'',itemLabel:String,
+      showPhotos:()=>{},say:()=>{},guarded:fn=>fn(),catalog:()=>cat,stock:()=>personal,revision:()=>1,owner:()=>'teacher',pilot:()=>true,
+      checkout:()=>mode,device:()=>({readDrafts:()=>({stock:[]})}),trade:async(action,args)=>{
+        calls.push({action,args});return {rows:[clubRequest]};
+      }});
+    await market.open();
+    await market.act('requests');
+    if(mode!=='sandbox'){assert.doesNotMatch(view.innerHTML,/Compare club spares/);continue;}
+    assert.match(view.innerHTML,/Compare club spares/);
+    const before=calls.length;
+    input.files=[{size:250,text:async()=>surplusFile(clubStock(cat,[clubLot]),[[clubKey,3]])}];
+    await input.onchange();
+    assert.match(view.innerHTML,/3 of 5 pieces/);
+    assert.doesNotMatch(view.innerHTML,/Make an offer|Send private offer/);
+    assert.equal(calls.length,before);
+    assert.deepEqual(personal,blank());
+    await market.act('clearClub');
+    assert.doesNotMatch(view.innerHTML,/3 of 5 pieces/);
+  }
+});
