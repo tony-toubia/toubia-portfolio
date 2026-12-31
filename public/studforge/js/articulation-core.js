@@ -47,6 +47,18 @@
                 used.add(member);
             }
         }
+        // A child owns only its own parts. Its parent moves the whole chain.
+        const byId = new Map(controls.map(c => [c.id,c]));
+        if (byId.size !== controls.length) return null;
+        for (const child of controls) {
+            const seen = new Set([child.id]);
+            let c=child;
+            while (c.parent) {
+                c=byId.get(c.parent);
+                if (!c || seen.has(c.id) || c.joints.length !== 1) return null;
+                seen.add(c.id);
+            }
+        }
         return { ...profile, controls };
     }
     const clamp = (value, control) => Number.isFinite(value) ? Math.max(control.min, Math.min(control.max, value)) : 0;
@@ -59,10 +71,27 @@
             b * co + (z * a - x * c) * si + y * dot * (1 - co) + pivot[1],
             c * co + (x * b - y * a) * si + z * dot * (1 - co) + pivot[2]];
     }
+    function ancestors(rig, control) {
+        const chain=[];
+        while (control.parent) {
+            control=rig.controls.find(c=>c.id===control.parent);
+            chain.push(control);
+        }
+        return chain;
+    }
+    function globalJoint(rig, control, joint, values) {
+        let {pivot,axis}=joint;
+        for(const parent of ancestors(rig,control)){
+            const p=parent.joints[0], degrees=(values[parent.id]||0)*p.factor;
+            pivot=rotatePoint(pivot,p.pivot,p.axis,degrees);
+            axis=rotatePoint(axis,[0,0,0],p.axis,degrees);
+        }
+        return {pivot,axis};
+    }
     // A printed face or fixed-color submesh belongs to its enclosing brick.
     function memberIndex(object, meshes) {
         while (object) { const index = meshes.indexOf(object); if (index >= 0) return index; object = object.parent; }
         return -1;
     }
-    globalThis.StudForgeArticulation = { resolve, fingerprint, clamp, rotatePoint, memberIndex, hasProfile: id => !!profiles[id], ids: Object.keys(profiles) };
+    globalThis.StudForgeArticulation = { resolve, fingerprint, clamp, rotatePoint, memberIndex, ancestors, globalJoint, hasProfile: id => !!profiles[id], ids: Object.keys(profiles) };
 })();

@@ -1,4 +1,4 @@
-import {hasGuide, displayGuide, frame, inventory, validateGuide} from './assembly-core.mjs?v=3';
+import {hasGuide, displayGuide, frame, inventory, signature, validateGuide} from './assembly-core.mjs?v=3';
 import {canPlan,customGuide} from './custom-guide.mjs?v=3';
 import {guideNotes} from './build-notes.mjs?v=3';
 import {manualMatch} from './manual-links.mjs?v=1';
@@ -138,10 +138,11 @@ function init() {
     function update(m) {
         if (dialog.open) dialog.close();
         model = m;
-        const custom=canPlan(m)||isArtwork(m);
-        summary(custom?m:null);
+        const custom=canPlan(m)||isArtwork(m)||m?.kind==='mechanism';
+        summary(custom&&m.kind!=='mechanism'?m:null);
         panel.section.hidden = !custom && !hasGuide(m?.reference);
         hint.textContent=custom?'Follow a suggested build order in small groups. Check the fit with real pieces. Progress stays on this device.':defaultHint;
+        if(m?.kind==='mechanism')hint.textContent='Build the torso, then fit each leg, arm and helmet separately. Check the fit as you go.';
         if(isArtwork(m))hint.textContent='Test guide · Use a numbered color chart for each region. Switch to 3D to check the layers.';
         if(m?.fittings)hint.textContent='Test guide · Build the body first. Jump to the connector steps to fit the front details.';
         if(m?.fittings?.drive)hint.textContent='Test guide · Build the hollow frame, align the bearings and slide in the axle. Try the crank in Joints.';
@@ -304,10 +305,15 @@ function init() {
                         'Rotate the view to check the backing and raised details.';
                     chart.textContent=chartMode?'Inspect in 3D':'Show color chart';
                 }
+                if(plan.mechanism) {
+                    el('h3').textContent=step.title;
+                    el('[data-status]').textContent=scope.name+' · Prototype';
+                    if(step.help && !isolated) el('[data-help]').textContent=step.help;
+                }
                 if(!keepPose) notes.update(index);
             }
             if(!keepPose) el('aside').scrollTop=0;
-            lift.hidden=!plan.custom||!child||isolated;
+            lift.hidden=!plan.custom||plan.mechanism||!child||isolated;
             lift.textContent=raised?'Lower into place':step.action==='join'?'Lift roof':'Lift vehicle';
             lift.setAttribute('aria-pressed',String(raised));
             list.replaceChildren();
@@ -359,6 +365,10 @@ function init() {
                 art ||= await import('./art-guide.mjs');
                 if(model!==request)return;
                 ({bricks,plan}=art.chartGuide(request));
+            } else if(request.kind==='mechanism') {
+                bricks=request.bricks;
+                const data=window.StudForgeGridiron.guide(request,signature);
+                plan=displayGuide(validateGuide(data,request.id,bricks),bricks);
             } else if(canPlan(request)) {
                 ({bricks,plan}=customGuide(request,window.StudForgeContacts,window.LEGO_PARTS,
                     window.StudForgeConcept.interior(request)));

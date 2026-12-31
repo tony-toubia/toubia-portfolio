@@ -66,7 +66,7 @@ function mount(sf,pilot) {
     function update(m){
         if(modal.open){modal.close();clear();}
         model=m;
-        panel.section.hidden=!m?.bricks?.length||!(canPlan(m)||pilot&&m.reference&&m.bricks.some(b=>b.matrix));
+        panel.section.hidden=!m?.bricks?.length||!(canPlan(m)||pilot&&(m.reference||m.kind==='mechanism')&&m.bricks.some(b=>b.matrix));
         if(requested&&!panel.section.hidden&&(
             query.has('ref')?query.get('ref')===m.reference?.setId:
             query.get('example')==='garrison'&&m.blueprint?.ops?.[0]?.op==='fort-v1'||
@@ -189,7 +189,7 @@ function mount(sf,pilot) {
         name.textContent=model.name||'Custom build';
         status.textContent='Checking connections on this device…';
         if(!modal.open)modal.showModal();
-        const ref=!!model.reference;
+        const ref=!!model.reference || model.kind==='mechanism';
         if(!ref&&model.bricks.length>5000) {
             status.textContent='This test currently covers generated builds up to 5,000 pieces.';
             stage.textContent='Large build';if(pilot)sizing();return;
