@@ -22,444 +22,551 @@ export function random(seed) {
   };
 }
 
-function model(draw) {
+// Coordinates are the lower corner in whole studs (x,z) and plates (layer).
+// Stud pitch, brick, plate and stud heights are 20, 24, 8 and 4 LDraw units.
+// A part's local +Y is its pull-off axis, including face tiles and wheels.
+function build(floor, draw, open = true) {
   const parts = [];
-  function block(x, y, z, w, h, d, c, studs = true, rot = [0, 0, 0], shape = 'box') {
-    const part = { x, y, z, w, h, d, c, studs, rot, shape };
+  function add(x, y, z, w, h, d, c, studs = true, shape = 'box', rot = [0, 0, 0]) {
+    const part = { x, y, z, w, h, d, c, studs, shape, rot };
     parts.push(part);
     return part;
   }
-  const tile = (...args) => block(...args, false);
-  const disc = (x, y, z, size, h, c, axis = 'y', shape = 'disc') => {
-    const r = axis === 'z' ? [pi / 2, 0, 0] : axis === 'x' ? [0, 0, pi / 2] : [0, 0, 0];
-    block(x, y, z, size, h, size, c, false, r, shape);
-  };
-  const ball = (x, y, z, w, h, d, c) => block(x, y, z, w, h, d, c, false, [0, 0, 0], 'ball');
-  draw(block, tile, disc, ball);
+  function put(x, layer, z, w, d, c, height = 1, studs = true, shape = 'box') {
+    const part = add(
+      x + w / 2,
+      floor + (layer + height / 2) * 0.4,
+      z + d / 2,
+      w,
+      Number((height * 0.4).toFixed(1)),
+      d,
+      c,
+      studs,
+      shape,
+    );
+    part.layer = layer;
+    part.open = open;
+    return part;
+  }
+  const brick = (x, y, z, w, d, c) => put(x, y, z, w, d, c, 3);
+  const round = (x, y, z, size, c, height = 1) => put(x, y, z, size, size, c, height, true, 'disc');
+  // Modified 1x1 brick (87087). The side stud is half a stud below
+  // the top face, not centered vertically. Its tile unplugs horizontally.
+  function face(x, y, z, c, color, dx = 0, dz = 1, shape = 'box') {
+    // 22885 spans five plates and carries a 2 x 2 array on its long face.
+    const size = shape === 'porthole' ? 2 : 1;
+    const host = put(x, y, z, size, 1, c, size === 2 ? 5 : 3);
+    host.fit = 'side';
+    host.out = [dx, 0, dz];
+    const cap = add(
+      host.x + 0.7 * dx,
+      host.y + (size === 2 ? 0 : 0.1),
+      host.z + 0.7 * dz,
+      size,
+      0.4,
+      size,
+      color,
+      false,
+      shape,
+      dx ? [0, 0, (-dx * pi) / 2] : [(dz * pi) / 2, 0, 0],
+    );
+    cap.host = host;
+    return cap;
+  }
+  function axle(x, y, span, diameter, width) {
+    const bearing = put(x, y, -span / 2, 2, span, ink);
+    bearing.fit = 'axle';
+    for (const k of sides) {
+      const wheel = add(
+        x + 1,
+        bearing.y,
+        k * (span / 2 + 0.1 + width / 2),
+        diameter,
+        width,
+        diameter,
+        tire,
+        false,
+        'tire',
+        [(k * pi) / 2, 0, 0],
+      );
+      wheel.host = bearing;
+    }
+  }
+  draw(put, brick, round, face, axle);
+  const levels = [...new Set(parts.map((p) => p.layer).filter(Number.isFinite))].sort((a, b) => a - b);
+  for (const p of parts) p.order = p.host ? 1 : levels.indexOf(p.layer) / levels.length;
   return parts;
 }
 
-export function racer() {
-  return model((b, t, d, sphere) => {
-    // Low slung chassis, front wing with two stacked foils and end plates
-    t(0, -1.22, 0, 16, 0.45, 4, ink);
-    b(-8.95, -1.58, 0, 2, 0.36, 9, ink);
-    b(-9.63, -1.27, 0, 1, 0.28, 9, red);
-    t(-8.72, -1.14, 0, 1, 0.38, 9, white);
-    for (const side of sides) {
-      b(-8.45, -0.81, side * 2.5, 1, 0.36, 3, red);
-      b(-9, -1.11, side * 4.5, 2.6, 1.18, 0.4, red);
-      t(-8.98, -1.73, side * 4.5, 2.7, 0.15, 0.55, ink);
+function racer() {
+  return build(-1.4, (p, b, r, face, axle) => {
+    // Two axle plates, captured between the floor and longitudinal spine.
+    p(-7, 0, -1, 8, 2, ink);
+    p(1, 0, -1, 8, 2, ink);
+    for (const x of [-7, 5]) axle(x, 1, 4, 3.92, 2.45);
+    p(-5, 1, -1, 3, 2, red);
+    p(-2, 1, -3, 6, 6, ink);
+    p(7, 1, -1, 2, 2, ink);
+    p(-9, 2, -1, 8, 2, red);
+    p(-1, 2, -1, 8, 2, red);
+    p(4, 1, -1, 1, 2, ink);
+    p(-7, 3, -1, 6, 2, red);
+    p(-5, 4, -1, 4, 2, red);
+    p(-3, 5, -1, 2, 2, red);
+    p(-3, 6, -1, 2, 2, white, 1, false, 'disc');
+    p(-9, 3, -1, 2, 2, red);
+    p(-9, 4, -1, 1, 2, yellow);
+    // Removable nose assembly. Keep the tyres clear of both end plates.
+    p(-10, 1, -4, 2, 8, ink).wing = true;
+    for (const k of sides) {
+      const z = k < 0 ? -4 : 1;
+      p(-10, 2, z, 2, 3, red).wing = true;
+      p(-9, 3, z, 1, 3, white).wing = true;
+      p(-10, 3, k < 0 ? -4 : 3, 1, 1, red).wing = true;
+      p(-10, 4, k < 0 ? -4 : 3, 2, 1, red).wing = true;
+      const side = k < 0 ? -3 : 1;
+      p(-2, 2, side, 6, 2, red);
+      for (const x of [-2, 0, 2]) p(x, 3, side, 2, 2, white);
+      for (const x of [-2, 0, 2]) p(x, 4, side, 2, 2, red);
+      p(-1, 5, side, 4, 2, red);
+      p(-1, 6, k < 0 ? -2 : 1, 4, 1, red);
+      p(-1, 7, k < 0 ? -2 : 1, 2, 1, white, 1, false);
+      p(1, 7, k < 0 ? -2 : 1, 2, 1, red);
+      b(7, 2, k < 0 ? -1 : 0, 2, 1, ink);
+      b(7, 5, k < 0 ? -1 : 0, 2, 1, ink);
+      b(7, 9, k < 0 ? -4 : 3, 2, 1, red);
     }
-    b(-5.3, -0.74, 0, 8, 0.55, 2, red);
-    b(-4.4, -0.21, 0, 7, 0.5, 2, red);
-    b(-3, 0.23, 0, 5, 0.4, 2, red);
-    b(-1.85, 0.63, 0, 3, 0.4, 2, red);
-    b(-8.62, -0.3, 0, 1, 0.35, 2, yellow);
-    b(-5.35, 0.04, 0, 6, 0.37, 2, red, true, [0, 0, 0.205]);
-    // White roundel and a brick-built number 7 on the bonnet
-    d(-3.32, 0.7, 0, 1.6, 0.17, white);
-    t(-3, 0.83, 0, 0.23, 0.1, 0.83, ink);
-    b(-3.36, 0.83, 0.1, 0.92, 0.1, 0.21, ink, false, [0, -0.41, 0]);
-    for (let row = 0; row < 4; row++)
-      for (let col = 0; col < 3; col++) b(-0.65 + col * 2, -0.63, row - 1.5, 2, 1, 1, red);
-    t(1, 0.02, 0, 6, 0.4, 4, ink);
-    for (const side of sides) {
-      const z = side * 2.5;
-      t(1.55, -1.31, z, 7, 0.36, 2, ink);
-      b(1.24, -0.83, z, 6, 0.62, 2, red);
-      t(1.34, -0.37, z, 6, 0.28, 2, white);
-      b(1.24, 0.05, z, 6, 0.55, 2, red);
-      t(-1.79, -0.12, z, 0.18, 0.66, 1.5, ink);
-      b(1.36, 0.62, side * 1.5, 6, 0.75, 1, red);
-      t(-0.53, 1.09, side * 1.5, 2, 0.24, 1, white);
-      b(2.33, 1.12, side * 1.5, 3, 0.36, 1, red);
-      b(-0.8, 1.14, side * 2.09, 0.32, 0.3, 1.15, ink, false, [0, 0, 0.23]);
-      t(-0.9, 1.33, side * 2.6, 0.54, 0.55, 1, red);
-      for (let i = 0; i < 3; i++) t(2 + i * 0.5, 0.36, z, 0.25, 0.08, 1.35, ink);
-    }
-    // Helmet, visor and air intake
-    d(0.48, 0.52, 0, 1.92, 0.52, ink);
-    sphere(0.46, 1.34, 0, 2.02, 2.1, 1.94, yellow);
-    sphere(0.09, 1.49, 0, 1.92, 1.05, 1.96, glass);
-    d(0.48, 2.34, 0, 0.85, 0.21, yellow);
-    b(2.43, 1.22, 0, 2, 2.13, 2, red);
-    t(1.39, 1.91, 0, 0.18, 0.67, 1.55, ink);
-    b(2.39, 2.49, 0, 2, 0.38, 2, red);
-    for (const side of sides)
-      for (const col of sides)
-        for (const row of sides) b(5.38 + col, 0.27 + 0.5 * row, side * 0.5, 2, 1, 1, red);
-    b(5.18, 1.78, 0, 4, 0.57, 2, red, true, [0, 0, -0.33]).slot = true;
-    b(6.34, -0.73, 0, 5, 0.73, 4, ink);
-    d(8.88, -0.53, 0, 1, 1.41, dark, 'x');
-    d(9.62, -0.53, 0, 0.7, 0.08, ink, 'x');
-    // Rear spoiler
-    for (const side of sides) {
-      t(8.54, 0.44, side, 1, 2.55, 0.55, ink);
-      b(8.59, 2.04, side * 3, 2.79, 1.84, 0.4, red);
-      t(8.59, 1.77, side * 3.21, 2.78, 0.32, 0.05, white);
-    }
-    b(8.56, 1.54, 0, 2, 0.4, 6, ink);
-    b(8.64, 2.35, 0, 2, 0.5, 6, red, true, [0, 0, 0.18]);
-    // Independent slicks, sidewall inlays, recessed hubs and axle caps
-    for (const x of [-5.61, 5.99]) {
-      d(x, -0.51, 0, 0.58, 9, ink, 'z');
-      const width = x > 0 ? 2.95 : 2.37,
-        size = x > 0 ? 4.64 : 4.12;
-      for (const side of sides) {
-        const z = side * (4.2 + width / 2);
-        d(x, -0.38, side * 4.2, size, width, tire, 'z', 'tire');
-        d(x, -0.38, z, size * 0.86, 0.06, yellow, 'z', 'ring');
-        d(x, -0.38, z, size * 0.63, 0.14, dark, 'z');
-        d(x, -0.38, z + side * 0.07, size * 0.54, 0.1, ink, 'z');
-        for (let k = 0; k < 6; k++) {
-          const a = (k * pi) / 3;
-          d(x + 0.74 * Math.cos(a), -0.38 + 0.74 * Math.sin(a), z + side * 0.14, 0.4, 0.12, 0x06070a, 'z');
-        }
-        d(x, -0.38, z + side * 0.18, 0.91, 0.3, steel, 'z');
-        d(x, -0.38, z + side * 0.37, 0.58, 0.18, red, 'z');
-      }
-    }
+    p(7, 8, -4, 2, 8, ink);
+    p(7, 9, -3, 2, 6, red);
+    p(7, 10, -3, 1, 6, red);
+    p(7, 11, -3, 1, 6, red);
+    b(-1, 3, -1, 2, 2, ink);
+    r(-1, 6, -1, 2, yellow, 3);
+    r(-1, 9, -1, 2, glass);
+    r(-1, 10, -1, 2, yellow);
+    b(1, 3, -1, 2, 2, red);
+    b(1, 6, -1, 2, 2, red);
+    p(1, 9, -1, 2, 2, red);
+    p(3, 3, -1, 4, 2, red);
+    b(3, 4, -1, 4, 2, red).slot = true;
   });
 }
 
-export function rocket() {
-  return model((b, t, d, s) => {
-    for (let i = 0; i < 10; i++) {
-      const width = [4, 5, 5, 5, 5, 5, 5, 4, 3, 2][i];
-      const c = i === 1 || i >= 7 ? red : i === 2 ? blue : white;
-      d(0, -4.7 + i * 1.12, 0, width, 1.11, c);
-      for (const a of [0, pi / 2, pi, pi * 1.5])
-        d(
-          (Math.sin(a) * width) / 2,
-          -4.7 + i * 1.12,
-          (Math.cos(a) * width) / 2,
-          0.57,
-          0.24,
-          c,
-          Math.abs(Math.cos(a)) > 0.1 ? 'z' : 'x',
-        );
-    }
-    d(0, 6.46, 0, 1, 1.1, red);
-    d(0, 7.12, 0, 0.56, 0.3, red);
+function rocket() {
+  return build(-8, (p, b, r, face) => {
     for (const k of sides) {
-      d(0, 1.05, k * 2.41, 2.95, 0.45, blue, 'z');
-      d(0, 1.05, k * 2.65, 2.45, 0.28, white, 'z');
-      s(0, 1.05, k * 2.79, 2.11, 2.11, 0.85, glass);
-      for (let j = 0; j < 5; j++) {
-        b(k * (2.55 + j * 0.46), -1.89 - j, 0, 2, 1, 1, red);
-        if (j < 4) b(0, -1.89 - j, k * (2.32 + j * 0.46), 1, 1, 2, red);
+      for (const h of sides) {
+        const x = k - 1,
+          z = h - 1;
+        b(x, 0, z, 2, 2, yellow);
+        b(x, 3, z, 2, 2, orange);
+        p(x, 6, z, 2, 2, dark);
       }
-      d(k * 4.56, -6.59, 0, 1.55, 0.42, ink);
-    }
-    d(0, -5.7, 0, 3, 0.86, dark);
-    d(0, -6.44, 0, 3.62, 0.63, ink);
-    for (let x = -1; x <= 1; x++)
-      for (let z = -1; z <= 1; z++) {
-        const n = 2.6 - 0.72 * (Math.abs(x) + Math.abs(z));
-        b(x, -6.85 - n / 2, z, 1, n, 1, orange);
-        b(x, -7.45 - n, z, 1, 1, 1, yellow);
-      }
-  });
-}
-
-export function robot() {
-  return model((b, t, d) => {
-    d(0, 6.39, 0, 0.3, 1.9, ink);
-    d(0, 7.42, 0, 0.97, 0.81, red);
-    b(0, 5.23, 0, 6, 0.64, 4, yellow);
-    b(0, 3.14, 0, 8, 3.6, 4, yellow);
-    b(0, 1.09, 0, 7, 0.52, 4, yellow);
-    t(0, 3.38, 2.12, 7, 2.67, 0.42, ink);
-    for (const k of sides) {
-      t(1.77 * k, 3.5, 2.37, 0.62, 1.36, 0.22, teal);
-      d(4.22 * k, 3, 0, 2.1, 0.67, dark, 'x');
-      d(4.62 * k, 3, 0, 1.45, 0.43, red, 'x');
-      d(2.84 * k, -1.95, 0, 2, 1.21, ink, 'x');
+      // The feet step inward, locking into the lower fuselage.
       for (let i = 0; i < 3; i++) {
-        const sign = k === 1 ? 1 : -1;
-        d(
-          k * (3.75 + i * 0.92),
-          -1.96 + (i === 0 ? 0 : sign * (i - 1) * 1.25),
-          0,
-          1.98,
-          0.85,
-          yellow,
-          i === 2 ? 'y' : 'x',
-        );
+        const offset = 4 - i;
+        b(k === 1 ? offset : -offset - 2, 6 + 3 * i, -1, 2, 2, red);
+        b(-1, 6 + 3 * i, k === 1 ? offset : -offset - 2, 2, 2, red);
       }
-      const y = -1.96 + k * 2.44;
-      d(k * 5.59, y, 0, 1.41, 0.85, dark);
-      for (const f of sides) b(k * 5.59 + f * 0.67, y + k * 0.61, 0, 0.48, 1.22, 1.24, ink);
-      d(1.5 * k, -4.83, 0, 1.84, 2.89, dark);
-      for (let x = 0; x < 2; x++)
-        for (let z = -1; z <= 1; z++) b(1.5 * k + x - 0.5, -6.14, z, 1, 1, 1, yellow);
-      for (let z = -1; z <= 1; z++) b(1.5 * k, -5.16, z, 2, 1, 1, red);
-      b(1.5 * k, -6.97, 0.47, 2, 0.54, 4, ink);
+      p(k === 1 ? 4 : -6, 5, -1, 2, 2, ink);
+      p(-1, 5, k === 1 ? 4 : -6, 2, 2, ink);
     }
-    d(0, 0.46, 0, 2, 0.9, dark);
-    b(0, -1.24, 0, 5, 2.34, 3, yellow);
-    for (const x of sides) for (let z = -1; z <= 1; z++) b(x, -2.89, z, 2, 1, 1, white);
-    t(0, -1.67, 1.52, 3.75, 2, 0.47, white);
-    d(-0.77, -1.6, 1.82, 1.3, 0.34, red, 'z');
-    for (let i = 0; i < 3; i++) t(0.78, -1.12 - i * 0.52, 1.8, 1.12, 0.22, 0.2, ink);
-  });
-}
-
-export function castle(tall = false) {
-  return model((b, t, d) => {
-    const rand = random(89);
-    b(0, -5.72, 0, 16, 0.6, 10, green);
+    p(-2, 7, -2, 4, 4, ink);
+    b(-2, 8, -2, 2, 4, white);
+    b(0, 8, -2, 2, 4, white);
+    p(-2, 11, -2, 4, 4, red);
+    b(-2, 12, -2, 4, 2, blue);
+    b(-2, 12, 0, 4, 2, blue);
     for (const k of sides) {
-      for (const z of sides) {
-        const x = 5 * k,
-          depth = 3 * z;
-        for (let i = 0; i < 6; i++) {
-          b(x, i - 4.97, depth, 3, 1, 3, i % 2 === 0 ? steel : 0xd5d8da);
-          if (i === 4) t(x, -0.98, depth + z * 1.53, 0.72, 1.48, 0.11, ink);
-        }
-        for (const side of sides)
-          for (let i = 0; i < 4; i++) b(x + side, 0.54, depth + i - 1.5, 2, 1, 1, white);
-        for (const f of sides) for (const g of sides) b(x + f * 1.5, 1.5, depth + g * 1.5, 1, 1, 1, steel);
+      p(-3, 15, k === 1 ? 0 : -1, 6, 1, white);
+      p(-1, 16, k === 1 ? 0 : -3, 2, 3, white);
+      for (const x of [-2, 1]) {
+        p(x, 15, k === 1 ? 1 : -2, 1, 1, white);
+        p(x, 16, k === 1 ? 0 : -2, 1, 2, white);
       }
-      b(5 * k, -3, 0, 2, 4, 4, steel);
-      if (k === 1)
-        for (let row = 0; row < 5; row++) {
-          for (let i = 0; i < 3; i++)
-            b((i - 1) * 2.1, row - 4.95, 3, 2.1, 1, 1, rand() > 0.5 ? 0xcbced3 : steel);
-        }
-      b(k * 1.66, -3.39, 3.55, 0.57, 4.2, 0.52, white);
     }
-    t(0, -3.47, 3.58, 2.7, 3.89, 0.41, 0x704033);
-    for (const i of [-4.46, -2.76]) t(0, i, 3.85, 2.82, 0.35, 0.21, dark);
-    const extra = tall ? 2 : 0;
-    for (let i = 0; i < 8 + extra; i++) b(0, -4.98 + i, -0.8, 5, 1, 4, i % 2 ? white : 0xd5d8da);
-    for (const k of sides) t(k, 1.27 + extra, 1.24, 0.74, 1.75, 0.25, glass);
-    for (let j = 0; j < 4; j++) b(0, 2.86 + j * 0.8 + extra, -0.8, 6 - j * 1.36, 0.84, 5 - j, blue);
-    d(0, 6.81 + extra, -0.8, 0.24, 3, dark);
-    for (const k of sides) for (const y of [0, 1]) b(k * 5, -3.65 + y, 5, 2, 1, 1, red);
-    for (const y of [0, 1]) b(1.06, 6.96 + extra + y, -0.8, 2, 1, 1, red);
-  });
-}
-
-export function plane() {
-  return model((b, t, d) => {
-    for (const z of sides) {
-      b(0, 1.86, 3.5 * z, 4, 0.65, 7, yellow);
-      b(0, -1.27, 3.5 * z, 4, 0.65, 7, yellow);
-      for (const y of [1.86, -1.27]) {
-        for (const k of sides) {
-          b(k, y, 8.5 * z, 2, 1, 1, red);
-          b(k, y, 7.5 * z, 2, 1, 1, white);
+    p(-1, 15, 1, 2, 2, white);
+    p(-1, 15, -3, 2, 2, white);
+    for (const y of [17, 20, 23]) {
+      b(-2, y, -1, 4, 2, white);
+      for (const z of [-2, 1]) {
+        if (y === 17) b(-2, y, z, 4, 1, white);
+        else {
+          b(-2, y, z, 1, 1, white);
+          if (y === 20) face(-1, y, z, white, glass, 0, Math.sign(z), 'porthole');
+          else p(-1, 25, z, 2, 1, white);
+          b(1, y, z, 1, 1, white);
         }
-        d(0, y + 0.42, 5.5 * z, 2.4, 0.25, white);
-        d(0, y + 0.58, 5.5 * z, 1.55, 0.19, red);
       }
-      for (const x of [-1, 1]) d(x, 0.33, 6 * z, 0.35, 3.1, ink);
-      d(-2, -2.49, 1.46 * z, 0.48, 2.41, dark);
-      d(-2, -3.54, 1.46 * z, 2.3, 1.12, tire, 'z', 'tire');
-      d(-2, -3.54, 2 * z, 1.26, 0.19, white, 'z');
     }
-    b(0, 0, 0, 10, 2.14, 3, yellow);
-    b(6, 0.22, 0, 4, 1.52, 2, yellow);
-    b(7, 1.47, 0, 3, 2, 1, red);
-    b(7.55, 2.8, 0, 2, 0.65, 1, red);
-    b(6.82, 0.43, 0, 2, 0.51, 7, red);
-    b(3.52, 1.1, 0, 2, 1, 2, glass);
-    d(-5, 0, 0, 3.7, 1.82, red, 'x');
-    d(-6, 0, 0, 2.88, 0.43, dark, 'x');
-    b(-6.57, 0, 0, 0.62, 8, 1, ink, false, [0.44, 0, 0]);
-    d(-7.1, 0, 0, 1.55, 1.1, yellow, 'x');
+    for (const x of [-2, 0]) for (const z of [-2, 0]) p(x, 26, z, 2, 2, white);
+    for (const x of [-2, 0]) for (const z of [-2, 0]) p(x, 27, z, 2, 2, red);
+    for (const x of [-2, 0]) for (const z of [-2, 0]) p(x, 28, z, 2, 2, red);
+    for (const x of [-1, 0]) for (const z of [-1, 0]) b(x, 29, z, 1, 1, red);
+    r(-1, 32, -1, 2, red);
+    r(-1, 33, -1, 2, red, 3);
+    r(-1, 36, -1, 2, red);
   });
 }
 
-// Small facade details use the low-poly tile batch. Reserve studs and bevels for
-// the silhouette, the masonry, exposed floors and the pieces seen close up.
-function landscape(draw) {
-  return model((b, t, d) => {
-    const tile = (x, y, z, w, h, depth, c, angle = 0) =>
-      b(x, y, z, w, h, depth, c, false, [0, 0, angle], 'tile');
-    const tree = (x, y, z, size) => {
-      tile(x, y + 0.5 * size, z, 0.4 * size, size, 0.4 * size, 0x78442a);
-      for (let i = 0; i < 3; i++)
-        d(
-          x,
-          y + (1 + i * 0.69) * size,
-          z,
-          (2.2 - 0.58 * i) * size,
-          0.86 * size,
-          i === 1 ? 0x008758 : 0x005740,
-        );
-    };
-    const sea = (width, depth, y) => {
-      t(0, y - 0.48, 0, width, 0.6, depth, 0x102742);
-      t(0, y, 0, width, 0.42, depth, 0x058cb5);
-      const rand = random(327);
-      for (let i = 0; i < 32; i++)
-        tile(
-          (rand() - 0.5) * (width - 2),
-          y + 0.23,
-          depth / 2 - 0.4 - rand() * 3,
-          rand() + 0.52,
-          0.1,
-          0.27,
-          i % 4 ? teal : white,
-        );
-    };
-    draw(b, t, d, tile, tree, sea);
-  });
-}
-
-export function citadel() {
-  return landscape((b, t, d, tile, tree, sea) => {
-    const rand = random(64);
-    const cream = 0xf5e5c4,
-      trim = 0xb39776,
-      navy = 0x103473,
-      slate = 0x4f6273;
-    sea(24, 17, -10);
-    // Staggered basalt columns, topped with patches of turf.
-    for (let i = -5; i <= 5; i++)
-      for (let j = -3; j <= 2; j++) {
-        if (Math.abs(i) + Math.abs(j) > 7) continue;
-        const h = 5 - Math.max(0, Math.abs(i) - 3) * 1.2 - (j === 2 ? 1.4 : 0) + rand();
-        b(i * 2, -9.8 + h / 2, 2 * j, 2, h, 2, [slate, steel, 0x80929e][Math.floor(rand() * 3)]);
-        b(i * 2, -9.8 + h, 2 * j, 2, 0.48, 2, green);
-      }
-    b(0, -4.55, -1, 17, 0.69, 10, slate, false);
-    const slit = (x, y, z, h) => {
-      tile(x, y, z, 0.8, h, 0.25, navy);
-      tile(x, y, z + 0.15, 0.39, h * 0.76, 0.09, yellow);
-      tile(x, y - h * 0.51, z, 1.05, 0.21, 0.43, white);
-    };
-    const spire = (x, z, top, w, flag) => {
-      for (let y = -3.65; y < top; y++) b(x, y, z, w, 1, w, Math.round(y) % 3 ? cream : white, false);
-      for (const s of sides) {
-        tile(x + s * (w / 2 - 0.2), top - 2.7, z + w / 2, 0.42, 4.9, 0.4, trim);
-        tile(x + (s * w) / 2, top - 1.93, z, 0.15, 1.9, 0.74, navy);
-      }
-      slit(x, top - 2, z + w / 2, 1.98);
-      b(x, top - 0.14, z, w + 0.62, 0.54, w + 0.62, trim, false);
-      b(x, top + 0.36, z, w + 1, 0.53, w + 1, white);
-      const layers = w + 1;
-      for (let k = 0; k < layers; k++)
-        b(x, top + 1 + k * 0.76, z, layers - k, 0.84, layers - k, k % 2 ? blue : navy);
-      const peak = top + 1 + layers * 0.76;
-      d(x, peak, z, 0.78, 0.73, yellow);
-      if (flag) {
-        d(x, peak + 1.21, z, 0.16, 2.4, ink);
-        b(x + 1, peak + 1.7, z, 2, 1, 1, red);
-        tile(x + 2.21, peak + 1.82, z, 0.56, 0.69, 0.55, red);
-      }
-    };
-    // Great hall and lantern tower
-    for (let row = 0; row < 11; row++) b(0, -3.7 + row, -2, 8, 1, 5, row % 4 ? cream : white, false);
-    for (const x of [-2.6, 0, 2.6]) for (const y of [1.8, 5.03]) slit(x, y, 0.56, 2.22);
-    for (let i = 0; i < 4; i++) b(0, 7.27 + i * 0.72, -2, 9 - i * 1.5, 0.82, 6 - i, i % 2 ? navy : blue);
-    spire(0, -2.45, 10, 3, true);
-    spire(-5.7, -3.5, 5, 4, true);
-    spire(5.7, -3.5, 6, 4, true);
+function robot() {
+  return build(-6.7, (p, b, r, face) => {
     for (const k of sides) {
-      spire(k * 7, 2, 1, 3, false);
-      spire(k * 3.92, 1.55, 3, 2, false);
-      for (let i = 0; i < 4; i++)
-        for (const dx of sides)
-          for (const dz of sides) b(4 * k + dx, i - 3.73, 3.36 + dz * 0.5, 2, 1, 1, i % 2 ? white : cream);
-      for (let i = 0; i < 2; i++) b(k * (3 + i * 2), 0.25, 3.36, 1, 1, 2, white);
-      b(k * 2, -1.52, 4.32, 1, 5.44, 1, trim);
-      tile(k * 2, -1.37, 4.9, 0.94, 2.88, 0.22, red);
-      tile(k * 2, -1.1, 5.07, 0.54, 0.54, 0.16, yellow, pi / 4);
-      for (let i = 0; i < 3; i++)
-        tree(k * (8.85 - i * 0.93), -7.4 + i * 0.35, 3.1 + i * 0.9, 0.95 + i * 0.17);
+      const x = k === 1 ? 1 : -3;
+      p(x, 0, -1, 2, 4, ink);
+      b(x, 1, -1, 2, 3, yellow);
+      p(x, 4, -1, 2, 2, red);
+      p(x, 4, 1, 2, 1, red);
+      r(x, 5, -1, 2, dark, 3);
     }
-    // Drawbridge, raised gate and gilt lintel
-    for (let i = -2; i <= 2; i++) tile(i * 0.56, -2.47, 4, 0.55, 3.7 - Math.abs(i) * 0.42, 0.7, 0x612f20);
-    for (const y of [-3.5, -1.93]) tile(0, y, 4.41, 2.85, 0.24, 0.24, ink);
-    b(0, 0.36, 4, 4, 1, 2, white);
-    d(0, 0.36, 5.1, 0.8, 0.27, yellow, 'z');
-    for (let i = 0; i < 5; i++) {
-      b(0, -4.4 - i * 0.46, 4.57 + i * 0.8, 3, 0.49, 1, 0x9b5533);
-      for (const k of sides) b(k * 1.84, -4.2 - i * 0.46, 4.57 + i * 0.8, 0.59, 0.89, 1, white);
+    p(-3, 8, -1, 6, 2, white);
+    for (const x of [-2, 0]) p(x, 9, -1, 2, 3, white);
+    b(-2, 10, -1, 4, 2, yellow);
+    for (const x of [-2, -1, 0, 1]) {
+      if (x === -1) face(x, 10, 1, white, red, 0, 1, 'disc');
+      else b(x, 10, 1, 1, 1, x === 0 ? ink : white);
     }
+    for (let x = -2; x < 2; x++) p(x, 13, 1, 1, 1, white);
+    p(-2, 13, -1, 4, 2, yellow);
+    for (const k of sides) {
+      // Arms share a through-plate with the shoulders. Opposing claws
+      // wrap around a wrist plate, one opening up and the other down.
+      p(k === 1 ? 0 : -6, 14, -1, 6, 2, ink);
+      r(k === 1 ? 2 : -4, 15, -1, 2, yellow);
+      const x = k === 1 ? 4 : -6;
+      r(x, k === 1 ? 15 : 11, -1, 2, yellow, 3);
+      p(x, k === 1 ? 18 : 10, -1, 2, 2, dark);
+      for (const i of [0, 1]) b(x + i, k === 1 ? 19 : 7, i - 1, 1, 1, ink);
+    }
+    r(-1, 15, -1, 2, dark, 3);
+    p(-3, 18, -2, 6, 4, yellow);
+    p(-4, 19, -2, 8, 4, yellow);
+    for (const x of [-4, 0]) p(x, 20, -2, 4, 4, yellow);
+    for (const x of [-4, 0]) p(x, 21, -2, 4, 4, ink);
+    {
+      const y = 22;
+      b(-4, y, -2, 2, 3, yellow);
+      b(-2, y, -2, 4, 2, yellow);
+      b(-2, y, 0, 4, 1, yellow);
+      b(2, y, -2, 2, 3, yellow);
+      for (let x = -4; x < 4; x++) {
+        if (x === -2 || x === 1) face(x, y, 1, ink, teal);
+        else b(x, y, 1, 1, 1, x === -4 || x === 3 ? yellow : ink);
+      }
+    }
+    for (const x of [-4, 0]) {
+      p(x, 25, -2, 4, 4, ink);
+      p(x, 26, -2, 4, 4, yellow);
+    }
+    p(-3, 27, -2, 6, 4, yellow);
+    r(1, 28, -1, 1, ink, 3);
+    r(1, 31, -1, 1, red, 3);
   });
 }
 
-export function town() {
-  return landscape((b, t, d, tile, tree, sea) => {
-    const rand = random(752);
-    const coral = 0xe34226,
-      sky = 0x3ca7d5,
-      slate = 0x193557,
-      sand = 0xffce86;
-    sea(28, 19, -9);
-    t(0, -7.78, -3.87, 27, 2, 10.6, slate);
-    b(0, -6.67, -3.87, 27, 0.51, 10.6, green);
-    t(0, -6.4, 1.4, 27, 0.8, 0.54, white);
-    function tower(x, z, width, floors, color, setbacks = 0) {
-      let y = -6.4;
-      for (let j = 0; j < floors; j++) {
-        if (setbacks && j >= floors - setbacks) width -= 0.65;
-        const n = Math.max(1, Math.floor(width));
-        tile(x, y + 0.84, z, width, 1.62, width, color);
-        for (let i = 0; i < n; i++) {
-          const offset = width * ((i + 0.5) / n - 0.5);
-          for (const side of [-1, 0, 1]) {
-            const shade = rand() < 0.23 ? sand : color === slate ? sky : glass;
-            tile(
-              side ? x + (side * width) / 2 : x + offset,
-              y + 0.86,
-              side ? z + offset : z + width / 2,
-              side ? 0.1 : 0.55,
-              1.04,
-              side ? 0.58 : 0.12,
-              shade,
-            );
+const stone = 0xd5d8da;
+function flag(p, b, r, x, y, z) {
+  r(x, y, z, 1, dark, 3);
+  b(x, y + 3, z, 2, 1, red);
+  p(x, y + 6, z, 1, 1, red);
+}
+function castle() {
+  return build(-6, (p, b, r) => {
+    for (const x of [-8, 0]) p(x, 0, -5, 8, 8, green);
+    for (const x of [-8, 0]) p(x, 0, 3, 8, 2, green);
+    for (const x of [-7, 3]) {
+      for (const z of [-4, 1]) {
+        for (let i = 0; i < 5; i++) {
+          const y = 1 + 3 * i,
+            c = i % 2 ? steel : stone;
+          b(x, y, z, 4, 2, c);
+          b(x, y, z + 2, 4, 1, c);
+          if (i === 3) {
+            b(x, y, z + 3, 1, 1, c);
+            b(x + 1, y, z + 3, 2, 1, glass);
+            b(x + 3, y, z + 3, 1, 1, c);
+          } else b(x, y, z + 3, 4, 1, c);
+        }
+        p(x, 16, z < 0 ? z : 2, 4, 2, white);
+        p(x, 16, z < 0 ? -2 : 4, 4, 1, white);
+        p(x, 16, z < 0 ? -1 : 1, 1, 1, white);
+        p(x + 3, 16, z < 0 ? -1 : 1, 1, 1, white);
+        for (const i of [0, 3])
+          for (const j of [0, 3]) {
+            b(x + i, 17, z + j, 1, 1, steel);
+            p(x + i, 20, z + j, 1, 1, white);
+          }
+      }
+      for (let i = 0; i < 5; i++) b(x, 1 + 3 * i, 0, 4, 1, steel);
+      p(x + 1, 16, -1, 2, 3, white);
+    }
+    for (let i = 0; i < 4; i++) {
+      const y = 1 + i * 3;
+      for (const x of [-3, 2]) b(x, y, 3, 1, 2, white);
+      b(-2, y, 3, 4, 1, 0x713b26);
+      b(-2, y, 4, 4, 1, i % 2 ? 0x81442c : dark);
+    }
+    p(-3, 13, 3, 6, 2, white);
+    for (const x of [-3, 1]) {
+      p(x, 14, 3, 2, 2, red);
+      p(x, 15, 3, 2, 2, red);
+      p(x, 16, 3, 2, 2, red);
+    }
+    for (let i = 0; i < 7; i++) {
+      const y = 1 + i * 3,
+        c = i % 2 ? white : stone;
+      b(-2, y, -3, 4, 2, c);
+      b(-2, y, -1, 4, 1, c);
+      if (i >= 5) for (let x = -2; x < 2; x++) b(x, y, 0, 1, 1, x % 2 ? glass : c);
+      else b(-2, y, 0, 4, 1, c);
+    }
+    p(-3, 22, -4, 6, 6, blue);
+    p(-2, 23, -3, 4, 4, blue);
+    p(-2, 24, -3, 4, 4, blue);
+    b(-1, 25, -2, 2, 2, blue);
+    flag(p, b, r, -1, 28, -2);
+  });
+}
+
+function plane() {
+  return build(-3, (p, b, r, face, axle) => {
+    axle(-3, -2, 2, 2.24, 1.15);
+    p(-3, -1, -1, 2, 2, dark);
+    p(-3, 0, -1, 2, 2, dark);
+    p(-4, 1, -1, 6, 2, ink);
+    for (const z of [-8, 0]) {
+      p(-2, 2, z, 4, 8, yellow);
+      p(-2, 11, z, 4, 8, yellow);
+    }
+    for (const k of sides) {
+      const tip = k === 1 ? 7 : -8;
+      for (const y of [3, 12]) {
+        p(-2, y, tip, 4, 1, red);
+        for (let x = -2; x < 2; x++) p(x, y, tip - k, 1, 1, white);
+        p(-1, y, k === 1 ? 4 : -6, 2, 2, white, 1, true, 'disc');
+        p(-1, y + 1, k === 1 ? 4 : -6, 2, 2, red, 1, false, 'disc');
+      }
+      for (const x of [-2, 1]) {
+        const z = k === 1 ? 4 : -5;
+        r(x, 3, z, 1, ink, 3);
+        r(x, 6, z, 1, ink, 3);
+        r(x, 9, z, 1, ink);
+        r(x, 10, z, 1, ink);
+      }
+    }
+    p(-4, 2, -1, 2, 2, red);
+    p(2, 2, -1, 6, 2, yellow);
+    b(-4, 3, -1, 8, 2, yellow);
+    b(4, 3, -1, 4, 2, yellow);
+    p(6, 6, -4, 2, 8, red);
+    p(6, 7, -1, 2, 2, red);
+    b(6, 8, -1, 2, 1, red);
+    p(7, 11, -1, 1, 1, red);
+    p(6, 11, -1, 1, 1, red);
+    p(7, 12, -1, 1, 1, red);
+    p(-4, 6, -1, 6, 2, yellow);
+    b(2, 6, -1, 2, 2, glass);
+    b(-2, 7, -1, 4, 2, yellow);
+    p(-2, 10, -1, 4, 2, yellow);
+    p(-2, 12, -1, 4, 2, yellow);
+    for (const z of [-1, 0]) {
+      b(-5, 3, z, 1, 1, red);
+      p(-5, 6, z, 1, 1, red);
+      p(-5, 2, z, 1, 1, red);
+    }
+    p(-5, 7, -1, 2, 2, red);
+    p(-5, 1, -1, 1, 2, red);
+    // Front-facing shaft on a modified brick, with a single moulded propeller.
+    const prop = face(-6, 3, 0, red, ink, -1, 0, 'prop');
+    b(-6, 3, -1, 1, 1, red);
+    p(-6, 6, -1, 1, 2, red);
+    p(-6, 2, -1, 1, 2, red);
+    p(-6, 1, -1, 1, 2, red);
+    p(-6, 7, -1, 1, 2, red);
+    p(-6, 8, -1, 2, 2, red);
+    p(-6, 0, -1, 2, 2, red);
+    prop.rot[0] = 0.5;
+  });
+}
+
+function sea(p) {
+  // Crossing seams lock the two courses of water plates together.
+  for (let x = -12; x < 12; x += 4) for (const z of [-8, 0]) p(x, 0, z, 4, 8, 0x102742);
+  for (const z of [-8, 4]) for (let x = -12; x < 12; x += 8) p(x, 1, z, 8, 4, 0x058cb5);
+  for (const [x, width] of [
+    [-12, 2],
+    [-10, 8],
+    [-2, 8],
+    [6, 4],
+    [10, 2],
+  ])
+    p(x, 1, -4, width, 8, 0x058cb5);
+  for (const x of [-10, -6, 3, 8]) p(x, 2, 7, 2, 1, x === 3 ? white : teal, 1, false);
+}
+function citadel() {
+  return build(
+    -10,
+    (p, b, r) => {
+      const cream = 0xf5e5c4,
+        trim = 0xb39776,
+        navy = 0x103473,
+        slate = 0x4f6273;
+      sea(p);
+      for (const x of [-10, -6, -2, 2, 6]) {
+        for (const z of [-6, 2]) {
+          for (let i = 0; i < 4; i++) {
+            const h = 2 + i * 3;
+            b(x, h, z, 4, 2, i % 2 ? steel : slate);
+            if (z === 2) {
+              for (const offset of [0, 2])
+                b(x + offset, h, z + 2, 2, 2, (x / 2 + offset / 2 + i) % 3 === 0 ? steel : slate);
+            }
           }
         }
-        tile(x, y + 1.61, z, width + 0.21, 0.19, width + 0.21, color === slate ? steel : white);
-        y += 1.69;
+        p(x, 14, -6, 4, 8, green);
+        p(x, 14, 2, 4, 4, green);
+        if (x !== -2) {
+          for (let i = 0; i < 3; i++) b(x, 2 + i * 3, 6, 2, 1, i === 1 ? steel : slate);
+          p(x, 11, 6, 2, 1, green);
+        }
       }
-      b(x, y + 0.22, z, width + 0.25, 0.4, width + 0.25, color);
-      if (setbacks) {
-        d(x, y + 1.04, z, 1.04, 1.33, yellow);
-        d(x, y + 2.86, z, 0.25, 3.14, steel);
-        d(x, y + 4.49, z, 0.38, 0.38, red);
-      } else b(x + 0.29, y + 0.77, z, 1, 0.67, 1, steel);
-    }
-    tower(-10, -5, 3, 6, sky);
-    tower(-5.55, -5, 4.4, 10, 0xf5cc88, 3);
-    tower(-0.8, -6, 4, 7, slate, 2);
-    tower(3.72, -5, 4, 9, blue);
-    tower(9.21, -5, 4.5, 5, coral);
-    for (let i = 0; i < 6; i++)
-      tower(i * 4.1 - 10, -0.84, 3, 2 + (i % 3), [white, red, slate, yellow, teal, white][i]);
-    for (let i = -3; i <= 3; i++) tree(i * 4 - 1.66, -6.23, 1.22, 0.7);
-    // The racing line is continuous across the suspension bridge.
-    t(0, -4.31, 5, 28, 0.64, 4, ink);
-    for (let i = -6; i <= 6; i++) tile(i * 2, -3.96, 5, 1.25, 0.1, 0.21, white);
-    for (const k of sides) {
-      b(k * 8, -6.7, 5, 2, 4, 5, steel);
-      for (const z of [3, 7]) {
-        b(k * 8, -1.3, z, 1, 7, 1, coral);
-        b(k * 8, 2.45, z, 1, 0.58, 1, white);
-        t(0, -4.3, z, 28, 0.6, 0.26, red);
+
+      for (const k of sides) {
+        const x = k < 0 ? -10 : 6;
+        for (let i = 0; i < 4; i++) {
+          b(x, 2 + i * 3, -4, 4, 2, i % 2 ? slate : steel);
+          b(x, 2 + i * 3, 0, 4, 2, i % 2 ? steel : slate);
+        }
       }
-      for (const y of [1, 2.1]) tile(k * 8, y, 5, 1, 0.5, 5, coral);
-    }
-    const cable = (x) => (x < -8 || x > 8 ? 2 - (Math.abs(x) - 8) * 0.88 : (x * x) / 16 - 2);
-    for (let i = -14; i < 14; i++) {
-      const y = cable(i),
-        dy = cable(i + 1) - y;
-      tile(i + 0.5, y + dy / 2, 3, Math.hypot(1, dy) + 0.1, 0.22, 0.26, red, Math.atan(dy));
-      if (i % 2 === 0) tile(i, (y - 4) / 2, 3, 0.12, y + 4, 0.15, red);
-    }
-  });
+      for (const x of [-10, -6, -2, 2, 6]) p(x, 15, -6, 4, 8, slate);
+      for (const x of [-9, -3, 3]) p(x, 15, 2, 6, 2, slate);
+      function spire(x, z, n, pennant) {
+        for (let i = 0; i < n; i++) {
+          const y = 16 + 3 * i,
+            c = i % 3 ? cream : white;
+          b(x, y, z, 4, 2, c);
+          b(x, y, z + 2, 4, 1, c);
+          if (i === n - 2 || i === n - 3) {
+            b(x, y, z + 3, 1, 1, trim);
+            b(x + 1, y, z + 3, 2, 1, glass);
+            b(x + 3, y, z + 3, 1, 1, trim);
+          } else b(x, y, z + 3, 4, 1, c);
+        }
+        const top = 16 + 3 * n;
+        p(x, top, z, 4, 4, trim);
+        p(x - 1, top + 1, z - 1, 6, 6, white);
+        p(x - 1, top + 2, z - 1, 6, 6, navy);
+        p(x, top + 3, z, 4, 4, blue);
+        p(x, top + 4, z, 4, 4, navy);
+        b(x + 1, top + 5, z + 1, 2, 2, blue);
+        r(x + 1, top + 8, z + 1, 1, yellow);
+        if (pennant) flag(p, b, r, x + 1, top + 9, z + 1);
+      }
+      spire(-2, -5, 11, true);
+      for (const k of sides) {
+        spire(k * 6 - 2, -5, k === 1 ? 8 : 7, true);
+        spire(k * 7 - 2, 0, 4, false);
+        for (let i = 0; i < 7; i++) b(k === 1 ? 2 : -4, 16 + 3 * i, -5, 2, 4, i % 3 ? cream : white);
+        for (let i = 0; i < 6; i++) {
+          const y = 16 + i * 3;
+          b(k === 1 ? 2 : -4, y, 0, 2, 3, cream);
+          b(k === 1 ? 2 : -3, y, 3, 1, 1, i === 4 ? yellow : red);
+          b(k === 1 ? 3 : -4, y, 3, 1, 1, white);
+        }
+        p(k === 1 ? 2 : -4, 34, 0, 2, 4, white);
+        b(k === 1 ? 2 : -4, 35, 1, 2, 2, navy);
+        r(k === 1 ? 3 : -4, 38, 1, 1, yellow);
+        for (let j = 0; j < 2; j++) {
+          const x = k === 1 ? 4 + 2 * j : -6 - 2 * j;
+          r(x, 15, 4, 2, green, 3);
+          r(x, 18, 4, 2, 0x005740, 3);
+          r(x, 21, 4, 1, green, 3);
+        }
+      }
+      for (let i = 0; i < 4; i++) b(-2, 16 + 3 * i, 2, 4, 2, i % 2 ? 0x743d20 : dark);
+      b(-2, 28, 2, 4, 2, white);
+      b(-2, 31, 2, 4, 2, blue).slot = true;
+      p(-2, 34, 2, 4, 2, navy);
+      for (const x of [-2, 0]) {
+        p(x, 15, 4, 2, 3, 0x964c1f);
+        for (const z of [4, 5, 6]) p(x, 16, z, 2, 1, 0xbf8150, 1, false);
+      }
+    },
+    false,
+  );
+}
+
+function town() {
+  return build(
+    -9,
+    (p, b, r) => {
+      const rand = random(752);
+      const coral = 0xe34226,
+        sky = 0x3ca7d5,
+        slate = 0x193557,
+        sand = 0xffce86;
+      sea(p);
+      for (let x = -12; x < 12; x += 4) {
+        for (const z of [-8, -2]) b(x, 2, z, 4, 2, slate);
+        p(x, 5, -8, 4, 8, green);
+      }
+      for (const x of [-12, -4, 4]) p(x, 6, -8, 8, 8, green);
+      function tower(x, z, floors, c, spire) {
+        let y = 7;
+        for (let i = 0; i < floors; i++, y += 4) {
+          const pane = () => (rand() < 0.19 ? sand : c === slate ? sky : glass);
+          b(x, y, z, 4, 1, c);
+          for (const k of [0, 3]) {
+            b(x + k, y, z + 1, 1, 2, pane());
+            b(x + k, y, z + 3, 1, 1, c);
+          }
+          b(x + 1, y, z + 3, 2, 1, pane());
+          p(x, y + 3, z, 4, 4, c === slate ? steel : white);
+        }
+        p(x, y, z, 4, 4, c);
+        b(x + 1, y + 1, z + 1, 2, 2, spire ? yellow : c);
+        if (spire) {
+          r(x + 1, y + 4, z + 1, 1, steel, 3);
+          r(x + 1, y + 7, z + 1, 1, steel, 3);
+          r(x + 1, y + 10, z + 1, 1, red);
+        }
+      }
+      const palette = [sky, sand, slate, blue, coral];
+      for (let i = 0; i < 5; i++) tower(i * 5 - 12, -8, [6, 10, 7, 9, 5][i], palette[i], i === 1 || i === 2);
+      for (let i = 0; i < 6; i++)
+        tower(i * 4 - 12, -4, 2 + (i % 3), [white, red, slate, yellow, teal, white][i], false);
+      // Bridge piers, overlapping deck plates and a flush tiled road.
+      for (const x of [-9, -1, 7])
+        for (const z of [1, 3, 5]) for (let i = 0; i < 3; i++) b(x, 2 + 3 * i, z, 2, 2, steel);
+      for (const x of [-12, -4, 4]) p(x, 11, 1, 8, 6, ink);
+      for (const x of [-12, -6, 0, 6]) p(x, 12, 1, 6, 6, ink);
+      for (let x = -12; x < 12; x += 4) {
+        for (const z of [2, 4]) p(x, 13, z, 4, 2, dark, 1, false);
+        for (const z of [1, 6]) p(x, 13, z, 4, 1, coral);
+      }
+      for (const k of sides)
+        for (const z of [1, 6]) {
+          for (let i = 0; i < 3; i++) {
+            const x = k > 0 ? 1 + 2 * i : -3 - 2 * i;
+            for (let j = 0; j <= i; j++) b(x, 14 + 3 * j, z, 1, 1, coral);
+            p(x, 17 + 3 * i, z, 1, 1, white);
+          }
+        }
+      for (const x of [-9, 7]) {
+        for (const z of [1, 6]) for (let i = 0; i < 4; i++) b(x, 14 + 3 * i, z, 2, 1, coral);
+        p(x, 26, 1, 2, 6, coral);
+        for (const z of [1, 6]) p(x, 27, z, 2, 1, white);
+      }
+    },
+    false,
+  );
 }
 
 // Pair copies once. The source and target indices are also used for reverse scrolling.
 // A quarter-turn changes a brick's pose, not its inventory identity.
 export function matchPieces(from, to) {
-  const key = (p) => [p.shape, p.c, p.studs, p.h, Math.min(p.w, p.d), Math.max(p.w, p.d)].join('/');
+  const key = (p) =>
+    [p.shape, p.fit, p.out, p.c, p.studs, p.h, Math.min(p.w, p.d), Math.max(p.w, p.d)].join('/');
   const stock = new Map();
   to.forEach((piece, index) => {
     const id = key(piece);
@@ -478,3 +585,5 @@ export function matchPieces(from, to) {
   });
   return { pairs, usedFrom, usedTo };
 }
+
+export { racer, rocket, robot, castle, plane, citadel, town };

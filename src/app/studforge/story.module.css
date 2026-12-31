@@ -79,11 +79,15 @@
 .demo button:hover {text-decoration:underline}
 .portrait {
   position:absolute;
-  inset:9%;
-  background:url('/studforge/story/mahomes-study.webp') center/cover;
-  border-radius:8%;
-  box-shadow:0 10px 64px #080c1f33;
+  width:97%;
+  inset:0 1.5%;
+  margin:auto;
+  font-size:27px;
+  font-weight:650;
+  letter-spacing:-.03em;
 }
+.sectionLabel {font:700 19px monospace;letter-spacing:.11em;fill:#ffca51}
+.sketch {fill:none;stroke:#ffca51;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .art:has(.portrait)>:is(.flight,.canvas,.poster) {visibility:hidden}
 .switcher {
   display:inline-flex;
@@ -105,7 +109,8 @@
   .stage:is([data-scene='6'],[data-scene='7'],[data-scene='8'],[data-scene='9'],[data-scene='15']) h2{font-size:min(10vw,5.9dvh)}
   .switcher {margin-top:1.2dvh;font-size:13px}
   .story .switcher button {padding:7px 12px}
-  .portrait {inset:3%}
+  .stage[data-scene='15'] .switcher button {padding:8px 10px}
+  .stage[data-scene='15'] .copy p {max-width:84vw}
 }
 @media (max-height:550px) and (min-aspect-ratio:11/10){
  .demo {margin-top:1vh;font-size:14px}

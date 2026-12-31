@@ -64,9 +64,9 @@ const chapters = [
     print: 'camera mount',
   },
   {
-    name: 'Custom resin printing',
+    name: 'Custom printing  /  Fan concept',
     title: 'Bring game\nday home.',
-    text: 'Give your stadium a hometown hero. Explore this fan concept, then design an original display piece for a resin print quote.',
+    text: 'Meet Mahomes, Kelce and Walker in a Chiefs fan display. See how the bases fit or turn the helmet to inspect its mount.',
     print: 'stadium display',
   },
   {
@@ -166,6 +166,46 @@ function ClubSample(){
   </div>;
 }
 
+
+// Keep the fan illustration separate from the rotatable print and story frames.
+function DisplayStudy({cutaway}:{cutaway:boolean}){
+  return cutaway ? (
+    <svg className={styles.portrait} viewBox="0 0 600 600" role="img" aria-label="Cross-section of the proposed display. The black base has two rows of four recesses. The top studs of a two by four brick nest inside, leaving the base flush.">
+      <defs>
+        <pattern id="section-lines" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(36)">
+          <path d="M0 0V11" stroke="#9ab9db" strokeWidth="3" opacity=".35"/>
+        </pattern>
+      </defs>
+      <g textAnchor="middle" fill="#fff">
+        <text x="300" y="76" className={styles.sectionLabel}>PORTRAIT BASE  /  CUTAWAY</text>
+        <text x="300" y="140">Resin portrait</text>
+        <path d="M144 228L137 200Q139 174 182 174H418Q461 174 463 200L456 228Z" fill="#cb1d27" stroke="#fb7468" strokeWidth="2"/>
+        <path d="M158 180L162 219M171 178L175 219M442 180L438 219M429 178L425 219" stroke="#ffce44" strokeWidth="6"/>
+        <path d="M100 228H500V313H100Z" fill="#0c1222" stroke="white" strokeWidth="2"/>
+        <path d="M100 228H500V313H482V289H418V313H382V289H318V313H282V289H218V313H182V289H118V313H100Z" fill="url(#section-lines)" stroke="#fff" strokeWidth="2"/>
+        <path d="M100 313H120V293H180V313H220V293H280V313H320V293H380V313H420V293H480V313H500V433H100Z" fill="#ffe6bb" stroke="#fff" strokeWidth="2"/>
+        <text x="300" y="269" fontSize="23">Hollow base</text>
+        <text x="300" y="385" fill="#342318">2 × 4 brick</text>
+        <path className={styles.sketch} d="M185 448V474M415 448V474M185 461H416M196 454L185 461L196 468M405 454L415 461L405 468"/>
+        <text x="300" y="515">Two rows of four sockets</text>
+        <text x="300" y="554" fontSize="23" fill="#c1d6e9">The studs disappear inside the base.</text>
+      </g>
+    </svg>
+  ) : (
+    <svg className={styles.portrait} viewBox="0 0 600 600" role="img" aria-label="Chiefs fan concept. A 3D-printed helmet hangs from a side bracket. Resin portraits of Patrick Mahomes, Travis Kelce and Kenneth Walker sit on stepped brick towers.">
+      <image href="/studforge/story/arrowhead-display.webp" x="0" y="102" width="600" height="400"/>
+      <g fill="#fff">
+        <text x="20" y="97" transform="rotate(-5 20 97)">3D-printed helmet</text>
+        <text x="386" y="140" transform="rotate(4 386 140)">Resin portraits</text>
+        <text x="18" y="458" transform="rotate(-4 18 458)">Side bracket</text>
+      </g>
+      <path className={styles.sketch} d="M23 110Q115 97 218 95M65 119Q42 138 59 178L45 167M59 178L61 161
+        M420 156Q358 134 338 157L342 142M338 157L354 159M479 158Q450 168 441 194L436 179M441 194L454 186M537 164Q569 196 547 248L544 229M547 248L560 235
+        M127 425Q144 395 199 389L184 402M199 389L181 384"/>
+    </svg>
+  );
+}
+
 export default function Story() {
   const container = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -186,8 +226,8 @@ export default function Story() {
   const [step,setStep]=useState(14);
   const [roof,setRoof]=useState(0);
   const [no3D,setNo3D]=useState(false);
-  const [portrait,setPortrait]=useState(true);
-  const rotatable=[6,8,9,13,14,15,16].includes(frame) && !no3D && !(frame===15&&portrait);
+  const [display,setDisplay]=useState('Lineup');
+  const rotatable=[6,8,9,13,14,15,16].includes(frame) && !no3D && !(frame===15&&display!=='3D helmet');
   function updateDemo(changes:Partial<Omit<Demo,'frame'>>){
     const previous=controls.current.get(frame)??{frame,yaw:0,pitch:0,explode:1,step:14,roof:0};
     controls.current.set(frame,{...previous,...changes});
@@ -554,9 +594,7 @@ export default function Story() {
                 <span>↔ Drag to rotate</span>
               </div>
             )}
-            {frame===15 && portrait && (
-              <div role="img" aria-label="Static concept illustration of Patrick Mahomes in a Chiefs helmet, on a blue brick stand" className={styles.portrait}/>
-            )}
+            {frame===15 && display!=='3D helmet' && <DisplayStudy cutaway={display==='How it fits'}/>}
           </div>
           <section className={styles.copy} aria-live="polite" aria-atomic="true">
             {chapter === 0 ? (
@@ -613,9 +651,10 @@ export default function Story() {
                 </div>
               </div>
             )}
-            {frame===15&&<div className={styles.switcher} role="group" aria-label="Resin examples">
-              <button aria-pressed={portrait} onClick={()=>setPortrait(true)}>Mahomes concept</button>
-              <button aria-pressed={!portrait} onClick={()=>setPortrait(false)}>3D helmet</button>
+            {frame===15&&<div className={styles.switcher} role="group" aria-label="Display views">
+              {['Lineup','How it fits','3D helmet'].map(mode=>(
+                <button key={mode} aria-pressed={display===mode} onClick={()=>setDisplay(mode)}>{mode}</button>
+              ))}
             </div>}
             {print && (
               <a className={styles.action} href={printInquiry(print)}>

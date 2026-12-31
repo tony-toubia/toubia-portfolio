@@ -54,7 +54,26 @@ function geometries() {
   return {
     ...printGeometries(),
     box: rounded(0.048),
-    tile: new T.BoxGeometry(),
+    // Open-bottom skirts and clutch tubes on the close-up models.
+    tube: lathe(
+      [
+        [0.31, 0.5],
+        [0.407, 0.5],
+        [0.407, -0.5],
+        [0.31, -0.5],
+        [0.31, 0.5],
+      ],
+      12,
+    ),
+    post: lathe(
+      [
+        [0, -0.5],
+        [0.2, -0.5],
+        [0.2, 0.5],
+      ],
+      12,
+    ),
+    wall: new T.BoxGeometry(),
     missing: rounded(0.06),
     lip: rounded(0.12),
     disc: lathe(
@@ -80,14 +99,15 @@ function geometries() {
     ),
     tire: lathe(
       [
-        [0, -0.5],
+        [0.13, 0.5],
+        [0.13, -0.5],
         [0.42, -0.5],
         [0.476, -0.462],
         [0.499, -0.39],
         [0.5, 0.39],
         [0.476, 0.46],
         [0.42, 0.5],
-        [0, 0.5],
+        [0.13, 0.5],
       ],
       48,
     ),
@@ -148,7 +168,18 @@ function batchWriter(scene) {
     depthWrite: false,
   });
   const rubber = new T.MeshStandardMaterial({ roughness: 0.58, envMapIntensity: 0.21 });
-  const capacity = { stud: 2304, tile: 1280, guard: 2, shell: 2, badge: 4, kc: 4, socket: 8 };
+  const capacity = {
+    box: 1152,
+    stud: 5500,
+    wall: 1024,
+    tube: 1024,
+    post: 1024,
+    guard: 2,
+    shell: 2,
+    badge: 4,
+    kc: 4,
+    socket: 8,
+  };
   for (const [name, geo] of Object.entries(geometries())) {
     const mesh = new T.InstancedMesh(
       geo,
@@ -156,7 +187,8 @@ function batchWriter(scene) {
       capacity[name] ?? 512,
     );
     mesh.frustumCulled = false;
-    mesh.castShadow = mesh.receiveShadow = name !== 'missing';
+    mesh.receiveShadow = name !== 'missing';
+    mesh.castShadow = mesh.receiveShadow && !['tube', 'post', 'wall'].includes(name);
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     meshes[name] = mesh;
     scene.add(mesh);
@@ -174,21 +206,100 @@ function batchWriter(scene) {
     mesh.setMatrixAt(idx, m);
     mesh.setColorAt(idx, paint.setHex(c));
   }
+  // The wheel and propeller are each one part. Their detailing travels
+  // with the hub, not as loose rings, labels or floating spokes.
+  function offset(matrix, x, y, z, rz = 0, rx = 0) {
+    return stud
+      .makeRotationFromEuler(angles.set(rx, 0, rz))
+      .setPosition(x, y, z)
+      .premultiply(matrix);
+  }
+  function wheel(matrix, w, h, c) {
+    put('tire', matrix, w, h, w, c);
+    put('disc', offset(matrix, 0, h / 2, 0), w * 0.65, 0.03, w * 0.65, 0x393e48);
+    put('disc', offset(matrix, 0, h / 2, 0), w * 0.53, 0.06, w * 0.53, 0x1a1b21);
+    put('ring', offset(matrix, 0, h / 2, 0), w * 0.78, w, w * 0.78, yellow);
+    for (let i = 0; i < 6; i++) {
+      const a = (i * pi) / 3;
+      put(
+        'disc',
+        offset(matrix, w * 0.182 * Math.sin(a), h / 2 + 0.035, w * 0.182 * Math.cos(a)),
+        w * 0.1,
+        0.04,
+        w * 0.1,
+        0x383840,
+      );
+    }
+    put('disc', offset(matrix, 0, h / 2, 0), w * 0.24, 0.15, w * 0.24, 0xb8bfc9);
+    put('disc', offset(matrix, 0, h / 2 + 0.1, 0), w * 0.15, 0.09, w * 0.15, red);
+  }
+  function hollow(matrix, w, h, d, c) {
+    const recess = 0.24;
+    put('box', offset(matrix, 0, recess / 2, 0), w - 0.018, h - recess, d - 0.018, c);
+    const y = (recess - h) / 2;
+    for (const k of [-1, 1]) {
+      put('wall', offset(matrix, 0, y, k * (d / 2 - 0.09)), w - 0.018, recess, 0.162, c);
+      put('wall', offset(matrix, k * (w / 2 - 0.09), y, 0), 0.162, recess, d - 0.34, c);
+    }
+    if (w === 1 && d === 1) return;
+    for (let x = 0; x < Math.max(1, w - 1); x++)
+      for (let z = 0; z < Math.max(1, d - 1); z++)
+        put(
+          w === 1 || d === 1 ? 'post' : 'tube',
+          offset(matrix, w === 1 ? 0 : x + 1 - w / 2, y, d === 1 ? 0 : z + 1 - d / 2),
+          1,
+          recess,
+          1,
+          c,
+        );
+  }
+  function prop(matrix, c) {
+    for (const k of [-1, 1]) put('lip', offset(matrix, 1.93 * k, 0, 0), 2.62, 0.32, 0.81, c);
+    put('socket', offset(matrix, 0, -0.1, 0), 1, 0.2, 1, c);
+    put('disc', offset(matrix, 0, 0.1, 0), 1.55, 0.2, 1.55, c);
+    put('disc', offset(matrix, 0, 0.48, 0), 1.16, 0.66, 1.16, yellow);
+  }
   return {
     begin() {
       for (const mesh of Object.values(meshes)) mesh.count = 0;
     },
     piece(matrix, part) {
       const { w, h, d, c, shape, studs } = part;
-      if(part.solid)put(shape,matrix,w,h,d,c);
-      else put(shape, matrix, w * 0.985, h * 0.98, d * 0.985, c);
+      if (shape === 'tire') return wheel(matrix, w, h, c);
+      if (shape === 'prop') return prop(matrix, c);
+      if (shape === 'porthole') {
+        // One printed round tile. Its coloured rings stay with the face.
+        put('tube', offset(matrix, 0, -0.1, 0), 1, 0.2, 1, c);
+        put('disc', offset(matrix, 0, 0.09, 0), 1.98, 0.18, 1.98, blue);
+        put('disc', offset(matrix, 0, 0.18, 0), 1.72, 0.02, 1.72, white);
+        put('disc', offset(matrix, 0, 0.19, 0), 1.47, 0.02, 1.47, c);
+        return;
+      }
+      if (part.host?.fit === 'side') {
+        put(shape, offset(matrix, 0, 0.1, 0), 0.985, 0.2, 0.985, c);
+        put('socket', offset(matrix, 0, -0.1, 0), 1, 0.2, 1, c);
+        return;
+      }
+      if (part.fit === 'side') {
+        const [x, , z] = part.out;
+        if (w === 2) {
+          for (const i of [-0.5, 0.5])
+            for (const j of [-0.5, 0.5])
+              put('stud', offset(matrix, i, j, z * 0.6, 0, (z * pi) / 2), 0.6, 0.2, 0.6, c);
+        } else
+          put('stud', offset(matrix, x * 0.6, 0.1, z * 0.6, (-x * pi) / 2, (z * pi) / 2), 0.6, 0.2, 0.6, c);
+      }
+      if (part.fit === 'axle') put('disc', offset(matrix, 0, 0, 0, 0, pi / 2), 0.38, d + 1.6, 0.38, c);
+      if (shape === 'box' && part.open) hollow(matrix, w, h, d, c);
+      else if (part.solid) put(shape, matrix, w, h, d, c);
+      else put(shape, matrix, w - 0.018, h - 0.01, d - 0.018, c);
       if (!studs) return;
       const rows = Math.floor(w),
         cols = Math.floor(d);
       for (let i = 0; i < rows; i++)
         for (let j = 0; j < cols; j++) {
           stud.makeTranslation(i - (rows - 1) / 2, h * 0.5 + 0.1, j - (cols - 1) / 2).premultiply(matrix);
-          put('stud', stud, 0.61, 0.23, 0.61, c);
+          put('stud', stud, 0.6, 0.2, 0.6, c);
         }
     },
     end() {
@@ -235,7 +346,7 @@ function storage() {
       0.47 + i * 0.025 - 0.028 * x * x,
       z,
       rand() > 0.55 ? 3 : 2,
-      1,
+      1.2,
       rand() > 0.48 ? 2 : 1,
       colors[i % colors.length],
       [rand() - 0.5, rand() * pi, rand() - 0.5],
@@ -246,7 +357,7 @@ function storage() {
   return parts;
 }
 
-const block = (color, w = 2, d = 1) => ({ shape: 'box', w, h: 1.14, d, c: color, studs: true });
+const block = (color, w = 2, d = 1) => ({ shape: 'box', w, h: 1.2, d, c: color, studs: true });
 const loose = [
   [-10.65, 7.5, 3, red, 2, 2],
   [-6.5, 10.9, -3, yellow, 2, 1],
@@ -333,6 +444,27 @@ export function createScene(canvas, lightweight = false) {
   const poseA = new T.Matrix4(),
     poseB = new T.Matrix4();
 
+  // First disengage along each connector's axis. A high layer departs
+  // earlier and lands later. Reverse scrolling uses exactly the same path.
+  function lift(piece, delta) {
+    const t = free(piece) - 0.065;
+    return (piece.shape === 'tire' ? 1.15 : 0.86 + piece.order * 2) * between(delta, t, t + 0.065);
+  }
+  function dock(piece, matrix, delta) {
+    const rise = lift(piece, delta);
+    transform(local, piece.x, piece.y, piece.z, ...piece.rot);
+    if (rise) {
+      const e = local.elements;
+      e[12] += e[4] * rise;
+      e[13] += e[5] * rise;
+      e[14] += e[6] * rise;
+    }
+    return local.premultiply(matrix);
+  }
+  function free(piece) {
+    return piece.host?.fit ? 0.09 : 0.17 + 0.12 * (1 - piece.order);
+  }
+
   function moveShared(index, progress, mx, my) {
     const { pairs } = transitions[index];
     const pose = (matrix, n) => {
@@ -344,13 +476,9 @@ export function createScene(canvas, lightweight = false) {
     pairs.forEach(({ i, j, turn: rotate }, order) => {
       const a = kits[index][i],
         b = kits[index + 1][j];
-      const t = between(progress, 0.06 + 0.12 * seeds[i][0], 0.84 + 0.1 * seeds[j][1]);
-      transform(local, a.x, a.y, a.z, ...a.rot)
-        .premultiply(poseA)
-        .decompose(start, qA, scaleA);
-      transform(local, b.x, b.y, b.z, ...b.rot)
-        .premultiply(poseB)
-        .decompose(end, qB, scaleB);
+      const t = between(progress, free(a), 1 - free(b));
+      dock(a, poseA, progress).decompose(start, qA, scaleA);
+      dock(b, poseB, 1 - progress).decompose(end, qB, scaleB);
       if (rotate) qB.multiply(turn);
       // Keep the shared stock in front, fanning out to separate paths at mid-flight.
       const arc = Math.sin(t * pi);
@@ -390,19 +518,16 @@ export function createScene(canvas, lightweight = false) {
       const shared = previous === kit ? transition?.usedFrom : transition?.usedTo;
       if (transition) moveShared(previous, p - previous, mouseX, mouseY);
       const [rx, ry, rz, zoom] = rotations[kit];
-      transform(group, 0, 4.23, 0, rx + mouseY * 0.08, ry + mouseX * 0.15 + (p - kit) * 0.63, rz, zoom);
+      transform(group, 0, 4.23, 0, rx + mouseY * 0.08, ry + mouseX * 0.15, rz, zoom);
       const goal = point();
       kits[kit].forEach((piece, i) => {
         if (shared?.has(i)) return;
         const [a, b, c, e, f, g] = seeds[i];
-        const t = between(delta, 0.07 + 0.17 * a, 0.38 + 0.119 * b);
+        const t = between(delta, free(piece), 0.425 + 0.074 * b);
         if (t >= 1) return;
-        goal.set(piece.x, piece.y, piece.z).applyMatrix4(group);
+        dock(piece, group, delta);
+        goal.setFromMatrixPosition(local);
         const arc = Math.sin(t * pi);
-        const [u, v, w] = piece.rot;
-        // Interpolate orientation in world space so the landing pose is exact.
-        transform(local, piece.x, piece.y, piece.z, u, v, w);
-        local.premultiply(group);
         if (t > 0) {
           local.decompose(pos, quat, scale);
           angles.setFromQuaternion(quat);
