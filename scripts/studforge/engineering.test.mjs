@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {execFileSync} from 'node:child_process';
-import {buildEngineering,measure,rectangle,fit} from './engineering.mjs';
+import {buildEngineering,measure,rectangle,fit,fitPairs} from './engineering.mjs';
 import {expandBricks} from './build-guides.mjs';
 import {displayGuide} from '../../public/studforge/js/assembly-core.mjs';
 import {references,manualMatch} from '../../public/studforge/js/manual-links.mjs';
 import {booklet} from './manual-restore.mjs';
+import {audit,coverage} from '../../public/studforge/js/design-audit.mjs';
 import {designKey,cleanNotes} from '../../public/studforge/js/build-notes.mjs';
 
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
@@ -177,4 +178,32 @@ test('both AI stages use measured analogies, with bounded fallback and no manual
     assert.equal(art,'');
     assert.match(other,/mixed/);
     assert.doesNotMatch(other,/__proto__|\.pdf/);
+});
+
+
+test('conditional part choices come only from sufficiently common measured contacts',()=>{
+    const p=fitPairs([{contacts:{'3023>3004':24,'3023>3024':11,'3005>3001':25,'bad>3001':980}}]);
+    assert.deepEqual(p.neighbors,{'3023':['3004','3024']});
+    assert.deepEqual(p.overall,['3001','3004','3024']);
+    const profile=read('public/studforge/data/engineering.json');
+    const metrics=read('docs/studforge-engineering.json').benchmark.pairing;
+    assert.ok(metrics.covered<=metrics.total&&metrics.covered>0);
+    assert.ok(Object.values(profile.pairing.neighbors).every(v=>v.length<=4));
+});
+
+test('build review checks occurrences, discloses unknowns and cannot certify a product',()=>{
+    const bricks=[{partId:'3001'},{partId:'3001'}],model={bricks,prompt:'private',concept:{sections:[{budget:4}]}};
+    const guide={bricks:bricks.slice().reverse(),plan:{modules:[{}],steps:[{at:0,add:[0]},{at:0,add:[1]}]}};
+    assert.equal(coverage(bricks,guide),true);
+    const bench={checks:[],risks:[],issues:[],unsupported:0,steps:{complete:1,total:2}};
+    const stock={count:2,unknown:1,estimate:0.12,rows:[{part:'3001',color:'X',qty:1,owner:'private'}]};
+    const report=audit(model,bench,stock,guide,{built:1,problems:1});
+    assert.equal(report.budget,4);
+    assert.equal(report.verified,1);
+    assert.equal(report.status,'Prototype');
+    assert.equal(report.concerns.length,3);
+    assert.doesNotMatch(JSON.stringify(report),/private/);
+    guide.plan.steps[1].add=[0];
+    assert.equal(coverage(bricks,guide),false);
+    assert.equal(audit(model,bench,null,null,{problems:0}).verified,null);
 });

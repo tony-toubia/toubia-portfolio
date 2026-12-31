@@ -69,6 +69,7 @@ function mount(sf) {
         panel.section.hidden=!m?.bricks?.length||!(canPlan(m)||m.reference&&m.bricks.some(b=>b.matrix));
         if(requested&&!panel.section.hidden&&(
             query.has('ref')?query.get('ref')===m.reference?.setId:
+            query.get('example')==='garrison'&&m.blueprint?.ops?.[0]?.op==='fort-v1'||
             query.get('example')==='lander'&&m.concept?.id==='test-lander'||
             query.get('example')==='gearbox'&&m.concept?.id==='test-gearbox'||
             query.get('example')==='gears'&&m.concept?.id==='test-gears'||
@@ -499,6 +500,35 @@ function mount(sf) {
         if(r.drive?.train)options.unshift(['Gears',()=>inspectGears(r.drive,r.controls[0])]);
         else if(r.drive)options.unshift(['Drive',()=>inspectFrame(r.drive,r.controls[0])]);
         options.push(['Axle sizing',()=>{show('Finished build');sizing(r.drive);}]);
+        options.push(['Build review',async()=>{
+            show('Full model');
+            const card=section('Prototype','Checking the guide and catalog…');
+            const active=model;
+            const {reviewBuild}=await import('./design-audit.mjs?v=1');
+            const report=await reviewBuild(sf,active,r);
+            if(!card.isConnected||active!==model)return;
+            card.querySelector('p').textContent=report.count+' pieces'+(report.budget?' · target '+report.budget:'')+
+                (report.coverage?' · every piece accounted for across '+report.steps+' steps.':' · guide coverage unverified.');
+            const parts=section('Parts and colors',report.verified==null?'Catalog unavailable.':
+                report.verified+' of '+report.count+' pieces have an exact catalog match. Estimated subtotal for matched pieces $'+
+                report.estimate.toFixed(2)+'. Check availability before buying.');
+            if(report.unknown?.length) {
+                choose(parts,report.unknown,p=>p.qty+' × #'+p.part+' · '+p.color,p=>{
+                    const ids=active.bricks.flatMap((b,i)=>String(b.partId)===p.part&&b.color===p.color?[i]:[]);
+                    show('Unverified color or mold',ids);
+                });
+            }
+            const issues=section('Before a physical build',report.concerns.length?report.concerns.join(' · '):'No additional flags in these checks.');
+            small(issues,report.feedback.built+' successful step reports · '+report.feedback.problems+' reported problems.');
+            const outstanding=section('Still required');
+            for(const item of report.required)add(outstanding,'p',item);
+            button(outstanding,'Download review',()=>{
+                const link=document.createElement('a');
+                const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+                link.href=url;link.download='studforge-review.json';link.click();
+                setTimeout(()=>URL.revokeObjectURL(url),30000);
+            });
+        }]);
         tabs(options);
     }
 

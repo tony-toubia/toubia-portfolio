@@ -1351,7 +1351,12 @@ function init() {
             },'loose');
         });
     });
-    sf.collection = { open, compare, palette:() => vaultPalette(pool() || []), owns:id => owned.has(physicalSet(id)) };
+    sf.collection = { open, compare,
+        async audit(model) {
+            await loadCatalog();
+            return matchBuild(model,new Map(),catalog,sf.buy.unitPrice);
+        },
+        palette:() => vaultPalette(pool() || []), owns:id => owned.has(physicalSet(id)) };
     sf.on('home',() => {if(db) paintPanel();});
     launcher.onclick = () => open();
     const accountButton=document.getElementById('home-account');

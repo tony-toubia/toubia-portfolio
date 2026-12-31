@@ -132,6 +132,40 @@ export function fit(rows) {
     const smooth=d=>d.map(n=>+( (n+1)/(d[0]+d[1]+d[2]+3) ).toFixed(7));
     return {global:smooth(global),byShape:Object.fromEntries(Object.keys(counts).sort().filter(k=>counts[k].reduce((a,b)=>a+b)>=30).map(k=>[k,smooth(counts[k])]))};
 }
+// Predict common upper parts from the lower element. Keep only aggregate
+// contact counts. Exclude rare conditions, origins and absolute coordinates.
+export function fitPairs(rows) {
+    const counts=new Map(),global={};
+    for(const {contacts} of rows)for(const [pair,n] of Object.entries(contacts)){
+        const [lower,upper]=pair.split('>');
+        if(!digits.test(lower)||!digits.test(upper))continue;
+        const record=counts.get(lower)||{};
+        inc(record,upper,n);inc(global,upper,n);
+        counts.set(lower,record);
+    }
+    const top=map=>popular(map,4).map(([id])=>id);
+    const neighbors={};
+    for(const [id,map] of counts){
+        const n=Object.values(map).reduce((s,v)=>s+v,0);
+        if(n>=35)neighbors[id]=top(map);
+    }
+    return {overall:top(global),neighbors};
+}
+
+function pairingTest(train,test) {
+    const {overall,neighbors}=fitPairs(train);
+    let total=0,base=0,learned=0,covered=0;
+    for(const row of test)for(const [pair,n] of Object.entries(row.contacts)){
+        const [lower,upper]=pair.split('>');
+        const options=neighbors[lower];
+        if(options)covered+=n;
+        total+=n;
+        if(overall.includes(upper))base+=n;
+        if((options||overall).includes(upper))learned+=n;
+    }
+    return {total,covered,baselineHits:base,conditionalHits:learned};
+}
+
 function benchmark(rows) {
     const hold=new Set(['castle','train','helicopter','robot','bridge']);
     const test=rows.filter(r=>hold.has(r.subject)),train=rows.filter(r=>!hold.has(r.subject));
@@ -149,7 +183,7 @@ function benchmark(rows) {
     }
     const avg=n=>count?+(n/count).toFixed(4):null;
     return {train:train.length,heldOut:test.length,observations:count,globalLoss:avg(base),loss:avg(loss),
-        globalAccuracy:avg(common),accuracy:avg(correct),subjects:[...hold]};
+        globalAccuracy:avg(common),accuracy:avg(correct),pairing:pairingTest(train,test),subjects:[...hold]};
 }
 
 export function analyseLibrary(root='public/studforge') {
@@ -184,7 +218,7 @@ export function analyseLibrary(root='public/studforge') {
             topBridges:popular(Object.fromEntries(Object.entries(motifs).filter(([k])=>/[B-Z]/.test(k.split(' ').at(-1)))),3),
         }))};
     const profile={version:1,source:'LDraw OMR community reconstructions. Credits and licences in data/omr/index.json.',
-        totals:combine(eligible),subjects,support:fit(eligible)};
+        totals:combine(eligible),subjects,support:fit(eligible),pairing:fitPairs(eligible)};
     const technic={version:1,source:profile.source,kits:studies.length,
         shafts:studies.reduce((s,k)=>s+k.study.rods.length,0),
         groups:summarize(studies)};

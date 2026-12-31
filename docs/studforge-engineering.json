@@ -94,6 +94,12 @@
     "loss": 0.5215,
     "globalAccuracy": 0.7588,
     "accuracy": 0.7516,
+    "pairing": {
+      "total": 5118,
+      "covered": 5041,
+      "baselineHits": 1930,
+      "conditionalHits": 2071
+    },
     "subjects": [
       "castle",
       "train",

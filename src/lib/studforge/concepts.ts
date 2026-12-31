@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual, createHash } from 'node:crypto';
 import sharp from 'sharp';
 
 export type ReferenceSource = { title: string; url: string };
-export type Concept = { id: string; name: string; description: string; features: string[]; mounts?: Mount[]; sketch: { base: { w: number; d: number; color: string }; ops: Record<string, unknown>[] } };
+export type Concept = { id: string; name: string; description: string; features: string[]; sections?: import('./design-plan').Section[]; mounts?: Mount[]; sketch: { base: { w: number; d: number; color: string }; ops: Record<string, unknown>[] } };
 const trainNames = ['reduction','equal','speedup','idler'] as const;
 type Mount = { x:number; y:number; z:number; color:string } & ({kind:'panel'|'flap'}|{kind:'crank';depth:4|6|8}|{kind:'gears';depth:6;train:typeof trainNames[number]});
 export function mountRequests(raw:unknown,colors:string[],base:Concept['sketch']['base'],drives=false,gears=false):Mount[] {
@@ -54,8 +54,8 @@ export function draftPart(raw:Record<string,unknown>,base:Record<string,unknown>
   return {op:'part',id,color,x,y,z,rotY};
 }
 
-export function conceptSchema(colors: string[], shaped = false, shells = false, mounts = false, drives = false, gears = false, pieces = false) {
-  const object = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+export function conceptSchema(colors: string[], shaped = false, shells = false, mounts = false, drives = false, gears = false, pieces = false, patterns:string[] = []) {
+  const object = <T extends Record<string,unknown>>(properties:T) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
   const string = { type: 'string' }, coord = { type: 'integer', description: 'Integer grid coordinate; x/z within base, y 1–48 plates.' }, color = { type: 'string', enum: [...new Set(colors)] };
   const base = object({ w: { type: 'integer', description: '6–32 studs wide' }, d: { type: 'integer', description: '6–32 studs deep' }, color });
   const rect = { x0: coord, x1: coord, z0: coord, z1: coord, color };
@@ -67,16 +67,19 @@ export function conceptSchema(colors: string[], shaped = false, shells = false, 
   const trim=object({kind:{type:'string',enum:['panel','flap']},x:coord,z:coord,y:coord,color});
   const drive=object({kind:{type:'string',const:'crank'},x:coord,z:coord,y:coord,color,depth:{type:'integer',enum:[4,6,8]}});
   const train=object({kind:{type:'string',const:'gears'},x:coord,z:coord,y:coord,color,depth:{type:'integer',enum:[6]},train:{type:'string',enum:trainNames}});
-  const forms = [form('box'), floor('slab')];
+  const forms: Record<string,unknown>[] = [form('box'), floor('slab')];
   if (shaped) forms.push(form('oval'), form('taper'));
   if (shells) forms.push(floor('ovaldeck'));
   if (pieces) forms.push(object({op:{type:'string',const:'part'},id:{type:'string',enum:Object.keys(draftParts)},
     color,x:coord,y:coord,z:coord,rotY:{type:'integer',enum:[0,1,2,3]}}));
+  if(patterns.length) forms.push(object({op:{type:'string',const:'pattern'},id:{type:'string',enum:patterns},
+    color,trim:color,x:coord,y:coord,z:coord,rotY:{type:'integer',enum:[0,1,2,3]}}));
   return object({
     identity: string, requiresReference: { type: 'boolean' }, referenceStatus: { type: 'string', enum: ['image', 'sources', 'imagined', 'unresolved'] }, message: string,
     sources: { type: 'array', items: object({ title: string, url: string }) },
     concepts: { type: 'array', description: 'Return 1–3 recognizable options, or empty only for an unresolved reference.', items: object({
       id: string, name: string, description: string, features: { type: 'array', items: string, description: '3–5 visible distinguishing features' },
+      ...(patterns.length ? {sections:{type:"array",items:object({name:string,attachment:string,clearance:string,budget:{type:"integer"},count:{type:"integer"}})}} : {}),
       ...(mounts ? {mounts:{type:'array',description:drives?'One drive alone or up to four trim details. Empty when unused.':'Zero to four optional connections on the front of the model.',
         items:drives?{anyOf:gears?[trim,drive,train]:[trim,drive]}:trim}} : {}),
       sketch: object({ base, ops: { type: 'array', description: '12–32 operations, never more than 32. Preserve room for details within the final 60-operation limit.', items: { anyOf: forms } } }),
