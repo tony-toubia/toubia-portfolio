@@ -145,7 +145,7 @@
         async function call(payload, field) {
             lastReason = '';
             if(payload.mode==='concepts'&&window.StudForgeTechniques)payload.construction=1;
-            if(payload.mode==='concepts'&&window.StudForgeTechniques?.inspectDrive){payload.drives=1;payload.gears=1;}
+            if(payload.mode==='concepts'&&window.StudForgeTechniques?.inspectDrive){payload.drives=1;payload.gears=1;payload.motion=1;}
             const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 130000);
             try {
                 const res = await fetch(ROUTE, { method: 'POST', signal: controller.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
@@ -348,7 +348,7 @@
             add('p',concept.description);
             if(draft.fittings?.drive){
                 const {size,train}=window.StudForgeTechniques.inspectDrive(draft).drive;
-                const label=train?train.ratio+' gears · '+train.direction:size+'L axle';
+                const label=train?.title||(train?train.ratio+' gears · '+train.direction:size+'L axle');
                 add('small','Test build · '+label+' · Turn the crank in Joints');
             } else if(draft.fittings)add('small','Test build · '+draft.fittings.assemblies.map(a=>
                 a.kind==='panel'?'Two-pin tile':'Clip and bar').join(' · '));

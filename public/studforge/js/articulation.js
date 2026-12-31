@@ -68,17 +68,17 @@
             if (!active || !rig) return;
             if (viewer.renderer?.shadowMap) viewer.renderer.shadowMap.needsUpdate = true;
             for (const control of rig.controls) for (const joint of control.joints) {
-                const degrees = values[control.id] * joint.factor;
+                const pose = core.jointPose(joint,values[control.id]), degrees = pose.degrees;
                 const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...joint.axis).normalize(), degrees * Math.PI / 180);
                 for (const index of joint.members) {
                     const mesh = viewer.brickMeshes[index], home = rest[index];
-                    if (!degrees) {
+                    if (!degrees && !joint.motion) {
                         mesh.position.fromArray(home.position);
                         mesh.quaternion.copy(home.quaternion);
                         mesh.updateMatrix();
                         continue;
                     }
-                    mesh.position.fromArray(core.rotatePoint(home.position, joint.pivot, joint.axis, degrees));
+                    mesh.position.fromArray(core.posePoint(home.position, joint, pose));
                     mesh.quaternion.copy(home.quaternion).premultiply(q); mesh.updateMatrix();
                 }
             }
@@ -189,7 +189,12 @@
                 const v = viewer.modelGroup.localToWorld(new THREE.Vector3(...p)).project(viewer.camera);
                 return { x: (v.x + 1) * rect.width / 2, y: (1 - v.y) * rect.height / 2 };
             };
-            const p0 = project(point.toArray()), p1 = project(core.rotatePoint(point.toArray(), joint.pivot, joint.axis, joint.factor));
+            const p0 = project(point.toArray());
+            const now = core.jointPose(joint, values[control.id]);
+            const next = core.jointPose(joint, values[control.id]+1);
+            const unshifted = point.toArray().map((x,i)=>x-now.shift[i]);
+            const home = core.rotatePoint(unshifted,joint.pivot,joint.axis,-now.degrees);
+            const p1 = project(core.posePoint(home,joint,next));
             let dx = p1.x - p0.x, dy = p1.y - p0.y, length = Math.hypot(dx, dy);
             // If looking along an edge-on tangent, use a predictable horizontal drag.
             if (length < .2) { dx = joint.factor; dy = 0; length = 1; }

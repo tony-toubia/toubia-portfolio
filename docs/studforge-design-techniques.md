@@ -43,7 +43,7 @@ Before expanding the mechanism, assemble one frame and compare insertion, end pl
 
 ## Meshing gears and linked motion
 
-Use the local [Gear workshop](/studforge/index.html?example=gears&bench=gears) to compare the four options. Each sample uses the preview builder. The designer can request one `gears` seat instead of trim or a single crank when the preview client opts into both drives and gears. The signed fields are `kind,x,y,z,depth,color,train`. The train name selects a preset. The client derives the actual parts, positions, phases and rotation factors. Arbitrary transforms, members and ratio claims are discarded.
+Use the local [Gear workshop](/studforge/index.html?example=gears&bench=gears) to compare the four single-stage and idler options. Each sample uses the preview builder. The designer can request one `gears` seat instead of trim or a single crank when the preview client opts into both drives and gears. The signed fields are `kind,x,y,z,depth,color,train`. The train name selects a preset. The client derives the actual parts, positions, phases and rotation factors. Arbitrary transforms, members and ratio claims are discarded.
 
 | Preset | Input to output | Turn ratio (input to output) | Output after one positive turn |
 | --- | --- | --- | --- |
@@ -57,6 +57,22 @@ The 6×6 frame has two 3894 bearing bricks. Count holes from the left while faci
 The supported spur gears are 3647, 4019 and 3648b. Their nominal pitch radii are tooth count divided by 16 studs. Verify the common plane, parallel axes, pitch distance, and tooth-to-gap phase before calculating a factor for each joint. Each contact multiplies the previous speed by the negative driver-to-follower tooth count ratio. The phase offset applies to the entire keyed shaft. The solver follows only the declared external gear path. It does not infer working transmissions on imported models.
 
 The bench checks full-turn clearance around the arms and static body, plus shaft seating and access. Its idealized rotation does not measure backlash, torque, plastic flex, friction, available colors or actual tooth contact under load. Try a physical build before relying on any of these behaviors. The first hardware check should cover retention and rubbing through three crank turns, especially the center shaft and the long crank passing the pointer.
+
+## Compound, corner and reciprocating drives
+
+In preview, open search on the redesigned home screen and type **test bench**. Choose an example and press **Play**, or use the angle slider. Switch between the close-up, exposed linkage and full model without losing the crank angle. Close the bench to drag the crank in the builder. Each design can be reopened from this device. Examples make no designer request.
+
+| Example | What to try | Expected result |
+| --- | --- | --- |
+| [Compound gearbox](/studforge/index.html?example=gears&bench=gears&train=compound) | Set the crank to 360° and switch between both stages | The center shaft turns −120° and the pointer turns +40°. Both blue gears stay locked together. |
+| [Right-angle drive](/studforge/index.html?example=gears&bench=gears&train=bevel) | Compare the two bevel gears with the side pointer | The 5L shafts turn at equal speeds around perpendicular axes. One input turn gives one output turn. |
+| [Twin-piston engine](/studforge/index.html?example=gears&bench=gears&train=piston) | Look at the cutaway at +90° and −90° | The pistons swap high and low positions. Each travels one stud up and back per revolution. |
+
+These three requests require the additional preview capability `motion: 1`. A compound seat needs an extra stud behind the frame. Its 8-to-24 pairs run in separate planes. Assemble the inner pair first so the second large wheel can slide onto the middle axle. The corner and engine presets require an open 6×6 bay with clearance for the front crank and access from above. The corner design also checks the side pointer. Fixed parts, keyed orientations, shafts and moving members are regenerated from the seat and checked against actual placements before enabling motion.
+
+The corner uses two 32270 double bevel gears, each one stud from the projected crossing, phased by half a tooth. Compare the perpendicular pairs in the 76042-1 community model. The engine reuses single-color meshes from the 42111-1 reconstruction, retaining the original mold IDs for inventory. It adapts the half-stud offset crank and two-stud rods to an upright twin. For crank angle θ and signed offset r, the crank pin lies at (r cos θ, r sin θ). The piston center is constrained to the bore axis at height r sin θ + √(4 − r² cos² θ). The viewer and test bench use the same pose calculation, including the rod angle.
+
+These checks are specific to the three layouts. They do not simulate arbitrary linkages or verify physical fit. Check the compound shaft spacing, bevel engagement and cylinder retention with real parts before relying on the guide.
 
 ## Verification
 

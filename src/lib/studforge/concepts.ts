@@ -4,14 +4,17 @@ import sharp from 'sharp';
 export type ReferenceSource = { title: string; url: string };
 export type Concept = { id: string; name: string; description: string; features: string[]; mounts?: Mount[]; sketch: { base: { w: number; d: number; color: string }; ops: Record<string, unknown>[] } };
 const trainNames = ['reduction','equal','speedup','idler'] as const;
-type Mount = { x:number; y:number; z:number; color:string } & ({kind:'panel'|'flap'}|{kind:'crank';depth:4|6|8}|{kind:'gears';depth:6;train:typeof trainNames[number]});
-export function mountRequests(raw:unknown,colors:string[],base:Concept['sketch']['base'],drives=false,gears=false):Mount[] {
+const mechanisms = [...trainNames,'compound','bevel','piston'] as const;
+type Mount = { x:number; y:number; z:number; color:string } & ({kind:'panel'|'flap'}|{kind:'crank';depth:4|6|8}|{kind:'gears';depth:6;train:typeof mechanisms[number]});
+export function mountRequests(raw:unknown,colors:string[],base:Concept['sketch']['base'],drives=false,gears=false,motion=false):Mount[] {
   if(!Array.isArray(raw))return [];
   if(raw.some(m=>m?.kind==='gears')){
     if(!drives||!gears||raw.length!==1)return [];
     const {x,y,z,color,depth,train}=raw[0];
-    if(![x,y,z].every(Number.isInteger)||depth!==6||!trainNames.includes(train)||!colors.includes(color)||
+    const allowed:readonly string[]=motion?mechanisms:trainNames;
+    if(![x,y,z].every(Number.isInteger)||depth!==6||!allowed.includes(train)||!colors.includes(color)||
        x<1||x+6>=base.w||y<6||y>45||z<8||z+4>=base.d)return [];
+    if((train==='bevel'||train==='piston')&&(y>34||x+9>=base.w)||train==='compound'&&z<9)return [];
     return [{kind:'gears',x,y,z,depth,color,train}];
   }
   if(drives && raw.some(m=>m?.kind==='crank')){
@@ -32,7 +35,7 @@ export type ConceptSelection = { prompt: string; concept: Concept; sources: Refe
 export const isFlatMosaic = (concept: Concept) => concept.sketch.ops.length > 0 && concept.sketch.ops.every(op => op.op === 'box' && !op.hollow && op.y0 === 1 && op.y1 === 1);
 
 /** Closed objects and required properties for strict Responses API output. */
-export function conceptSchema(colors: string[], shaped = false, shells = false, mounts = false, drives = false, gears = false) {
+export function conceptSchema(colors: string[], shaped = false, shells = false, mounts = false, drives = false, gears = false, motion = false) {
   const object = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
   const string = { type: 'string' }, coord = { type: 'integer', description: 'Integer grid coordinate; x/z within base, y 1–48 plates.' }, color = { type: 'string', enum: [...new Set(colors)] };
   const base = object({ w: { type: 'integer', description: '6–32 studs wide' }, d: { type: 'integer', description: '6–32 studs deep' }, color });
@@ -44,7 +47,7 @@ export function conceptSchema(colors: string[], shaped = false, shells = false, 
   const floor = (kind: string) => object({ op: { type: 'string', const: kind }, ...rect, y: coord });
   const trim=object({kind:{type:'string',enum:['panel','flap']},x:coord,z:coord,y:coord,color});
   const drive=object({kind:{type:'string',const:'crank'},x:coord,z:coord,y:coord,color,depth:{type:'integer',enum:[4,6,8]}});
-  const train=object({kind:{type:'string',const:'gears'},x:coord,z:coord,y:coord,color,depth:{type:'integer',enum:[6]},train:{type:'string',enum:trainNames}});
+  const train=object({kind:{type:'string',const:'gears'},x:coord,z:coord,y:coord,color,depth:{type:'integer',enum:[6]},train:{type:'string',enum:motion?mechanisms:trainNames}});
   const forms = [form('box'), floor('slab')];
   if (shaped) forms.push(form('oval'), form('taper'));
   if (shells) forms.push(floor('ovaldeck'));

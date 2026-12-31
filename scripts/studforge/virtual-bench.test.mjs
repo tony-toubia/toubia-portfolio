@@ -7,7 +7,7 @@ import {enabled} from '../../public/studforge/js/bench.mjs';
 import {balance,dependencies,runBench,shellTrial} from '../../public/studforge/js/virtual-bench.mjs';
 import {expandBricks} from './build-guides.mjs';
 import {construction,requests,prepare} from '../../public/studforge/js/design-techniques.mjs';
-import {solveTrain} from '../../public/studforge/js/gear-mesh.mjs';
+import {solveTrain,solveCompound} from '../../public/studforge/js/gear-mesh.mjs';
 import {lander,sunset,gearbox,gearTrain} from '../../public/studforge/js/technique-samples.mjs';
 import {driveSize,inspectDrive} from '../../public/studforge/js/axle-frame.mjs';
 import {customGuide} from '../../public/studforge/js/custom-guide.mjs';
@@ -383,6 +383,112 @@ test('train requests constrain the layout and preload only available part geomet
     assert.equal(await prepare([m],{preload,bakedCache}),true);
     for(const id of ['3713','3894','3647','3648b','3737','3708','41677','6632'])assert.ok(bakedCache.has(id));
 });
+
+for(const [key,total,last] of [['compound',68,'crank'],['bevel',53,'sidePointer'],['piston',66,'cylinderPins']]){
+    test(key+' gives a single connected model, complete guide and reversible rig',()=>withDrive(()=>{
+        const model=buildDrive(gearTrain(key)),before=JSON.stringify(model);
+        const {bricks}=model,{frame,members}=model.fittings.drive;
+        assert.equal(bricks.length,total);
+        const graph=analyze(bricks);
+        assert.equal(graph.groups.length,1);
+        assert.ok(graph.groups[0].grounded);
+        assert.ok(!graph.nodes.some(n=>n.unresolved));
+        assert.equal(c.StudForgeStructure.inspect(model).checks.length,0);
+        assert.equal(c.StudForgeConcept.quality(model).length,0);
+        const report=runBench(model,c),[control]=report.controls;
+        assert.equal(report.controls.length,1);
+        assert.deepEqual(control.joints,c.StudForgeArticulation.resolve(model).controls[0].joints);
+        assert.equal(new Set(control.members).size,control.members.length);
+        assert.ok(control.members.every(i=>members.includes(i)&&!frame.includes(i)));
+        const guide=customGuide(model,c.StudForgeContacts,c.LEGO_PARTS);
+        complete(guide);
+        assert.equal(guide.plan.steps.at(-1).action,last);
+        for(const {b,links} of analyze(guide.bricks).nodes){
+            if(['2854','2850b'].includes(b.partId))assert.equal(links.size,2);
+        }
+        assert.equal(JSON.stringify(model),before);
+        for(const i of [...members,...frame]){
+            const m=structuredClone(model);
+            m.bricks[i].x+=.1;
+            assert.equal(c.StudForgeArticulation.resolve(m),null);
+        }
+    }));
+}
+
+test('both compound meshes stay in phase for nine turns and the shared shaft stays keyed',()=>withDrive(()=>{
+    const model=buildDrive(gearTrain('compound')),r=runBench(model,c);
+    const [input,mid,out]=r.drive.shafts;
+    const parts=[input.gear,mid.wheel,mid.gear,out.gear].map(i=>model.bricks[i]);
+    const factors=r.controls[0].joints.map(j=>j.factor);
+    assert.deepEqual(factors,[1,-1/3,1/9]);
+    assert.equal(r.drive.train.ratio,'9:1');
+    assert.deepEqual(r.drive.shafts.map(s=>s.size),[12,10,10]);
+    for(let angle=-3240;angle<=3240;angle+=9){
+        const pose=parts.map((g,i)=>{
+            const a=Math.atan2(g.matrix[3],g.matrix[0])+angle*Math.PI/180*factors[[0,1,1,2][i]];
+            const x=Math.cos(a),y=Math.sin(a);
+            return {...g,matrix:[x,-y,0,y,x,0,0,0,1]};
+        });
+        assert.deepEqual(solveCompound(pose)?.factors,factors);
+    }
+    const bad=structuredClone(parts);
+    bad[2].onDriveShaft=1;
+    assert.equal(solveCompound(bad),null);
+}));
+
+test('right angle layout uses perpendicular bearings, staggered teeth and opposed 1:1 rotation',()=>withDrive(()=>{
+    const m=buildDrive(gearTrain('bevel')),report=runBench(m,c);
+    const [input,output]=report.controls[0].joints;
+    assert.deepEqual([input.axis,output.axis],[[0,0,1],[1,0,0]]);
+    assert.deepEqual([input.factor,output.factor],[1,-1]);
+    const [a,b]=report.drive.gears.map(i=>m.bricks[i]);
+    assert.equal(a.partId,'32270');assert.equal(b.partId,'32270');
+    assert.deepEqual([b.x-a.x,b.y-a.y,b.z-a.z],[1,0,-1]);
+    assert.ok(Math.abs(Math.atan2(a.matrix[3],a.matrix[0])-Math.PI/12)<1e-7);
+    const rods=connections(m.bricks).rods;
+    assert.equal(rods.length,2);
+    for(const r of rods){
+        assert.equal(r.l,5);
+        assert.equal(r.hits.filter(h=>h.type==='round').length,2);
+        assert.equal(r.concerns.length,0);
+    }
+}));
+
+test('pistons stay on axis, rods join both pivots at constant length and stroke is one stud',()=>withDrive(()=>{
+    const m=buildDrive(gearTrain('piston')),core=c.StudForgeArticulation;
+    const {joints}=core.resolve(m).controls[0];
+    const position=b=>[b.x,b.y,b.z];
+    const close=(a,b)=>assert.ok(a.every((n,i)=>Math.abs(n-b[i])<1e-7));
+    for(const k of [1,3]){
+        const rod=joints[k],piston=joints[k+1],r=m.bricks[rod.members[0]],p=m.bricks[piston.members[0]];
+        const end=position(r).map((n,i)=>n+2*r.matrix[1+3*i]),levels=[];
+        assert.equal(p.partId,'2851');assert.equal(r.partId,'2852');
+        for(let a=-360;a<=360;a++){
+            const rodPose=core.jointPose(rod,a),slide=core.jointPose(piston,a);
+            const wrist=core.posePoint(position(p),piston,slide);
+            const pin=core.posePoint(position(r),rod,rodPose);
+            close(pin,core.rotatePoint(position(r),joints[0].pivot,joints[0].axis,a));
+            close(wrist,core.posePoint(end,rod,rodPose));
+            close([wrist[0],wrist[2]],[p.x,p.z]);
+            close([Math.hypot(...pin.map((v,i)=>v-wrist[i]))],[2]);
+            levels.push(slide.height);
+        }
+        close([Math.min(...levels),Math.max(...levels),levels[450]],[0,1,k===1?0:1]);
+    }
+    const guide=customGuide(m,c.StudForgeContacts,c.LEGO_PARTS);
+    assert.deepEqual(guide.plan.steps.slice(-5).map(s=>s.action),
+        ['crankCore','crankEnds','pistonHeads','cylinderBlock','cylinderPins']);
+}));
+
+test('side pointer, piston access and compound gear obstructions revert the whole mount',()=>withDrive(()=>{
+    for(const [kind,x,z] of [['bevel',10,5],['piston',6,4],['compound',6,1]]){
+        const o=gearTrain(kind);
+        o.blueprint.ops.push({op:'box',x0:x,x1:x,z0:z,z1:z,color:'WHITE',y0:1,y1:14});
+        const fallback=buildDrive(o);
+        assert.equal(fallback.fittings,undefined);
+        assert.deepEqual(fallback.bricks,buildDrive({...o,mounts:[]}).bricks);
+    }
+}));
 
 test('a short shaft, missing retainer, keyed bearing or skewed part disables the joint',()=>withDrive(()=>{
     const model=buildDrive(gearbox());

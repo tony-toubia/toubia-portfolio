@@ -239,7 +239,7 @@ export function customGuide(model,contacts,catalog,interior) {
             // Keep each frame course distinct from unrelated trim at the
             // same height. The previous schedule has already checked access.
             const {frame}=model.fittings.drive;
-            const courses=['foundation','bearings','bearings','rails','rails','cap'];
+            const courses=model.fittings.drive.courses||['foundation','bearings','bearings','rails','rails','cap'];
             const actions=new Map(frame.map((id,k)=>[model.bricks[id],courses[k]]));
             for(let i=steps.length-1;i>=0;i--){
                 const s=steps[i];
