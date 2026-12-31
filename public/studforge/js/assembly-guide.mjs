@@ -1,5 +1,5 @@
 import {hasGuide, displayGuide, frame, inventory, validateGuide} from './assembly-core.mjs?v=3';
-import {canPlan,customGuide} from './custom-guide.mjs?v=2';
+import {canPlan,customGuide} from './custom-guide.mjs?v=3';
 import {guideNotes} from './build-notes.mjs?v=3';
 import {manualMatch} from './manual-links.mjs?v=1';
 
@@ -9,7 +9,19 @@ const target = query.has('idea') && !query.has('build') && !query.has('ref') &&
     new Map([['roof','join'],['wheels','wheel'],['hinge','hinge'],['joints','joints'],['review','review']]).get(query.get('guide'));
 
 const isArtwork=m=>!!window.StudForgeTechniques&&m?.blueprint?.ops?.[0]?.op==='art';
+const driveTitles={
+    foundation:'Start the drive frame',bearings:'Align the bearings',rails:'Brace the sides',cap:'Tie the frame together',
+    shaft:'Slide in the axle',bushes:'Fit both bushes',driveGear:'Fit the rear gear',crank:'Attach and test the crank',
+};
 const instructions={
+    foundation:'Seat the bottom plate on all four corners. Both bearing bricks will stand on this plate.',
+    bearings:'Place a Technic brick across each end. Look through the middle holes to check they line up.',
+    rails:'Fit a rail along each long edge. Leave the center hollow for the axle.',
+    cap:'Press the top plate across both bearings and the side rails. Check the middle holes are still clear.',
+    shaft:'Slide the shaft through both center holes. Leave half a stud more axle at the rear for the thicker gear.',
+    bushes:'Slide one bush on from each end. Leave a little play beside each bearing so the shaft turns freely.',
+    driveGear:'Rear view. Push the gear onto the longer end behind the rear bush.',
+    crank:'Press the end cross hole onto the front of the axle. Turn the crank through a full circle and check for rubbing.',
     pins:'Insert the two half pins from the front into separate round holes. Leave both hollow studs facing you.',
     face:'Line up the underside of the tile with both exposed studs. Press straight in from the front.',
     flap:'Point the jaws toward the model. Press the clip onto the exposed bar from the front. Check clearance before moving it.',
@@ -125,6 +137,7 @@ function init() {
         hint.textContent=custom?'Follow a suggested build order in small groups. Check the fit with real pieces. Progress stays on this device.':defaultHint;
         if(isArtwork(m))hint.textContent='Test guide · Use a numbered color chart for each region. Switch to 3D to check the layers.';
         if(m?.fittings)hint.textContent='Test guide · Build the body first. Jump to the connector steps to fit the front details.';
+        if(m?.fittings?.drive)hint.textContent='Test guide · Build the hollow frame, align the bearings and slide in the axle. Try the crank in Joints.';
         if(demoChart&&isArtwork(m)&&m.concept?.id==='test-sunset'){
             requestAnimationFrame(()=>{if(demoChart&&model===m&&!document.querySelector('dialog[open]'))launch.click();});
         }
@@ -196,6 +209,7 @@ function init() {
                 obj.material = cache.get(real);
             });
         }
+        if(step.action==='driveGear')group.rotation.y=Math.PI;
         const bounds = new THREE.Box3().setFromObject(group);
         const size = bounds.getSize(new THREE.Vector3());
         const scale = 6 / Math.max(size.x,size.y,size.z,.01);
@@ -261,6 +275,7 @@ function init() {
                 if(step.action==='pins')el('h3').textContent='Seat the half pins';
                 if(step.action==='face')el('h3').textContent='Attach the facing tile';
                 if(step.action==='flap')el('h3').textContent='Clip onto the bar';
+                if(driveTitles[step.action])el('h3').textContent=driveTitles[step.action];
                 if(step.action==='join') el('h3').textContent='Attach the roof';
                 if(step.action==='wheel'||step.action==='axle') el('h3').textContent='Fit the wheels';
                 if(step.action==='hinge') el('h3').textContent='Connect the hinge';
@@ -378,6 +393,7 @@ function init() {
                         .map(j=>({kind:reviewByBrick.get(bricks[j]),id:bricks[j].partId,index:j}));
                     if(s.review.length) reviewSteps.push(i);
                     const suffix=s.title&&s.title!==plan.steps[i-1]?.title?s.title:
+                        driveTitles[s.action]?driveTitles[s.action]:
                         s.action==='pins'?'Seat half pins':s.action==='face'?'Fit tile':s.action==='flap'?'Clip onto bar':
                         s.action==='park'?'Position vehicle':s.join?'Attach roof':
                         s.review.length?'Inspect #'+s.review[0].id:s.caution?'Check support':!seen.has(s.at)&&s.at?'Build '+m.name.toLowerCase():

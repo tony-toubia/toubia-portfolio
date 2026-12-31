@@ -28,6 +28,10 @@
 .vt-card{background:#1a2635;border:1px solid #324158;border-radius:12px;padding:15px;overflow-wrap:anywhere}
 .vt-card p{color:#d2deed}
 .vt-card strong{color:#7ae4d3}
+.vt-modes,.vt-measure{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.vt-modes button{flex:1;min-width:0;padding:8px 4px}
+.vt-measure{font-size:15px;color:#d2deed}
+.vt-measure b{white-space:nowrap;font-variant-numeric:tabular-nums;color:#fff}
 .vt-card input[type=range]{width:100%;padding:0;accent-color:#ffcf3d}
 .vt-card select{width:100%;min-width:0;text-overflow:ellipsis}
 .vt-card input[type=number]{width:86px;cursor:text}

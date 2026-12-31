@@ -1,5 +1,5 @@
 import {comparison,roleName,axleFit,joinedFit} from './technic-bench.mjs';
-import {canPlan} from './custom-guide.mjs?v=2';
+import {canPlan} from './custom-guide.mjs?v=3';
 
 export async function enabled(host,request) {
     if(['localhost','127.0.0.1','[::1]'].includes(host))return true;
@@ -70,6 +70,7 @@ function mount(sf) {
         if(requested&&!panel.section.hidden&&(
             query.has('ref')?query.get('ref')===m.reference?.setId:
             query.get('example')==='lander'&&m.concept?.id==='test-lander'||
+            query.get('example')==='gearbox'&&m.concept?.id==='test-gearbox'||
             query.has('idea')&&!m.reference&&query.get('idea')===sf.state.prompt)){
             initialTab=requested.toLowerCase();
             requested=null;
@@ -186,7 +187,7 @@ function mount(sf) {
             stage.textContent='Large build';sizing();return;
         }
         try {
-            worker=new Worker(new URL('./bench-worker.mjs?v=2',import.meta.url),{type:'module'});
+            worker=new Worker(new URL('./bench-worker.mjs?v=3',import.meta.url),{type:'module'});
             timer=setTimeout(()=>error('This build took too long to check.'),60000);
             worker.onerror=()=>{if(token===attempt)error('Unable to start the test. Try reloading StudForge.');};
             worker.onmessage=({data})=>{
@@ -227,6 +228,59 @@ function mount(sf) {
         list.onchange=()=>select(rows[Number(list.value)]);
         list.onchange();
         return list;
+    }
+    function rotate(control,value){
+        for(const joint of control.joints) {
+            const deg=value*joint.factor;
+            const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...joint.axis).normalize(),deg*Math.PI/180);
+            for(const i of joint.members){
+                const mesh=meshes.get(model.bricks[i]),home=mesh.userData.benchRest;
+                mesh.position.fromArray(StudForgeArticulation.rotatePoint(home.position,joint.pivot,joint.axis,deg));
+                mesh.quaternion.copy(home.quaternion).premultiply(q);mesh.updateMatrix();
+            }
+        }
+        studio.invalidate();
+    }
+    function inspectFrame(d,control){
+        const card=section('Hand-cranked drive');
+        const modes=add(card,'div',undefined,'vt-modes');
+        const angle=add(card,'label','Turn the crank');
+        const degrees=add(angle,'strong');
+        const slider=add(card,'input');slider.type='range';slider.min=control.min;slider.max=control.max;slider.value=0;
+        slider.setAttribute('aria-label','Crank angle');
+        const pose=()=>{
+            degrees.textContent=slider.value+'°';
+            rotate(control,Number(slider.value));
+        };
+        slider.oninput=pose;
+        const parts=[...d.frame,...d.members];
+        // Removing the cap and the near rail is a viewing aid only.
+        const views=[['Cutaway',parts.filter(i=>i!==d.frame[5]&&i!==d.frame[4])],['Frame',parts],['Full build',[]]];
+        for(const [name,ids] of views){
+            const mode=button(modes,name,()=>{
+                for(const b of modes.children)b.setAttribute('aria-pressed',String(b===mode));
+                show(name==='Cutaway'?'Cap and side rail hidden':name,[],{context:ids.length?ids:undefined,pose});
+            });
+        }
+        modes.firstChild.click();
+        button(card,'Reset angle',()=>{slider.value=0;pose();});
+        small(card,'The crank, shaft, gear and two bushes turn together. The bearing bricks stay fixed.');
+        const fit=section(d.size+'L cross axle · #'+d.id);
+        const rows=[['Frame between outer faces',d.depth],['Two bushes',2],['Gear and crank',1.5],['Running clearance',d.play]];
+        for(const [label,n] of rows)add(add(fit,'div',label,'vt-measure'),'b',n+' studs');
+        add(fit,'strong',d.required.toFixed(1)+' studs needed · '+d.spare.toFixed(1)+' spare');
+        small(fit,'Two round bearings support the shaft. The gear and crank grip its cross section. Check end play and friction by hand.');
+        if(model.concept?.id==='test-gearbox'){
+            const samples=section('Compare frame depths');
+            const links=add(samples,'div',undefined,'vt-modes');
+            for(const depth of [4,6,8]){
+                const link=button(links,depth+' studs',()=>{
+                    if(depth!==d.depth)location.assign(location.pathname+'?example=gearbox&depth='+depth+'&bench=drive');
+                });
+                link.setAttribute('aria-pressed',String(depth===d.depth));
+            }
+            small(samples,'Open another local example to compare the shaft and supports.');
+        }
     }
     function generated(r) {
         const {balance,steps,shell}=r,weak=balance.weakest;
@@ -328,16 +382,7 @@ function mount(sf) {
                     slider.min=c.min;slider.max=c.max;slider.value=0;
                     function pose(){
                         angle.textContent=c.label+' · '+slider.value+'°';
-                        for(const joint of c.joints) {
-                            const deg=Number(slider.value)*joint.factor;
-                            const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...joint.axis).normalize(),deg*Math.PI/180);
-                            for(const i of joint.members){
-                                const mesh=meshes.get(model.bricks[i]),home=mesh.userData.benchRest;
-                                mesh.position.fromArray(StudForgeArticulation.rotatePoint(home.position,joint.pivot,joint.axis,deg));
-                                mesh.quaternion.copy(home.quaternion).premultiply(q);mesh.updateMatrix();
-                            }
-                        }
-                        studio.invalidate();
+                        rotate(c,Number(slider.value));
                     }
                     slider.oninput=()=>{if(view.pose===pose)pose();else show(c.label,c.members,{pose});};
                     show(c.label,c.members,{pose});
@@ -372,11 +417,12 @@ function mount(sf) {
             small(result,'Extra length extends under the body. Check the appearance, reach and fit. This preview does not change your build or parts list.');
         }]);
         if(r.mounts)options.unshift(['Mounts',()=>inspectMounts(r.mounts)]);
-        options.push(['Axle sizing',()=>{show('Finished build');sizing();}]);
+        if(r.drive)options.unshift(['Drive',()=>inspectFrame(r.drive,r.controls[0])]);
+        options.push(['Axle sizing',()=>{show('Finished build');sizing(r.drive);}]);
         tabs(options);
     }
 
-    function sizing() {
+    function sizing(drive) {
         const card=section('Size a straight axle','Measure along the axle in studs. Count each wheel, beam or gear once.');
         function number(text,value,max,step,target=card){
             const row=add(target,'label',text);
@@ -384,14 +430,15 @@ function mount(sf) {
             field.min='0';field.max=max;field.step=step;field.value=value;
             return field;
         }
-        const stack=number('Combined part widths',2,64,.5),gap=number('Gaps and clearance',0,64,.5),bushes=number('Half bushes',2,20,1);
+        if(drive)small(card,'Loaded from this drive. Each full bush counts as two half bushes. Edits are estimates only.');
+        const stack=number('Combined part widths',drive?3.5:2,64,.5),gap=number('Gaps and clearance',drive?drive.depth-2+drive.play:0,64,.1),bushes=number('Half bushes',drive?4:2,20,1);
         const result=add(card,'strong');result.setAttribute('aria-live','polite');
         card.oninput=()=>{
             const inputs=[stack,gap,bushes];
             const fit=inputs.every(i=>i.validity.valid)&&axleFit({stack:stack.valueAsNumber,gap:gap.valueAsNumber,bushes:bushes.valueAsNumber});
             result.textContent=!fit?'Enter positive widths and whole numbers of bushes.':
                 !fit.size?'No single catalog length covers this span. Check the coupler option below.':
-                fit.required+' studs required · '+fit.size+'L axle · '+fit.spare+' studs spare';
+                Number(fit.required.toFixed(2))+' studs required · '+fit.size+'L axle · '+Number(fit.spare.toFixed(2))+' studs spare';
         };
         card.oninput();
         small(card,'Nominal length only. Check end clearance, support spacing, available colors and fit by hand.');
@@ -550,7 +597,7 @@ function mount(sf) {
 if(typeof window!=='undefined') {
     window.StudForgeTechniquesReady=enabled(location.hostname,fetch).then(async on=>{
         if(!on)return null;
-        const {construction}=await import('./design-techniques.mjs');
+        const {construction}=await import('./design-techniques.mjs?v=2');
         return window.StudForgeTechniques=construction(window);
     }).catch(()=>null);
     window.StudForgeTechniquesReady.then(pilot=>{
@@ -562,9 +609,10 @@ if(typeof window!=='undefined') {
                 document.dispatchEvent(new Event('studforge:techniques'));
                 const params=new URLSearchParams(location.search);
                 const key=params.get('example');
-                if(['lander','sunset'].includes(key)&&!['idea','ref','build','preview','mosaic'].some(k=>params.has(k))){
-                    const {sample}=await import('./technique-samples.mjs');
-                    await sample(sf,key,pilot);
+                if(['lander','sunset','gearbox'].includes(key)&&!['idea','ref','build','preview','mosaic'].some(k=>params.has(k))){
+                    const {sample}=await import('./technique-samples.mjs?v=2');
+                    const depth=Number(params.get('depth'));
+                    await sample(sf,key,pilot,[4,6,8].includes(depth)?depth:6);
                 }
             }
             example().catch(()=>sf.toast('Construction examples are unavailable.'));

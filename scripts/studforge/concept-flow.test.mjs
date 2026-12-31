@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
+import {gearbox} from '../../public/studforge/js/technique-samples.mjs';
 
 const root = process.cwd(), require = createRequire(import.meta.url);
 const sketch = { base: { w: 10, d: 8, color: 'LIGHT_GREY' }, ops: [
@@ -72,6 +73,38 @@ test('only opted-in preview concepts request fittings and reserve their position
         assert.equal(output.data.concepts[0].mounts,undefined);
         assert.equal(old.calls[0].text.format.schema.properties.concepts.items.properties.mounts,undefined);
     }
+});
+
+test('only opted-in previews can sign a drive seat and protect the frame during detailing',async()=>{
+    const {blueprint,mounts}=gearbox();
+    const m=mounts[0],colors=[...vocab.colors,'DARK_GREY','BLUE','ORANGE'];
+    const sketch={base:blueprint.base,ops:blueprint.ops};
+    const answer={concepts:[{...concept,name:blueprint.name,description:blueprint.description,sketch,
+        mounts:[{...m,matrix:[1],links:[0],axleId:'invalid'}]}]};
+    const request={...vocab,colors,mode:'concepts',prompt:'a workshop gearbox',shaped:true,shells:true,construction:1,drives:1};
+    const detail={op:'box',color:'WHITE',x0:5,x1:6,z0:5,z1:6,y0:14,y1:14};
+    const e=endpoint([answer,{name:blueprint.name,description:blueprint.description,ops:[detail]}],'preview');
+    const planned=await e.post(request);
+    const selected=planned.data.concepts[0];
+    assert.deepEqual(selected.mounts,mounts);
+    const items=e.calls[0].text.format.schema.properties.concepts.items.properties.mounts.items;
+    assert.deepEqual(items.anyOf[1].properties.depth.enum,[4,6,8]);
+    assert.equal(items.anyOf[1].additionalProperties,false);
+    assert.match(e.calls[0].instructions,/two aligned bearings/);
+    const built=await e.post({...request,mode:'blueprint',selection:selected.selection,detailOnly:true});
+    assert.equal(built.data.blueprint.ops.length,sketch.ops.length+1);
+    assert.match(e.calls[1].instructions,/Preserve the reserved crank/);
+    assert.doesNotMatch(JSON.stringify(e.calls[1]),/axleId/);
+    for(const env of ['preview','production']){
+        const old=endpoint([answer],env);
+        const output=await old.post({...request,drives:env==='production'?1:0});
+        assert.equal(output.data.concepts[0].mounts?.length||0,0);
+        assert.doesNotMatch(JSON.stringify(old.calls[0].text.format.schema),/crank/);
+    }
+    for(const mutation of [{x:8},{y:5},{z:7},{depth:5},{depth:4.5},{color:'UNLISTED'}]){
+        assert.equal(e.support.mountRequests([{...m,...mutation}],colors,sketch.base,true).length,0);
+    }
+    assert.equal(e.support.mountRequests([m,m],colors,sketch.base,true).length,0);
 });
 
 test('shape-aware custom designs append details to the verified draft without regenerating the structure', async () => {

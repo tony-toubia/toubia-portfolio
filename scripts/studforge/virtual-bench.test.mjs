@@ -7,7 +7,8 @@ import {enabled} from '../../public/studforge/js/bench.mjs';
 import {balance,dependencies,runBench,shellTrial} from '../../public/studforge/js/virtual-bench.mjs';
 import {expandBricks} from './build-guides.mjs';
 import {construction,requests,prepare} from '../../public/studforge/js/design-techniques.mjs';
-import {lander,sunset} from '../../public/studforge/js/technique-samples.mjs';
+import {lander,sunset,gearbox} from '../../public/studforge/js/technique-samples.mjs';
+import {driveSize,inspectDrive} from '../../public/studforge/js/axle-frame.mjs';
 import {customGuide} from '../../public/studforge/js/custom-guide.mjs';
 import {chartGuide,chartFrame} from '../../public/studforge/js/art-guide.mjs';
 
@@ -247,6 +248,108 @@ for(const n of [32,48])for(const finish of ['tile','stud','relief']){
         assert.throws(()=>chartGuide({...model,bricks:bricks.slice(1)}));
     });
 }
+
+function withDrive(fn){
+    c.StudForgeTechniques=construction(c);
+    try{return fn();}finally{delete c.StudForgeTechniques;}
+}
+const buildDrive=o=>generator.generateFromPrompt(o.blueprint.name,0,o);
+for(const [depth,length,id] of [[4,8,'3707'],[6,10,'3737'],[8,12,'3708']]){
+    test(depth+' stud hollow drive fits a '+length+'L shaft through both bearings',()=>withDrive(()=>{
+        const opts=gearbox(depth),model=buildDrive(opts),before=JSON.stringify(model);
+        const {frame,members}=model.fittings.drive;
+        const [axle,rear,front,gear,crank]=members;
+        const graph=analyze(model.bricks);
+        assert.equal(graph.groups.length,1);
+        assert.equal(graph.groups[0].grounded,true);
+        assert.equal(c.StudForgeStructure.inspect(model).checks.length,0);
+        assert.equal(c.StudForgeConcept.quality(model).length,0);
+        assert.deepEqual(Array.from(graph.nodes[axle].links),frame.slice(1,3));
+        for(const i of [rear,front,gear,crank])assert.deepEqual(Array.from(graph.nodes[i].edges),[axle]);
+        for(const i of frame.slice(1,3))assert.equal(model.bricks[i].partId,'3701');
+        const study=connections(model.bricks),rod=study.rods.find(r=>r.i===axle);
+        assert.equal(rod.id,id);
+        assert.equal(rod.l,length);
+        assert.equal(rod.role,'drive');
+        assert.equal(rod.concerns.length,0);
+        assert.deepEqual(rod.hits.map(h=>h.type),['gear','bush','round','round','bush','key']);
+        assert.ok(Math.abs(rod.reach-(depth+3.6))<1e-6);
+        const r=runBench(model,c),rig=c.StudForgeArticulation.resolve(model);
+        assert.equal(r.drive.size,length);
+        assert.ok(Math.abs(r.drive.spare-.4)<1e-6);
+        assert.equal(r.controls.length,1);
+        const joint=rig.controls[0].joints[0];
+        assert.deepEqual(joint.members,members);
+        assert.equal(frame.some(i=>joint.members.includes(i)),false);
+        assert.deepEqual(joint.axis,[0,0,1]);
+        const [x,y,z]=joint.pivot;
+        const end=c.StudForgeArticulation.rotatePoint([x,y+2,z],joint.pivot,joint.axis,90);
+        assert.ok(Math.abs(end[0]-x+2)<1e-6&&Math.abs(end[1]-y)<1e-6);
+        const guide=customGuide(model,c.StudForgeContacts,c.LEGO_PARTS);
+        complete(guide);
+        const actions=guide.plan.steps.map(s=>s.action);
+        for(const name of ['rails','bearings']){
+            assert.ok(actions.indexOf('foundation')<actions.indexOf(name));
+            assert.ok(actions.indexOf(name)<actions.indexOf('cap'));
+        }
+        assert.deepEqual(actions.slice(-4),['shaft','bushes','driveGear','crank']);
+        assert.equal(JSON.stringify(model),before);
+    }));
+}
+
+test('a short shaft, missing retainer, keyed bearing or skewed part disables the joint',()=>withDrive(()=>{
+    const model=buildDrive(gearbox());
+    for(const change of [
+        (p,d)=>p[d.members[0]].partId='3707',
+        (p,d)=>p[d.members[1]].partId='3005',
+        (p,d)=>p[d.frame[1]].partId='32064a',
+        (p,d)=>p[d.frame[2]].x+=.1,
+        (p,d)=>p[d.members[4]].matrix=[1,0,0,0,1,0,0,0,1],
+        (p,d)=>p[d.members[3]].z+=.3,
+        (p,d)=>p[d.frame[5]].partId='3023',
+    ]){
+        const m=structuredClone(model);
+        change(m.bricks,m.fittings.drive);
+        assert.equal(inspectDrive(m).issues[0].reason,'axis');
+        assert.equal(c.StudForgeArticulation.resolve(m),null);
+    }
+}));
+
+test('reject blocked insertion, interference during the turn and occupied frame cells',()=>withDrive(()=>{
+    const model=buildDrive(gearbox());
+    const obstruction=(x,z)=>({partId:'3005',x,z,y:2.8,fp:{x0:x,z0:z,y0:7,w:1,l:1,hp:3}});
+    for(const [x,z] of [[7,10],[7,11],[6,1],[5,5]]){
+        const m=structuredClone(model);
+        m.bricks.push(obstruction(x,z));
+        assert.equal(inspectDrive(m).issues[0].reason,'blocked');
+        assert.equal(c.StudForgeArticulation.resolve(m),null);
+        const o=gearbox();
+        o.blueprint.ops.push({op:'box',x0:x,x1:x,z0:z,z1:z,color:'WHITE',y0:1,y1:9});
+        const fallback=buildDrive(o);
+        assert.equal(fallback.fittings,undefined);
+        assert.deepEqual(fallback.bricks,buildDrive({...o,mounts:[]}).bricks);
+    }
+    model.bricks.push(obstruction(9,10));
+    assert.ok(inspectDrive(model).rig,'outside the sweep');
+}));
+
+test('drive requests are optional, bounded and cannot supply custom shaft or member data',async()=>{
+    const opts=gearbox(),m=opts.mounts[0],base=opts.blueprint.base;
+    assert.equal(buildDrive(opts).fittings,undefined);
+    assert.equal(driveSize(5),null);
+    const clean=entries=>requests(entries,base,c.LEGO_COLORS);
+    assert.deepEqual(clean([{...m,axle:2,members:[0,1],matrix:[2]}]),[m]);
+    for(const p of [{depth:5},{x:0},{y:5},{z:7},{x:8},{z:10},{y:46},{color:'UNKNOWN'}]){
+        assert.deepEqual(clean([{...m,...p}]),[]);
+    }
+    assert.deepEqual(clean([m,lander().mounts[0]]),[]);
+    const cached=new Map();
+    const builder={bakedCache:cached,preload:ids=>ids.forEach(id=>{if(id!=='3737')cached.set(id,{geometry:{}});})};
+    assert.equal(await prepare([m],builder),false);
+    cached.set('3737',{geometry:{}});
+    assert.equal(await prepare([m],builder),true);
+    assert.deepEqual([...cached.keys()].sort(),['3701','3713','3737','4019','6632']);
+});
 
 function tower(w) {
     const g=new c.ForgeGrid();
