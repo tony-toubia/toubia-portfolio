@@ -1,5 +1,5 @@
 import {hasGuide, displayGuide, frame, inventory, validateGuide} from './assembly-core.mjs?v=3';
-import {canPlan,customGuide} from './custom-guide.mjs?v=1';
+import {canPlan,customGuide} from './custom-guide.mjs?v=2';
 import {guideNotes} from './build-notes.mjs?v=3';
 import {manualMatch} from './manual-links.mjs?v=1';
 
@@ -8,7 +8,11 @@ const query = new URLSearchParams(location.search);
 const target = query.has('idea') && !query.has('build') && !query.has('ref') &&
     new Map([['roof','join'],['wheels','wheel'],['hinge','hinge'],['joints','joints'],['review','review']]).get(query.get('guide'));
 
+const isArtwork=m=>!!window.StudForgeTechniques&&m?.blueprint?.ops?.[0]?.op==='art';
 const instructions={
+    pins:'Insert the two half pins from the front into separate round holes. Leave both hollow studs facing you.',
+    face:'Line up the underside of the tile with both exposed studs. Press straight in from the front.',
+    flap:'Point the jaws toward the model. Press the clip onto the exposed bar from the front. Check clearance before moving it.',
     pair:'Press the lower pieces onto the underside of the top part. Then place the group as shown.',
     wheel:'Fit each tire around its wheel, then press the wheel onto the axle pin.',
     axle:'Slide each wheel onto the exposed axle pin from the side.',
@@ -90,6 +94,7 @@ function init() {
         <select aria-label="Jump to assembly"></select><button data-close aria-label="Close assembly guide" autofocus>✕</button></header>
         <div class="sg-view"></div>
         <aside><small data-status></small><h3 aria-live="polite"></h3><p data-help></p>
+            <button type="button" data-chart hidden>Inspect in 3D</button>
             <p data-alert hidden></p>
             <button type="button" data-review hidden>Next check →</button>
             <label><input type="checkbox" checked> Highlight placements</label>
@@ -107,21 +112,29 @@ function init() {
     const meshes = new Map(), faded = new Map(), marked = new Map();
     const highlightControl = el('aside input');
     const lift=el('[data-lift]');
-    let shortcut, previewStep;
+    let shortcut, previewStep,chartMode,art;
+    let demoChart=query.get('example')==='sunset'&&query.get('guide')==='chart';
+    const chart=el('[data-chart]');
     let model, bricks, plan, studio, index, key, isolated, scheduled,notes,raised;
     function update(m) {
         if (dialog.open) dialog.close();
         model = m;
-        const custom=canPlan(m);
+        const custom=canPlan(m)||isArtwork(m);
         summary(custom?m:null);
         panel.section.hidden = !custom && !hasGuide(m?.reference);
         hint.textContent=custom?'Follow a suggested build order in small groups. Check the fit with real pieces. Progress stays on this device.':defaultHint;
+        if(isArtwork(m))hint.textContent='Test guide · Use a numbered color chart for each region. Switch to 3D to check the layers.';
+        if(m?.fittings)hint.textContent='Test guide · Build the body first. Jump to the connector steps to fit the front details.';
+        if(demoChart&&isArtwork(m)&&m.concept?.id==='test-sunset'){
+            requestAnimationFrame(()=>{if(demoChart&&model===m&&!document.querySelector('dialog[open]'))launch.click();});
+        }
         if(custom&&m.repairs?.length) {
             const count=m.repairs.length;
             hint.textContent+=' '+count+' smooth support'+(count===1?' was':'s were')+' replaced with studded plates.';
         }
     }
     sf.on('model',update);
+    document.addEventListener('studforge:techniques',()=>{if(isArtwork(sf.model))update(sf.model);},{once:true});
     update(sf.model);
 
     function release() {
@@ -134,12 +147,18 @@ function init() {
         list.replaceChildren();
         images.prune();
         el('[data-notes]').replaceChildren();
+        stage.replaceChildren();
         studio = plan = bricks = notes = null;
     }
 
     // Preserve placement transforms and reuse cached geometry. Each guide owns
     // its own objects and faded materials, independent of the main model's pose.
     function draw({step,scope,visible,active},keepPose=false) {
+        if(chartMode){
+            studio.close();
+            art.drawChart(stage,plan,bricks,index,window.LEGO_COLORS);
+            return;
+        }
         const saved=keepPose?{rotation:studio.pose.rotation.clone(),pan:studio.pose.pan.clone(),zoom:studio.pose.zoom}:null;
         const flagged=previewStep&&step.review?.map(r=>r.index);
         const group = new THREE.Group(), highlight = new Set(flagged?.length&&!isolated?flagged:active);
@@ -239,6 +258,9 @@ function init() {
             if(plan.custom) {
                 el('[data-status]').textContent=scope.name+' · Suggested order';
                 if(step.action==='park') el('h3').textContent='Position '+child.name.toLowerCase();
+                if(step.action==='pins')el('h3').textContent='Seat the half pins';
+                if(step.action==='face')el('h3').textContent='Attach the facing tile';
+                if(step.action==='flap')el('h3').textContent='Clip onto the bar';
                 if(step.action==='join') el('h3').textContent='Attach the roof';
                 if(step.action==='wheel'||step.action==='axle') el('h3').textContent='Fit the wheels';
                 if(step.action==='hinge') el('h3').textContent='Connect the hinge';
@@ -251,6 +273,13 @@ function init() {
                     const text=instructions[step.action]||(step.action==='base'?foundation:
                         step.flip?'Turn the build over and attach the pieces from below.':'Press the new pieces into place as shown.');
                     el('[data-help]').textContent=raised?'The section is raised for inspection. Rotate to check its alignment, then lower it into place.':text;
+                }
+                if(plan.chart){
+                    el('[data-status]').textContent='TEST · '+plan.chart.size+' × '+plan.chart.size+' studs · Top edge up';
+                    el('h3').textContent=step.title+' · '+n+(n===1?' piece':' pieces');
+                    el('[data-help]').textContent=chartMode?'Each outline is one piece. Match its number to the list. Continue across the dotted edge with the same piece.':
+                        'Rotate the view to check the backing and raised details.';
+                    chart.textContent=chartMode?'Inspect in 3D':'Show color chart';
                 }
                 if(!keepPose) notes.update(index);
             }
@@ -265,7 +294,8 @@ function init() {
                 const icon = document.createElement('span'), name = document.createElement('div');
                 const shade = document.createElement('small');
                 name.textContent = b.quantity + ' × ' + ((plan.custom && window.LEGO_PARTS[b.partId]?.name) || BrickBuilder.partInfo(b.geometryId || b.partId)?.name || b.partName || b.partId);
-                shade.textContent = (window.LEGO_COLORS[b.color]?.name || b.color) + ' · #' + b.partId;
+                const code=plan.chart?'Color '+(plan.chart.palette.indexOf(b.color)+1)+' · ':'';
+                shade.textContent = code+(window.LEGO_COLORS[b.color]?.name || b.color) + ' · #' + b.partId;
                 name.appendChild(shade);
                 row.append(icon,name);
                 list.appendChild(row);
@@ -277,8 +307,8 @@ function init() {
             el('[data-prev]').disabled = !index;
             el('[data-next]').textContent = index+1 === plan.steps.length ? 'Done ✓' : 'Next →';
             jump.value = '';
-            isolate.hidden = first;
-            highlightControl.parentElement.hidden = (isolate.hidden && !review.length) || isolated;
+            isolate.hidden = first||chartMode;
+            highlightControl.parentElement.hidden = chartMode||(isolate.hidden && !review.length) || isolated;
             isolate.setAttribute('aria-pressed',String(isolated));
             isolate.textContent = isolated ? 'Show in place' : child ? 'Show assembly only' : 'Show new pieces only';
             draw(f,keepPose);
@@ -302,7 +332,11 @@ function init() {
         if(!request) return;
         launch.disabled = true;
         try {
-            if(canPlan(request)) {
+            if(isArtwork(request)){
+                art ||= await import('./art-guide.mjs');
+                if(model!==request)return;
+                ({bricks,plan}=art.chartGuide(request));
+            } else if(canPlan(request)) {
                 ({bricks,plan}=customGuide(request,window.StudForgeContacts,window.LEGO_PARTS,
                     window.StudForgeConcept.interior(request)));
             } else {
@@ -315,6 +349,8 @@ function init() {
                 bricks=model.bricks;
                 plan = displayGuide(validateGuide(data,id,bricks),bricks);
             }
+            chartMode=!!plan.chart;
+            chart.hidden=!chartMode;
             key = 'studforge.guide.v1:'+plan.id+':'+plan.revision;
             let start = 0;
             try { start = parseInt(localStorage.getItem(key),10) || 0; } catch {}
@@ -341,7 +377,9 @@ function init() {
                     s.review=(s.add||[]).filter(j=>reviewByBrick.has(bricks[j]))
                         .map(j=>({kind:reviewByBrick.get(bricks[j]),id:bricks[j].partId,index:j}));
                     if(s.review.length) reviewSteps.push(i);
-                    const suffix=s.action==='park'?'Position vehicle':s.join?'Attach roof':
+                    const suffix=s.title&&s.title!==plan.steps[i-1]?.title?s.title:
+                        s.action==='pins'?'Seat half pins':s.action==='face'?'Fit tile':s.action==='flap'?'Clip onto bar':
+                        s.action==='park'?'Position vehicle':s.join?'Attach roof':
                         s.review.length?'Inspect #'+s.review[0].id:s.caution?'Check support':!seen.has(s.at)&&s.at?'Build '+m.name.toLowerCase():
                         s.action==='pair'?'Build together':s.flip?'Underside':
                         s.action==='wheel'||s.action==='axle'?'Fit wheels':s.action==='hinge'?'Fit hinge':'';
@@ -359,8 +397,10 @@ function init() {
             studio.brickBuilder.heavyLeft = BrickBuilder.HEAVY_BUDGET;
             sf.viewer.inspectingPiece = true;
             dialog.showModal();
-            const focus = shortcut==='review' ? (reviewSteps[0]??-1) :
+            const focus = demoChart&&plan.chart&&request.concept?.id==='test-sunset' ? plan.steps.findIndex(s=>s.phase==='Color field') :
+                shortcut==='review' ? (reviewSteps[0]??-1) :
                 plan.custom && shortcut ? plan.steps.findIndex(s=>s.action===shortcut) : -1;
+            demoChart=false;
             if (focus >= 0) {
                 go(focus,true);
                 if (shortcut==='join' && dialog.open) lift.click();
@@ -382,6 +422,7 @@ function init() {
     el('[data-review]').onclick=()=>go(reviewSteps[(reviewSteps.indexOf(index)+1)%reviewSteps.length],true);
     el('[data-prev]').onclick = () => go(index-1);
     el('[data-next]').onclick = () => index+1 === plan.steps.length ? dialog.close() : go(index+1);
+    chart.onclick=()=>{chartMode=!chartMode;isolated=false;paint();};
     isolate.onclick = () => { isolated = !isolated; raised=false; paint(true); };
     lift.onclick=()=>{ raised=!raised; paint(true); };
     highlightControl.onchange = () => draw(frame(plan,index),true);

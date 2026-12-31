@@ -1,5 +1,5 @@
 import {connections} from './technic-bench.mjs';
-import {runBench} from './virtual-bench.mjs';
+import {runBench} from './virtual-bench.mjs?v=2';
 
 self.onmessage=async({data:{model,interior}})=>{
     try {

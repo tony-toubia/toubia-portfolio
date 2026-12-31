@@ -690,7 +690,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.dispatchEvent(new CustomEvent('studforge:ready'));
     // Features may have claimed the first model (an idea or local build link forges at once; a real-set link
     // loads in a moment). Otherwise: the library, with nothing forged behind it.
-    if (!currentModel) {
+    if (!currentModel && !homeOpen) {
         if (browseOnStart) openHome();
         else if (refLink) { modelTitle.innerText = 'Loading kit…'; modelPieceCount.innerText = ''; modelStepCount.innerText = ''; }
         else {

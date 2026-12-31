@@ -39,6 +39,10 @@
         if (opts.blueprint && window.FORGE?.blueprint) {
             const checked = window.FORGE.blueprint.validate(opts.blueprint);
             if (checked.ok) o.blueprint = checked.bp;
+            if(checked.ok&&window.StudForgeTechniques){
+                const plan=window.StudForgeTechniques.requests(opts.mounts,checked.bp.base);
+                if(plan.length)o.mounts=plan;
+            }
             if (checked.ok && (opts.bond === 1 || opts.bond === 2)) o.bond = opts.bond;
         }
         if (o.blueprint && opts.concept && typeof opts.concept === 'object') {
@@ -75,6 +79,7 @@
         const localId = sp.get('build');
         if (localId) {
             const entry = [...store.get(KEY_GALLERY, []), ...store.get(KEY_RECENT, [])].find(e => e && (e.resumeId || e.id) === localId && e.opts?.blueprint);
+            if(entry?.opts?.mounts?.length)return {mounted:entry};
             return entry ? { prompt: entry.prompt, variant: entry.variant | 0, opts: compactOpts(entry.opts) } : null;
         }
         const prompt = (sp.get('idea') || '').trim();
@@ -95,7 +100,7 @@
     const syncUrl = (prompt, variant, opts, ref) => {
         try {
             const sp = new URLSearchParams(location.search);
-            sp.delete('preview'); sp.delete('guide'); sp.delete('idea'); sp.delete('v'); sp.delete('o'); sp.delete('ref'); sp.delete('build');
+            sp.delete('preview'); sp.delete('guide'); sp.delete('example'); sp.delete('idea'); sp.delete('v'); sp.delete('o'); sp.delete('ref'); sp.delete('build');
             const rest = sp.toString();
             const query = shareQuery(prompt, variant, opts, ref) ?? `build=${encodeURIComponent(resumeId(window.studForge.model, opts))}`;
             history.replaceState(history.state, '', `${location.pathname}?${rest ? rest + '&' : ''}${query}${location.hash}`);
@@ -352,9 +357,22 @@
         paintSave();
 
         // The unified library owns browsing; this module owns local saves and sharing.
-        const openEntry = (e) => {
+        const openEntry = async (e) => {
             if (e.ref && sf.reference) sf.reference.load(e.ref);
-            else { sf.setPrompt(e.prompt); sf.forge(e.prompt, e.variant | 0, { fasteners:e.tags?.includes('Starter idea') ? 2 : 0, ...compactOpts(e.opts) }); }
+            else {
+                const open=()=>{sf.setPrompt(e.prompt);sf.forge(e.prompt,e.variant|0,{fasteners:e.tags?.includes('Starter idea')?2:0,...compactOpts(e.opts)});};
+                if(e.opts?.mounts?.length) {
+                    const before=sf.model;
+                    const pilot=window.StudForgeTechniques||await window.StudForgeTechniquesReady;
+                    if(before!==sf.model)return;
+                    const mounts=compactOpts(e.opts).mounts;
+                    if(!pilot||!mounts)return sf.toast('This test design needs the construction preview.');
+                    const ready=await pilot.prepare(mounts);
+                    if(before!==sf.model)return;
+                    if(ready)open();
+                    else sf.toast('The connector models are unavailable. Try again when connected.');
+                } else open();
+            }
             if (sf.closeMake) sf.closeMake();
         };
         const removeEntry = (e) => {
@@ -390,6 +408,11 @@
         const sf = window.studForge, share = parseShare();
         if (!sf || !share) return;
         try {
+            if(share.mounted){
+                sf.openHome();
+                sf.gallery.open(share.mounted);
+                return;
+            }
             sf.setPrompt(share.prompt);
             sf.forge(share.prompt, share.variant, {fasteners:0,...share.opts});
             if (e && e.detail && typeof e.detail === 'object') e.detail.handled = true;

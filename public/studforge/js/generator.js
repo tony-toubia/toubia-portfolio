@@ -329,6 +329,11 @@ class BrickGenerator {
             declare: (o) => o.default, opt: (id, dflt) => dflt,
         };
         const built = B.build(bp, ctx);
+        const techniques=window.StudForgeTechniques;
+        const mounts=!art&&opts.concept&&techniques ? techniques.requests(opts.mounts,bp.base) : [];
+        // Never leave a partially retiled model behind if a request fails.
+        const fallback=()=>this.forgeBlueprint(promptText,variant,{...opts,mounts:undefined});
+        if(mounts.length&&!techniques.reserve(built.g,mounts))return fallback();
         if (built.warnings.length) console.warn('StudForge: blueprint ops skipped:', built.warnings.join('; '));
         // An approved visual should not acquire random flowers or scenery after selection.
         if (!opts.concept && !art) H.dress({ g: built.g, P, rnd, chance: ctx.chance, pick: ctx.pick });
@@ -343,6 +348,7 @@ class BrickGenerator {
         if (art) window.StudForgeArt.steps(model);
         if (opts.concept) model.concept = opts.concept;
         model.warnings = built.warnings;
+        if(mounts.length&&!techniques.fit(model,mounts))return fallback();
         return model;
     }
 
