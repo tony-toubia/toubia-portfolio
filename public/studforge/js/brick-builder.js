@@ -887,7 +887,19 @@ class BrickBuilder {
     /** Fixed-colour pieces of a multi-colour part (prints, a tyre moulded onto its rim) ride along as child meshes. */
     addBakedDetails(mesh, entry) {
         for (const d of entry.details) {
-            const child = new THREE.Mesh(d.geometry, this.bakedMaterial(d.colorKey));
+            let material = this.bakedMaterial(d.colorKey);
+            if (d.map) {
+                const key = 'decal:' + d.map.uuid;
+                if (!this.materialsCache.has(key)) {
+                    const ink = material.clone();
+                    ink.map = d.map;
+                    ink.alphaTest = .45;
+                    ink.normalMap = null;
+                    this.materialsCache.set(key, ink);
+                }
+                material = this.materialsCache.get(key);
+            }
+            const child = new THREE.Mesh(d.geometry, material);
             const c = window.LEGO_COLORS[d.colorKey];
             if (child.material.normalMap) window.StudForgeABS.prepare(child.geometry);
             child.castShadow = !(c && c.category === 'Transparent');

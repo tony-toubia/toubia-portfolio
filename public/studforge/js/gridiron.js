@@ -24,7 +24,8 @@
     wine = 'DARK_RED';
   const n = (x) => Math.round(x * 1000) / 1000;
 
-  function build(resin = false) {
+  function build(resin = false, fitted = false) {
+    fitted = resin && fitted;
     const bricks = [],
       controls = [],
       stages = [],
@@ -174,16 +175,12 @@
     put(3020, black, 0, 110, 0);
     for (const s of sides) put('3069b', wine, 1.5 * s, 111, 0, side);
     stage('Seat the neck and fit its 2 × 4 adapter');
-    if (resin) {
-      put(3022, wine, 0, 111, 0);
-    } else {
-      put(3680, black, 0, 111, 0);
-      // The disk and frame occupy the same course, per LDraw 3680c01.
-      group = swivel('helmet', 'Helmet turn', null, 0, 111, 40, 1);
-      put(3679, grey, 0, 111, 0);
-      tips[stages.length - 1] =
-        'Press the turntable disk into its frame. Only the disk and neck adapter turn with the helmet.';
-    }
+    put(3680, black, 0, 111, 0);
+    // The disk and frame occupy the same course, per LDraw 3680c01.
+    group = swivel('helmet', resin ? 'Head turn' : 'Helmet turn', null, 0, 111, 40, 1);
+    put(3679, grey, 0, 111, 0);
+    tips[stages.length - 1] =
+      'Press the turntable disk into its frame. Check that the neck adapter turns freely.';
     put(3022, black, 0, 112, 0);
     put(3020, wine, 0, 113, 0);
     group = null;
@@ -513,15 +510,22 @@
       group = null;
     }
     const headStart = bricks.length;
+    group = controls.find((c) => c.id === 'helmet');
     sections[stages.length] = resin ? 'Resin head' : 'Helmet';
     if (resin) {
       stage('Check the custom head and its 2 × 4 socket');
       tips[stages.length - 1] =
-        'This one-piece custom design includes the socket. It is a digital prototype.';
+        'The 2 × 4 socket fits the neck. Find the single stud inside the square recess between the curls.';
       put('sf-kc-resin', 'SF_RESIN', 0, 113, 0);
       bricks.at(-1).custom = true;
+      if (fitted) {
+        sections[stages.length] = 'Slip-on helmet';
+        stage('Check the square key inside the helmet');
+        tips[stages.length - 1] = 'Flip the shell to see the socket in its rounded square key.';
+        put('sf-kc-shell', red, 0, 113, 0);
+        bricks.at(-1).custom = true;
+      }
     } else {
-      group = controls.find((c) => c.id === 'helmet');
       stage('Start the helmet with the dark red plate');
       put(3036, wine, 0, 114, 0);
       stage('Build the chin guard and helmet rim');
@@ -641,17 +645,19 @@
       ...template,
       kind: 'mechanism',
       pieces: bricks.length,
-      name: resin ? 'KC Gridiron · Mahomes' : template.name,
-      displayOnly: resin,
-      motionCount: resin ? 0 : controls.length,
+      name: fitted ? 'KC Gridiron · Mahomes + helmet' : resin ? 'KC Gridiron · Mahomes' : template.name,
+      resin,
+      fitted,
       description: resin
-        ? 'Custom resin head on a 2 × 4 socket. Drag to inspect the sculpture. Switch to Helmet for moving joints.'
+        ? fitted
+          ? 'The square key seats over the center stud. Turn the head or remove the shell to inspect the fit.'
+          : 'Drag the head or limbs to pose the player. Choose + Shell to fit the printed helmet into the recessed stud mount.'
         : 'Drag the helmet to turn it or grab a limb to change the stance. Try the poses below. Check fit and balance before ordering bricks.',
       difficulty: 'Advanced',
       estTime: '135 mins',
       dims: { w: 24, d: 8, h: resin ? 46 : 45 },
       bricks,
-      motion: resin ? null : motion,
+      motion,
       stages,
       sections,
       tips,
@@ -678,9 +684,11 @@
           at: 0,
           join: [at],
           help: helmet
-            ? model.displayOnly
-              ? 'Align the custom socket with all eight neck studs. Face the eyes toward the jersey number.'
-              : 'Press the helmet onto the dark red 2 × 4 neck. The face mask should point toward the KC panel.'
+            ? m.start > model.headStart
+              ? 'Point the mask forward. Lower the square key into the recess, line up the stud and socket, then press gently.'
+              : model.resin
+                ? 'Align the custom socket with all eight neck studs. Face the eyes toward the jersey number.'
+                : 'Press the helmet onto the dark red 2 × 4 neck. The face mask should point toward the KC panel.'
             : 'Align the black friction pin with the open hole on the torso. Press the pieces together from the side and check that the joint turns.',
         });
       }

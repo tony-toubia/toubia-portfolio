@@ -17,7 +17,7 @@ MODULES = {
     '/src/app/studforge/models.js',
     '/src/app/studforge/scene.js',
     '/src/app/studforge/prints.js',
-    '/src/app/studforge/decal.js',
+    '/public/studforge/js/kc-decal.js',
     '/src/app/studforge/hinges.js',
     '/src/app/studforge/journey.js',
     '/src/app/studforge/scroll.js',
