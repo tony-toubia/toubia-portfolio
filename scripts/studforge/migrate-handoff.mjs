@@ -7,7 +7,7 @@ const read = name => readFileSync(new URL('../../db/studforge/d1/' + name, impor
 const definition = text => text.match(/CREATE TRIGGER (?:IF NOT EXISTS )?sf_handoff\b[\s\S]*?\bEND;/)?.[0];
 const normalize = text => (text || '').replace('IF NOT EXISTS ', '').trim().replace(/;$/, '').replace(/\s+/g, ' ');
 const previous = definition(read('0004_fulfillment.sql'));
-const migration = read('0015_handoff_arrays.sql').replace(/^--.*$/gm, '').trim();
+const migration = read('0015_handoff_arrays.sql').replaceAll('\r\n','\n').replace(/^--.*$/gm, '').trim();
 const replacement = definition(migration);
 
 export async function migrateHandoff(query) {
