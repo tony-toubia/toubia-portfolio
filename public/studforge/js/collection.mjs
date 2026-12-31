@@ -1367,7 +1367,7 @@ function init() {
     // Restore the library badges without downloading the catalog on initial load.
     device = deviceStorage();
     if (new URLSearchParams(location.search).get('inventory')==='scan') open(undefined,'scan');
-    else if (new URLSearchParams(location.search).get('market')==='test') open(undefined,true);
+    else if (['test', 'browse'].includes(new URLSearchParams(location.search).get('market'))) open(undefined,true);
     api.status().then(session => {
         if (!db) accessLabel(session);
         return session.owner ? api.storage(session.owner).read() : device.read();

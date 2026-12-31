@@ -1,0 +1,76 @@
+"""Regenerate StudForge story WebPs from the live geometry, with Playwright and Chromium.
+
+Run from the repository root after editing the models, camera or lighting.
+The contact sheet contains the 15 intermediate poses of each opening transition.
+"""
+from base64 import b64decode
+from pathlib import Path
+from shutil import which
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright
+
+OUT = Path('public/studforge/story')
+MODULES = {
+    '/src/app/studforge/models.js',
+    '/src/app/studforge/scene.js',
+    '/public/studforge/vendor/three.module.js',
+}
+
+
+def serve(route):
+    path = urlsplit(route.request.url).path
+    if path == '/':
+        route.fulfill(content_type='text/html', body='<canvas></canvas>')
+    elif path in MODULES:
+        route.fulfill(path=path[1:], content_type='text/javascript')
+    else:
+        route.abort()
+
+
+def save(name, data):
+    prefix = 'data:image/webp;base64,'
+    if not data.startswith(prefix):
+        raise RuntimeError('Chromium could not encode WebP')
+    (OUT / f'{name}.webp').write_bytes(b64decode(data[len(prefix):]))
+
+
+def render():
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=which('chromium'), args=['--enable-unsafe-swiftshader'])
+        page = browser.new_page(device_scale_factor=1)
+        page.route('**/*', serve)
+        page.goto('http://studforge.test/')
+        page.evaluate("""async () => {
+          const { createScene } = await import('/src/app/studforge/scene.js');
+          window.canvas = document.querySelector('canvas');
+          canvas.style.width = '850px';
+          window.art = createScene(canvas);
+          art.resize();
+        }""")
+        for frame in range(15):
+            save(frame, page.evaluate("""frame => {
+              art.draw(frame);
+              return canvas.toDataURL('image/webp', .91);
+            }""", frame))
+        page.evaluate("""() => {
+          canvas.style.width = '270px';
+          art.resize();
+          window.strip = document.createElement('canvas');
+          strip.width = 360 * 15;
+          strip.height = 360 * 5;
+        }""")
+        for row in range(5):
+            page.evaluate("""row => {
+              const ctx = strip.getContext('2d');
+              for (let k = 0; k < 15; k++) {
+                art.draw(row + (k+1)/16);
+                ctx.drawImage(canvas, k*360, row*360, 360, 360);
+              }
+            }""", row)
+        save('flight', page.evaluate("strip.toDataURL('image/webp', .81)"))
+        browser.close()
+
+
+if __name__ == '__main__':
+    render()
