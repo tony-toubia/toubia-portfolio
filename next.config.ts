@@ -20,6 +20,9 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
+      { source: '/studforge/parts-lab', destination: '/studforge/parts-lab/lab.html' },
+      { source: '/studforge/parts-lab/admin', destination: '/studforge/parts-lab/lab.html' },
+      { source: '/studforge/parts-lab/quote', destination: '/studforge/parts-lab/lab.html' },
       { source: '/bedroom-blitz-explorer', destination: '/bedroom-blitz-explorer/index.html' },
       { source: '/primal-hunt-3d', destination: '/primal-hunt-3d/index.html' },
       {

@@ -56,7 +56,7 @@ const chapters = [
   {
     name: 'Custom 3D printing',
     title: 'What if it\ndoesn’t exist?',
-    text: 'We’re developing a custom 3D printing service. The orange mount shows how a tiny action camera could clip onto a 2 × 4 brick.',
+    text: 'Design a custom part and request a print quote. This orange mount shows how a tiny action camera could clip onto a 2 × 4 brick.',
     print: 'camera mount',
   },
   {
@@ -78,9 +78,7 @@ const positionOf = (chapter: number) => (chapter === 0 ? 0 : chapter + words.len
 const pad = (n: number) => String(n).padStart(2, '0');
 
 function printInquiry(example: string) {
-  const subject = 'StudForge custom print inquiry';
-  const body = `Hi Tony, I saw the ${example} on StudForge and would like to discuss a custom print.\r\n\r\nMy idea: \r\nHow it should attach: \r\nApproximate size: `;
-  return `mailto:tony@tonytoubia.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return '/studforge/parts-lab?shape=' + (example === 'camera mount' ? 'Bracket' : 'Stand');
 }
 
 function MarketExample({ frame }: { frame: number }) {
@@ -408,6 +406,7 @@ export default function Story() {
               </span>
               StudForge
             </button>
+            <a className={styles.partsLab} href="/studforge/parts-lab">Parts Lab</a>
             <a className={styles.open} href="/studforge/app">
               Open app <Arrow />
             </a>
@@ -454,7 +453,7 @@ export default function Story() {
             )}
             {print && (
               <a className={styles.action} href={printInquiry(print)}>
-                Ask about a custom print <Arrow />
+                Design a part <Arrow />
               </a>
             )}
             {frame >= 10 && frame <= 13 && (
