@@ -133,7 +133,7 @@
                 if (sf.studio?.trayOn) { sf.toast('Close the parts tray before posing'); return; }
                 if (sf.studio?.transitioning) { sf.toast('Wait for the pieces to return to the kit'); return; }
                 sf.studio?.setSpin(false); sf.studio?.closeInspector();
-                if (viewer.explodeProgress) sf.setExplode(0);
+                if (viewer.explodeProgress) { parked=null; sf.setExplode(0); }
                 if (viewer.currentStep !== viewer.maxLayer) sf.goStep(viewer.maxLayer);
                 rest = viewer.brickMeshes.map(mesh => ({ position: mesh.position.toArray(), quaternion: mesh.quaternion.clone() }));
                 baseY = viewer.modelGroup.position.y;
@@ -188,7 +188,20 @@
                 if (rig.openingPose && !viewer.sharedPose && !sf.studio?.trayOn && !sf.studio?.transitioning && !sf.studio?.recording) {
                     applyPreset(rig.openingPose);
                 }
-                if (model.id==='gridiron') {
+                if (model.resin) {
+                    const prints=document.createElement('details');
+                    prints.className='kc-prints';
+                    prints.innerHTML='<summary>Print the head &amp; helmet</summary><p>Print the fit test at 100% in millimeters. Separate the tabs and seat the square key over the stud. Check the grip before printing both parts. Colors and decals are for display.</p>';
+                    for(const [file,label] of [['fit','Fit test'],['head','Head'],['shell','Helmet']]){
+                        const link=document.createElement('a');
+                        link.href='designs/kc-'+file+'.stl?v=1';
+                        link.download='kc-'+file+'.stl';
+                        link.textContent=label+' ↓ STL';
+                        prints.append(link);
+                    }
+                    panel.body.querySelector('.sfpose-looks').after(prints);
+                }
+                if (model.id==='gridiron' && !model.resin) {
                     const download=document.createElement('a');
                     download.href='designs/kc-gridiron.mpd?v=3';
                     download.download='KC-Gridiron.mpd';
@@ -200,14 +213,7 @@
         }
         function applyPreset(look) {
             if (!rig?.poses || !Object.hasOwn(rig.poses, look)) return;
-            setActive(true);
-            if (!active) return;
-            for (const control of rig.controls) {
-                values[control.id] = core.clamp(rig.poses[look][control.id] ?? 0, control);
-            }
-            selected = null;
-            apply();
-            updateControls();
+            restore(rig.poses[look]);
         }
         button.addEventListener('click', () => {
             // A model may already be posed on load. Reveal its controls on the first tap.
@@ -277,13 +283,37 @@
         window.addEventListener('blur', () => { resetHover(); endDrag(); });
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && active) setActive(false); });
         // Restore the original pose before any feature that owns mesh transforms.
-        const loadModel = viewer.loadModel.bind(viewer); viewer.loadModel = model => { setActive(false); return loadModel(model); };
-        const explode = viewer.setExplode.bind(viewer); viewer.setExplode = value => { setActive(false); return explode(value); };
-        const step = viewer.setStep.bind(viewer); viewer.setStep = value => { setActive(false); return step(value); };
+        let parked = null;
+        const loadModel = viewer.loadModel.bind(viewer);
+        viewer.loadModel = model => { parked=null; setActive(false); return loadModel(model); };
+        const explode = viewer.setExplode.bind(viewer);
+        viewer.setExplode = value => {
+            if (value>0 && active && rig?.openingPose) parked={...values};
+            setActive(false);
+            const result=explode(value);
+            if (!value && parked) {
+                const angles=parked;
+                parked=null;
+                if (viewer.currentStep === viewer.maxLayer) restore(angles);
+            }
+            return result;
+        };
+        const step = viewer.setStep.bind(viewer);
+        viewer.setStep = value => { parked=null; setActive(false); return step(value); };
         sf.on('forging', resetHover);
         sf.on('studio:tray', on => { if (on) setActive(false); });
         sf.on('model', install);
-        sf.articulation = { setActive, get active() { return active; }, get supported() { return !!rig; } };
+        // Swapping compatible heads rebuilds the meshes, not the player's stance.
+        function restore(valuesById) {
+            if (!rig || !valuesById) return;
+            setActive(true);
+            if (!active) return;
+            for (const c of rig.controls) values[c.id] = core.clamp(valuesById[c.id] ?? 0, c);
+            selected = null;
+            apply();
+            updateControls();
+        }
+        sf.articulation = { setActive, snapshot: () => active ? {...values} : parked, restore, get active() { return active; }, get supported() { return !!rig; } };
         install(sf.model);
     }
     if (window.studForge) init(); else document.addEventListener('studforge:ready', init, { once: true });

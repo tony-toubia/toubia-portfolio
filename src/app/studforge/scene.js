@@ -1,4 +1,4 @@
-import { paintDecal } from './decal.js';
+import { paintDecal } from '../../../public/studforge/js/kc-decal.js';
 import { printGeometries } from './prints.js';
 import { hinges } from './hinges.js';
 import { createJourney } from './journey.js';

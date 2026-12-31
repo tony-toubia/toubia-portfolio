@@ -284,14 +284,13 @@ test('editable LDraw submodels reproduce the installed bricks, colors and transf
   assert.deepEqual(actual.sort(), expected.sort());
 });
 
-test('the static display uses one custom head on the same socket and shares the helmet kit body', () => {
+test('the resin head uses the same joint and mounting plate as the brick helmet', () => {
   const alt = StudForgeGridiron.build(true);
-  assert.equal(core.resolve(alt), null);
-  assert.ok(alt.displayOnly && !model.displayOnly);
+  assert.equal(alt.resin, true);
+  assert.equal(alt.fitted, false);
+  assert.deepEqual(core.resolve(alt).poses, rig.poses);
   const body = (m) =>
-    m.bricks
-      .slice(0, m.headStart)
-      .filter((b) => !(b.z === 2.8 && b.y >= 35.9 && b.y <= 40.9) && !(b.y === 44.4 && b.x === 0));
+    m.bricks.slice(0, m.headStart).filter((b) => !(b.z === 2.8 && b.y >= 35.9 && b.y <= 40.9));
   assert.deepEqual(body(alt), body(model));
   assert.equal(alt.bricks.length, alt.headStart + 1);
   const head = alt.bricks.at(-1);
@@ -320,6 +319,98 @@ test('thigh pads engage all four rows of side studs on the plate grid', () => {
       assert.ok([-70, -50, -30, -10, 10, 30, 50, 70].includes(row - plate.y * 20));
       assert.equal(mount.z * 20 + 10, plate.z * 20 - 8);
       assert.deepEqual(vector(mount.matrix, [0, 0, 1]), vector(plate.matrix, [0, 1, 0]));
+    }
+  }
+});
+
+test('the interchangeable head and shell stay on the neck through all 11 controls', () => {
+  for (const fitted of [false, true]) {
+    const m = StudForgeGridiron.build(true, fitted),
+      motion = core.resolve(m);
+    assert.deepEqual(
+      motion.controls.map((c) => c.id),
+      rig.controls.map((c) => c.id),
+    );
+    const neck = motion.controls.find((c) => c.id === 'helmet').joints[0];
+    const attached = neck.members.map((i) => m.bricks[i].partId);
+    assert.deepEqual(attached, ['3679', '3022', '3020', 'sf-kc-resin', ...(fitted ? ['sf-kc-shell'] : [])]);
+    assert.deepEqual(
+      m.bricks.filter((b) => b.custom).map((b) => b.partId),
+      attached.slice(3),
+    );
+    assert.equal(neck.pivot[1], 44.4);
+    assert.ok(m.bricks.slice(m.headStart).every((b) => b.x === 0 && b.z === 0 && b.y === 45.2));
+    const plan = validateGuide(StudForgeGridiron.guide(m, signature), m.id, m.bricks);
+    assert.equal(plan.steps.length, fitted ? 68 : 66);
+    assert.deepEqual(
+      plan.steps.flatMap((s) => inventory(plan, s)),
+      m.bricks.map((_, i) => i),
+    );
+    assert.equal(frame(plan, plan.steps.length - 1).visible.length, m.pieces);
+    if (fitted) assert.match(plan.steps.at(-1).help, /square key/);
+  }
+});
+
+test('the three printable solids have paired edges, a recessed stud and a matching key', () => {
+  function points(file) {
+    const data = readFileSync(new URL('../../public/studforge/designs/kc-' + file + '.stl', import.meta.url));
+    const n = data.readUInt32LE(80),
+      vertices = [],
+      edges = new Set();
+    assert.equal(data.length, 84 + 50 * n);
+    if (file === 'shell') assert.match(data.toString('ascii', 0, 80), /mask=[1-9]/);
+    for (let i = 0; i < n; i++) {
+      const corners = [0, 1, 2].map((j) =>
+        [0, 1, 2].map((k) => data.readFloatLE(96 + 50 * i + 12 * j + 4 * k)),
+      );
+      for (const [j, a] of corners.entries()) {
+        const b = corners[(j + 1) % 3];
+        const from = a.join(),
+          to = b.join();
+        assert.ok(a.every(Number.isFinite) && from !== to);
+        if (!edges.delete(to + '>' + from)) edges.add(from + '>' + to);
+        vertices.push(a);
+      }
+    }
+    assert.equal(edges.size, 0);
+    return vertices;
+  }
+  const head = points('head'),
+    shell = points('shell');
+  points('fit');
+  const matches = (v, x, y, z) =>
+    v.some(([a, b, c]) => Math.abs(a - x) < 0.01 && Math.abs(b - y) < 0.01 && Math.abs(c - z) < 0.01);
+  // Millimeters. The cylindrical stud ends 0.96 mm below the square rim.
+  assert.ok(matches(head, 2.4, 0, 8.99 * 8));
+  // A slicer may simplify the segment at the tangent to the corner.
+  const innerWall = head.filter(([x, y, z]) => Math.abs(z - 9.11 * 8) < 0.01 && Math.abs(y) < 3.5 && x > 0);
+  assert.ok(Math.abs(Math.min(...innerWall.map(([x]) => x)) - 4.48) < 0.02);
+  assert.ok(matches(shell, 4.24, 3.28, (8.79 - 0.935) * 8));
+  assert.ok(matches(shell, 2.48, 0, (8.79 + 0.24 - 0.935) * 8));
+});
+
+test('the taller fitted shell clears the shoulder pads, ball and arms through the presets', () => {
+  const c = rig.controls.find((c) => c.id === 'helmet');
+  // Conservative swept bounds. The mask and ear tabs sit lower than the dome.
+  const shell = [
+    { center: [0, 51.2, 0], ext: [4.96, 4.1, 4.35], c },
+    { center: [0, 47.6, 3.15], ext: [4.84, 1.47, 1.93], c },
+    { center: [0, 46.4, 0], ext: [2.9, 1.2, 2.3], c },
+  ];
+  for (const pose of Object.values(rig.poses)) {
+    for (let k = 0; k <= 10; k++) {
+      const partial = Object.fromEntries(Object.entries(pose).map(([id, v]) => [id, (v * k) / 10]));
+      const guards = shell.map((v) => advance(v, partial));
+      for (const v of home.filter((v) => v.c && v.c !== c && v.center[1] > 19)) {
+        const b = advance(v, partial);
+        for (const guard of guards)
+          if (guard.left < b.right && b.left < guard.right)
+            assert.equal(
+              intersects(guard, b),
+              false,
+              'part ' + v.i + ' ' + v.c.id + ' at ' + JSON.stringify(partial),
+            );
+      }
     }
   }
 });

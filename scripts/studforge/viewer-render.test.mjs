@@ -616,3 +616,40 @@ test('macro tessellation is bounded and uses a different cache entry from a dens
         assert.equal(high.getGeometry(part),close);
     } finally {context.LEGO_PARTS=old;}
 });
+
+test('figure explosion separates coincident origins by projected footprint and restores the camera',()=>{
+    const viewer=Object.create(Viewer.prototype);
+    const target=new THREE.Vector3(0,6,0);
+    const meshes=Array.from({length:48},(_,i)=>{
+        const m=new THREE.Mesh(new THREE.BoxGeometry(1+i%4,.6,2));
+        m.position.set(0,6,0);
+        m.rotation.z=(i%2)*Math.PI/2;
+        m.userData={layer:0,originalPosition:m.position.clone()};
+        return m;
+    });
+    Object.assign(viewer,{figure:true, camera:new THREE.PerspectiveCamera(35,.7,.1,500),
+        height:12,renderer:{shadowMap:{}},modelGroup:new THREE.Group(),scene:{fog:{}},
+        centre:{x:0,z:0},container:{clientHeight:640},homeTarget:target,target:target.clone(),maxLayer:0,
+        brickMeshes:meshes,spherical:{theta:-.39,phi:1.39,radius:22},home:{radius:25}});
+    viewer.setExplode(1);
+    const plan=viewer.figureSpread;
+    const boxes=meshes.map(m=>{
+        m.updateMatrix();
+        return m.geometry.boundingBox.clone().applyMatrix4(m.matrix);
+    });
+    for(const [i,b] of boxes.entries()){
+        assert.ok(b.min.y>=-1e-6);
+        for(const other of boxes.slice(i+1))assert.ok(!b.intersectsBox(other));
+    }
+    const before=meshes.map(m=>m.position.clone());
+    viewer.spherical.theta+=1.3;
+    viewer.setExplode(.3);
+    assert.equal(plan,viewer.figureSpread);
+    viewer.setExplode(1);
+    for(const [i,m] of meshes.entries())assert.ok(m.position.equals(before[i]));
+    viewer.setExplode(0);
+    assert.equal(viewer.figureSpread,null);
+    assert.equal(viewer.spherical.radius,22);
+    assert.ok(viewer.target.equals(target));
+    for(const m of meshes)assert.ok(m.position.equals(m.userData.originalPosition));
+});

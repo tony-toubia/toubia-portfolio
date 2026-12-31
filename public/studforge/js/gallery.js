@@ -262,7 +262,7 @@
             if (!link || !orbit) return link;
             const pose = [orbit.theta % (Math.PI*2), orbit.phi, sf.viewer.explodeProgress]
                 .map(x => Number(x).toFixed(4)).join(',');
-            return link + '&pose=' + pose + (replay === true && !sf.model?.displayOnly ? '&replay=1' : '');
+            return link + '&pose=' + pose + (replay === true && !sf.model?.resin ? '&replay=1' : '');
         };
         const incoming = new URLSearchParams(location.search);
         let pose = (incoming.has('idea') || incoming.has('ref')) && incoming.get('pose');
@@ -281,7 +281,7 @@
             viewer.updateCameraPosition();
             const end = Math.max(0,Math.min(1,spread));
             const set = fraction => sf.setExplode(fraction,{silent:true});
-            if (sf.model?.displayOnly || incoming.get('replay')!=='1' || viewer.reducedMotion?.matches) return set(end);
+            if (sf.model?.resin || incoming.get('replay')!=='1' || viewer.reducedMotion?.matches) return set(end);
             animation = new AbortController();
             const controller = animation;
             const stop = () => controller.abort();

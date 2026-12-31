@@ -2,6 +2,18 @@
 // colored details stay with the same base in the guide, inspector and parts list.
 (() => {
   const id = 'sf-kc-resin';
+  // All head profiles use this same seat plane. Fit the socket to the stud,
+  // never to a lock of hair. Dimensions in studs (8 mm).
+  const mount = Object.freeze({
+    y: 8.79,
+    radius: 0.3,
+    height: 0.2,
+    half: 0.56,
+    corner: 0.15,
+    rim: 0.17,
+    recess: 0.32,
+    gap: 0.03,
+  });
   function register() {
     if (BrickBuilder.bakedCache.get(id)) return;
     const seat = BrickBuilder.bakedCache.get('3020');
@@ -117,8 +129,7 @@
       [17, 3.02, 6.34, 0.83],
       [15, 2.72, 7.08, 0.88],
       [11, 2.07, 7.77, 0.83],
-      [6, 1.19, 8.23, 0.76],
-      [1, 0, 8.42, 0.78],
+      [6, 1.41, 8.23, 0.73],
     ].entries()) {
       for (let i = 0; i < count; i++) {
         const a = (i * 2 * Math.PI) / count + j * 0.36,
@@ -154,6 +165,50 @@
     // Scale the sculpt independently of the standard 2 × 4 socket.
     for (const [color, geos] of layers)
       if (color !== 'DARK_RED') for (const g of geos) g.scale(1.11, 1.02, 1.11);
+    // Keep the entire insertion channel clear, even on a tall curly sculpt.
+    // Move locks radially by the minimum amount needed for the square key.
+    const { y, radius, height, half, corner, rim, recess } = mount;
+    for (const key of ['SF_CURL', 'SF_SHADE', 'SF_TIP']) {
+      for (const g of layers.get(key)) {
+        if (g.type !== 'SphereGeometry') continue;
+        g.computeBoundingBox();
+        if (g.boundingBox.max.y < y - 0.08) continue;
+        const c = g.boundingBox.getCenter(new T.Vector3());
+        const u = new T.Vector3(c.x, 0, c.z).normalize();
+        const required = (half + 0.04) * (Math.abs(u.x) + Math.abs(u.z));
+        const a = g.attributes.position;
+        let nearest = Infinity;
+        for (let i = 0; i < a.count; i++) nearest = Math.min(nearest, a.getX(i) * u.x + a.getZ(i) * u.z);
+        if (nearest < required) g.translate(u.x * (required - nearest), 0, u.z * (required - nearest));
+      }
+    }
+    function square(path, s, r) {
+      path.moveTo(-s + r, -s);
+      path.lineTo(s - r, -s);
+      path.absarc(s - r, -s + r, r, -Math.PI / 2, 0, false);
+      path.lineTo(s, s - r);
+      path.absarc(s - r, s - r, r, 0, Math.PI / 2, false);
+      path.lineTo(-s + r, s);
+      path.absarc(-s + r, s - r, r, Math.PI / 2, Math.PI, false);
+      path.lineTo(-s, -s + r);
+      path.absarc(-s + r, -s + r, r, Math.PI, 1.5 * Math.PI, false);
+      return path;
+    }
+    const outline = () => square(new T.Shape(), half + rim, corner + rim);
+    const lip = outline();
+    lip.holes.push(square(new T.Path(), half, corner));
+    for (const [shape, bottom, depth] of [
+      [outline(), 7.85, y - 7.85],
+      [lip, y, recess],
+    ]) {
+      add(
+        'SF_SHADE',
+        new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 6 })
+          .rotateX(-Math.PI / 2)
+          .translate(0, bottom, 0),
+      );
+    }
+    add('SF_CURL', new T.CylinderGeometry(radius, radius, height, 64).translate(0, y + height / 2, 0));
     const merged = (geos) => BrickBuilder.bounded(BrickBuilder.protos().helper.merge(geos));
     const geometry = merged(layers.get('SF_RESIN'));
     layers.delete('SF_RESIN');
@@ -166,10 +221,81 @@
       geometry,
       liteGeometry: geometry,
       details,
-      name: 'Mahomes • custom resin head on 2 × 4 mount',
+      name: 'Mahomes • recessed stud and 2 × 4 base',
       size: bounds.getSize(new T.Vector3()).toArray(),
       bbox: [...bounds.min.toArray(), ...bounds.max.toArray()],
     });
   }
-  window.StudForgeResin = { register };
+  // Read the same one-piece STL supplied for test prints, in mm, Z up.
+  async function registerShell() {
+    const key = 'sf-kc-shell';
+    if (BrickBuilder.bakedCache.get(key)) return;
+    const response = await fetch('designs/kc-shell.stl?v=1');
+    if (!response.ok) throw Error('Could not load helmet');
+    const data = new DataView(await response.arrayBuffer());
+    const count = data.getUint32(80, true);
+    if (!count || count * 50 + 84 !== data.byteLength) throw Error('Invalid shell mesh');
+    const maskCount = Number(
+      /mask=(\d+)/.exec(new TextDecoder().decode(new Uint8Array(data.buffer, 0, 80)))?.[1],
+    );
+    if (!(maskCount > 0 && maskCount < count)) throw Error('Missing facemask');
+    const colors = { RED: [], WHITE: [] };
+    for (let i = 0; i < count; i++) {
+      const at = 84 + i * 50;
+      const points = [];
+      for (let j = at + 12; j < at + 48; j += 12) {
+        points.push(
+          data.getFloat32(j, true) / 8,
+          data.getFloat32(j + 8, true) / 8 + 0.935,
+          -data.getFloat32(j + 4, true) / 8,
+        );
+      }
+      const mask = i >= count - maskCount;
+      colors[mask ? 'WHITE' : 'RED'].push(...points);
+    }
+    function finish(vertices) {
+      return BrickBuilder.creaseGeometry(
+        vertices,
+        Array.from({ length: vertices.length / 3 }, (_, i) => i),
+        Array.from({ length: vertices.length / 9 }, (_, i) => i),
+      );
+    }
+    const geometry = finish(colors.RED);
+    const details = [{ colorKey: 'WHITE', geometry: finish(colors.WHITE) }];
+    const { paintDecal } = await import('./kc-decal.js');
+    // Wrap the same two marks used on the homepage around the cheek panels.
+    // Their edges follow the wall taper in gridiron-print.py.
+    for (const side of [-1, 1]) {
+      const map = new THREE.CanvasTexture(paintDecal(side > 0));
+      map.colorSpace = THREE.SRGBColorSpace;
+      const decal = new THREE.PlaneGeometry(4.2, 4.2, 36, 36);
+      const pos = decal.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = 6.29 + pos.getY(i),
+          angle = (-side * pos.getX(i)) / 4.42;
+        const r =
+          y <= 6.4
+            ? 4.88
+            : y <= 7.52
+              ? 4.88 - (0.05 * (y - 6.4)) / 1.12
+              : y < 8.19
+                ? 4.83 - (0.25 * (y - 7.52)) / 0.67
+                : 4.58 - (0.39 * (y - 8.19)) / 0.56;
+        pos.setXYZ(i, side * (r + 0.025) * Math.cos(angle), y, 0.885 * (r + 0.025) * Math.sin(angle));
+      }
+      decal.computeVertexNormals();
+      details.push({ colorKey: 'WHITE', geometry: BrickBuilder.bounded(decal), map });
+    }
+    const bounds = geometry.boundingBox.union(details[0].geometry.boundingBox);
+    geometry.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
+    BrickBuilder.bakedCache.set(key, {
+      geometry,
+      liteGeometry: geometry,
+      details,
+      name: 'Printed helmet • recessed crown fit',
+      size: bounds.getSize(new THREE.Vector3()).toArray(),
+      bbox: [...bounds.min.toArray(), ...bounds.max.toArray()],
+    });
+  }
+  window.StudForgeResin = { register, registerShell, mount };
 })();

@@ -62,3 +62,55 @@
     padding: 0 6px;
   }
 }
+
+#kc-heads button[hidden] {
+  display: none;
+}
+#kc-heads button[data-head='shell'] {
+  background: #3a4555;
+  color: white;
+}
+#kc-heads button[data-head='shell'][aria-pressed='true'] {
+  background: #901c2a;
+}
+.kc-prints {
+  margin: 10px 0 16px;
+  font-size: 14px;
+}
+.kc-prints summary {
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--lego-yellow);
+  padding: 9px 0;
+}
+.kc-prints p {
+  line-height: 1.45;
+  margin: 3px 0 8px;
+}
+.kc-prints a {
+  display: inline-block;
+  padding: 10px 8px;
+  color: inherit;
+  text-underline-offset: 4px;
+}
+@media (max-width: 420px) {
+  #kc-heads button {
+    padding: 0 8px;
+  }
+  #check-kit:has(~ #kc-heads:not([hidden])) {
+    padding: 0 7px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  #kc-heads button {
+    padding: 0 5px;
+    font-size: 12px;
+  }
+  #kc-heads {
+    right: 5px;
+  }
+  #check-kit:has(~ #kc-heads:not([hidden])) {
+    left: 5px;
+  }
+}

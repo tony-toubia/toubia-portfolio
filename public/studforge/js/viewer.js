@@ -342,6 +342,7 @@ class StudForgeViewer extends StudForgeStudio {
         this.brickBuilder.fitDetail(modelData.bricks);
         this.brickBuilder.heavyLeft = window.BrickBuilder.HEAVY_BUDGET;   // each model gets the lite tier's full heavy-part budget
         this.explosionBase = null;
+        this.figureSpread = null;
         this.explodeProgress = 0;
         this.activeModel = modelData;
         this.clearModel();
@@ -465,8 +466,78 @@ class StudForgeViewer extends StudForgeStudio {
         this.brickMeshes = [];
     }
 
+    // Explode articulated figures by physical coordinates. Assembly steps may
+    // jump between limbs and are unrelated to a part's height. Build one set
+    // of targets per session, so orbiting never rearranges the pieces.
+    figureLayout() {
+        const axis = new THREE.Vector3().setFromSpherical(new THREE.Spherical(1,
+            Math.max(.05,Math.min(Math.PI/2.05,this.spherical.phi)),this.spherical.theta));
+        const right = new THREE.Vector3(axis.z,0,-axis.x).normalize();
+        const up = new THREE.Vector3().crossVectors(axis,right);
+        const center = this.homeTarget.clone().sub(this.modelGroup.position);
+        const aspect = Math.max(.68,Math.min(1.8,this.camera.aspect));
+        const rows = this.brickMeshes.map((mesh,i)=>{
+            if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+            mesh.updateMatrix();
+            const bounds = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrix);
+            const mid=bounds.getCenter(new THREE.Vector3());
+            const size=bounds.getSize(new THREE.Vector3()).multiplyScalar(.5);
+            const project=v=>Math.abs(v.x)*size.x+Math.abs(v.y)*size.y+Math.abs(v.z)*size.z;
+            const p=mid.clone().sub(center);
+            const x=p.dot(right)*4.8*Math.sqrt(aspect), y=p.dot(up)*2.25/Math.sqrt(aspect);
+            return {i, mid, size, x, y, z:p.dot(axis)*1.25, w:project(right)+.5, h:project(up)+.5};
+        });
+        // Place large panels first. A spatial hash limits each search to nearby pieces.
+        const cells=new Map(), cell=6;
+        const key=(x,y)=>x*65536+y;
+        function visit(x,y,row,insert) {
+            const l=Math.floor((x-row.w)/cell),r=Math.floor((x+row.w)/cell);
+            const b=Math.floor((y-row.h)/cell),t=Math.floor((y+row.h)/cell);
+            for(let j=b;j<=t;j++)for(let k=l;k<=r;k++){
+                const id=key(k,j),bucket=cells.get(id);
+                if(insert) {
+                    if(bucket)bucket.push(row);else cells.set(id,[row]);
+                } else if(bucket) for(const other of bucket) {
+                    if(Math.abs(x-other.x)<row.w+other.w && Math.abs(y-other.y)<row.h+other.h)return other;
+                }
+            }
+        }
+        const offsets=[], bounds=new THREE.Box3();
+        let edge=-Infinity;
+        rows.sort((a,b)=>b.w*b.h-a.w*a.h || a.i-b.i);
+        for(const row of rows) {
+            const startX=row.x,startY=row.y;
+            // Sample expanding rings in the view plane. Preserve the original
+            // front/back depth so the user can still look around the model.
+            if(visit(row.x,row.y,row)){
+                // Keep even pathological input bounded. The fallback is beyond all occupied cells.
+                row.x=edge+row.w+1;
+                search: for(let ring=1;ring<=96;ring++){
+                    const count=ring*7;
+                    for(let j=0;j<count;j++){
+                        const angle=j*2*Math.PI/count+row.i*2.4;
+                        const x=startX+Math.cos(angle)*ring*.72, y=startY+Math.sin(angle)*ring*.72;
+                        if(!visit(x,y,row)){row.x=x;row.y=y;break search;}
+                    }
+                }
+            }
+            edge=Math.max(edge,row.x+row.w);
+            visit(row.x,row.y,row,true);
+            const to=center.clone().addScaledVector(right,row.x).addScaledVector(up,row.y).addScaledVector(axis,row.z);
+            bounds.expandByPoint(to.clone().sub(row.size));
+            bounds.expandByPoint(to.clone().add(row.size));
+            offsets[row.i]=to.sub(row.mid);
+        }
+        const raise=Math.max(0,-bounds.min.y-this.modelGroup.position.y);
+        for(const v of offsets)v.y+=raise;
+        bounds.translate(this.modelGroup.position);
+        bounds.min.y+=raise;
+        bounds.max.y+=raise;
+        return {offsets,bounds,center:bounds.getCenter(new THREE.Vector3())};
+    }
+
     /**
-     * Exploded view: every brick rises with its build step AND moves outward
+     * For conventional kits each brick rises with its build step AND moves outward
      * from the model's centre, so you can see how layers sit side by side as
      * well as on top of each other. Far-off pieces spread more than central ones.
      */
@@ -478,7 +549,13 @@ class StudForgeViewer extends StudForgeStudio {
         this.explodeProgress = Math.max(0, Math.min(1, value));
         const p = this.explodeProgress, steps = Math.max(1, this.maxLayer);
         const lift = (this.height * 1.4 + 6) * p, spread = 0.75 * p;
-        for (const mesh of this.brickMeshes) {
+        if (this.figure && p) {
+            this.figureSpread ??= this.figureLayout();
+            const {offsets}=this.figureSpread;
+            this.brickMeshes.forEach((mesh,i)=>{
+                mesh.position.copy(mesh.userData.originalPosition).addScaledVector(offsets[i],p);
+            });
+        } else for (const mesh of this.brickMeshes) {
             const o = mesh.userData.originalPosition, t = (mesh.userData.layer || 0) / steps;
             const dx = o.x - this.centre.x, dz = o.z - this.centre.z;
             mesh.position.set(o.x + dx * spread, o.y + t * lift, o.z + dz * spread);
@@ -488,6 +565,11 @@ class StudForgeViewer extends StudForgeStudio {
             this.target.copy(this.explosionBase.target);
             this.spherical.radius = this.home.radius * this.explosionBase.zoom;
             this.explosionBase = null;
+            this.figureSpread = null;
+            this.scene.fog.near = Math.max(60,this.home.radius*1.3);
+            this.scene.fog.far = this.scene.fog.near+80;
+            this.camera.far = Math.max(500,this.home.radius*4);
+            this.camera.updateProjectionMatrix();
             this.updateCameraPosition();
         }
     }
@@ -505,10 +587,13 @@ class StudForgeViewer extends StudForgeStudio {
         const up = new THREE.Vector3().crossVectors(back,right);
         const tangent = Math.tan(this.camera.fov*Math.PI/360);
         const tx = tangent*this.camera.aspect*.93;
-        const ty = tangent*Math.max(.2,1-((this.bottomPad||72)+(this.viewShift?8:56))/h)*.93;
+        const cover=this.bottomPad||72;
+        const padding=this.figureSpread ? (this.viewShift ? cover+62 : 2*Math.max(cover,64)) : cover+(this.viewShift?8:56);
+        const ty = tangent*Math.max(.2,1-padding/h)*.93;
         const point = new THREE.Vector3();
         this.target.copy(this.homeTarget);
-        this.target.y += (this.height*.7+3)*this.explodeProgress;
+        if(this.figureSpread)this.target.lerp(this.figureSpread.center,this.explodeProgress);
+        else this.target.y += (this.height*.7+3)*this.explodeProgress;
         let distance = this.home.radius;
         for (const mesh of this.brickMeshes) {
             if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
@@ -519,6 +604,7 @@ class StudForgeViewer extends StudForgeStudio {
             distance = Math.max(distance,point.dot(back)+radius+Math.max(
                 (Math.abs(point.dot(right))+radius)/tx,(Math.abs(point.dot(up))+radius)/ty));
         }
+        if (this.figureSpread) this.figureSpread.radius=distance;
         this.spherical.radius = distance;
         this.camera.far = Math.max(500,distance*4);
         this.camera.updateProjectionMatrix();
@@ -552,7 +638,8 @@ class StudForgeViewer extends StudForgeStudio {
         else if (view === 'front') { this.spherical.theta = 0; this.spherical.phi = Math.PI / 2.2; }
         else if (view === 'side') { this.spherical.theta = Math.PI / 2; this.spherical.phi = Math.PI / 2.2; }
         else { this.spherical.theta = Math.PI / 4; this.spherical.phi = Math.PI / 3; }
-        this.updateCameraPosition();
+        if(this.figureSpread && !this.partsTray) this.fitExplosion();
+        else this.updateCameraPosition();
     }
 
     updateCameraPosition() {
@@ -564,7 +651,7 @@ class StudForgeViewer extends StudForgeStudio {
         this.camera.lookAt(this.target);
     }
 
-    zoomBy(k) { this.spherical.radius = Math.max(this.partsTray ? 2 : 6, Math.min((this.partsRadius || this.home.radius) * 3, this.spherical.radius * k)); this.updateCameraPosition(); }
+    zoomBy(k) { this.spherical.radius = Math.max(this.partsTray ? 2 : 6, Math.min((this.partsRadius || this.figureSpread?.radius || this.home.radius) * 3, this.spherical.radius * k)); this.updateCameraPosition(); }
 
     /**
      * Pan: move the focal point by a screen-space delta (pixels) along the camera's right and up
@@ -578,6 +665,11 @@ class StudForgeViewer extends StudForgeStudio {
         const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
         const floorY = this.target.y;
         this.target.addScaledVector(right, -dxPx * perPx).addScaledVector(up, dyPx * perPx);
+        if (this.figureSpread && !this.partsTray) {
+            this.target.clamp(this.figureSpread.bounds.min, this.figureSpread.bounds.max);
+            this.updateCameraPosition();
+            return;
+        }
         const lim = Math.max(4, (this.partsExtent || this.extent) * 0.75);
         this.target.x = Math.max(-lim, Math.min(lim, this.target.x));
         this.target.z = Math.max(-lim, Math.min(lim, this.target.z));
@@ -668,7 +760,7 @@ class StudForgeViewer extends StudForgeStudio {
                 const t = two(e.touches);
                 // Fingers moving together pan (the midpoint moves); fingers moving apart or together zoom (the spread changes).
                 this.panBy(t.mid.x - pinch.mid.x, t.mid.y - pinch.mid.y);
-                this.spherical.radius = Math.max(this.partsTray?2:6, Math.min((this.partsRadius||this.home.radius) * 3, pinch.radius * (pinch.dist / Math.max(t.dist, 1))));
+                this.spherical.radius = Math.max(this.partsTray?2:6, Math.min((this.partsRadius||this.figureSpread?.radius||this.home.radius) * 3, pinch.radius * (pinch.dist / Math.max(t.dist, 1))));
                 this.updateCameraPosition();
                 pinch.mid = t.mid;
             }
