@@ -52,6 +52,15 @@
 .sfconcept .sfconcept-reference p { margin:3px 0; font-size:13px; }
 .sfconcept .sfconcept-reference div { flex:1 1 180px; }
 .sfconcept .sfconcept-status { margin:12px 0; }
+.sf-study { background:#11243b; color:#e5f0ff; margin:12px 0 26px; padding:15px; border-radius:14px; }
+.sf-study summary { font-weight:700; cursor:pointer; }
+.sf-study-views { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:14px; }
+.sf-study figure { margin:0; text-align:center; }
+.sf-study img { width:100%; border-radius:8px; }
+.sf-study li,.sf-study figcaption,.sf-study small { font-size:14px; line-height:1.55; }
+.sf-study button { margin-right:12px; }
+.sf-study ol { padding-left:24px; margin:12px 0; }
+.sf-study [hidden] { display:none !important; }
 .sfconcept input[type=file] { max-width:100%; font-size:13px; }
 .sfconcept input::file-selector-button { background:#263851; color:white; border:1px solid #465a78; border-radius:7px; padding:8px 12px; cursor:pointer; margin-right:10px; }
 .sfconcept .sfconcept-reference { padding:10px; background:#17243a; border-radius:12px; }
@@ -134,7 +143,11 @@
         /** The route's answer, or null for "forge locally"; marks the session offline when the route cannot help at all. */
         async function call(payload, field) {
             lastReason = '';
-            if(payload.mode==='concepts'&&window.StudForgeTechniques)payload.construction=1;
+            if(payload.mode==='concepts'){
+                payload.catalogDraft=1;payload.plan=1;
+                if(window.StudForgeTechniques)payload.construction=1;
+            }
+            if(payload.mode==='concepts'&&!payload.referenceImage&&window.StudForgeFort?.matches(payload.prompt))payload.fortress=1;
             if(payload.mode==='concepts'&&window.StudForgeTechniques?.inspectDrive){payload.drives=1;payload.gears=1;}
             const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 130000);
             try {
@@ -205,6 +218,13 @@
             <p class="sfconcept-status" role="status" aria-live="polite"></p>
             <div class="sfconcept-reference"></div>
             <div class="sfconcept-cards"></div>
+            <details class="sf-study" hidden>
+                <summary>Inspect three views and assembly plan</summary>
+                <div class="sf-study-views"></div>
+                <ol></ol><div class="sf-study-changes"></div><p aria-live="polite"></p>
+                <button type="button" class="sfai-interior">Review with AI</button>
+                <small>Uses credits for one request. Sends these renders, your brief, plan and any attached design photo to OpenAI.</small>
+            </details>
             <div class="sfconcept-actions">
                 <button type="button" class="sfconcept-edit">Edit idea</button>
                 <button type="button" class="sfconcept-revise">More designs</button>
@@ -223,18 +243,23 @@
             for (const [img,section] of sections) {
                 if (inside && !section.image) {
                     try {
-                        const bricks=section.model.bricks.filter(b=>b.layer<section.roof);
-                        section.image=sf.pieceImages.preview({...section.model, bricks, cutaway:true});
+                        if(section.reverse) section.image=sf.pieceImages.preview({...section.model,reverseStudy:true});
+                        else {
+                            const bricks=section.model.bricks.filter(b=>b.layer<section.roof);
+                            section.image=sf.pieceImages.preview({...section.model, bricks, cutaway:true});
+                        }
                     } catch { /* Keep the original view if the studio is unavailable. */ }
                 }
                 if (!section.image) continue;
                 img.src=inside ? section.image : section.original;
-                img.alt=section.name+(inside ? ' before the roof goes on' : ' complete');
+                img.alt=section.name+(section.reverse ? (inside?' from behind':' from the front') : inside ? ' before the roof goes on' : ' complete');
             }
             look.setAttribute('aria-pressed',String(inside));
-            look.textContent=inside ? 'Show complete builds' : 'Preview interiors';
+            look.textContent=sections.values().next().value?.reverse ? (inside?'Show front view':'Show back view') :
+                inside ? 'Show complete builds' : 'Preview interiors';
         });
         function resetSections() {
+            showStudy(null);study.open=false;
             sections.clear(); look.hidden=true;
             look.setAttribute('aria-pressed','false');
             look.textContent='Preview interiors';
@@ -251,6 +276,8 @@
         const editIdea=dialog.querySelector('.sfconcept-edit'), close=dialog.querySelector('.sfconcept-close');
         let currentPath='custom', uploadTicket=0;
         function controls(working) {
+            inspect.disabled=working;
+            editIdea.disabled=working;
             look.disabled = custom.disabled = local.disabled = revise.disabled = working;
             upload.disabled = edit.disabled = working;
             build.disabled = working || !selection;
@@ -287,6 +314,7 @@
             editIdea.textContent=mosaic?'Change photo':'Edit idea';
             build.hidden=!reviewing || !selection;
             cards.hidden=!reviewing;
+            study.hidden=!reviewing||!picked;
             reference.hidden=working || !reference.childElementCount;
             if (working || composing) look.hidden=true;
             if (reviewing) look.hidden=!sections.size;
@@ -375,7 +403,7 @@
             if (!Design || !Art) return 'custom';
             if (referenceImage || Art.school(prompt)) return 'art';
             if (Art.artwork(prompt)) return 'art';
-            return Design.canSuggest(sf.generator,prompt) ? 'local' : 'custom';
+            return window.StudForgeFort?.matches(prompt)||Design.canSuggest(sf.generator,prompt) ? 'local' : 'custom';
         }
         async function ranked(items) {
             const list=await window.StudForgeRanking?.compare(items)||items;
@@ -389,6 +417,126 @@
                 (list[1].review?.tier!==0||list[0].review.score-list[1].review.score>.01)) list[0].suggested=true;
             return list;
         }
+        const study=dialog.querySelector('.sf-study'), views=study.querySelector('.sf-study-views');
+        const changes=study.querySelector('.sf-study-changes');
+        const planList=study.querySelector('ol'),critique=study.querySelector('p'),inspect=study.querySelector('button');
+        let picked;
+        const draftColors=()=>preferredColors(Object.keys(window.LEGO_COLORS || {}).filter(k=>!k.startsWith('LDRAW_')));
+        function showStudy(choice) {
+            picked=null;inspect.disabled=false;
+            study.hidden=true;
+            views.replaceChildren();changes.replaceChildren();planList.replaceChildren();critique.textContent='';
+            if(!choice?.image||(!choice.approved.sections&&!choice.fort))return;
+            picked=choice;
+            study.hidden=false;
+            const {approved,draft,fort}=choice;
+            const items=approved.sections || [
+                {name:'Gate and wall',attachment:fort.crossing==='gate'?'Raised crossing with arrow slits':'Arched gallery with vault ribs'},
+                {name:'Watchtower',attachment:fort.roof==='gable'?'Pitched lookout on posts':'Open crown between two spires'},
+                {name:'Dragon',attachment:'Four feet on the walkway, wings '+(fort.pose==='soaring'?'spread':'folded')},
+                {name:'Guards',attachment:'Bowman on the wall and knight at the gate'}
+            ];
+            for(const s of items){
+                const li=document.createElement('li');
+                li.textContent=s.name+(s.budget?' · target '+s.budget+' pieces':'')+' — '+s.attachment+(s.clearance?' · '+s.clearance:'');
+                planList.appendChild(li);
+            }
+            if(fort){
+                const swaps=[
+                    ['roof',fort.roof==='gable'?'battlements':'gable','Roof',fort.roof==='gable'?'Open the lookout':'Add a pitched roof'],
+                    ['crossing',fort.crossing==='gate'?'gallery':'gate','Wall',fort.crossing==='gate'?'Add gallery arches':'Use arrow slits'],
+                    ['pose',fort.pose==='soaring'?'mantled':'soaring','Dragon',fort.pose==='soaring'?'Fold the wings':'Spread the wings']
+                ];
+                for(const [key,value,section,label] of swaps) {
+                    const button=document.createElement('button');
+                    button.type='button';button.className='sfai-interior';button.textContent=label;
+                    button.addEventListener('click',async()=>{
+                        if(busy||picked!==choice||!dialog.open)return;
+                        const mine=revision;
+                        busy=true;controls(true);
+                        try{
+                            const item=window.StudForgeFort.build(sf.generator,conceptPrompt,approved.seed,{...fort,[key]:value});
+                            if(!item||item.faults.length)throw Error();
+                            const [checked]=await ranked([item]);
+                            if(mine!==revision||picked!==choice||!dialog.open)return;
+                            if(checked.review?.tier===2)throw Error();
+                            const id=JSON.stringify(item.opts.blueprint.ops[0].params);
+                            const existing=[...cards.children].find(c=>c.studyId===id);
+                            if(!existing&&!optionCard({...item,name:section+' variation · '+item.name},item.model,
+                                {name:item.name,direct:true,opts:item.opts,seed:item.seed},checked))throw Error();
+                            const target=existing||cards.lastElementChild;
+                            target?.scrollIntoView?.({block:'center',inline:'nearest'});
+                            target?.focus?.({preventScroll:true});
+                            status.textContent=section+' variation ready. Select it to use the change.';
+                            critique.textContent=status.textContent;
+                        }catch{
+                            if(mine===revision)critique.textContent='That variation needs a connection check. Your design is unchanged.';
+                        }finally{
+                            if(mine===revision){busy=false;controls(false);}
+                        }
+                    });
+                    changes.appendChild(button);
+                }
+            }
+            if(!choice.views) {
+                try {
+                    choice.views=[choice.image,sf.pieceImages.preview({...draft,reverseStudy:true}),sf.pieceImages.preview({...draft,cutaway:true})];
+                }catch { choice.views=[]; }
+            }
+            choice.views.forEach((src,i)=>{
+                if(!src)return;
+                const figure=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption');
+                img.src=src;img.alt=caption.textContent=['Front','Back','Overhead'][i];
+                figure.appendChild(img);figure.appendChild(caption);views.appendChild(figure);
+            });
+            inspect.hidden=!!choice.reviewed||!approved.selection||!approved.sections||!choice.views.every(Boolean)||new Set(choice.views).size!==3;
+            study.querySelector('small').hidden=inspect.hidden;
+            critique.textContent=choice.critique||'';
+        }
+        inspect.addEventListener('click',async()=>{
+            const current=picked,mine=revision;
+            if(!current||!current.approved.selection||current.reviewed||busy||inspect.hidden||!dialog.open)return;
+            const {approved}=current;
+            current.reviewed=true;
+            inspect.disabled=true;
+            controls(true);wait('REVIEWING…');
+            status.textContent='Reviewing three views and checking the proposed change…';
+            try{
+                const response=await call({mode:'concepts',review:1,prompt:conceptPrompt,shaped:true,shells:true,
+                    colors:draftColors(),selection:approved.selection,referenceImage:referenceImage||undefined,views:current.views},'critique');
+                if(mine!==revision||!dialog.open)return;
+                if(!response)throw Error();
+                current.critique=response.critique;
+                const next=response.concept;
+                if(!next){status.textContent='Review complete. The selected design is unchanged.';return;}
+                const checked=window.FORGE.blueprint.validate({...next.sketch,name:next.name});
+                if(!checked.ok||!next.selection)throw Error();
+                const model=sf.generator.generateFromPrompt(conceptPrompt,conceptVariant,{fasteners:2,bond:2,blueprint:checked.bp,
+                    mounts:approved.mounts,concept:{id:next.id,name:next.name},previewConcept:true});
+                const faults=window.StudForgeConcept.quality(model,approved.identity||conceptPrompt);
+                const support=window.StudForgeStructure?.inspect(model);
+                if(faults.length||!support||support.groups!==1||support.loose||support.balance||
+                    (approved.mounts?.length&&!model.fittings)||model.dims?.h<2)throw Error();
+                const [before,after]=[current.draft,model].map(m=>JSON.stringify(m.bricks.map(b=>[b.partId,b.color,b.x,b.y,b.z,b.rotY]).sort()));
+                if(before===after)throw Error();
+                const [item]=await ranked([{model}]);
+                const prior=window.StudForgeStructure.inspect(current.draft);
+                if(prior?.checks && support.checks?.length>prior.checks.length)throw Error();
+                if(mine!==revision||!dialog.open)return;
+                if(item.review?.tier===2||!optionCard({...next,name:'Revised · '+response.section,description:response.critique},model,
+                    {...approved,...next,mounts:approved.mounts}, {...item,reviewed:true,critique:response.critique}))throw Error();
+                status.textContent='Compare the revised '+response.section+' below. The original stays selected until you choose.';
+                cards.lastElementChild?.scrollIntoView?.({block:'nearest',inline:'nearest'});
+            }catch{
+                if(mine===revision)status.textContent='No verified revision was available. Your original design is still selected.';
+            }finally{
+                if(mine===revision){
+                    busy=false;restore();controls(false);inspect.disabled=false;
+                    showStudy(current);
+                }
+            }
+        });
+
         function optionCard(concept,draft,approved,comparison) {
             const card=document.createElement('button');
             card.type='button'; card.className='sfconcept-card'; card.setAttribute('aria-pressed','false');
@@ -400,16 +548,21 @@
                 img.src=image; img.alt=concept.name+' built from '+draft.bricks.length+' pieces';
                 card.appendChild(img);
                 const step=window.StudForgeConcept.interior(draft,approved.identity)?.step;
-                if (step!=null) {
+                if(comparison?.study){
+                    sections.set(img,{model:draft,reverse:true,original:image,name:concept.name});
+                    look.hidden=false; look.textContent='Show back view';
+                } else if (step!=null) {
                     const layers=[...new Set(draft.bricks.map(b=>b.layer))].sort((a,b)=>a-b);
                     sections.set(img,{model:draft,roof:layers[step+1],original:image,name:concept.name});
                     look.hidden=false;
                 }
-            } else if (concept.sketch && !concept.recipe) {
+            } else if (concept.sketch && !concept.recipe && !concept.sketch.ops.some(op=>op.op==='part')) {
                 card.innerHTML=window.StudForgeConcept.diagram(concept,window.LEGO_COLORS || {});
             } else return false;
             const add=(tag,text)=>{ const el=document.createElement(tag); el.textContent=text; card.appendChild(el); };
-            add('small',(approved.direct ? 'Ready to build' : '3D draft')+'  ·  '+draft.bricks.length+' pcs'+
+            const label=comparison?.study ? (approved.opts.concept.id==='planned-fort-v1'?'AI plan':'Local study') :
+                approved.direct ? 'Ready to build' : '3D draft';
+            add('small',label+'  ·  '+draft.bricks.length+' pcs'+
                 (draft.dims ? '  ·  '+draft.dims.w+' × '+draft.dims.d+' studs' : ''));
             add('strong',concept.name);
             if (comparison?.vault) {
@@ -440,9 +593,12 @@
                 if(review.matches) section.appendChild(document.createTextNode(' · '+review.matches+(review.matches===1?' common part pairing':' common part pairings')));
                 card.appendChild(section);
             }
+            const choice={approved,draft,image,fort:comparison?.study?approved.opts.blueprint.ops[0].params:null,
+                reviewed:comparison?.reviewed,critique:comparison?.critique};
+            if(choice.fort)card.studyId=JSON.stringify(choice.fort);
             card.addEventListener('click',()=>{
                 if(busy || edit.value.trim()!==conceptPrompt) return;
-                selection=approved; build.hidden=false; build.textContent=approved.direct?'Build in 3D':'Build this design';
+                selection=approved; showStudy(choice); build.hidden=false; build.textContent=approved.direct?'Build in 3D':'Build this design';
                 cards.querySelectorAll('button').forEach(c=>c.setAttribute('aria-pressed',String(c===card)));
                 build.disabled=false;
                 status.textContent=concept.name+(approved.direct ? ' selected. Build the model shown.' : ' selected. We’ll add details to this shape.');
@@ -450,7 +606,7 @@
             cards.appendChild(card);
             return true;
         }
-        async function readyIdeas(prompt,variant,mine) {
+        async function readyIdeas(prompt,variant,mine,plans=null) {
             let items;
             if (currentPath==='art') {
                 let data={identity:'Your image',referenceImage,sources:[],referenceStatus:'image'};
@@ -471,6 +627,8 @@
                     const opts={blueprint:c.recipe,concept:{id:c.id,name:c.name,identity:data.identity,sources:data.sources,referenceStatus:'image'}};
                     return {...c,seed:variant,opts,model:sf.generator.generateFromPrompt(prompt,variant,opts)};
                 });
+            } else if(window.StudForgeFort?.matches(prompt)&&!referenceImage) {
+                items=await ranked(window.StudForgeFort.options(sf.generator,prompt,variant,plans));
             } else {
                 items=await ranked(Design.options(sf.generator,prompt,variant));
             }
@@ -483,6 +641,7 @@
                 optionCard(item,item.model,{name:item.name,direct:true,opts:item.opts,seed:item.seed},item);
             }
             status.textContent=cards.childElementCount ?
+                items[0]?.study ? 'Compare both sides. These designs still need physical checks.' :
                 (currentPath==='art' ? 'Choose a finish. Each design uses the pictured reference.' : 'Choose a design to build.') :
                 'No ready build passed the checks. Try Custom 3D for a new design.';
         }
@@ -511,11 +670,16 @@
                     unlocked=true;
                     const label=document.getElementById('home-ai-status'); if (label) label.textContent='Your prompt goes to OpenAI and uses credits.';
                 }
-                status.textContent='Creating 3D drafts and checking how the bricks fit…';
+                status.textContent=!referenceImage&&window.StudForgeFort?.matches(prompt)?
+                    'Choosing an AI layout from the castle assemblies…':'Creating 3D drafts and checking how the bricks fit…';
                 const B = window.FORGE && window.FORGE.blueprint;
-                const data = await call({ mode:'concepts', shaped:true, shells:true, prompt, variant, subject:subjectFor(prompt), colors:preferredColors(Object.keys(window.LEGO_COLORS || {}).filter(k=>!k.startsWith('LDRAW_'))), referenceImage:referenceImage || undefined, correction }, 'concepts');
+                const data = await call({ mode:'concepts', shaped:true, shells:true, prompt, variant, subject:subjectFor(prompt), colors:draftColors(), referenceImage:referenceImage || undefined, correction }, 'concepts');
                 if (mine !== revision || !dialog.open) return;
                 if (!data || !B || !window.StudForgeConcept) { status.textContent = message(); return; }
+                if(Array.isArray(data.plans)&&!referenceImage&&window.StudForgeFort?.matches(prompt)){
+                    await readyIdeas(prompt,variant,mine,data.plans);
+                    return;
+                }
                 if (data.sources?.length || data.referenceImage || referenceImage) paintReference(data);
                 status.textContent = data.message || 'Choose a sketch to continue.';
                 const rejected = [], reports = [], footprints = new Set(), accepted = [];
@@ -531,6 +695,10 @@
                     const draft = sf.generator.generateFromPrompt(prompt, variant, { fasteners:2, bond:2, mounts, blueprint: checked.bp, concept: { id: concept.id, name: concept.name }, previewConcept: true });
                     const faults = window.StudForgeConcept.quality(draft, data.identity || prompt);
                     if (draft?.dims) {
+                        if(checked.bp.ops.some(op=>op.op==='part')){
+                            const support=window.StudForgeStructure?.inspect(draft);
+                            if(support&&support.groups>1)faults.push('Connect every section of the foundation with overlapping plates.');
+                        }
                         const fingerprint=JSON.stringify(draft.bricks.map(b=>[b.partId,b.x,b.y,b.z,b.rotY]).sort());
                         if (footprints.has(fingerprint)) continue;
                         footprints.add(fingerprint);
@@ -631,7 +799,7 @@
                         status.textContent = message();
                         break;
                     }
-                    const metadata = { id: approved.id, name: approved.name, identity: approved.identity, sources: approved.sources || [], referenceStatus: approved.referenceStatus, sketch: approved.sketch };
+                    const metadata = { id: approved.id, name: approved.name, identity: approved.identity, sources: approved.sources || [], referenceStatus: approved.referenceStatus, sections:approved.sections, sketch: approved.sketch };
                     const opts = { fasteners:2, bond:2, blueprint: d.blueprint, concept: metadata, mounts:approved.mounts };
                     const candidate = sf.generator.generateFromPrompt(prompt, conceptVariant, opts), faults = window.StudForgeConcept.quality(candidate, approved.identity || prompt);
                     if(approved.mounts?.length&&!candidate.fittings) {
@@ -714,7 +882,7 @@
                 return;
             }
             if (!prompt) return;
-            if (!enabled() && window.StudForgeArena?.matches(prompt)) {
+            if (!enabled() && (window.StudForgeArena?.matches(prompt)||window.StudForgeFort?.matches(prompt))) {
                 e.stopImmediatePropagation(); e.preventDefault();
                 if (!busy) chooseConcepts(prompt,0);
                 return;
@@ -772,7 +940,17 @@
             labelInterior();
             const bp = model && model.blueprint, brief = model && model.brief;
             take.classList.remove('local', 'designed'); take.textContent = '';
-            if(window.StudForgeTechniques&&['test-lander','test-sunset','test-gearbox','test-gears'].includes(model?.concept?.id)){
+            if(window.StudForgeFort&&bp?.ops?.[0]?.op==='fort-v1'){
+                if(sf.viewer?.spherical&&!sf.viewer.sharedPose){
+                    sf.studio?.setSpin(false);
+                    sf.viewer.spherical.theta=.36;
+                    sf.viewer.spherical.phi=1.28;
+                    sf.viewer.updateCameraPosition();
+                }
+                take.classList.add('designed');
+                take.textContent=model.concept?.id==='planned-fort-v1'?'PROTOTYPE · AI plan, local assemblies':'PROTOTYPE · Local castle study';
+            }
+            else if(window.StudForgeTechniques&&['test-lander','test-sunset','test-gearbox','test-gears'].includes(model?.concept?.id)){
                 take.classList.add('designed');take.textContent='TEST EXAMPLE · Generated locally';
             }
             else if (bp?.ops?.[0]?.op==='art') { take.classList.add('designed'); take.textContent='BRICK ART · '+(model.concept?.identity || 'Your reference'); }
@@ -793,7 +971,7 @@
             get mode() { return mode; }, set mode(m) { setMode(m); },
             get enabled() { return enabled(); }, set enabled(v) { setMode(v ? 'brief' : 'off'); },
             previewLocal(prompt) {
-                if (!Design?.canSuggest(sf.generator,prompt)) return false;
+                if (!window.StudForgeFort?.matches(prompt)&&!Design?.canSuggest(sf.generator,prompt)) return false;
                 if(!busy) chooseConcepts(prompt,0);
                 return true;
             },

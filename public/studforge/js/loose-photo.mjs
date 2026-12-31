@@ -1,4 +1,4 @@
-import { findPieces, estimatePitch, calibrate, ranker, scaleOptions, scanRows } from './loose-photo-core.mjs?v=2';
+import { splitPiece, findPieces, estimatePitch, calibrate, ranker, scaleOptions, scanRows } from './loose-photo-core.mjs?v=3';
 
 export {kitScan,countScan} from './loose-photo-core.mjs?v=2';
 
@@ -22,14 +22,14 @@ async function decode(file) {
         ctx.drawImage(image,0,0,canvas.width,canvas.height);
         const frame=ctx.getImageData(0,0,canvas.width,canvas.height);
         const fingerprint=await crypto.subtle.digest('SHA-256',frame.data);
-        return {canvas,...findPieces(frame),stamp:Array.from(new Uint8Array(fingerprint)).join('-')};
+        return {canvas,frame,...findPieces(frame),stamp:Array.from(new Uint8Array(fingerprint)).join('-')};
     } catch {throw Error('Could not read this photo. Try a smaller JPG or PNG with the whole tray in focus.');}
     finally { URL.revokeObjectURL(url); }
 }
 
 const steps=['Photo','Identify','Save'];
 const hint=`<ol class="scan-tips">
-    <li><b>Start with 5–15 pieces.</b> Place them studs up in a single layer. Leave about two studs between pieces.</li>
+    <li><b>Keep the tops visible.</b> Place pieces studs up in one layer. Touching is OK. Separate matching colors when possible.</li>
     <li><b>Use a plain, matte surface.</b> Try white paper for dark pieces or charcoal for light ones. Use soft daylight without flash or hard shadows.</li>
     <li><b>Shoot straight down.</b> Keep a clear border on all sides. Include a brick you know to set the scale. Tap to focus.</li></ol>`;
 
@@ -37,6 +37,7 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
     const suggest=ranker(catalog,kit?.remaining);
     const available=key=>!kit || (kit.remaining.get(key)||0)>tray.pieces.filter(p=>p.key===key).length;
     const target=kit?esc(kit.title)+' · '+esc(label):esc(label);
+    let firstCut,undoCut;
     let tray,at=0,scale,anchor,summary=false,bin='',condition='used',adding=false,query='',pageSize=8;
     const btn=(act,name,arg='',primary=false)=>button('scan-'+act,name,arg,primary?'stock-primary':'');
     const pending=p=>!p.key&&!p.skip;
@@ -45,13 +46,13 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
     const discard=()=>!dirty() || confirm('Discard the pieces you confirmed in this photo?');
     function clear() {
         if (tray) tray.canvas.width=0;
-        tray=null;at=0;scale=anchor=null;summary=adding=false;query=bin='';condition='used';pageSize=8;
+        tray=null;firstCut=undoCut=null;at=0;scale=anchor=null;summary=adding=false;query=bin='';condition='used';pageSize=8;
     }
     function capture() {
         return `<section class="scan-start">
-            <div><small>PHOTO PILOT · ${kit?'KIT CHECK':'LOOSE PARTS'}</small><h3>${kit?'Scan uncounted parts':'Scan your pieces'}</h3>
+            <div><small>PHOTO SCAN · ${kit?'KIT CHECK':'LOOSE PARTS'}</small><h3>${kit?'Scan uncounted parts':'Scan your pieces'}</h3>
             ${kit?'<p>'+esc(kit.title)+'. Only use pieces you haven’t counted yet. Check figures separately.</p>':''}
-            <p>Spread pieces apart on a plain sheet in soft light. Take a photo from above, then check each suggested match.</p>
+            <p>Use a plain sheet in soft light. Pieces can touch, but keep them in one layer. Take a photo from above, then check each suggested match.</p>
             <div class="scan-guide" aria-hidden="true">${[8,2,4,2,6].map((n,i)=>`<span class="piece-${i}">${'<i></i>'.repeat(n)}</span>`).join('')}</div>
             <div class="stock-actions">${btn('camera','Take photo','',true)}${btn('file','Choose photo')}</div>
             <input id="scan-camera" type="file" accept="image/*" capture="environment" hidden>
@@ -75,7 +76,7 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
         const pins=pieces.map((r,i)=>`<button type="button" data-act="scan-pick" data-arg="${i}"
             class="scan-pin ${r.key?'checked':r.skip?'skipped':''}" aria-current="${i===at}"
             aria-label="Piece ${i+1}, ${r.key?'confirmed':r.skip?'skipped':'unconfirmed'}"
-            style="left:${100*r.x/canvas.width}%;top:${100*r.y/canvas.height}%;width:${100*r.w/canvas.width}%;height:${100*r.h/canvas.height}%">
+            style="left:${100*(r.cx??r.x+r.w/2)/canvas.width}%;top:${100*(r.cy??r.y+r.h/2)/canvas.height}%;width:${100*(r.long||r.w)/canvas.width}%;height:${100*(r.short||r.h)/canvas.height}%;--tilt:${r.theta||0}rad">
             <b>${i+1}</b></button>`).join('');
         const calibration=p && !p.manual && !p.clipped?`<label>Known size in studs
             <select id="scan-scale"><option value="">${anchor==null?'Estimate from tray':anchor===at?'Reset to estimate':'Using piece '+(anchor+1)}</option>
@@ -83,11 +84,14 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
         return `<div class="scan-work"><div class="scan-left">
             <div class="scan-status"><b aria-live="polite">${count} confirmed · ${pieces.length-left-count} skipped · ${left} left</b>${btn('retake','Retake')}</div>
             <progress class="scan-progress" aria-label="Pieces reviewed" max="${pieces.length || 1}" value="${pieces.length-left}"></progress>
-            <div class="scan-frame ${adding?'marking':''}" style="aspect-ratio:${canvas.width}/${canvas.height};--tray-width:${40*canvas.width/canvas.height}dvh">
-                <canvas id="scan-tray" aria-label="Your photo"></canvas>${pins}</div>
-            ${crowded?'<p role="alert">Some pieces may be touching or hidden. Use a smaller batch or check the outlines.</p>':''}
-            <p>${adding?'Tap the center of a missed piece.':pieces.length?'Check every outline. Skip merged shapes and mark each piece separately.':'No clear shapes found. Try better contrast or mark pieces by hand.'}</p>
-            <div class="stock-actions">${btn('mark',adding?'Cancel mark':'＋ Mark a piece')}${left===0&&count?btn('summary','Review '+count+' pieces','',true):''}</div>
+            <div class="scan-frame ${pieces.length>20?'dense':''} ${adding?'marking':''}" style="aspect-ratio:${canvas.width}/${canvas.height};--tray-width:${40*canvas.width/canvas.height}dvh">
+                <canvas id="scan-tray" aria-label="Your photo"></canvas>${pins}${firstCut?`<i class="scan-cut" style="left:${100*firstCut.x/canvas.width}%;top:${100*firstCut.y/canvas.height}%"></i>`:''}</div>
+            <p aria-live="polite">${adding==='split'?(firstCut?'Now tap the center of the second piece.':'Inside the selected outline, tap the center of the first piece.'):
+                adding?'Tap the center of a missed piece.':pieces.length?(crowded?'Check for missed or extra outlines. ':'')+'Tap a piece to review it. Split pairs or skip extra outlines.':'No clear shapes found. Try better contrast or mark pieces by hand.'}</p>
+            <div class="stock-actions">${btn('mark',adding?'Cancel':'＋ Mark a piece')}
+            ${!adding && p && !p.manual && pending(p)?btn('split','Split pair'):''}
+            ${!adding && undoCut && undoCut.parts.every(pending)?btn('undo-split','Undo split'):''}
+            ${left===0&&count?btn('summary','Review '+count+' pieces','',true):''}</div>
             </div>
             ${p?`<section class="scan-detail">
             <div class="scan-status"><div class="scan-arrows"><button type="button" aria-label="Previous piece" data-act="scan-previous">←</button><b>Piece ${at+1} / ${pieces.length}</b><button type="button" aria-label="Next piece" data-act="scan-next">→</button></div>
@@ -100,7 +104,7 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
             <label>Search by part number or color<input id="scan-search" autocomplete="off" type="search" value="${esc(query)}" placeholder="Try 3001 red or plate 1 x 2"></label>
             <div id="scan-results">${matches()}</div>
             <div id="scan-guesses" ${query.trim()?'hidden':''}>
-            ${choices.length?`<small>Suggested by shape and color. Check height and details.</small>${choices.map(c=>option(c.key)).join('')}`:
+            ${choices.length?`<small>${choices[0].size} studs · ${p.grid && p.size==null?'Repeating stud pattern. ':'Estimated footprint. '}Check height and color.</small>${choices.map(c=>option(c.key)).join('')}`:
                 '<p>No reliable suggestion. Search the catalog, skip this piece or try another photo.</p>'}
             </div>`:''}
             </section>`:''}</div>`;
@@ -150,7 +154,7 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
         say();refresh();view.scrollTop=0;
     }
     function select(i) {
-        at=i;query='';pageSize=8;adding=false;
+        at=i;query='';pageSize=8;adding=false;firstCut=null;
         refresh(true);
     }
     function mark(event) {
@@ -158,7 +162,27 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
         const cx=(event.clientX-box.left)/box.width*img.width,cy=(event.clientY-box.top)/box.height*img.height;
         const size=Math.min(img.width,img.height)*.11;
         if(tray.pieces.length>=60) throw Error('Try a smaller batch.');
-        if(tray.pieces.some(p=>!p.skip&&cx>=p.x&&cy>=p.y&&cx<=p.x+p.w&&cy<=p.y+p.h))
+        if(adding==='split') {
+            const parent=tray.pieces[at],point={x:cx,y:cy};
+            if(!pending(parent)||cx<parent.x||cx>parent.x+parent.w||cy<parent.y||cy>parent.y+parent.h)
+                throw Error('Tap inside the selected outline.');
+            if(!firstCut){firstCut=point;refresh();return;}
+            const parts=splitPiece(parent,tray.frame,firstCut,point);
+            firstCut=null;
+            if(!parts){refresh();throw Error('Tap farther apart, once on each piece.');}
+            undoCut={parent,parts,index:at};
+            tray.pieces.splice(at,1,...parts);
+            if(anchor===at)anchor=null;
+            if(anchor>at)anchor++;
+            if(anchor==null)scale=estimatePitch(tray.pieces);
+            return select(at);
+        }
+        if(tray.pieces.some(p=>{
+            if(p.skip)return false;
+            if(p.manual)return cx>=p.x&&cy>=p.y&&cx<=p.x+p.w&&cy<=p.y+p.h;
+            const x=cx-p.cx,y=cy-p.cy,c=Math.cos(p.theta),s=Math.sin(p.theta);
+            return Math.abs(c*x+s*y)<=p.long/2 && Math.abs(c*y-s*x)<=p.short/2;
+        }))
             throw Error('This area is already marked. Skip the old outline first.');
         tray.pieces.push({manual:true,x:Math.max(0,Math.min(img.width-size,cx-size/2)),
             y:Math.max(0,Math.min(img.height-size,cy-size/2)),w:size,h:size});
@@ -184,7 +208,18 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
             case 'pick': return select(Number(key));
             case 'next': return select((at+1)%list.length);
             case 'previous': return select((at+list.length-1)%list.length);
-            case 'mark': adding=!adding;refresh();view.scrollTop=0;return;
+            case 'undo-split': {
+                if(!undoCut||!undoCut.parts.every(pending))return;
+                const {index,parent}=undoCut;
+                undoCut=null;list.splice(index,2,parent);
+                if(anchor===index||anchor===index+1)anchor=null;
+                if(anchor>index+1)anchor--;
+                if(anchor==null)scale=estimatePitch(list);
+                return select(index);
+            }
+            case 'split': if(!p||!pending(p)||p.manual)return;
+                adding='split';firstCut=null;refresh();view.scrollTop=0;return;
+            case 'mark': firstCut=null;adding=!adding;refresh();view.scrollTop=0;return;
             case 'reset': p.key=null;return select(at);
             case 'more': pageSize+=8;refresh();return;
             case 'scale':

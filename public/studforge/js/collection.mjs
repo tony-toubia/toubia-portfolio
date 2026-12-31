@@ -72,7 +72,7 @@ function init() {
     const tabs = { overview:'Vault', sets:'My sets', loose:'Loose parts', market:'Marketplace', builds:'What can I build?', backup:'Import & export' };
     const api = accounts(), login = modal.querySelector('#stock-login');
     const membershipPanel=membership({api,view,button,escape});
-    let testMember=false, cameraPilot=false, scanner, lastPhoto;
+    let testMember=false, canScan=false, scanner, lastPhoto;
     const photoHistory=new Map();
     const undo = modal.querySelector('#stock-undo');
     const inspect = modal.querySelector('#stock-inspect'), photos = modal.querySelector('#stock-photos');
@@ -386,7 +386,7 @@ function init() {
         const copies=stock().copies.length;
         const model = design();
         const gaps=openShortages().length;
-        const add = cameraPilot ? button('scanNow','Scan bricks') : button('pick','Add loose bricks');
+        const add = canScan ? button('scanNow','Scan bricks') : button('pick','Add loose bricks');
         return `<section class="stock-progress vault-start">
             <h3>${free ? fmt(free)+' loose bricks available' : copies ? fmt(copies)+' sets in your Vault' : 'Add your first bricks'}</h3>
             <p>${free ? 'Find builds that fit the pieces you have.' : 'Add a set by number or count loose bricks to see what you can build.'}</p>
@@ -413,7 +413,7 @@ function init() {
         const unresolved = rows.filter(row=>!row.key);
         const canTrade = !cloud || provider==='passkey';
         const countFirst = !stock().lots.length && missing.size > 0;
-        const add = button(cameraPilot?'scanNow':'pick', cameraPilot?'Scan bricks':'Add loose bricks', '', countFirst?'stock-primary':'');
+        const add = button(canScan?'scanNow':'pick', canScan?'Scan bricks':'Add loose bricks', '', countFirst?'stock-primary':'');
         const label = missing.size ? fmt(missing.size)+' unmatched' : unknown?'Check the remaining pieces':'Ready to build';
         return `<section class="vault-meter">
             <strong style="--percent:${percent}%">${percent}%</strong>
@@ -469,7 +469,8 @@ function init() {
         membershipPanel.reset();
         scanner?.clear();
         scanner=null;lastPhoto=null;
-        cameraPilot=session.provider==='passkey' && ['simulate','sandbox'].includes(session.checkout);
+        // Recognition stays on-device. Existing collection checks govern saves.
+        canScan=!session.error && !!globalThis.crypto?.subtle && typeof Image==='function';
         testMember=session.provider==='passkey' && !!session.checkout;
         provider = session.provider;
         inviteOnly = session.inviteOnly;
@@ -514,10 +515,10 @@ function init() {
             else if (toMarket==='choose') go('choose');
             else if (toMarket==='builds') go('builds');
             else if (toMarket==='shortages') go(openShortages().length?'shopping':'builds','almost');
-            else if (toMarket?.search) go('pick','',toMarket.search);
+            else if (typeof toMarket?.search==='string' && toMarket.search) go('pick','',toMarket.search);
             else if (toMarket==='scan') {
                 go('loose');
-                if (cameraPilot) await guarded(startScan);
+                if (canScan) await guarded(startScan);
             } else if (toMarket==='account' && session.configured) go('account');
             else if (toMarket && (!cloud || provider==='passkey')) await enterMarket();
             else if (copies.length === 1) go('check', copies[0].id);
@@ -741,7 +742,7 @@ function init() {
             <p>${!gap.uncounted ? 'Complete' : copy.reviewed ? fmt(gap.uncounted)+' missing · '+fmt(gap.available)+' available loose · '+fmt(gap.short)+' still needed'
                 : fmt(gap.uncounted)+' left to count · '+fmt(gap.available)+' available loose'}</p></div>
             <div class="stock-actions">${gap.available && !copy.sale ? button('move', 'Move from loose (' + fmt(gap.available) + ')','','stock-primary') : ''}
-            ${cameraPilot && !copy.sale && !held(copy.id) && Object.keys(gap.missing).some(k=>k.startsWith('p:')) ? button('startScan','Scan into kit','','stock-primary') : ''}
+            ${canScan && !copy.sale && !held(copy.id) && Object.keys(gap.missing).some(k=>k.startsWith('p:')) ? button('startScan','Scan into kit','','stock-primary') : ''}
             ${gap.uncounted && !copy.sale ? button('review',copy.reviewed ? 'Reopen count' : 'Finish count') : ''}
             ${gap.uncounted && copy.reviewed ? button('missing','Missing CSV') : ''}${copy.reviewed && gap.short && gap.available ? button('short','Still needed CSV') : ''}
             ${gap.uncounted && copy.reviewed && !copy.sale ? button('shopping','Shopping list') : ''}
@@ -774,9 +775,9 @@ function init() {
     }
 
     async function startScan() {
-        if(!cameraPilot || !['loose','check'].includes(page)) return;
+        if(!canScan || !['loose','check'].includes(page)) return;
         const origin=page;
-        const {loosePhoto,kitScan,countScan}=await import('./loose-photo.mjs?v=4');
+        const {loosePhoto,kitScan,countScan}=await import('./loose-photo.mjs?v=6');
         if (!modal.open || page!==origin) return;
         const kit=origin==='check'?kitScan(catalog,current()):null;
         if(kit && held(kit.id)) throw Error('This set is reserved.');
@@ -807,8 +808,8 @@ function init() {
     function loose() {
         const lots = stock().lots;
         return `<div class="stock-actions"><h3>${fmt(total(lots))} loose · ${fmt(lots.reduce((s,l) => s + l.sale,0))} for sale</h3>
-            ${cameraPilot?button('startScan','Scan pieces','','stock-primary'):''}
-            ${button('pick','+ Add parts','',cameraPilot?'':'stock-primary')}</div>
+            ${canScan?button('startScan','Scan pieces','','stock-primary'):''}
+            ${button('pick','+ Add parts','',canScan?'':'stock-primary')}</div>
             ${lots.length ? toolbar('Search parts',{all:'All stock',dup:'Duplicates',sale:'For sale',free:'Free to build'}) :
             `<div class="stock-empty"><h3>Start a parts bin</h3><p>Look up a part number or import a list of loose pieces. Keep assembled sets separate.</p>${button('backup','Import CSV')}</div>`}`;
     }
@@ -1350,7 +1351,12 @@ function init() {
             },'loose');
         });
     });
-    sf.collection = { open, compare, palette:() => vaultPalette(pool() || []), owns:id => owned.has(physicalSet(id)) };
+    sf.collection = { open, compare,
+        async audit(model) {
+            await loadCatalog();
+            return matchBuild(model,new Map(),catalog,sf.buy.unitPrice);
+        },
+        palette:() => vaultPalette(pool() || []), owns:id => owned.has(physicalSet(id)) };
     sf.on('home',() => {if(db) paintPanel();});
     launcher.onclick = () => open();
     const accountButton=document.getElementById('home-account');

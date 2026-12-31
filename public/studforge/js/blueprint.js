@@ -205,7 +205,11 @@ window.FORGE = window.FORGE || { builders: [], helpers: {} };
         const art = rawOps[0];
         if (rawOps.length===1 && art?.op==='art' && window.StudForgeArt?.valid(art,{w,d}))
             ops.push({op:'art', finish:art.finish, rows:art.rows.slice()});
-        else rawOps.forEach((o, i) => { const v = validateOp(o, i, errors); if (v) ops.push(v); });
+        else if (rawOps.length===1 && art?.op==='fort-v1' && w===40 && d===20 && base.color==='DARK_GREY' && window.StudForgeFort) {
+            const params=window.StudForgeFort.clean(art.params);
+            if(params) ops.push({op:'fort-v1',params});
+            else errors.push('Invalid castle study');
+        } else rawOps.forEach((o, i) => { const v = validateOp(o, i, errors); if (v) ops.push(v); });
         if (errors.length) return { ok: false, errors, bp: null };
         const bp = { name: str(raw.name, 60) || 'Custom Creation', description: str(raw.description, 220), base: { w, d, color: base.color }, ops };
         const tagline = str(raw.tagline, 120); if (tagline) bp.tagline = tagline;
@@ -244,6 +248,7 @@ window.FORGE = window.FORGE || { builders: [], helpers: {} };
                 let r = null;
                 if (op.op === 'box') { if (op.hollow) g.shell(op.x0, op.x1, op.z0, op.z1, op.y0, op.y1, op.color); else g.box(op.x0, op.x1, op.z0, op.z1, op.y0, op.y1, op.color); }
                 else if (op.op === 'art') window.StudForgeArt.build(g,bp.base,op);
+                else if (op.op === 'fort-v1') window.StudForgeFort.assemble(c,op.params);
                 else if (op.op === 'oval' || op.op === 'taper') {
                     window.StudForgeShape.cells(op,(x,y,z)=>g.set(x,y,z,op.color));
                 }

@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual, createHash } from 'node:crypto';
 import sharp from 'sharp';
 
 export type ReferenceSource = { title: string; url: string };
-export type Concept = { id: string; name: string; description: string; features: string[]; mounts?: Mount[]; sketch: { base: { w: number; d: number; color: string }; ops: Record<string, unknown>[] } };
+export type Concept = { id: string; name: string; description: string; features: string[]; sections?: import('./design-plan').Section[]; mounts?: Mount[]; sketch: { base: { w: number; d: number; color: string }; ops: Record<string, unknown>[] } };
 const trainNames = ['reduction','equal','speedup','idler'] as const;
 type Mount = { x:number; y:number; z:number; color:string } & ({kind:'panel'|'flap'}|{kind:'crank';depth:4|6|8}|{kind:'gears';depth:6;train:typeof trainNames[number]});
 export function mountRequests(raw:unknown,colors:string[],base:Concept['sketch']['base'],drives=false,gears=false):Mount[] {
@@ -32,8 +32,30 @@ export type ConceptSelection = { prompt: string; concept: Concept; sources: Refe
 export const isFlatMosaic = (concept: Concept) => concept.sketch.ops.length > 0 && concept.sketch.ops.every(op => op.op === 'box' && !op.hollow && op.y0 === 1 && op.y1 === 1);
 
 /** Closed objects and required properties for strict Responses API output. */
-export function conceptSchema(colors: string[], shaped = false, shells = false, mounts = false, drives = false, gears = false) {
-  const object = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+// Anchor at the lowest X/Z corner of the rotated footprint, in whole studs.
+// The concept pass only accepts ordinary stud-mounted parts, never arbitrary
+// transforms, links, host inserts, or one half of a hinge.
+export const draftParts: Record<string,[string,number,number,number]> = {
+  '3659':['arch',1,4,3], '3455':['arch',1,6,3], '3308':['arch',1,8,6],
+  '3040':['slope',1,2,3], '3039':['slope',2,2,3], '3037':['slope',4,2,3],
+  '54200':['cheese slope',1,1,2], '15068':['curved slope',2,2,2], '11477':['curved slope',1,2,2],
+  '3062':['round brick',1,1,3], '3941':['round brick',2,2,3],
+  '59900':['cone',1,1,3], '3942':['cone',2,2,6], '553':['dome',2,2,3],
+  '4073':['round plate',1,1,1], '98138':['round tile',1,1,1], '2412':['grille tile',1,2,1],
+};
+export function draftPart(raw:Record<string,unknown>,base:Record<string,unknown>) {
+  const {id,x,y,z,rotY,color}=raw;
+  if(typeof id!=='string'||!Object.hasOwn(draftParts,id)||typeof color!=='string'||
+      ![x,y,z,rotY,base.w,base.d].every(Number.isInteger))return null;
+  const [,w,d,h]=draftParts[id];
+  const q=Number(rotY);
+  if(q<0||q>3||Number(y)<1||Number(y)+h-1>48||Number(x)<0||Number(z)<0||
+      Number(x)+(q%2?d:w)>Number(base.w)||Number(z)+(q%2?w:d)>Number(base.d))return null;
+  return {op:'part',id,color,x,y,z,rotY};
+}
+
+export function conceptSchema(colors: string[], shaped = false, shells = false, mounts = false, drives = false, gears = false, pieces = false, patterns:string[] = []) {
+  const object = <T extends Record<string,unknown>>(properties:T) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
   const string = { type: 'string' }, coord = { type: 'integer', description: 'Integer grid coordinate; x/z within base, y 1–48 plates.' }, color = { type: 'string', enum: [...new Set(colors)] };
   const base = object({ w: { type: 'integer', description: '6–32 studs wide' }, d: { type: 'integer', description: '6–32 studs deep' }, color });
   const rect = { x0: coord, x1: coord, z0: coord, z1: coord, color };
@@ -45,14 +67,19 @@ export function conceptSchema(colors: string[], shaped = false, shells = false, 
   const trim=object({kind:{type:'string',enum:['panel','flap']},x:coord,z:coord,y:coord,color});
   const drive=object({kind:{type:'string',const:'crank'},x:coord,z:coord,y:coord,color,depth:{type:'integer',enum:[4,6,8]}});
   const train=object({kind:{type:'string',const:'gears'},x:coord,z:coord,y:coord,color,depth:{type:'integer',enum:[6]},train:{type:'string',enum:trainNames}});
-  const forms = [form('box'), floor('slab')];
+  const forms: Record<string,unknown>[] = [form('box'), floor('slab')];
   if (shaped) forms.push(form('oval'), form('taper'));
   if (shells) forms.push(floor('ovaldeck'));
+  if (pieces) forms.push(object({op:{type:'string',const:'part'},id:{type:'string',enum:Object.keys(draftParts)},
+    color,x:coord,y:coord,z:coord,rotY:{type:'integer',enum:[0,1,2,3]}}));
+  if(patterns.length) forms.push(object({op:{type:'string',const:'pattern'},id:{type:'string',enum:patterns},
+    color,trim:color,x:coord,y:coord,z:coord,rotY:{type:'integer',enum:[0,1,2,3]}}));
   return object({
     identity: string, requiresReference: { type: 'boolean' }, referenceStatus: { type: 'string', enum: ['image', 'sources', 'imagined', 'unresolved'] }, message: string,
     sources: { type: 'array', items: object({ title: string, url: string }) },
     concepts: { type: 'array', description: 'Return 1–3 recognizable options, or empty only for an unresolved reference.', items: object({
       id: string, name: string, description: string, features: { type: 'array', items: string, description: '3–5 visible distinguishing features' },
+      ...(patterns.length ? {sections:{type:"array",items:object({name:string,attachment:string,clearance:string,budget:{type:"integer"},count:{type:"integer"}})}} : {}),
       ...(mounts ? {mounts:{type:'array',description:drives?'One drive alone or up to four trim details. Empty when unused.':'Zero to four optional connections on the front of the model.',
         items:drives?{anyOf:gears?[trim,drive,train]:[trim,drive]}:trim}} : {}),
       sketch: object({ base, ops: { type: 'array', description: '12–32 operations, never more than 32. Preserve room for details within the final 60-operation limit.', items: { anyOf: forms } } }),

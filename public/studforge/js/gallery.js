@@ -81,7 +81,7 @@
         const localId = sp.get('build');
         if (localId) {
             const entry = [...store.get(KEY_GALLERY, []), ...store.get(KEY_RECENT, [])].find(e => e && (e.resumeId || e.id) === localId && e.opts?.blueprint);
-            if(entry?.opts?.mounts?.length)return {mounted:entry};
+            if(entry?.opts?.mounts?.length||entry?.opts?.blueprint?.ops?.[0]?.op==='fort-v1')return {mounted:entry};
             return entry ? { prompt: entry.prompt, variant: entry.variant | 0, opts: compactOpts(entry.opts) } : null;
         }
         const prompt = (sp.get('idea') || '').trim();
@@ -406,7 +406,13 @@
             if (e.ref && sf.reference) sf.reference.load(e.ref);
             else {
                 const open=()=>{sf.setPrompt(e.prompt);sf.forge(e.prompt,e.variant|0,{fasteners:e.tags?.includes('Starter idea')?2:0,...compactOpts(e.opts)});};
-                if(e.opts?.mounts?.length) {
+                if(e.opts?.blueprint?.ops?.[0]?.op==='fort-v1'){
+                    const before=sf.model;
+                    await window.StudForgeFortReady;
+                    if(before!==sf.model)return;
+                    if(!window.StudForgeFort||!compactOpts(e.opts).blueprint)return sf.toast('The castle design could not load. Please reload and try again.');
+                    open();
+                } else if(e.opts?.mounts?.length) {
                     const before=sf.model;
                     const pilot=window.StudForgeTechniques||await window.StudForgeTechniquesReady;
                     if(before!==sf.model)return;

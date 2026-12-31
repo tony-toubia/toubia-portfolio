@@ -258,14 +258,18 @@
 #collection .scan-frame.marking { cursor:crosshair; outline:2px solid var(--lego-yellow); }
 #collection .marking .scan-pin { pointer-events:none; }
 #collection button.scan-pin {
+    transform:translate(-50%,-50%) rotate(var(--tilt)); min-width:0;
     position:absolute; display:block; padding:0; min-height:0; background:transparent; border:2px solid white;
     border-radius:4px; box-shadow:0 0 0 1px #0008; color:white; touch-action:manipulation;
 }
 #collection .scan-pin b {
-    position:absolute; left:0; top:0; transform:translate(-25%,-35%); display:grid; place-items:center;
+    position:absolute; left:0; top:0; transform:translate(-25%,-35%) rotate(calc(-1 * var(--tilt))); display:grid; place-items:center;
     border-radius:50%; font:700 12px/1 var(--font-mono); width:22px; height:22px; background:#122034; border:2px solid;
 }
 #collection .scan-pin.checked { border-color:#5dfabc; color:#5dfabc; }
+#collection .dense .scan-pin[aria-current=false] { border-width:1px; }
+#collection .dense .scan-pin[aria-current=false]:not(:hover):not(:focus-visible) b { display:none; }
+#collection .scan-cut { position:absolute; pointer-events:none; width:13px; height:13px; border-radius:50%; background:#ffce22; border:2px solid #121d2c; transform:translate(-50%,-50%); z-index:5; }
 #collection .scan-pin.skipped { opacity:.55; border-style:dashed; }
 #collection .scan-pin[aria-current=true] { border-color:var(--lego-yellow); color:var(--lego-yellow); z-index:2; opacity:1; box-shadow:0 0 0 2px #1d2633; }
 #collection .scan-pin[aria-current=true] b { color:#121d2c; background:var(--lego-yellow); }

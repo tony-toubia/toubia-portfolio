@@ -23,14 +23,18 @@ export function evaluate(structure,motion,feedback,profile,subject) {
     const group=profile?.subjects?.[subject];
     const reference=group?.withContacts>=5&&group.supported>=100?group:profile?.totals;
     const common=new Set((reference?.topPairs||[]).map(row=>row[0]));
-    let matches=0,total=0;
+    let matches=0,total=0,expected=0;
     for(const [pair,count] of pairs) {
         total+=count;
+        const [lower,upper]=pair.split('>');
+        if(profile?.pairing?.neighbors?.[lower]?.includes(upper))expected+=count;
         if(common.has(pair)) matches+=count;
     }
     const issues=motion?.issues.length||0;
     const risk=checks.length/Math.max(1,assessed);
     const score= (total>=8?Math.min(2,6*matches/total):0)
+        // Small tie-breaker from aggregate contacts, subordinate to checks.
+        +(total>=8 ? .25*expected/total : 0)
         +Math.min(3,bridges/Math.max(12,assessed)*8)
         -Math.min(12,50*risk)-Math.min(10,5*(motion?.unsupported||0))
         -(assessed<4?3:0)
@@ -80,7 +84,7 @@ function read(model) {
 }
 if(typeof window!=='undefined') {
     const loaded=fetch('data/engineering.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null)
-        .then(p=>{if(p?.version===1) profile=p;}).catch(()=>{});
+        .then(p=>{if(p?.version===1)profile=p;}).catch(()=>{});
     window.StudForgeRanking={
         async compare(items) {
             await Promise.race([loaded,new Promise(resolve=>setTimeout(resolve,350))]);

@@ -27,15 +27,15 @@ const label=r=>caption(r.kind)+' '+r.l+'L · #'+r.id;
 const degrees=x=>x.toFixed(1)+'°';
 const small=(p,t)=>add(p,'small',t);
 
-function mount(sf) {
+function mount(sf,pilot) {
     const panel=sf.registerPanel({id:'virtual-test-bench',group:'build',order:2});
-    const open=button(panel.body,'Virtual Test Bench',start,'vt-open');
-    small(open,'TEST');
+    const open=button(panel.body,pilot?'Virtual Test Bench':'Build review',start,'vt-open');
+    if(pilot)small(open,'TEST');
     const modal=add(document.body,'dialog',undefined,'vt');
     modal.setAttribute('aria-labelledby','vt-title');
     const header=add(modal,'header');
     const title=add(header,'div');
-    small(title,'VIRTUAL TEST BENCH   /   TEST MODE');
+    small(title,pilot?'VIRTUAL TEST BENCH   /   TEST MODE':'BUILD REVIEW   /   PROTOTYPE');
     const name=add(title,'h2');name.id='vt-title';
     const close=button(header,'×',()=>modal.close(),'vt-close');
     close.setAttribute('aria-label','Close test bench');
@@ -66,9 +66,10 @@ function mount(sf) {
     function update(m){
         if(modal.open){modal.close();clear();}
         model=m;
-        panel.section.hidden=!m?.bricks?.length||!(canPlan(m)||m.reference&&m.bricks.some(b=>b.matrix));
+        panel.section.hidden=!m?.bricks?.length||!(canPlan(m)||pilot&&m.reference&&m.bricks.some(b=>b.matrix));
         if(requested&&!panel.section.hidden&&(
             query.has('ref')?query.get('ref')===m.reference?.setId:
+            query.get('example')==='garrison'&&m.blueprint?.ops?.[0]?.op==='fort-v1'||
             query.get('example')==='lander'&&m.concept?.id==='test-lander'||
             query.get('example')==='gearbox'&&m.concept?.id==='test-gearbox'||
             query.get('example')==='gears'&&m.concept?.id==='test-gears'||
@@ -191,7 +192,7 @@ function mount(sf) {
         const ref=!!model.reference;
         if(!ref&&model.bricks.length>5000) {
             status.textContent='This test currently covers generated builds up to 5,000 pieces.';
-            stage.textContent='Large build';sizing();return;
+            stage.textContent='Large build';if(pilot)sizing();return;
         }
         try {
             worker=new Worker(new URL('./bench-worker.mjs?v=4',import.meta.url),{type:'module'});
@@ -212,7 +213,7 @@ function mount(sf) {
                 } catch(e){console.warn('Virtual Test Bench',e);error('Unable to display the test result.');}
             };
             worker.postMessage({model:{bricks:model.bricks,reference:ref,fittings:model.fittings},interior:ref?null:window.StudForgeConcept.interior(model)});
-            if(!profile)fetch('data/technic.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(p=>{
+            if(pilot&&!profile)fetch('data/technic.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(p=>{
                 if(p?.version===1) {
                     profile=p;
                     if(modal.open&&token===attempt)body.querySelector('[data-compare]')?.dispatchEvent(new Event('refresh'));
@@ -499,7 +500,37 @@ function mount(sf) {
         if(r.drive?.train)options.unshift(['Gears',()=>inspectGears(r.drive,r.controls[0])]);
         else if(r.drive)options.unshift(['Drive',()=>inspectFrame(r.drive,r.controls[0])]);
         options.push(['Axle sizing',()=>{show('Finished build');sizing(r.drive);}]);
-        tabs(options);
+        options.push(['Build review',async()=>{
+            show('Full model');
+            const card=section('Prototype','Checking the guide and catalog…');
+            const active=model;
+            const {reviewBuild}=await import('./design-audit.mjs?v=2');
+            const report=await reviewBuild(sf,active,r);
+            if(!card.isConnected||active!==model)return;
+            card.querySelector('p').textContent=report.count+' pieces'+(report.budget?' · target '+report.budget:'')+
+                (report.coverage?' · every piece accounted for across '+report.steps+' steps.':' · guide coverage unverified.');
+            const parts=section('Parts and colors',report.verified==null?'Catalog unavailable.':
+                report.verified+' of '+report.count+' pieces have an exact catalog match. Estimated subtotal for matched pieces $'+
+                report.estimate.toFixed(2)+'. Check availability before buying.');
+            if(report.unknown?.length) {
+                choose(parts,report.unknown,p=>p.qty+' × #'+p.part+' · '+p.color,p=>{
+                    const ids=active.bricks.flatMap((b,i)=>String(b.partId)===p.part&&b.color===p.color?[i]:[]);
+                    show('Unverified color or mold',ids);
+                });
+            }
+            const issues=section('Before a physical build',report.concerns.length?report.concerns.join(' · '):'No additional flags in these checks.');
+            small(issues,report.feedback.built+' successful step reports · '+report.feedback.problems+' reported problems.');
+            const outstanding=section('Still required');
+            for(const item of report.required)add(outstanding,'p',item);
+            button(outstanding,'Download review',()=>{
+                const link=document.createElement('a');
+                const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+                link.href=url;link.download='studforge-review.json';link.click();
+                setTimeout(()=>URL.revokeObjectURL(url),30000);
+            });
+        }]);
+        // The public review exposes guide and support checks only.
+        tabs(pilot?options:[options.at(-1),...options.filter(([title])=>['Handling','Balance'].includes(title))]);
     }
 
     function sizing(drive) {
@@ -675,21 +706,32 @@ function mount(sf) {
 }
 
 if(typeof window!=='undefined') {
+    window.StudForgeFortReady=import('./fortress.mjs?v=1')
+        .then(fort=>window.StudForgeFort=fort.install(window)).catch(()=>null);
     window.StudForgeTechniquesReady=enabled(location.hostname,fetch).then(async on=>{
         if(!on)return null;
         const {construction}=await import('./design-techniques.mjs?v=3');
         return window.StudForgeTechniques=construction(window);
     }).catch(()=>null);
-    window.StudForgeTechniquesReady.then(pilot=>{
-        if(!pilot)return;
+    Promise.all([window.StudForgeTechniquesReady,window.StudForgeFortReady]).then(([pilot])=>{
         function init(){
             const sf=window.studForge;
-            mount(sf);
+            mount(sf,pilot);
             async function example(){
-                document.dispatchEvent(new Event('studforge:techniques'));
+                if(pilot)document.dispatchEvent(new Event('studforge:techniques'));
                 const params=new URLSearchParams(location.search);
                 const key=params.get('example');
-                if(['lander','sunset','gearbox','gears'].includes(key)&&!['idea','ref','build','preview','mosaic'].some(k=>params.has(k))){
+                if(key==='garrison' && window.StudForgeFort && (!sf.model||sf.isHome)
+                    && !['idea','ref','build','preview','mosaic','inventory'].some(k=>params.has(k))){
+                    const {examplePrompt,options}=window.StudForgeFort;
+                    const pick=params.get('design');
+                    if(!['gable','battlements'].includes(pick))return sf.ai?.previewLocal(examplePrompt);
+                    const selected=options(sf.generator,examplePrompt).find(i=>i.opts.blueprint.ops[0].params.roof===pick);
+                    if(!selected)return sf.toast('Could not verify the watchtower study.');
+                    sf.setPrompt(examplePrompt);
+                    return sf.forge(examplePrompt,selected.seed,selected.opts);
+                }
+                if(pilot&&['lander','sunset','gearbox','gears'].includes(key)&&!['idea','ref','build','preview','mosaic'].some(k=>params.has(k))){
                     const {sample}=await import('./technique-samples.mjs?v=3');
                     const depth=Number(params.get('depth'));
                     const train=params.get('train');

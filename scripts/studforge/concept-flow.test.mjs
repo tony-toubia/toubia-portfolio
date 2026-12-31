@@ -5,6 +5,8 @@ import vm from 'node:vm';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
+import {install} from '../../public/studforge/js/fortress.mjs';
+import * as fort from '../../public/studforge/js/fortress-plan.mjs';
 import {gearbox,gearTrain} from '../../public/studforge/js/technique-samples.mjs';
 
 const root = process.cwd(), require = createRequire(import.meta.url);
@@ -40,7 +42,9 @@ function endpoint(answers, deployment = 'test') {
             {type:'message',content:[{type:'output_text',text:JSON.stringify(answer.raw||answer)}]}]});
     };
     const support = moduleFrom('src/lib/studforge/concepts.ts', fetcher);
-    const route = moduleFrom('src/app/api/studforge/idea/route.ts', fetcher, { '@/lib/studforge/concepts': support, '@/lib/studforge/gate': gate, '@/lib/studforge/omr-examples': { exampleFor: () => null, blueprintUserMessage: p => p, withCredit: p => p } }, deployment);
+    const planner = moduleFrom('src/lib/studforge/design-plan.ts', fetcher, {'./concepts':support,
+        '../../../public/studforge/data/engineering.json':require(path.join(root,'public/studforge/data/engineering.json'))});
+    const route = moduleFrom('src/app/api/studforge/idea/route.ts', fetcher, { '@/lib/studforge/design-plan':planner, '../../../../../public/studforge/js/fortress-plan.mjs':fort,'@/lib/studforge/concepts': support, '@/lib/studforge/gate': gate, '@/lib/studforge/omr-examples': { exampleFor: () => null, blueprintUserMessage: p => p, withCredit: p => p } }, deployment);
     const post = async (body, cookie = gate.AI_COOKIE + '=' + gate.issueToken()) => {
         const req = new NextRequest('https://example.test/api/studforge/idea', {
             method: 'POST', headers: { cookie }, body: JSON.stringify(body),
@@ -48,9 +52,193 @@ function endpoint(answers, deployment = 'test') {
         const response = await route.POST(req);
         return { status: response.status, data: await response.json() };
     };
-    return { post, calls, support };
+    return { post, calls, support, planner };
 }
 const vocab = { colors: ['LIGHT_GREY', 'RED', 'WHITE'], modules: [{ id: 'example', params: [] }], parts: [{ id: '3001', name: 'Brick', w: 2, l: 4, hp: 3 }] };
+
+test('watchtower plans require a matching prompt and client support on production and preview',async()=>{
+    const request={mode:'concepts',...vocab,prompt:fort.examplePrompt,shaped:true,fortress:1};
+    const plans=fort.studies(request.prompt);
+    const e=endpoint([{plans:[{...plans[0],extra:'ignored'},plans[1]]},{plans:[{...plans[0],roof:'invalid'}]}],'preview');
+    const response=await e.post(request);
+    assert.deepEqual(response.data.plans,plans);
+    assert.equal(e.calls.length,1);
+    assert.deepEqual(e.calls[0].text.format.schema.properties.plans.items.properties.roof.enum,fort.fields.roof);
+    assert.equal((await e.post(request)).data.reason,'concept-invalid');
+    const live=endpoint([{plans}],'production');
+    assert.deepEqual((await live.post(request)).data.plans,plans);
+    for(const [env,change] of [['production',{fortress:0}],['preview',{fortress:0}],['preview',{prompt:'watchtower without a dragon'}],
+        ['preview',{prompt:'a dragon flying above a castle wall and a guard'}]]){
+        const regular=endpoint([{concepts:[concept]}],env);
+        const normal=await regular.post({...request,...change});
+        assert.ok(normal.data.concepts[0].selection);
+        assert.ok(!regular.calls[0].text.format.schema.properties.plans);
+    }
+});
+
+
+const section=(name,count)=>({name,attachment:'Studs on floor',clearance:'Keep walkway open',budget:50,count});
+const plannedRequest={mode:'concepts',prompt:'An old stone chapel',...vocab,plan:1,catalogDraft:1,shaped:true,shells:true};
+const pattern={op:'pattern',id:'archway',x:1,z:0,y:1,rotY:0,color:'RED',trim:'WHITE'};
+const planFixture={...concept,sections:[section('Tower',2),section('Entry',1)],sketch:{...sketch,ops:[...sketch.ops.slice(0,2),pattern]}};
+test('planned sections expand in bounds in all orientations with real part geometry',()=>{
+    const {planner,support}=endpoint([]);
+    const c={console};
+    c.window=c;vm.createContext(c);
+    for(const file of ['colors','parts-catalog','bond','build-contacts','structure','articulation-core','mechanics',
+        'forge-grid','forge-modules','brick-art','arena','design-options','blueprint','forge-builders','forge-builders-2',
+        'forge-builders-3','models-db','generator','concept-core']) {
+        vm.runInContext(fs.readFileSync('public/studforge/js/'+file+'.js','utf8'),c,{filename:file});
+    }
+    const generator=new c.BrickGenerator();
+    for(const id of planner.patternNames)for(let rotY=0;rotY<4;rotY++){
+        const base={w:12,d:12,color:'LIGHT_GREY'};
+        const ops=planner.expand([{...pattern,id,rotY,x:2,z:2,y:3}],base,vocab.colors);
+        ops.unshift({op:'slab',x0:0,x1:11,z0:0,z1:11,y:1,color:'LIGHT_GREY'});
+        assert.ok(ops.length>1);
+        for(const op of ops)if(op.op==='part')assert.ok(support.draftPart(op,base));
+        const model=generator.generateFromPrompt('study',0,{fasteners:2,bond:2,blueprint:{name:'Study',base,ops},previewConcept:true});
+        assert.equal(model.warnings?.length||0,0,id+' '+JSON.stringify(model.warnings));
+        assert.equal(model.repairs?.length||0,0,id);
+        const result=c.StudForgeStructure.inspect(model);
+        assert.equal(result.groups,1,id+' '+rotY);
+        assert.equal(result.loose,0,id);
+    }
+    assert.equal(planner.expand([{...pattern,x:9}],sketch.base,vocab.colors),null);
+    assert.equal(planner.expand([{...pattern,id:'__proto__'}],sketch.base,vocab.colors),null);
+    assert.equal(planner.compileSections([section('A',1),section('B',1)],sketch.ops,sketch.base,vocab.colors),null);
+});
+test('preview review sees three rendered views and can revise only one signed assembly',async()=>{
+    const sharp=require('sharp');
+    const views=await Promise.all(['red','green','blue'].map(async background=>'data:image/png;base64,'+
+        (await sharp({create:{width:128,height:128,channels:3,background}}).png().toBuffer()).toString('base64')));
+    const change={critique:'The entrance needs a repeating arch.',index:1,ops:[{...pattern,id:'arcade'}]};
+    const e=endpoint([{concepts:[planFixture]},change,{...change,index:8},{...change,ops:[{...pattern,x:9}]}],'preview');
+    const first=(await e.post(plannedRequest)).data.concepts[0];
+    assert.equal(first.sketch.ops.length,5);
+    assert.equal(first.sections[1].count,3);
+    assert.match(e.calls[0].instructions,/op(s|erations).*order/);
+    const review={...plannedRequest,review:1,selection:first.selection,views};
+    for(const patch of [{views:views.slice(1)},{views:views.map(()=>views[0])},{views:[...views.slice(0,2),'https://example.org']},{prompt:'new prompt'},{selection:'bad'}])
+        assert.equal((await e.post({...review,...patch})).status,400);
+    assert.equal(e.calls.length,1);
+    const live=endpoint([{concepts:[planFixture]},change],'production');
+    const planned=await live.post({...plannedRequest,construction:1,drives:1,gears:1});
+    assert.equal(live.calls[0].text.format.schema.properties.concepts.items.properties.mounts,undefined);
+    const selected=planned.data.concepts[0].selection;
+    assert.equal((await live.post({...review,selection:selected},'')).status,401);
+    assert.equal((await live.post({...review,selection:'bad'})).status,400);
+    assert.equal(live.calls.length,1);
+    assert.equal((await live.post({...review,selection:selected})).data.section,'Entry');
+    const {data}=await e.post(review);
+    assert.equal(data.section,'Entry');
+    assert.equal(e.calls[1].store,false);
+    assert.equal(e.calls[1].input[0].content.filter(c=>c.type==='input_image').length,3);
+    assert.equal(data.concept.sketch.ops.length,8);
+    assert.deepEqual(data.concept.sketch.ops.slice(0,2),first.sketch.ops.slice(0,2));
+    assert.ok(e.support.readSelection(data.concept.selection,review.prompt,undefined,'fixture-secret'));
+    assert.ok(e.support.readSelection(first.selection,review.prompt,undefined,'fixture-secret'));
+    assert.equal((await e.post(review)).data.reason,'review-invalid');
+    assert.equal((await e.post(review)).data.reason,'review-invalid');
+});
+test('the three-view review needs a click and keeps the first option selected',async()=>{
+    const original={...planFixture,selection:'fixture-original'};
+    const c=client('design',[{...planAnswer,concepts:[original]},
+        {source:'openai',critique:'The roof needs depth.',section:'Entry',concept:{...original,selection:'second'}}],[],[],true);
+    // Public clients have the designer but no mechanical pilot.
+    c.window.StudForgeStructure={inspect:()=>({groups:1})};
+    c.sf.pieceImages={preview:m=>m.reverseStudy?'rear':m.cutaway?'top':'front'};
+    let seed=0;
+    const generate=c.sf.generator.generateFromPrompt;
+    c.sf.generator.generateFromPrompt=(...args)=>({...generate(...args),bricks:Array(80).fill({partId:String(++seed)})});
+    c.sf.ai.start('custom','A stone chapel');
+    c.dialog.querySelector('.sfconcept-custom').listeners.click();
+    await settle();
+    const cards=c.dialog.querySelector('.sfconcept-cards');
+    cards.children[0].listeners.click();
+    const study=c.dialog.querySelector('.sf-study');
+    assert.equal(study.hidden,false);
+    assert.equal(c.requests.length,1);
+    await study.querySelector('button').listeners.click();
+    assert.deepEqual(c.requests[1].views,['front','rear','top']);
+    assert.equal(c.requests[0].construction,undefined);
+    assert.equal(c.requests[0].plan,1);
+    assert.equal(cards.children.length,2);
+    assert.equal(cards.children[0].attributes['aria-pressed'],'true');
+    assert.equal(c.forged.length,0);
+    await study.querySelector('button').listeners.click();
+    assert.equal(c.requests.length,2);
+});
+
+test('specialty parts appear in signed previews, stay in the detail pass and use bounded catalog footprints',async()=>{
+    const request={mode:'concepts',...vocab,prompt:'an arched chapel',shaped:true,catalogDraft:1};
+    const part={op:'part',id:'3659',color:'RED',x:3,y:13,z:3,rotY:1};
+    const response=p=>({concepts:[{...concept,sketch:{...sketch,ops:[...sketch.ops,p]}}]});
+    const e=endpoint([response({...part,links:[[1,2,3]]}),{ops:[{...sketch.ops[0],y0:16,y1:16}]}],'preview');
+    const result=await e.post(request);
+    const draft=result.data.concepts[0];
+    assert.deepEqual(draft.sketch.ops.at(-1),part);
+    const final=await e.post({...request,mode:'blueprint',selection:draft.selection,detailOnly:true,parts:[...vocab.parts,{id:'3659',name:'Arch',w:1,l:4,hp:3}]});
+    assert.deepEqual(final.data.blueprint.ops[3],part);
+    for(const bad of [{id:'3001'},{x:7},{x:1.5},{rotY:4},{y:47},{y:0},{z:8},{id:'__proto__'}]){
+        const invalid=endpoint([response({...part,...bad})],'preview');
+        assert.equal((await invalid.post(request)).data.reason,'concept-invalid');
+    }
+    const prod=endpoint([response(part),response(part)],'production');
+    assert.deepEqual((await prod.post(request)).data.concepts[0].sketch.ops.at(-1),part);
+    assert.equal((await prod.post({...request,catalogDraft:0})).data.reason,'concept-invalid');
+    assert.doesNotMatch(JSON.stringify(prod.calls[1].text.format.schema),/3659/);
+});
+
+test('the castle study compiles distinct connected models with clear openings and anchored feet',()=>{
+    const c={console};
+    c.window=c;vm.createContext(c);
+    for(const file of ['colors','parts-catalog','bond','build-contacts','structure','articulation-core','mechanics',
+        'forge-grid','forge-modules','brick-art','arena','design-options','blueprint','forge-builders','forge-builders-2',
+        'forge-builders-3','models-db','generator','concept-core']) {
+        vm.runInContext(fs.readFileSync('public/studforge/js/'+file+'.js','utf8'),c,{filename:file});
+    }
+    const generator=new c.BrickGenerator();
+    assert.ok(fort.matches(fort.examplePrompt));
+    assert.ok(fort.matches(fort.examplePrompt.replace('medieval','midevil')));
+    assert.ok(!fort.matches('Castle and archers with a dragon sleeping in a room inside the wall.'));
+    assert.ok(!fort.matches('a watchtower and a dragon without a wall'));
+    const pilot=install(c);
+    const [gable,battlements]=fort.studies(fort.examplePrompt);
+    c.StudForgeFort=pilot;
+    const only=pilot.options(generator,fort.examplePrompt,0,[gable,{...gable,scales:'GREEN'}]);
+    assert.equal(only.length,1);
+    assert.equal(only[0].model.concept.id,'planned-fort-v1');
+    const bp=only[0].opts.blueprint;
+    delete c.StudForgeFort;
+    assert.equal(c.FORGE.blueprint.validate(bp).ok,false);
+    c.StudForgeFort=pilot;
+    assert.equal(c.FORGE.blueprint.validate({...bp,ops:bp.ops.concat(bp.ops)}).ok,false);
+    assert.equal(c.FORGE.blueprint.validate({...bp,base:{...bp.base,w:1}}).ok,false);
+    for(const [id,[,w,d,h]] of Object.entries(moduleFrom('src/lib/studforge/concepts.ts').draftParts)){
+        const part=c.LEGO_PARTS[id];
+        assert.deepEqual([part.width,part.length,Math.round(part.height/.4)],[w,d,h]);
+    }
+    const shapes=new Set();
+    for(const style of [gable,battlements])for(const crossing of fort.fields.crossing)for(const pose of fort.fields.pose) {
+        const {opts,model,faults}=pilot.build(generator,fort.examplePrompt,0,{...style,crossing,pose});
+        assert.equal(faults.length,0,JSON.stringify(faults));
+        assert.equal(model.repairs?.length||0,0);
+        const checks=c.StudForgeStructure.inspect(model);
+        assert.equal(checks.groups,1);
+        assert.equal(checks.loose+checks.balance,0);
+        assert.ok(checks.checks.length<40);
+        assert.ok(model.bricks.every(b=>b.fp.x0>=0&&b.fp.z0>=0&&b.fp.x0+b.fp.w<=40&&b.fp.z0+b.fp.l<=20));
+        const occupied=(x,z,y)=>model.bricks.some(({fp:f})=>x>=f.x0&&x<f.x0+f.w&&z>=f.z0&&z<f.z0+f.l&&y>=f.y0&&y<f.y0+f.hp);
+        for(let z=0;z<20;z++)assert.ok(!occupied(25,z,9));
+        for(let y=5;y<19;y++)assert.ok(!occupied(7,7,y));
+        for(const x of [22,28])for(const z of [7,11])assert.ok(occupied(x,z,20)&&occupied(x,z,21));
+        const fingerprint=m=>JSON.stringify(m.bricks.map(b=>[b.partId,b.x,b.y,b.z,b.rotY]));
+        shapes.add(fingerprint(model));
+        assert.equal(fingerprint(generator.generateFromPrompt(fort.examplePrompt,0,JSON.parse(JSON.stringify(opts))))===fingerprint(model),true);
+    }
+    assert.equal(shapes.size,8);
+});
 
 test('designer login unlocks concept and detail requests with a scoped cookie', async () => {
     const auth = moduleFrom('src/app/api/studforge/auth/route.ts', undefined, { '@/lib/studforge/gate': gate });
@@ -376,7 +564,7 @@ function client(mode, answers, faults = [], draftFaults = [], photo = false) {
     input.value = prompt;
     const sf = { engine: 'quick', state: { prompt: 'existing kit', variant: 0 }, promptInput: input, model: {}, generator: { generateFromPrompt: (_prompt, _variant, opts) => ({ kind: 'blueprint', bricks: Array(80).fill({}), anchor: (opts.previewConcept ? draftFaults.shift() : faults.shift()) || {}, warnings: [] }) }, forge: (...args) => { forged.push(args); return {}; }, setPrompt: p => input.value = p, setEngine(id) { this.engine = id; }, registerEngine: () => ({ setLocked() {} }), on() {}, toast() {} };
     const document = { head, body, createElement: tag => new Element(tag), createTextNode: s => s, getElementById: id => id === 'btn-generate' ? btn : id === 'model-desc' ? null : new Element(id), addEventListener: (name, cb) => events[name] = cb };
-    const context = { document, console, setTimeout, clearTimeout, AbortController, localStorage: { getItem: () => mode, setItem() {} }, fetch: async (url, options) => { requests.push(JSON.parse(options.body)); return { ok: true, status: 200, json: async () => answers.shift() }; }, window: { studForge: sf, LEGO_COLORS: { RED: { hex: '#ff0000' }, WHITE: { hex: '#ffffff' }, LIGHT_GREY: { hex: '#aabbcc' } }, FORGE: { blueprint: { validate: bp => ({ ok: true, bp }), vocab: () => vocab } } } };
+    const context = { document, console, requestAnimationFrame:cb=>setImmediate(cb),setTimeout, clearTimeout, AbortController, localStorage: { getItem: () => mode, setItem() {} }, fetch: async (url, options) => { requests.push(JSON.parse(options.body)); return { ok: true, status: 200, json: async () => answers.shift() }; }, window: { studForge: sf, LEGO_COLORS: { RED: { hex: '#ff0000' }, WHITE: { hex: '#ffffff' }, LIGHT_GREY: { hex: '#aabbcc' } }, FORGE: { blueprint: { validate: bp => ({ ok: true, bp }), vocab: () => vocab } } } };
     if (photo) {
         context.URL={createObjectURL:()=> 'blob:photo',revokeObjectURL(){}};
         context.window.StudForgeArt={decode:async()=>({width:1,height:1}),school:()=>false,artwork:()=>false,concepts:()=>[]};
@@ -391,6 +579,36 @@ const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(resol
 function clickGenerate(c) { let stopped = false; c.events.click({ target: { closest: () => true }, stopImmediatePropagation() { stopped = true; }, preventDefault() {} }); return stopped; }
 const planAnswer = { source: 'openai', identity: 'Highlands Hawks', referenceStatus: 'image', concepts: [{ ...concept, selection: 'signed-fixture' }], sources: [] };
 const buildAnswer = { source: 'openai', blueprint: { name: concept.name, ...sketch } };
+
+test('the chosen AI castle plan builds the inspected local recipe without asking for a rewrite', async()=>{
+    const plans=fort.studies(fort.examplePrompt);
+    const c=client('design',[{source:'openai',plans,concepts:[]}],[],[],true);
+    c.sf.pieceImages={preview:()=> 'data:image/png;base64,AA=='};
+    c.window.StudForgeTechniques={};
+    c.window.StudForgeFort=install(c.window);
+    c.sf.ai.start('custom',fort.examplePrompt);
+    c.dialog.querySelector('.sfconcept-custom').listeners.click();
+    await settle();
+    assert.equal(c.requests[0].fortress,1);
+    assert.equal(c.requests[0].plan,1);
+    assert.equal(c.requests[0].catalogDraft,1);
+    const cards=c.dialog.querySelector('.sfconcept-cards');
+    assert.equal(cards.children.length,2);
+    assert.equal(c.forged.length,0);
+    cards.children[1].listeners.click();
+    const buttons=c.dialog.querySelector('.sf-study').querySelector('.sf-study-changes');
+    assert.equal(buttons.children.length,3);
+    await buttons.children[2].listeners.click();
+    assert.equal(cards.children.length,3);
+    assert.equal(cards.children[1].attributes['aria-pressed'],'true');
+    await buttons.children[2].listeners.click();
+    assert.equal(cards.children.length,3);
+    await c.dialog.querySelector('.sfconcept-build').listeners.click();
+    assert.equal(c.requests.length,1);
+    assert.equal(c.forged.length,1);
+    assert.deepEqual(c.forged[0][2].blueprint.ops[0].params,plans[1]);
+    assert.equal(c.forged[0][2].concept.id,'planned-fort-v1');
+});
 
 test('detail collisions require a new click to keep the approved connectors, with no extra request',async()=>{
     const mounts=[{kind:'panel',x:4,y:1,z:5,color:'RED'}];
