@@ -24,7 +24,50 @@
     wine = 'DARK_RED';
   const n = (x) => Math.round(x * 1000) / 1000;
 
-  function build(resin = false, fitted = false) {
+  // Saved links use each player's base variant, plus one for the common helmet.
+  // Keep the original brick kit (0) and Mahomes (1, 2) links stable.
+  const players = [
+    {
+      id: 'mahomes',
+      name: 'Mahomes',
+      number: 15,
+      variant: 1,
+      part: 'sf-kc-resin',
+      color: 'SF_RESIN',
+      file: 'head',
+    },
+    {
+      id: 'kelce',
+      name: 'Kelce',
+      number: 87,
+      variant: 3,
+      part: 'sf-kc-kelce',
+      color: 'SF_KELCE',
+      file: 'kelce',
+    },
+    {
+      id: 'walker',
+      name: 'Walker',
+      number: 9,
+      variant: 5,
+      part: 'sf-kc-walker',
+      color: 'SF_WALKER',
+      file: 'walker',
+    },
+  ];
+  const jerseys = {
+    15: ['.W..WWWW', 'WW..W...', '.W..WWWW', '.W.....W', 'WWW.WWWW'],
+    87: ['WWW.WWWW', 'W.W....W', 'WWW...W.', 'W.W..W..', 'WWW..W..'],
+    9: ['..WWWW..', '..W..W..', '..WWWW..', '.....W..', '..WWWW..'],
+    kc: ['W..W.WWW', 'W.W..W..', 'WW...W..', 'W.W..W..', 'W..W.WWW'],
+  };
+  function fromVariant(v) {
+    const player = players.find((p) => p.variant === v || p.variant + 1 === v);
+    return build(player?.id, !!player && v === player.variant + 1);
+  }
+  function build(selection = false, fitted = false) {
+    const player = selection === true ? players[0] : players.find((p) => p.id === selection);
+    const resin = !!player;
     fitted = resin && fitted;
     const bricks = [],
       controls = [],
@@ -211,11 +254,9 @@
     }
     panel('3069b', gold, 0, 42.7, 2.8);
     panel('3069b', wine, 0, 43.7, 2.8);
-    const badge = resin
-      ? ['.W..WWWW', 'WW..W...', '.W..WWWW', '.W.....W', 'WWW.WWWW', '..YYYY..']
-      : ['W..W.WWW', 'W.W..W..', 'WW...W..', 'W.W..W..', 'W..W.WWW', '..YYYY..'];
+    const badge = [...jerseys[player?.number ?? 'kc'], '..YYYY..'];
     for (const [row, str] of badge.entries()) {
-      if (row === 0) stage(resin ? 'Tile the jersey number 15' : 'Tile the KC monogram');
+      if (row === 0) stage(resin ? `Tile the jersey number ${player.number}` : 'Tile the KC monogram');
       if (row === 3) stage('Finish the jersey and gold trim');
       for (let i = 0; i < 8; ) {
         let run = 1;
@@ -515,8 +556,8 @@
     if (resin) {
       stage('Check the custom head and its 2 × 4 socket');
       tips[stages.length - 1] =
-        'The 2 × 4 socket fits the neck. Find the single stud inside the square recess between the curls.';
-      put('sf-kc-resin', 'SF_RESIN', 0, 113, 0);
+        'The 2 × 4 socket fits the neck. Find the single stud inside the square recess at the crown.';
+      put(player.part, player.color, 0, 113, 0);
       bricks.at(-1).custom = true;
       if (fitted) {
         sections[stages.length] = 'Slip-on helmet';
@@ -645,14 +686,15 @@
       ...template,
       kind: 'mechanism',
       pieces: bricks.length,
-      name: fitted ? 'KC Gridiron · Mahomes + helmet' : resin ? 'KC Gridiron · Mahomes' : template.name,
+      name: player ? `KC Gridiron · ${player.name}${fitted ? ' + helmet' : ''}` : template.name,
+      player,
       resin,
       fitted,
       description: resin
         ? fitted
           ? 'The square key seats over the center stud. Turn the head or remove the shell to inspect the fit.'
-          : 'Drag the head or limbs to pose the player. Choose + Shell to fit the printed helmet into the recessed stud mount.'
-        : 'Drag the helmet to turn it or grab a limb to change the stance. Try the poses below. Check fit and balance before ordering bricks.',
+          : 'Drag the head or limbs to pose the player. Choose + Helmet to fit the printed helmet into the recessed stud mount.'
+        : 'Drag the helmet to turn it or grab a limb to change the stance. Pick a player to swap the head and jersey number. Check fit and balance before ordering bricks.',
       difficulty: 'Advanced',
       estTime: '135 mins',
       dims: { w: 24, d: 8, h: resin ? 46 : 45 },
@@ -705,5 +747,5 @@
     };
   }
   const matches = (prompt) => String(prompt).trim().toLowerCase() === template.prompt.toLowerCase();
-  window.StudForgeGridiron = { template, build, matches, guide };
+  window.StudForgeGridiron = { template, build, matches, guide, players, fromVariant };
 })();

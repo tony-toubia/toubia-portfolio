@@ -2,6 +2,8 @@
   display: flex;
   position: absolute;
   z-index: 5;
+  width: max-content;
+  white-space: nowrap;
   top: 12px;
   left: 50%;
   transform: translateX(-50%);
@@ -14,10 +16,50 @@
 #kc-heads[hidden] {
   display: none;
 }
+#kc-roster {
+  display: flex;
+  gap: 3px;
+}
+#kc-player {
+  display: none;
+  background: #f9cd38;
+  color: #191916;
+  padding: 0 6px;
+  font: 700 14px/1.1 var(--font-body, sans-serif);
+  min-height: 38px;
+  cursor: pointer;
+  border: 0;
+  border-radius: 10px;
+}
+#kc-roster button span {
+  font-variant-numeric: tabular-nums;
+  display: inline-block;
+  margin-right: 6px;
+  padding: 4px;
+  border-radius: 5px;
+  color: white;
+  background: #a52132;
+  font-size: 12px;
+  min-width: 22px;
+}
+@media (max-width: 1240px) {
+  #kc-roster {
+    display: none;
+  }
+  #kc-player {
+    display: block;
+  }
+}
+@media (max-width: 370px) {
+  #kc-player {
+    font-size: 12px;
+    padding: 0 2px;
+  }
+}
 #kc-heads button {
   font: 700 14px/1.1 var(--font-body, sans-serif);
   min-height: 38px;
-  padding: 0 16px;
+  padding: 0 12px;
   cursor: pointer;
   color: #fff;
   border-radius: 10px;
@@ -28,6 +70,7 @@
   background: #f9cd38;
   color: #191916;
 }
+#kc-player:focus-visible,
 #kc-heads button:focus-visible {
   outline: 3px solid #fff;
 }

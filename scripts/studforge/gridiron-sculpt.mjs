@@ -4,7 +4,7 @@ import vm from 'node:vm';
 const primitives = [];
 const context = vm.createContext({ console, LEGO_COLORS: {} });
 context.window = context.self = context;
-for (const file of ['vendor/three.min.js', 'js/gridiron-head.js']) {
+for (const file of ['vendor/three.min.js', 'js/gridiron.js', 'js/gridiron-head.js']) {
   vm.runInContext(readFileSync('public/studforge/' + file, 'utf8'), context);
 }
 const T = context.THREE;
@@ -45,5 +45,15 @@ context.BrickBuilder = {
     },
   }),
 };
-context.StudForgeResin.register();
-console.log(JSON.stringify({ mount: context.StudForgeResin.mount, primitives }));
+const { players } = context.StudForgeGridiron;
+const player = players.find((p) => p.id === (process.argv[2] || 'mahomes'));
+if (!player) throw new Error('Unknown player');
+context.StudForgeResin.register(player);
+console.log(
+  JSON.stringify({
+    players: players.map((p) => p.id),
+    file: player.file,
+    mount: context.StudForgeResin.mount,
+    primitives,
+  }),
+);
