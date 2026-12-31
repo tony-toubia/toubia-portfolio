@@ -7,6 +7,8 @@ import { createJourney } from '../../src/app/studforge/journey.js';
 import {
   blue,
   citadel,
+  schoolhouse,
+  fanStand,
   town,
   racer,
   rocket,
@@ -76,14 +78,14 @@ test('the featured blue brick follows a continuous, reversible path from the bin
   const key = [...capture(5).keys()].find((p) => p.c === blue && p.w === 4 && p.d === 2);
   assert.ok(key);
   const samples = [];
-  for (let tick = 64; tick <= 16 * 16; tick++) {
+  for (let tick = 64; tick <= 17 * 16; tick++) {
     const position = tick / 16;
     const m = capture(position).get(key);
     assert.ok(m && Math.hypot(...m.slice(0, 3)) > 0.1, 'visible at ' + position);
     samples.push([position, m]);
   }
   for (const [position, m] of samples.reverse()) assert.deepEqual(capture(position).get(key), m);
-  for (let chapter = 5; chapter < 16; chapter++) {
+  for (let chapter = 5; chapter < 17; chapter++) {
     const before = capture(chapter - 0.00001).get(key),
       after = capture(chapter + 0.00001).get(key);
     assert.ok(
@@ -106,35 +108,100 @@ test('the guide separates the actual castle and the completed racer stays on the
   assert.equal(complete.size, kits[0].length);
   assert.ok([...capture(10).keys()].some((p) => p.shape === 'missing'));
   assert.ok(![...complete.keys()].some((p) => p.shape === 'missing'));
-  const city = capture(16);
+  const club = capture(16);
+  assert.equal(club.size, schoolhouse().length);
+  assert.ok([...complete.keys()].some((p) => club.has(p) && p.c === blue && p.w === 4 && p.d === 2));
+  const city = capture(17);
   assert.equal(city.size, complete.size + town().length + kits[4].length);
   for (const piece of complete.keys()) assert.ok(city.has(piece));
 });
 
-test('both printed adapters line up with the four center studs on the same blue brick', () => {
+test('the camera adapter fits the four center studs on the blue brick', () => {
   const capture = captureJourney();
   const blueBrick = [...capture(13).keys()].find(
     (p) => p.c === blue && p.w === 4 && p.d === 2 && p.h === 1.2,
   );
-  for (const frame of [14, 15]) {
-    const poses = capture(frame);
-    const base = new Matrix4().fromArray(poses.get(blueBrick)).invert();
-    const contacts = [];
-    for (const [piece, transform] of poses) {
-      if (piece.shape !== 'socket') continue;
-      const socket = new Matrix4().fromArray(transform).premultiply(base);
-      const [x, y, z] = socket.elements.slice(12);
-      // Both faces sit flush on top of the brick; socket axes point along the studs.
-      assert.ok(Math.abs(y - piece.h / 2 - blueBrick.h / 2) < 0.00001);
-      assert.ok(Math.abs(socket.elements[5] - 1) < 0.00001);
-      contacts.push([Number(x.toFixed(4)), Number(z.toFixed(4))]);
+  const poses = capture(14);
+  const base = new Matrix4().fromArray(poses.get(blueBrick)).invert();
+  const contacts = [];
+  for (const [piece, transform] of poses) {
+    if (piece.shape !== 'socket') continue;
+    const socket = new Matrix4().fromArray(transform).premultiply(base);
+    const [x, y, z] = socket.elements.slice(12);
+    // Both faces sit flush on top of the brick; socket axes point along the studs.
+    assert.ok(Math.abs(y - piece.h / 2 - blueBrick.h / 2) < 0.00001);
+    assert.ok(Math.abs(socket.elements[5] - 1) < 0.00001);
+    contacts.push([Number(x.toFixed(4)), Number(z.toFixed(4))]);
+  }
+  assert.deepEqual(contacts.sort(), [
+    [-0.5, -0.5],
+    [-0.5, 0.5],
+    [0.5, -0.5],
+    [0.5, 0.5],
+  ]);
+});
+
+test('the lineup uses stepped 2 × 4 figure bases and captures both fixed hinges in the first tower', () => {
+  const stand = fanStand(true);
+  const caps = stand.filter((p) => p.cap);
+  assert.equal(caps.length, 3);
+  for (const [i, p] of caps.entries()) {
+    assert.deepEqual([p.w, p.d, p.studs, p.open], [4, 2, false, true]);
+    const support = stand.find(
+      (q) => q.x === p.x && q.z === p.z && q.studs && Math.abs(q.y + q.h / 2 - p.y + p.h / 2) < 0.00001,
+    );
+    assert.deepEqual([support.w, support.d], [4, 2]);
+    if (i) assert.ok(caps[i - 1].y > p.y);
+  }
+  const fixed = stand.filter((p) => p.shape === 'dualFinger');
+  assert.equal(fixed.length, 2);
+  for (const hinge of fixed) {
+    for (const sign of [-1, 1])
+      assert.ok(
+        stand.some(
+          (p) =>
+            p.x === 0 &&
+            p.w === 4 &&
+            p.d === 2 &&
+            p.studs &&
+            Math.abs(p.y - hinge.y - (sign * (p.h + hinge.h)) / 2) < 1e-6,
+        ),
+      );
+  }
+});
+test('the two locking hinge axes coincide and each socket follows its own stud through a click', () => {
+  const capture = captureJourney();
+  for (const fullStand of [false, true]) {
+    let first;
+    for (const hinge of [0, 11.25, 22.5]) {
+      const poses = capture(15, { frame: 15, yaw: 0.61, pitch: 0.13, hinge, fullStand });
+      assert.equal([...poses.keys()].filter((p) => p.cap).length, fullStand ? 3 : 1);
+      const shapes = (name) => [...poses.keys()].filter((p) => p.shape === name);
+      const joint = shapes('dualFinger'),
+        moving = shapes('singleFinger');
+      assert.deepEqual([joint.length, moving.length, shapes('socket').length], [2, 2, 4]);
+      const point = (part, x, y, z = 0) =>
+        new Vector3(x, y, z).applyMatrix4(new Matrix4().fromArray(poses.get(part)));
+      const contacts = shapes('socket').map((p) => point(p, 0, -p.h / 2));
+      for (const p of moving) {
+        const fixed = joint.find((q) => q.z === p.z);
+        // CAD axis on both leaves is 30 LDU out and 2 LDU down from the top.
+        assert.ok(point(fixed, 1.5, 0.1).distanceTo(point(p, 1.5, 0.1)) < 1e-6);
+        for (const x of [-0.5, 0.5]) {
+          const index = contacts.findIndex((q) => q.distanceTo(point(p, x, 0.2)) < 1e-6);
+          assert.ok(index >= 0, 'one unique socket at each stud');
+          contacts.splice(index, 1);
+        }
+      }
+      const shell = shapes('shell')[0];
+      const pos = point(shell, 0, 0);
+      const axis = point(joint[0], 1.5, 0.1, joint[0].z);
+      if (!first) first = { axis, pos };
+      assert.ok(axis.distanceTo(first.axis) < 1e-6);
+      assert.ok(Math.abs(first.pos.distanceTo(axis) - pos.distanceTo(axis)) < 1e-6);
+      const angle = pos.clone().sub(axis).angleTo(first.pos.clone().sub(axis));
+      assert.ok(Math.abs(angle - (hinge * Math.PI) / 180) < 1e-6);
     }
-    assert.deepEqual(contacts.sort(), [
-      [-0.5, -0.5],
-      [-0.5, 0.5],
-      [0.5, -0.5],
-      [0.5, 0.5],
-    ]);
   }
 });
 
@@ -179,11 +246,11 @@ test('the explorer reassembles all the car parts and reveals castle layers in or
 test('chapter easing is reversible and only settles near a chapter', () => {
   for (const settled of [false, true]) {
     let last = 0;
-    for (let i = 0; i <= 1600; i++) {
+    for (let i = 0; i <= 1700; i++) {
       const raw = i / 100,
         value = storyProgress(raw, settled);
       assert.ok(Number.isFinite(value) && value >= last && value - last < 0.04);
-      assert.ok(Math.abs(16 - value - storyProgress(16 - raw, settled)) < 1e-8);
+      assert.ok(Math.abs(17 - value - storyProgress(17 - raw, settled)) < 1e-8);
       last = value;
     }
     assert.equal(storyProgress(6.5, settled), 6.5);
@@ -209,7 +276,20 @@ test('the HERO13 camera envelope uses millimeters at the same pitch as the brick
 });
 
 test('every model is one stud-connected assembly with clear space for the side fittings', () => {
-  for (const make of [racer, rocket, robot, castle, plane, citadel, town]) {
+  for (const make of [
+    racer,
+    rocket,
+    robot,
+    castle,
+    plane,
+    citadel,
+    schoolhouse,
+    town,
+    fanStand,
+    function lineup() {
+      return fanStand(true);
+    },
+  ]) {
     const kit = make();
     const blocks = kit.filter((p) => !p.host);
     const grid = new Map();
@@ -290,7 +370,7 @@ test('both robot eyes have dedicated forward studs and smooth outer faces', () =
 });
 test('the explorer and the finished car use the same fitted poses including the blue engine cover', () => {
   const capture = captureJourney();
-  for (const poses of [capture(6, { frame: 6, explode: 0, yaw: 0, pitch: 0 }), capture(13), capture(16)]) {
+  for (const poses of [capture(6, { frame: 6, explode: 0, yaw: 0, pitch: 0 }), capture(13), capture(17)]) {
     const rootPiece = kits[0][0];
     const root = new Matrix4()
       .fromArray(poses.get(rootPiece))

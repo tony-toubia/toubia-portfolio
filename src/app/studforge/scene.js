@@ -1,5 +1,7 @@
+import { paintDecal } from './decal.js';
 import { printGeometries } from './prints.js';
-import { createJourney } from './journey.js';
+import { hinges } from './hinges.js';
+import { createJourney, drawLineupStand } from './journey.js';
 import * as T from '../../../public/studforge/vendor/three.module.js';
 import {
   matchPieces,
@@ -50,9 +52,27 @@ function lathe(profile, segments) {
   );
 }
 
+// Mesh positions use the plate's stud plane as zero in LDraw.
+// The story positions parts at their midpoints, 0.2 studs below.
+function hinge([length, encoded]) {
+  const data = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+  const bytes = new DataView(data.buffer);
+  const positions = new Float32Array(length);
+  for (let i = 0; i < length; i++) positions[i] = bytes.getInt16(i * 2, true) / 10000;
+  const indices = new Uint16Array(data.length / 2 - length);
+  for (let i = 0; i < indices.length; i++) indices[i] = bytes.getUint16((i + length) * 2, true);
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(positions, 3));
+  geo.setIndex(new T.BufferAttribute(indices, 1));
+  const faces = geo.toNonIndexed().translate(0, 0.2, 0);
+  faces.computeVertexNormals();
+  return faces;
+}
 function geometries() {
   return {
     ...printGeometries(),
+    singleFinger: hinge(hinges.singleFinger),
+    dualFinger: hinge(hinges.dualFinger),
     box: rounded(0.048),
     // Open-bottom skirts and clutch tubes on the close-up models.
     tube: lathe(
@@ -168,6 +188,19 @@ function batchWriter(scene) {
     depthWrite: false,
   });
   const rubber = new T.MeshStandardMaterial({ roughness: 0.58, envMapIntensity: 0.21 });
+  const enamel = new T.MeshStandardMaterial({ roughness: 0.155, metalness: 0.12, envMapIntensity: 0.58 });
+  const decals = {};
+  for (const side of ['left', 'right']) {
+    const map = new T.CanvasTexture(paintDecal(side === 'right'));
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 4;
+    decals[side + 'Crest'] = new T.MeshStandardMaterial({
+      map,
+      alphaTest: 0.45,
+      roughness: 0.27,
+      envMapIntensity: 0.38,
+    });
+  }
   const capacity = {
     box: 1152,
     stud: 5500,
@@ -176,14 +209,17 @@ function batchWriter(scene) {
     post: 1024,
     guard: 2,
     shell: 2,
-    badge: 4,
-    kc: 4,
+    leftCrest: 1,
+    rightCrest: 1,
     socket: 8,
+    singleFinger: 2,
+    dualFinger: 2,
   };
   for (const [name, geo] of Object.entries(geometries())) {
     const mesh = new T.InstancedMesh(
       geo,
-      name === 'missing' ? ghost : name === 'tire' ? rubber : plastic,
+      decals[name] ??
+        (name === 'shell' ? enamel : name === 'missing' ? ghost : name === 'tire' ? rubber : plastic),
       capacity[name] ?? 512,
     );
     mesh.frustumCulled = false;
@@ -265,16 +301,9 @@ function batchWriter(scene) {
     },
     piece(matrix, part) {
       const { w, h, d, c, shape, studs } = part;
+      if (shape === 'singleFinger' || shape === 'dualFinger') return put(shape, matrix, 1, 1, 1, c);
       if (shape === 'tire') return wheel(matrix, w, h, c);
       if (shape === 'prop') return prop(matrix, c);
-      if (shape === 'porthole') {
-        // One printed round tile. Its coloured rings stay with the face.
-        put('tube', offset(matrix, 0, -0.1, 0), 1, 0.2, 1, c);
-        put('disc', offset(matrix, 0, 0.09, 0), 1.98, 0.18, 1.98, blue);
-        put('disc', offset(matrix, 0, 0.18, 0), 1.72, 0.02, 1.72, white);
-        put('disc', offset(matrix, 0, 0.19, 0), 1.47, 0.02, 1.47, c);
-        return;
-      }
       if (part.host?.fit === 'side') {
         put(shape, offset(matrix, 0, 0.1, 0), 0.985, 0.2, 0.985, c);
         put('socket', offset(matrix, 0, -0.1, 0), 1, 0.2, 1, c);
@@ -282,12 +311,7 @@ function batchWriter(scene) {
       }
       if (part.fit === 'side') {
         const [x, , z] = part.out;
-        if (w === 2) {
-          for (const i of [-0.5, 0.5])
-            for (const j of [-0.5, 0.5])
-              put('stud', offset(matrix, i, j, z * 0.6, 0, (z * pi) / 2), 0.6, 0.2, 0.6, c);
-        } else
-          put('stud', offset(matrix, x * 0.6, 0.1, z * 0.6, (-x * pi) / 2, (z * pi) / 2), 0.6, 0.2, 0.6, c);
+        put('stud', offset(matrix, x * 0.6, 0.1, z * 0.6, (-x * pi) / 2, (z * pi) / 2), 0.6, 0.2, 0.6, c);
       }
       if (part.fit === 'axle') put('disc', offset(matrix, 0, 0, 0, 0, pi / 2), 0.38, d + 1.6, 0.38, c);
       if (shape === 'box' && part.open) hollow(matrix, w, h, d, c);
@@ -316,6 +340,11 @@ function batchWriter(scene) {
         mesh.dispose();
       }
       plastic.dispose();
+      enamel.dispose();
+      for (const material of Object.values(decals)) {
+        material.map.dispose();
+        material.dispose();
+      }
       rubber.dispose();
       ghost.dispose();
     },
@@ -565,6 +594,13 @@ export function createScene(canvas, lightweight = false) {
   }
   return {
     draw,
+    renderStand() {
+      batch.begin();
+      floor.visible = false;
+      drawLineupStand(batch.piece);
+      batch.end();
+      renderer.render(scene, camera);
+    },
     resize() {
       const size = Math.min(
         lightweight ? 640 : 1440,

@@ -1,0 +1,28 @@
+StudForge display • LDraw click hinges
+https://library.ldraw.org/ • https://creativecommons.org/licenses/by/4.0/
+Converted from LDraw to indexed triangles in stud coordinates. Source parts and contributors:
+
+44301b.dat • Hinge Plate  1 x  2 Locking without Groove with Single Finger on End Vertical
+Vincent Messenet [Cheenzo]
+James Jessiman
+Chris Dee [cwdee]
+Gerald Lasser [GeraldLasser]
+Magnus Forsberg [MagFors]
+Philippe Hurbain [Philo]
+Mark Kennedy [mkennedy]
+Donald Sutter [technog]
+Alex Taylor [anathema]
+Niels Karsdorp [nielsk]
+Ulrich Röder [UR]
+Massimo Maso [Sirio]
+
+44302b.dat • Hinge Plate  1 x  2 Locking with Dual Finger on End Vertical without Groove on Short Side
+Philippe Hurbain [Philo]
+James Jessiman
+Steffen [Steffen]
+Chris Dee [cwdee]
+Mark Kennedy [mkennedy]
+Donald Sutter [technog]
+Niels Karsdorp [nielsk]
+Magnus Forsberg [MagFors]
+Tore Eriksson [Tore_Eriksson]

@@ -1,6 +1,17 @@
 import { cameraMount, chiefsHelmet } from './prints.js';
 import * as T from '../../../public/studforge/vendor/three.module.js';
-import { blue, yellow, white, red, random, matchPieces, citadel, town } from './models.js';
+import {
+  blue,
+  yellow,
+  white,
+  red,
+  random,
+  matchPieces,
+  citadel,
+  schoolhouse,
+  town,
+  fanStand,
+} from './models.js';
 
 const ease = (x, a = 0, b = 1) => T.MathUtils.smoothstep(x, a, b);
 const mix = T.MathUtils.lerp;
@@ -43,7 +54,7 @@ function connect(left, right) {
   );
   for (const { i, j, turn: rotate } of pairs) {
     const b = incoming[j];
-    paths.push({ a: remaining[i], b: rotate ? { ...b, q: b.q.clone().multiply(turn) } : b });
+    paths.push({ a: remaining[i], b: rotate ? { ...b, q: b.q.clone().multiply(turn), fitted: b } : b });
   }
   remaining.forEach((a, i) => {
     if (!usedFrom.has(i)) paths.push({ a });
@@ -68,7 +79,61 @@ const bins = [
   [8, -9, 0],
   [8, -9, 0],
   [8, -9, 0],
+  [8, -9, 0],
 ];
+
+// In both 44301b and 44302b the pin is 30 LDU from the plate
+// center and 2 LDU below the stud plane. Use the actual CAD pivot.
+function helmetRig(stand) {
+  const fixed = stand.find((p) => p.shape === 'dualFinger');
+  const shaft = fixed.x - 1.5,
+    height = fixed.y + 0.1;
+  const leaves = [-0.5, 0.5].map((z) => ({
+    shape: 'singleFinger',
+    c: 0xffb500,
+    w: 2,
+    h: 0.4,
+    d: 1,
+    studs: true,
+    x: shaft - 1.5,
+    y: fixed.y,
+    z,
+    rot: [0, 0, 0],
+  }));
+  // Turn the helmet to face left. Its four sockets center at
+  // (0, -0.4, -5) in print coordinates, on the two moving plates.
+  const seat = matrix(leaves[0].x - 5, fixed.y + 0.6, 0, 0, -pi / 2);
+  const helmet = chiefsHelmet().map((piece) => ({ piece, local: placement(piece).premultiply(seat) }));
+  const base = leaves.map((piece) => ({ piece, local: placement(piece) }));
+  const pivot = matrix(shaft, height, 0),
+    inverse = pivot.clone().invert();
+  const tilt = new T.Matrix4(),
+    joint = new T.Matrix4(),
+    out = new T.Matrix4(),
+    lift = new T.Matrix4();
+  return (emit, root, angle, away = 0) => {
+    joint.multiplyMatrices(root, pivot).multiply(tilt.makeRotationZ(-angle)).multiply(inverse);
+    for (const p of base) emit(out.multiplyMatrices(joint, p.local), p.piece);
+    // Disengage the print along the moving studs before lifting it clear.
+    if (away > 0) joint.multiply(lift.makeTranslation(0, away * 5, 0));
+    for (const p of helmet) emit(out.multiplyMatrices(joint, p.local), p.piece);
+  };
+}
+// The artwork and the full stand inspector use the same three towers.
+function lineupStand() {
+  const stand = fanStand(true);
+  const pieces = stand.map((p) => ({ piece: p, local: placement(p) }));
+  const helmet = helmetRig(stand),
+    out = new T.Matrix4();
+  return (emit, root, angle) => {
+    for (const p of pieces) emit(out.multiplyMatrices(root, p.local), p.piece);
+    helmet(emit, root, angle);
+  };
+}
+
+export function drawLineupStand(emit) {
+  lineupStand()(emit, matrix(0.28, -2.36, 0, 0.145, 0, 0, 0.93), 0);
+}
 
 export function createJourney(car, plane, loose) {
   const frames = Array.from({ length: bins.length }, () => []);
@@ -158,7 +223,7 @@ export function createJourney(car, plane, loose) {
     [12, matrix(-7, -3.5, -5, 0.35, 0.57, 0.06, 0.38)],
     [13, matrix(-4.34, 2.3, 0, 0.37, 0.63, 0.12, 0.67)],
     [
-      16,
+      17,
       matrix(-0.4, -3.4 + 0.24 * 2.76, 4, 0, 0, 0, 0.24).premultiply(
         matrix(0, -1.47, 0, 0.26, -0.33, 0, 0.714),
       ),
@@ -185,29 +250,23 @@ export function createJourney(car, plane, loose) {
   at(12, focus, matrix(0.4, 3.41, 4, 0.55, 0.54, 0.14, 3.51));
   for (const k of [-1, 1])
     at(11, brick(k < 0 ? red : yellow, 2, 2), matrix(1 + 6 * k, 5.43, 3, 0.57, 0.58, -k * 0.25, 1.29));
+  const school = matrix(0, 0, 0, 0.24, -0.45, 0, 1.03);
+  for (const p of schoolhouse()) at(16, p.slot ? focus : p, placement(p).premultiply(school), 'school');
   const city = matrix(0, -1.47, 0, 0.26, -0.33, 0, 0.714);
-  model(16, town(), city, 'city');
-  model(16, plane, matrix(5.28, 8.09, 2, 0.37, 0.68, -0.15, 0.51), 'plane');
+  model(17, town(), city, 'city');
+  model(17, plane, matrix(5.28, 8.09, 2, 0.37, 0.68, -0.15, 0.51), 'plane');
 
-  // The blue engine cover becomes a camera base, then moves to
-  // support the rear connector before returning to the car on the bridge.
+  // The same blue engine cover forms the base of the camera, then
+  // reinforces the hinge on the tallest tower before going to school.
   const mountRoot = matrix(0, -7.34, 0, 0.22, -0.48, -0.055, 1.94);
-  const helmetRoot = matrix(-3.55, 1.8, 0, 0.135, -1.13, 0, 2.02);
   at(14, focus, mountRoot);
-  at(15, focus, matrix(0, -1, -5).premultiply(helmetRoot), 'stand');
-  for (let i = 0; i < 3; i++)
-    at(
-      15,
-      brick([white, yellow, red][i], 4, 2),
-      matrix(0, -2.2 - i * 1.2, -5).premultiply(helmetRoot),
-      'stand',
-    );
-  at(15, brick(0x19171b, 6, 4, 0.4), matrix(0, -5.4, -5).premultiply(helmetRoot), 'stand');
-  const rigid = (parts) => parts.map((piece) => ({ piece, local: placement(piece) }));
-  const prints = [
-    { frame: 14, parts: rigid(cameraMount()), root: mountRoot },
-    { frame: 15, parts: rigid(chiefsHelmet()), root: helmetRoot },
-  ];
+  const cameraParts = cameraMount().map((piece) => ({ piece, local: placement(piece) }));
+  let fullStand;
+  const wideRoot = matrix(0, 0, 0, 0.31, 0.31, 0, 0.9);
+  const stand = fanStand(),
+    helmet = helmetRig(stand);
+  const standRoot = matrix(0, -1.25, 0, 0.18, 0.26, 0, 1.44).multiply(matrix(5.45, 0, 0));
+  for (const p of stand) at(15, p.slot ? focus : p, placement(p).premultiply(standRoot), 'stand');
   // The explorer uses the real car, including the blue cover. Each part
   // interpolates from its fitted pose to its own endpoint from the storyboard.
   const built = new Map(),
@@ -233,7 +292,7 @@ export function createJourney(car, plane, loose) {
       // A staged construction wave keeps the foundation ahead of the spires.
       const layer = ease(p.pos.y, -10, 11);
       const delay =
-        p.family === 'fort' || p.family === 'city'
+        p.family === 'fort' || p.family === 'school' || p.family === 'city'
           ? (p.piece.order ?? layer) * 0.48
           : p.family === 'stand'
             ? (0.5 + layer) * 0.16
@@ -256,28 +315,24 @@ export function createJourney(car, plane, loose) {
   // local transforms to keep the lens, face mask and fasteners rigid.
   const printView = new T.Matrix4(),
     flight = new T.Matrix4();
-  function drawPrints(progress, emit) {
-    for (const { frame, parts, root } of prints) {
-      const offset = progress - frame;
-      const camera = frame === 14;
-      const away =
-        offset < 0
-          ? 1 - ease(offset, camera ? -0.69 : -0.8, -0.03)
-          : ease(offset, 0.015, camera ? 0.58 : 0.56);
-      if (away === 1) continue;
+  function drawPrints(progress, emit, angle) {
+    const offset = progress - 14;
+    const away = offset < 0 ? 1 - ease(offset, -0.69, -0.03) : ease(offset, 0.015, 0.58);
+    if (away < 1) {
       const scale = 1 - ease(away, 0.13, 1);
-      if (camera) {
-        flight
-          .makeRotationY(ease(away, 0.2, 1) * 1.22)
-          .setPosition(2.13 * ease(away, 0.2, 1), 3.65 * away, -1.42 * ease(away, 0.2, 1));
-      } else {
-        // Rotate from a rear three-quarter view to show the four sockets.
-        flight
-          .makeRotationY(-1.15 * ease(away, 0.16, 1))
-          .setPosition(0, away * 5.7, ease(away, 0.16, 1) * 2.05);
-      }
-      printView.multiplyMatrices(view, root).multiply(flight.scale(size.setScalar(scale)));
-      for (const part of parts) emit(local.multiplyMatrices(printView, part.local), part.piece);
+      flight
+        .makeRotationY(ease(away, 0.2, 1) * 1.22)
+        .setPosition(2.13 * ease(away, 0.2, 1), 3.65 * away, -1.42 * ease(away, 0.2, 1));
+      printView.multiplyMatrices(view, mountRoot).multiply(flight.scale(size.setScalar(scale)));
+      for (const part of cameraParts) emit(local.multiplyMatrices(printView, part.local), part.piece);
+    }
+    const distance = Math.abs(progress - 15);
+    if (distance < 0.44) {
+      // Wait for the fixed plates to land, then bring the joined unit in.
+      const lift = ease(distance, 0.02, 0.44);
+      const scale = 1 - ease(lift, 0.23, 1);
+      flight.makeScale(scale, scale, scale).setPosition(-2.5 * (1 - scale) - 3 * lift, 1.8 * lift, 0);
+      helmet(emit, printView.multiplyMatrices(view, standRoot).multiply(flight), angle, lift);
     }
   }
 
@@ -299,7 +354,15 @@ export function createJourney(car, plane, loose) {
     const strength = demo ? 1 - ease(Math.abs(progress - demo.frame), 0.02, 0.42) : 0;
     if (strength)
       view.multiply(flight.makeRotationFromEuler(rot.set(demo.pitch * strength, demo.yaw * strength, 0)));
-    if (progress > 13) drawPrints(progress, emit);
+    if (progress > 13) {
+      const angle = strength && demo.frame === 15 ? (((demo.hinge ?? 0) * pi) / 180) * strength : 0;
+      if (demo?.fullStand && demo.frame === 15 && Math.abs(progress - 15) < 0.19) {
+        fullStand ??= lineupStand();
+        fullStand(emit, printView.multiplyMatrices(view, wideRoot), angle);
+        return;
+      }
+      drawPrints(progress, emit, angle);
+    }
     if (bs > 0.005) drawBin(bx, by, bs, 0.329 + ease(bs, 1, 1.26) * 0.138, -0.308 + 0.07 * mx + 0.22 * curve);
     for (const { a, b, delay, phase, side, depth } of legs[index]) {
       const pose = a || b;
@@ -347,7 +410,7 @@ export function createJourney(car, plane, loose) {
       } else {
         const incoming = !!b;
         const t = incoming ? u : 1 - u;
-        const built = pose.family === 'fort' || pose.family === 'city';
+        const built = pose.family === 'fort' || pose.family === 'school' || pose.family === 'city';
         const finish = pose.family === 'stand' ? 0.36 + delay : built ? 0.43 + delay : 0.79 + delay;
         const fitted = pose.family !== 'stock';
         const land = ease(t, delay, finish - (fitted ? 0.08 : 0));
@@ -403,7 +466,13 @@ export function createJourney(car, plane, loose) {
           if (layer > demo.step) s *= 1 - strength;
         }
       }
+      // The last chapter has no outgoing leg. Use its original stock
+      // identities and orientations when the transfer has fully settled.
       let display = pose.piece;
+      if (u === 1 && b) {
+        display = b.piece;
+        if (b.fitted) q.copy(b.fitted.q);
+      }
       if (strength && demo.frame === 8 && demo.roof) {
         const brick = (frame === 8 ? a : b)?.piece;
         display = roofColors[demo.roof]?.get(brick) ?? display;

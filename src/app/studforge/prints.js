@@ -12,90 +12,37 @@ const graphite = 0x222830,
   orange = 0xff6a10;
 const sides = [-1, 1];
 
-// Low-relief arrowhead and interlocking letters on the curved ear panel.
-function plaque(points) {
-  const outline = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)));
-  return new T.ExtrudeGeometry(outline, { depth: 0.035, bevelEnabled: false });
-}
-function emblem() {
-  return plaque([
-    [-1.15, 0],
-    [-0.55, 0.29],
-    [-0.48, 0.26],
-    [-0.24, 0.42],
-    [0.08, 0.49],
-    [0.17, 0.46],
-    [0.6, 0.63],
-    [0.95, 0.67],
-    [0.86, 0.42],
-    [0.93, 0.32],
-    [0.78, 0.14],
-    [0.93, 0],
-    [0.78, -0.14],
-    [0.93, -0.32],
-    [0.86, -0.42],
-    [0.95, -0.67],
-    [0.6, -0.63],
-    [0.17, -0.46],
-    [0.08, -0.49],
-    [-0.24, -0.42],
-    [-0.48, -0.26],
-    [-0.55, -0.29],
-  ]);
-}
-function lettering() {
-  const k = [
-    [-0.51, 0.24],
-    [-0.2, 0.24],
-    [-0.2, 0.18],
-    [-0.29, 0.18],
-    [-0.29, 0.03],
-    [-0.04, 0.18],
-    [-0.11, 0.18],
-    [-0.11, 0.24],
-    [0.19, 0.24],
-    [0.19, 0.18],
-    [0.11, 0.18],
-    [-0.14, 0.025],
-    [0.13, -0.16],
-    [0.2, -0.16],
-    [0.2, -0.22],
-    [-0.14, -0.22],
-    [-0.14, -0.16],
-    [-0.06, -0.16],
-    [-0.26, -0.045],
-    [-0.29, -0.065],
-    [-0.29, -0.16],
-    [-0.2, -0.16],
-    [-0.2, -0.22],
-    [-0.51, -0.22],
-    [-0.51, -0.16],
-    [-0.43, -0.16],
-    [-0.43, 0.18],
-    [-0.51, 0.18],
-  ];
-  const c = new T.Shape();
-  c.absellipse(0.32, -0.068, 0.34, 0.24, 0.55, 2 * Math.PI - 0.55, false, 0);
-  c.absellipse(0.32, -0.068, 0.204, 0.169, 2 * Math.PI - 0.5, 0.5, true, 0);
-  c.closePath();
-  return new T.ExtrudeGeometry([new T.Shape(k.map(([x, y]) => new T.Vector2(x, y))), c], {
-    depth: 0.022,
-    bevelEnabled: false,
-  });
-}
-
-// A single curved shell from the crown to a variable rim. The brow
-// rises over the opening and the skirt tapers around the ears and nape.
+// Parameterize both the shell and the decal from the same sections so
+// the two stay flush right through the turn from temple to crown.
 const smooth = T.MathUtils.smoothstep;
+function shellRadius(y) {
+  const v = (y - 0.1) / 3.13;
+  return Math.sqrt(Math.max(0, 1 - v * v)) + 0.18 * smooth(-y, 0, 2.34);
+}
+function surface(angle, y) {
+  const r = shellRadius(y);
+  return new T.Vector3(2.62 * Math.sin(angle) * r, y, 2.9 * r * Math.cos(angle) - 0.14);
+}
 function helmetPoint(angle, v) {
   const f = Math.cos(angle);
-  const rim = -1.77 + 0.72 * smooth(-f, 0.1, 0.96) + 2.55 * smooth(f, 0.29, 0.61);
-  const a = v * Math.acos((rim - 0.24) / 3.02);
-  return new T.Vector3(
-    2.61 * Math.sin(a) * Math.sin(angle),
-    0.24 + 3.02 * Math.cos(a),
-    -0.14 + 2.91 * Math.sin(a) * f,
-  );
+  const rim = -2.41 + 0.92 * smooth(-f, 0.12, 0.98) + 3.31 * smooth(f, 0.33, 0.63);
+  const a = v * Math.acos((rim - 0.1) / 3.13);
+  return surface(angle, 0.1 + 3.13 * Math.cos(a));
+}
+function crest(k) {
+  const geo = new T.PlaneGeometry(1, 1, 36, 28);
+  const { position } = geo.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const u = position.getX(i),
+      v = position.getY(i);
+    const z = -0.63 - k * u * 3.36;
+    const y = 0.98 + v * 3.22 + 0.12 * (z + 0.63);
+    const a = k * Math.acos(T.MathUtils.clamp((z + 0.14) / (2.9 * shellRadius(y)), -1, 1));
+    const point = surface(a, y);
+    position.setXYZ(i, point.x + k * 0.018, y, z);
+  }
+  geo.computeVertexNormals();
+  return geo;
 }
 export function printGeometries() {
   const shell = new T.SphereGeometry(1, 128, 48, 0, pi * 2, 0, pi / 2);
@@ -120,144 +67,157 @@ export function printGeometries() {
       10,
       closed,
     );
-  const symmetric = (points, radius) =>
+  const both = (pts, radius) =>
     rail(
       [
-        ...points
+        ...pts
           .slice(1)
           .reverse()
           .map(([x, y, z]) => [-x, y, z]),
-        ...points,
+        ...pts,
       ],
       radius,
     );
-  // Project the crest and lettering onto the shell. Mirroring the
-  // outline points the arrow forward on both ears without reversing KC.
-  // Subdivide the broad faces before wrapping. A single triangle spanning
-  // the crest would cut a chord through the shell and disappear into it.
-  function refine(geometry) {
-    const v = geometry.attributes.position;
-    const vertices = [];
-    const midpoint = (a, b) => a.clone().lerp(b, 0.5);
-    function triangle(a, b, c) {
-      if (Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) < 0.12) {
-        vertices.push(...a.toArray(), ...b.toArray(), ...c.toArray());
-        return;
-      }
-      const ab = midpoint(a, b),
-        bc = midpoint(b, c),
-        ca = midpoint(c, a);
-      triangle(a, ab, ca);
-      triangle(ab, b, bc);
-      triangle(ca, bc, c);
-      triangle(ab, bc, ca);
-    }
-    const at = (i) => new T.Vector3().fromBufferAttribute(v, i);
-    for (let i = 0; i < v.count; i += 3) triangle(at(i), at(i + 1), at(i + 2));
-    const mesh = new T.BufferGeometry();
-    mesh.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
-    geometry.dispose();
-    return mesh;
-  }
-  function decal(geometry, scale, depth, mirror = false) {
-    geometry = refine(geometry);
-    const v = geometry.attributes.position;
-    for (let i = 0; i < v.count; i++) {
-      const x = v.getX(i) * scale * (mirror ? -1 : 1),
-        y = v.getY(i) * scale;
-      const z = Math.sqrt(Math.max(0, 1 - (x / 2.91) ** 2 - ((y + 0.66) / 3.02) ** 2));
-      v.setXYZ(i, x, y, z * 2.61 + v.getZ(i) * 0.25 + depth);
-    }
-    if (mirror) {
-      for (const attr of Object.values(geometry.attributes)) {
-        const tmp = attr.clone();
-        for (let i = 0; i < v.count; i += 3) {
-          attr.copyAt(i, tmp, i + 1);
-          attr.copyAt(i + 1, tmp, i);
-        }
-      }
-    }
-    geometry.computeVertexNormals();
-    return geometry;
-  }
+  // Side rails are built independently. A negative instance scale would
+  // turn the tube normals inside out on the far side.
+  const paired = (pts, radius) =>
+    sides.map((k) =>
+      rail(
+        pts.map(([x, y, z]) => [x * k, y, z]),
+        radius,
+      ),
+    );
+  const [left, right] = paired(
+    [
+      [1.27, 0.85, 2.5],
+      [1.61, 0.68, 2.53],
+      [2.16, 0.44, 1.94],
+      [2.45, -0.58, 1.37],
+      [2.45, -1.05, 1.79],
+      [2.29, -1.35, 2.32],
+    ],
+    0.094,
+  );
+  const [leftUpright, rightUpright] = paired(
+    [
+      [1.65, 0.65, 2.54],
+      [1.8, 0.18, 2.8],
+      [1.83, -1.17, 3.27],
+      [1.79, -1.6, 3.16],
+      [1.67, -2.41, 2.92],
+    ],
+    0.095,
+  );
+  const [leftBar, rightBar] = paired(
+    [
+      [0.66, -1.08, 3.81],
+      [0.66, -1.54, 3.74],
+      [0.62, -2.55, 3.39],
+    ],
+    0.08,
+  );
+  const [leftStrap, rightStrap] = paired(
+    [
+      [2.59, -0.33, -0.97],
+      [2.72, -0.67, 0.24],
+      [2.68, -1.42, 1.21],
+      [2.25, -2.13, 2.19],
+      [1.04, -2.45, 3.03],
+      [0.57, -2.48, 3.23],
+    ],
+    0.085,
+  );
+  const [leftBelt, rightBelt] = paired(
+    [
+      [1.91, -1.81, -1.74],
+      [2.19, -2.04, -1.21],
+      [2.31, -2.16, -0.36],
+      [2.13, -2.44, 0.85],
+      [1.07, -2.62, 2.81],
+      [0.58, -2.57, 3.15],
+    ],
+    0.095,
+  );
+  const [leftRidge, rightRidge] = paired(
+    [
+      [0.84, 1.22, 2.42],
+      [0.95, 2.4, 1.53],
+      [0.94, 2.91, 0.7],
+      [0.88, 3.06, -0.48],
+      [0.72, 2.63, -1.71],
+      [0.59, 2.1, -2.31],
+    ],
+    0.048,
+  );
   return {
     shell,
     liner,
+    leftCrest: crest(-1),
+    rightCrest: crest(1),
+    left,
+    right,
+    leftUpright,
+    rightUpright,
+    leftBar,
+    rightBar,
+    leftStrap,
+    rightStrap,
+    leftBelt,
+    rightBelt,
+    leftRidge,
+    rightRidge,
     trim: rail(
       Array.from({ length: 128 }, (_, i) => helmetPoint((i * pi) / 64, 1).toArray()),
-      0.1,
+      0.066,
       true,
     ),
-    brow: symmetric(
+    brow: both(
       [
-        [0, 0.78, 2.74],
-        [0.84, 0.78, 2.59],
-        [1.48, 0.78, 2.23],
+        [0, 0.89, 2.83],
+        [0.88, 0.87, 2.73],
+        [1.35, 0.81, 2.49],
       ],
-      0.15,
+      0.102,
     ),
-    guard: symmetric(
+    browBase: both(
       [
-        [0, -0.44, 3.88],
-        [1.48, -0.43, 3.57],
-        [2.22, -0.44, 2.72],
-        [2.55, -0.57, 1.4],
-        [2.56, -0.76, 0.64],
+        [0, 0.57, 2.86],
+        [0.87, 0.56, 2.74],
+        [1.66, 0.53, 2.49],
       ],
-      0.109,
+      0.086,
     ),
-    chin: symmetric(
+    guard: both(
       [
-        [0, -2.62, 3.45],
-        [1.46, -2.45, 3.09],
-        [2.13, -2.16, 2.3],
-        [2.46, -1.46, 1.31],
-        [2.56, -0.76, 0.64],
+        [0, -1.02, 3.88],
+        [0.66, -1.08, 3.81],
+        [1.83, -1.17, 3.27],
+        [2.29, -1.35, 2.32],
+        [2.45, -1.42, 1.5],
+        [2.34, -1.39, 0.8],
       ],
-      0.112,
+      0.098,
     ),
-    cross: symmetric(
+    cross: both(
       [
-        [0, -1.63, 3.74],
-        [1.48, -1.54, 3.33],
-        [2.18, -1.31, 2.6],
-        [2.5, -1.02, 1.38],
-      ],
-      0.095,
-    ),
-    cage: rail(
-      [
-        [1.48, 0.78, 2.23],
-        [1.52, 0.47, 2.89],
-        [1.48, -0.43, 3.57],
-        [1.48, -1.54, 3.33],
-        [1.46, -2.45, 3.09],
-      ],
-      0.113,
-    ),
-    bar: rail(
-      [
-        [0.52, -0.44, 3.84],
-        [0.54, -1.63, 3.69],
-        [0.58, -2.6, 3.4],
+        [0, -1.49, 3.8],
+        [0.66, -1.54, 3.74],
+        [1.79, -1.6, 3.16],
+        [2.29, -1.4, 2.32],
       ],
       0.09,
     ),
-    ridge: rail(
+    chin: both(
       [
-        [0.68, 1.28, 2.5],
-        [0.69, 2.84, 1.12],
-        [0.69, 3.13, -0.76],
-        [0.68, 2.38, -2.04],
+        [0, -2.58, 3.48],
+        [0.62, -2.55, 3.39],
+        [1.67, -2.41, 2.92],
+        [2.2, -2.11, 1.73],
+        [2.34, -1.92, 0.92],
+        [2.34, -1.39, 0.8],
       ],
-      0.07,
+      0.103,
     ),
-    badge: decal(emblem(), 1.28, 0.018),
-    badgeFill: decal(emblem(), 1.15, 0.039),
-    backBadge: decal(emblem(), 1.28, 0.018, true),
-    backFill: decal(emblem(), 1.15, 0.039, true),
-    kc: decal(lettering(), 1.24, 0.059),
-    kcFill: decal(lettering(), 1.13, 0.077),
     socket: new T.LatheGeometry(
       [
         [0.32, 0.5],
@@ -365,32 +325,40 @@ export function cameraMount() {
 
 export function chiefsHelmet() {
   const { parts, add, box, disc, round } = assembly();
-  const scarlet = 0xbf0923;
-  const mesh = (name, c, s = 1) => add(name, 0, 0, 0, s, 1, 1, c);
+  const scarlet = 0xbe0215;
+  const mesh = (name, c) => add(name, 0, 0, 0, 1, 1, 1, c);
   mesh('shell', scarlet);
-  add('liner', 0, -0.03, 0, 0.96, 0.967, 0.96, ink);
+  add('liner', 0, -0.025, 0, 0.96, 0.967, 0.96, 0x2d2022);
   mesh('trim', scarlet);
-  for (const name of ['guard', 'cross', 'chin', 'brow']) mesh(name, white);
+  for (const name of ['brow', 'browBase', 'guard', 'cross', 'chin']) mesh(name, white);
   for (const k of sides) {
-    mesh('ridge', scarlet, k);
-    mesh('cage', white, k);
-    mesh('bar', white, k);
-    round(k * 1.81, -0.73, 0.26, 0.83, 2.24, 2.29, ink);
-    const badge = (name, c) => add(name, 0, 0.9, -0.14, 1, 1, 1, c, [0, (k * pi) / 2, 0]);
-    badge(k > 0 ? 'badge' : 'backBadge', ink);
-    badge(k > 0 ? 'badgeFill' : 'backFill', white);
-    badge('kc', ink);
-    badge('kcFill', scarlet);
-    disc(k * 2.46, -0.58, -0.06, 0.53, 0.13, ink, side);
-    disc(k * 2.53, -0.58, -0.06, 0.33, 0.07, graphite, side);
-    box(k * 2.49, -0.79, 0.71, 0.41, 0.5, 0.48, white, [0.2, 0, 0]);
-    disc(k * 2.69, -0.76, 0.71, 0.21, 0.08, silver, side);
-    box(k * 1.54, 0.76, 2.24, 0.45, 0.34, 0.48, white);
-    for (let i = 0; i < 3; i++) disc(k * (2.35 - 0.12 * i), -0.25, -1.2 - 0.27 * i, 0.15, 0.14, ink, side);
+    const half = k === 1 ? 'right' : 'left';
+    mesh(half + 'Crest', 0xffffff);
+    mesh(half + 'Ridge', scarlet);
+    for (const name of ['', 'Upright', 'Bar', 'Strap', 'Belt']) mesh(half + name, white);
+    // Fitted cheek padding, dark oval ear ports and mask retainers.
+    round(k * 1.83, -1.09, 0.36, 0.82, 1.93, 1.52, 0x353135, [0.36, 0, -k * 0.23]);
+    round(k * 1.75, 0.59, -0.48, 0.91, 2.04, 2.78, graphite);
+    round(k * 2.51, -1.04, -0.77, 0.16, 0.69, 1.17, 0x881023, [0.46, -k * 0.26, k * 0.21]);
+    round(k * 2.55, -1.04, -0.77, 0.16, 0.53, 1.04, ink, [0.46, -k * 0.26, k * 0.21]);
+    round(k * 1.14, 2.84, -0.56, 0.44, 0.15, 0.94, 0x790e1e, [0.17, 0, -k * 0.47]);
+    round(k * 1.15, 2.876, -0.56, 0.32, 0.12, 0.77, ink, [0.17, 0, -k * 0.47]);
+    box(k * 2.33, -1.4, 0.82, 0.42, 0.51, 0.7, white, [0.25, 0, 0]);
+    disc(k * 2.56, -1.4, 0.82, 0.34, 0.08, silver, side);
+    disc(k * 2.61, -1.4, 0.82, 0.19, 0.035, graphite, side);
+    box(k * 2.636, -1.4, 0.82, 0.03, 0.05, 0.19, silver, [0.68, 0, 0]);
+    box(k * 2.56, -0.35, -0.94, 0.25, 0.31, 0.56, white, [0.22, k * 0.24, 0]);
+    box(k * 2.69, -0.35, -0.94, 0.18, 0.38, 0.12, silver, [0.22, k * 0.24, 0]);
+    box(k * 1.93, -1.81, -1.74, 0.32, 0.28, 0.45, silver, [0.25, k * 0.65, 0]);
+    box(k * 0.82, 0.84, 2.7, 0.4, 0.59, 0.43, white, [0.14, k * 0.24, 0]);
+    disc(k * 0.82, 0.94, 2.94, 0.24, 0.08, silver);
+    disc(k * 0.82, 0.94, 2.99, 0.11, 0.04, graphite);
   }
-  box(0, -2.48, 3.36, 1.67, 0.42, 0.37, white);
-  // A horizontal arm on four socket rings reaches the back of the shell.
-  // The tower itself is assembled separately from standard bricks.
+  box(0, 0.88, 2.69, 1.52, 0.49, 0.35, white);
+  round(0, -2.4, 3.15, 1.91, 0.94, 0.67, white, [0.14, 0, 0]);
+  round(0, -2.39, 3.32, 1.54, 0.71, 0.46, 0xe8e1d9);
+  // Each socket seats on a stud of one of the two 44301b leaves.
+  // The stepped arm rises into the back of the shell.
   box(0, 0.04, -4.16, 2, 0.4, 3.68, ink);
   box(0, 0, -2.99, 1.73, 1.52, 0.49, graphite);
   for (const x of sides) for (const z of sides) add('socket', x * 0.5, -0.28, -5 + z * 0.5, 1, 0.24, 1, ink);

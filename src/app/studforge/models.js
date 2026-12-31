@@ -562,6 +562,103 @@ function town() {
   );
 }
 
+// Two classroom wings, a central bell tower and a tree on either side.
+function schoolhouse() {
+  return build(-7.2, (p, b, r) => {
+    const slate = 0x193650,
+      brickRed = 0xb32819,
+      sky = 0x56c4e8;
+    for (const x of [-10, -4, 4])
+      for (const z of [-5, 1]) p(x, 0, z, x === -4 ? 8 : 6, z === -5 ? 6 : 4, green);
+    for (const x of [-8, 0]) p(x, 1, -4, 8, 6, white);
+    p(-3, 1, 2, 6, 2, steel);
+    p(-3, 1, 4, 6, 1, steel);
+    p(-2, 2, 2, 4, 2, stone);
+    p(-2, 3, 2, 4, 1, white);
+    for (const k of sides) {
+      const x = k === 1 ? 2 : -8;
+      // Contrasting window frames, transoms and deep eaves.
+      for (const y of [2, 5, 8, 11, 14]) {
+        b(x, y, -4, 6, 2, brickRed);
+        for (const j of [0, 2, 4]) b(x + j, y, -2, 2, 3, brickRed);
+        const window = y !== 2 && y !== 14;
+        b(x, y, 1, 1, 1, brickRed);
+        b(x + 5, y, 1, 1, 1, brickRed);
+        for (const j of [1, 4]) b(x + j, y, 1, 1, 1, window ? white : brickRed);
+        b(x + 2, y, 1, 2, 1, window ? sky : brickRed);
+      }
+      p(x, 17, -4, 6, 6, white);
+      p(x, 18, -5, 6, 8, slate);
+      p(x, 19, -4, 6, 6, blue);
+      p(x, 20, -3, 6, 4, slate);
+      p(x, 21, -2, 6, 2, blue);
+      const trunk = k === 1 ? 7 : -9;
+      r(trunk, 1, 2, 2, 0x763a23, 3);
+      r(trunk, 4, 2, 2, 0x035c44, 3);
+      r(trunk, 7, 2, 2, 0x009456, 3);
+      r(trunk, 10, 2, 2, 0xa8cb27);
+    }
+    for (const y of [2, 5, 8, 11, 14, 17, 20]) {
+      b(-2, y, -4, 4, 2, brickRed);
+      b(-2, y, -2, 4, 2, brickRed);
+      if (y === 17) {
+        b(-2, y, 0, 4, 2, blue).slot = true;
+        continue;
+      }
+      for (const x of [-2, 1]) b(x, y, 0, 1, 2, white);
+      b(-1, y, 0, 2, 2, y === 14 || y === 20 ? brickRed : y === 11 ? yellow : slate);
+    }
+    p(-3, 23, -4, 6, 6, white);
+    for (const x of [-2, 1]) for (const z of [-2, 1]) b(x, 24, z, 1, 1, white);
+    r(-1, 24, -1, 2, yellow, 3);
+    p(-2, 27, -2, 4, 4, white);
+    p(-3, 28, -3, 6, 6, slate);
+    p(-2, 29, -2, 4, 4, blue);
+    b(-1, 30, -1, 2, 2, slate);
+    flag(p, b, r, -1, 33, -1);
+  });
+}
+
+// Layers 0 and 1 bridge each other's seams. In the 3D inspection view
+// only the first tower is needed, with a shorter base under the helmet.
+function fanStand(lineup = false) {
+  return build(-5.2, (p, b) => {
+    const slate = 0x393f49,
+      cream = 0xffe6bb;
+    for (const row of [0, 1]) {
+      let x = lineup ? -13 : -10;
+      const lengths = lineup ? (row ? [4, 6, 8, 8] : [6, 8, 6, 6]) : row ? [6, 6] : [8, 4];
+      for (const w of lengths) {
+        p(x, row, -2, w, 4, row ? slate : ink);
+        x += w;
+      }
+    }
+    for (const x of lineup ? [0, 5, 10] : [0]) {
+      b(x - 2, 2, -1, 4, 2, ink);
+      p(x - 2, 5, -1, 4, 2, yellow);
+      for (const i of [-2, 0]) b(x + i, 6, -1, 2, 2, red);
+      const seat = b(x - 2, 9, -1, 4, 2, x === 0 ? blue : cream);
+      if (x === 0) seat.slot = true;
+      if (x !== 10) p(x - 2, 12, -1, 4, 2, cream);
+      if (x === 0) {
+        b(-2, 13, -1, 4, 2, cream);
+        // Two 44302b leaves facing left. A full brick clamps both
+        // between courses. The mating leaves share their Z axis.
+        for (const z of [-1, 0]) {
+          const leaf = p(-2, 16, z, 2, 1, slate, 1, true, 'dualFinger');
+          leaf.rot = [0, pi, 0];
+        }
+        p(0, 16, -1, 2, 2, slate);
+      } else if (x === 5) p(x - 2, 13, -1, 4, 2, cream);
+      const top = x === 0 ? 23 : x === 5 ? 17 : 12;
+      for (let y = x === 0 ? 17 : 14; y < top; y += 3) b(x - 2, y, -1, 4, 2, cream);
+      // The black 2 × 4 foot is the socketed base of the custom
+      // resin figure. Its top is flush with the bottom of the jersey.
+      p(x - 2, top, -1, 4, 2, ink, 1, false).cap = true;
+    }
+  });
+}
+
 // Pair copies once. The source and target indices are also used for reverse scrolling.
 // A quarter-turn changes a brick's pose, not its inventory identity.
 export function matchPieces(from, to) {
@@ -586,4 +683,4 @@ export function matchPieces(from, to) {
   return { pairs, usedFrom, usedTo };
 }
 
-export { racer, rocket, robot, castle, plane, citadel, town };
+export { racer, rocket, robot, castle, plane, citadel, schoolhouse, town, fanStand };

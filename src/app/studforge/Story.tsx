@@ -23,11 +23,6 @@ const chapters = [
     detail: '84% of this kit in your vault',
   },
   {
-    name: 'Schools & nonprofit clubs',
-    title: 'One bin.\nA whole club.',
-    text: 'Run a free Brick Club. Scan a donated bin, discover unusual pieces and plan team builds. No student accounts needed.',
-  },
-  {
     name: 'AI designer',
     title: 'Dream it up.',
     text: 'Try a new roof color on this seaside castle. Unlock AI design with a designer password to turn your own idea or photo into a build.',
@@ -66,8 +61,13 @@ const chapters = [
   {
     name: 'Custom printing  /  Fan concept',
     title: 'Bring game\nday home.',
-    text: 'Meet Mahomes, Kelce and Walker in a Chiefs fan display. See how the bases fit or turn the helmet to inspect its mount.',
+    text: 'Snap custom bricks onto your build. Each resin figure has a 2 × 4 base. The 3D-printed helmet fits a hinged 2 × 2 platform.',
     print: 'stadium display',
+  },
+  {
+    name: 'Schools & nonprofit clubs',
+    title: 'One bin.\nA whole club.',
+    text: 'Brick Club is free for schools and nonprofit clubs. Scan a bin, find rare pieces and see what your teams can build together. No student accounts needed.',
   },
   {
     name: 'Start building',
@@ -78,12 +78,26 @@ const chapters = [
 
 const market = '/studforge/app?market=browse';
 const roofs = ['Blue', 'Red', 'Green'] as const;
-const destinations = new Map([['#explore',6], ['#vault',7], ['#clubs',8], ['#design',9], ['#guide',10], ['#camera',15], ['#helmet',16]]);
-// Hold the bin still for a second chapter. Keep all existing poster,
-// transition and interactive scene IDs stable on both render paths.
-const sceneAt = (page:number) => page <= 7 ? page : Math.max(7,page-1);
-const pageAt = (frame:number) => frame <= 7 ? frame : frame+1;
-type Demo = {frame:number; yaw:number; pitch:number; explode:number; step:number; roof:number};
+const destinations = new Map([
+  ['#explore', 6],
+  ['#vault', 7],
+  ['#design', 8],
+  ['#guide', 9],
+  ['#camera', 14],
+  ['#helmet', 15],
+  ['#clubs', 16],
+  ['#business', 17],
+]);
+type Demo = {
+  frame: number;
+  yaw: number;
+  pitch: number;
+  explode: number;
+  step: number;
+  roof: number;
+  hinge?: number;
+  fullStand?: boolean;
+};
 const last = chapters.length + words.length - 2;
 const positionOf = (chapter: number) => (chapter === 0 ? 0 : chapter + words.length - 1);
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -156,52 +170,51 @@ function Arrow({ down = false }: { down?: boolean }) {
   );
 }
 
-function ClubSample(){
-  const [guess,choose]=useState(0);
-  return <div className={styles.clubQuiz}>
-    <span>BRICK CLUB · QUICK CHALLENGE</span>
-    <strong>12 bricks. 3 teams. How many each?</strong>
-    <div>{[3,4,6].map(n=><button key={n} aria-pressed={guess===n} onClick={()=>choose(n)}>{n}</button>)}</div>
-    <small role="status">{guess===4?'Yes! 3 teams × 4 bricks = 12.':guess===3?'That uses 9. Share the last 3.':guess===6?'That takes 18. Try fewer.':'Pick a number to try it.'}</small>
-  </div>;
-}
-
-
-// Keep the fan illustration separate from the rotatable print and story frames.
-function DisplayStudy({cutaway}:{cutaway:boolean}){
-  return cutaway ? (
-    <svg className={styles.portrait} viewBox="0 0 600 600" role="img" aria-label="Cross-section of the proposed display. The black base has two rows of four recesses. The top studs of a two by four brick nest inside, leaving the base flush.">
-      <defs>
-        <pattern id="section-lines" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(36)">
-          <path d="M0 0V11" stroke="#9ab9db" strokeWidth="3" opacity=".35"/>
-        </pattern>
-      </defs>
-      <g textAnchor="middle" fill="#fff">
-        <text x="300" y="76" className={styles.sectionLabel}>PORTRAIT BASE  /  CUTAWAY</text>
-        <text x="300" y="140">Resin portrait</text>
-        <path d="M144 228L137 200Q139 174 182 174H418Q461 174 463 200L456 228Z" fill="#cb1d27" stroke="#fb7468" strokeWidth="2"/>
-        <path d="M158 180L162 219M171 178L175 219M442 180L438 219M429 178L425 219" stroke="#ffce44" strokeWidth="6"/>
-        <path d="M100 228H500V313H100Z" fill="#0c1222" stroke="white" strokeWidth="2"/>
-        <path d="M100 228H500V313H482V289H418V313H382V289H318V313H282V289H218V313H182V289H118V313H100Z" fill="url(#section-lines)" stroke="#fff" strokeWidth="2"/>
-        <path d="M100 313H120V293H180V313H220V293H280V313H320V293H380V313H420V293H480V313H500V433H100Z" fill="#ffe6bb" stroke="#fff" strokeWidth="2"/>
-        <text x="300" y="269" fontSize="23">Hollow base</text>
-        <text x="300" y="385" fill="#342318">2 × 4 brick</text>
-        <path className={styles.sketch} d="M185 448V474M415 448V474M185 461H416M196 454L185 461L196 468M405 454L415 461L405 468"/>
-        <text x="300" y="515">Two rows of four sockets</text>
-        <text x="300" y="554" fontSize="23" fill="#c1d6e9">The studs disappear inside the base.</text>
-      </g>
-    </svg>
-  ) : (
-    <svg className={styles.portrait} viewBox="0 0 600 600" role="img" aria-label="Chiefs fan concept. A 3D-printed helmet hangs from a side bracket. Resin portraits of Patrick Mahomes, Travis Kelce and Kenneth Walker sit on stepped brick towers.">
-      <image href="/studforge/story/arrowhead-display.webp" x="0" y="102" width="600" height="400"/>
+// Place the still resin artwork on the three 2 × 4 caps in the fixed
+// render of fanStand(true). The helmet inspector contains no figure artwork.
+function DisplayStudy() {
+  return (
+    <svg
+      className={styles.lineup}
+      viewBox="0 0 600 600"
+      role="img"
+      aria-label="Chiefs fan concept. A printed helmet snaps onto a pair of locking hinges. Resin figures of Patrick Mahomes, Travis Kelce and Kenneth Walker snap onto stepped brick towers."
+    >
+      <image href="/studforge/story/stand.webp" width="600" height="600" />
+      {[
+        [306.5, 262, 382],
+        [413.8, 313, 1084],
+        [521.1, 356, 1799],
+      ].map(([x, y, center]) => (
+        <svg
+          key={center}
+          x={x - 52}
+          y={y - 134}
+          width="104"
+          height="134"
+          viewBox={`${center - 268} 13 536 690`}
+          overflow="hidden"
+        >
+          <image href="/studforge/story/arrowhead-display.webp" width="2172" height="724" />
+        </svg>
+      ))}
       <g fill="#fff">
-        <text x="20" y="97" transform="rotate(-5 20 97)">3D-printed helmet</text>
-        <text x="386" y="140" transform="rotate(4 386 140)">Resin portraits</text>
-        <text x="18" y="458" transform="rotate(-4 18 458)">Side bracket</text>
+        <text x="22" y="152" transform="rotate(-5 22 152)">
+          3D-printed helmet
+        </text>
+        <text x="392" y="114" transform="rotate(4 392 114)">
+          Resin figures
+        </text>
+        <text x="64" y="410" transform="rotate(-4 64 410)">
+          Twin hinges
+        </text>
       </g>
-      <path className={styles.sketch} d="M23 110Q115 97 218 95M65 119Q42 138 59 178L45 167M59 178L61 161
-        M420 156Q358 134 338 157L342 142M338 157L354 159M479 158Q450 168 441 194L436 179M441 194L454 186M537 164Q569 196 547 248L544 229M547 248L560 235
-        M127 425Q144 395 199 389L184 402M199 389L181 384"/>
+      <path
+        className={styles.sketch}
+        d="M24 163Q112 150 231 148M85 170Q61 191 80 225L65 216M80 225L82 209
+        M390 133Q371 133 356 149L359 135M356 149L372 148M461 134Q475 155 458 181L456 166M458 181L473 175M523 141Q561 162 555 213L546 199M555 213L565 199
+        M187 384Q225 377 249 340L234 345M249 340L249 356"
+      />
     </svg>
   );
 }
@@ -211,32 +224,41 @@ export default function Story() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const flight = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDialogElement>(null);
-  const [page, setPage] = useState(0);
-  const club = page===8;
-  const frame = sceneAt(page);
+  const [frame, setFrame] = useState(0);
   const [ready, setReady] = useState(false);
-  const chapter = Math.max(0, page - words.length + 1);
+  const chapter = Math.max(0, frame - words.length + 1);
   const { name, title, text, detail, print } = chapters[chapter];
-  const dark = frame >= 5 && page < last;
+  const dark = frame >= 5 && frame < last;
 
   const controls = useRef(new Map<number, Demo>());
-  const activeDemo = useRef<(frame:number)=>void>(()=>{});
-  const drag = useRef<{id:number;x:number;y:number}|null>(null);
-  const [explode,setExplode]=useState(100);
-  const [step,setStep]=useState(14);
-  const [roof,setRoof]=useState(0);
-  const [no3D,setNo3D]=useState(false);
-  const [display,setDisplay]=useState('Lineup');
-  const rotatable=[6,8,9,13,14,15,16].includes(frame) && !no3D && !(frame===15&&display!=='3D helmet');
-  function updateDemo(changes:Partial<Omit<Demo,'frame'>>){
-    const previous=controls.current.get(frame)??{frame,yaw:0,pitch:0,explode:1,step:14,roof:0};
-    controls.current.set(frame,{...previous,...changes});
+  const activeDemo = useRef<(frame: number) => void>(() => {});
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [explode, setExplode] = useState(100);
+  const [step, setStep] = useState(14);
+  const [roof, setRoof] = useState(0);
+  const [no3D, setNo3D] = useState(false);
+  const [display, setDisplay] = useState('Lineup');
+  const [raised, setRaised] = useState(false);
+  const inspecting = display !== 'Lineup' && !no3D;
+  const rotatable = [6, 8, 9, 13, 14, 15, 16, 17].includes(frame) && !no3D && (frame !== 15 || inspecting);
+  function updateDemo(changes: Partial<Omit<Demo, 'frame'>>) {
+    const previous = controls.current.get(frame) ?? {
+      frame,
+      yaw: 0,
+      pitch: 0,
+      explode: 1,
+      step: 14,
+      roof: 0,
+    };
+    controls.current.set(frame, { ...previous, ...changes });
     activeDemo.current(frame);
   }
-  function rotate(dx:number,dy:number){
-    const previous=controls.current.get(frame);
-    updateDemo({yaw:((previous?.yaw||0)+dx*.012)%(Math.PI*2),
-      pitch:Math.max(-1.35,Math.min(1.35,(previous?.pitch||0)+dy*.009))});
+  function rotate(dx: number, dy: number) {
+    const previous = controls.current.get(frame);
+    updateDemo({
+      yaw: ((previous?.yaw || 0) + dx * 0.012) % (Math.PI * 2),
+      pitch: Math.max(-1.35, Math.min(1.35, (previous?.pitch || 0) + dy * 0.009)),
+    });
   }
 
   useEffect(() => {
@@ -272,19 +294,19 @@ export default function Story() {
     }
     // Only keep the neighboring transitions decoded. On a slow connection
     // leave the full-sized chapter image in place until its sheet arrives.
-    function flightFrame(progress:number) {
+    function flightFrame(progress: number) {
       const row = Math.floor(progress);
       const column = Math.round((progress - row) * 16) - 1;
       for (const cache of [sheets, posters]) {
         for (const i of cache.keys()) if (i < row - 1 || i > row + 1) cache.delete(i);
       }
       load(posters, row);
-      if (row < sceneAt(last)) load(posters, row + 1);
+      if (row < last) load(posters, row + 1);
       if (row > 0) load(posters, row - 1);
       if (!motion.matches) {
-        if (row < sceneAt(last)) load(sheets, row);
+        if (row < last) load(sheets, row);
         if (row > 0) load(sheets, row - 1);
-        if (row + 1 < sceneAt(last) && progress - row > 0.3) load(sheets, row + 1);
+        if (row + 1 < last && progress - row > 0.3) load(sheets, row + 1);
       }
       const atlas = sheets.get(row);
       if (!motion.matches && column >= 0 && column < 15 && atlas?.naturalWidth) {
@@ -302,7 +324,7 @@ export default function Story() {
       if (painted === progress) return;
       painted = progress;
       const current = Math.round(progress);
-      setPage(current);
+      setFrame(current);
       const distance = Math.abs(current - progress);
       const change = smooth((distance - 0.26) / 0.24);
       // Keep dusk through the exchange, then let the harbor emerge in daylight.
@@ -317,24 +339,34 @@ export default function Story() {
     let scene: ReturnType<typeof import('./scene').createScene> | undefined;
     // A static story on reduced-motion or software rendering still supports
     // hands-on inspection. Load the cheaper scene only after direct input.
-    let loading=false;
-    activeDemo.current = (id) => {
-      const chapterFrame=pageAt(id);
-      if(!active)return;
-      if(Math.abs(target-chapterFrame)>.001){
-        root.scrollTo({top:chapterFrame*(root.scrollHeight-root.clientHeight)/last,behavior:'instant'});
-        target=progress=chapterFrame;
+    let loading = false;
+    activeDemo.current = (chapterFrame) => {
+      if (!active) return;
+      if (Math.abs(target - chapterFrame) > 0.001) {
+        root.scrollTo({
+          top: (chapterFrame * (root.scrollHeight - root.clientHeight)) / last,
+          behavior: 'instant',
+        });
+        target = progress = chapterFrame;
       }
       schedule();
-      if(scene||loading)return;
-      loading=true;
-      void import('./scene').then(({createScene})=>{
-        if(!active||scene)return;
-        scene=createScene(surface,true);
-        scene.resize();
-        schedule();
-      }).catch(()=>{if(active)setNo3D(true);}).finally(()=>{loading=false;});
+      if (scene || loading) return;
+      loading = true;
+      void import('./scene')
+        .then(({ createScene }) => {
+          if (!active || scene) return;
+          scene = createScene(surface, true);
+          scene.resize();
+          schedule();
+        })
+        .catch(() => {
+          if (active) setNo3D(true);
+        })
+        .finally(() => {
+          loading = false;
+        });
     };
+    let tilt = 0;
     const render = (time: number) => {
       // Keep the same damping on both fast phones and lower frame-rate displays.
       const amount = 1 - Math.exp(-Math.min(90, time - lastTime) / 44);
@@ -346,44 +378,54 @@ export default function Story() {
       x = approach(x, mx);
       y = approach(y, my);
       stage(motion.matches ? Math.round(progress) : progress);
-      const still=motion.matches || lowPower;
-      const position=sceneAt(motion.matches?Math.round(progress):progress);
-      const demo=controls.current.get(Math.round(position));
-      if(still && (!scene || !demo || Math.abs(position-demo.frame)>.22)){
+      const still = motion.matches || lowPower;
+      const position = motion.matches ? Math.round(progress) : progress;
+      const demo = controls.current.get(Math.round(position));
+      const desired = demo?.hinge ?? 0;
+      tilt = demo?.frame === 15 ? approach(tilt, desired) : 0;
+      if (still && (!scene || !demo || Math.abs(position - demo.frame) > 0.22)) {
         setReady(false);
-        if(lowPower&&!motion.matches)flightFrame(position);
-      }else if(scene){
-        strip.hidden=true;
-        scene.draw(position,x,y,demo);
+        if (lowPower && !motion.matches) flightFrame(position);
+      } else if (scene) {
+        strip.hidden = true;
+        scene.draw(position, x, y, demo?.frame === 15 ? { ...demo, hinge: tilt } : demo);
         setReady(true);
       }
-      if (progress !== target || x !== mx || y !== my) schedule();
+      if (progress !== target || x !== mx || y !== my || tilt !== desired) schedule();
     };
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(render);
     };
-    let timer:ReturnType<typeof setTimeout> | undefined;
-    let touched=false;
-    const scroll = (settled=false) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let touched = false;
+    const scroll = (settled = false) => {
       const raw = Math.min(
         last,
         Math.max(0, (root.scrollTop * last) / Math.max(1, root.scrollHeight - root.clientHeight)),
       );
-      target=storyProgress(raw,settled);
-      if(!settled){
+      target = storyProgress(raw, settled);
+      if (!settled) {
         clearTimeout(timer);
-        if(!('onscrollend' in root))timer=setTimeout(()=>{if(!touched)scroll(true);},160);
+        if (!('onscrollend' in root))
+          timer = setTimeout(() => {
+            if (!touched) scroll(true);
+          }, 160);
       }
       if ((!scene && !lowPower) || Math.abs(target - progress) > 2) progress = target;
       schedule();
     };
-    const onScroll=()=>scroll(false);
-    const settle=()=>{if(!touched)scroll(true);};
-    const hold=()=>{touched=true;clearTimeout(timer);};
-    const release=()=>{
-      touched=false;
+    const onScroll = () => scroll(false);
+    const settle = () => {
+      if (!touched) scroll(true);
+    };
+    const hold = () => {
+      touched = true;
       clearTimeout(timer);
-      if(!('onscrollend' in root))timer=setTimeout(settle,160);
+    };
+    const release = () => {
+      touched = false;
+      clearTimeout(timer);
+      if (!('onscrollend' in root)) timer = setTimeout(settle, 160);
     };
     const resize = () => {
       scene?.resize();
@@ -437,7 +479,7 @@ export default function Story() {
         if (!active || motion.matches) return;
         scene ??= createScene(surface);
         scene.resize();
-        scene.draw(sceneAt(progress));
+        scene.draw(progress);
         setReady(true);
       } catch {
         // Static renders share the same camera and poses when WebGL is unavailable.
@@ -477,36 +519,36 @@ export default function Story() {
     observer.observe(surface);
     surface.addEventListener('webglcontextlost', lost);
     surface.addEventListener('webglcontextrestored', restored);
-    root.addEventListener('scroll',onScroll,{passive:true});
-    root.addEventListener('scrollend',settle);
-    root.addEventListener('touchstart',hold,{passive:true});
-    root.addEventListener('touchend',release);
-    root.addEventListener('touchcancel',release);
+    root.addEventListener('scroll', onScroll, { passive: true });
+    root.addEventListener('scrollend', settle);
+    root.addEventListener('touchstart', hold, { passive: true });
+    root.addEventListener('touchend', release);
+    root.addEventListener('touchcancel', release);
     root.addEventListener('pointermove', pointer);
     motion.addEventListener('change', start);
     const openChapter = () => {
       const anchor = destinations.get(window.location.hash);
-      if(anchor !== undefined)root.scrollTop=anchor*(root.scrollHeight-root.clientHeight)/last;
+      if (anchor !== undefined) root.scrollTop = (anchor * (root.scrollHeight - root.clientHeight)) / last;
     };
-    window.addEventListener('hashchange',openChapter);
+    window.addEventListener('hashchange', openChapter);
     openChapter();
     scroll();
     void start();
     return () => {
       active = false;
-      window.removeEventListener('hashchange',openChapter);
+      window.removeEventListener('hashchange', openChapter);
       cancelAnimationFrame(raf);
       sheets.clear();
       posters.clear();
       observer.disconnect();
       document.removeEventListener('keydown', keyboard);
       clearTimeout(timer);
-      activeDemo.current=()=>{};
-      root.removeEventListener('scroll',onScroll);
-      root.removeEventListener('scrollend',settle);
-      root.removeEventListener('touchstart',hold);
-      root.removeEventListener('touchend',release);
-      root.removeEventListener('touchcancel',release);
+      activeDemo.current = () => {};
+      root.removeEventListener('scroll', onScroll);
+      root.removeEventListener('scrollend', settle);
+      root.removeEventListener('touchstart', hold);
+      root.removeEventListener('touchend', release);
+      root.removeEventListener('touchcancel', release);
       root.removeEventListener('pointermove', pointer);
       motion.removeEventListener('change', start);
       surface.removeEventListener('webglcontextlost', lost);
@@ -521,7 +563,7 @@ export default function Story() {
     root.scrollTo({
       top,
       behavior:
-        Math.abs(page - to) > 1 || matchMedia('(prefers-reduced-motion: reduce)').matches
+        Math.abs(frame - to) > 1 || matchMedia('(prefers-reduced-motion: reduce)').matches
           ? 'instant'
           : 'smooth',
     });
@@ -535,7 +577,7 @@ export default function Story() {
         </style>
       </noscript>
       <div className={styles.track} style={{ height: 100 + last * 72 + '%' }}>
-        <div className={styles.stage} data-dark={dark} data-scene={frame} data-chapter={page}>
+        <div className={styles.stage} data-dark={dark} data-scene={frame}>
           <header className={styles.top}>
             <button className={styles.logo} onClick={() => jump(0)} aria-label="StudForge, back to start">
               <span aria-hidden="true">
@@ -546,7 +588,9 @@ export default function Story() {
               </span>
               StudForge
             </button>
-            <a className={styles.partsLab} href="/studforge/parts-lab">Parts Lab</a>
+            <a className={styles.partsLab} href="/studforge/parts-lab">
+              Parts Lab
+            </a>
             <a className={styles.open} href="/studforge/app">
               Open app <Arrow />
             </a>
@@ -565,36 +609,61 @@ export default function Story() {
               />
             )}
             <div hidden aria-hidden="true" className={styles.flight} ref={flight} />
-            {frame === 7 && !club && <div className={styles.scanner} />}
-            {club && <ClubSample />}
+            {frame === 7 && <div className={styles.scanner} />}
             <MarketExample frame={frame} />
             {rotatable && (
-              <div className={styles.grab} role="group" aria-label="Rotate model with the arrow keys or drag" tabIndex={0}
-                onPointerDown={event=>{
-                  if(event.button!==0||!event.isPrimary)return;
+              <div
+                className={styles.grab}
+                role="group"
+                aria-label="Rotate model with the arrow keys or drag"
+                tabIndex={0}
+                onPointerDown={(event) => {
+                  if (event.button !== 0 || !event.isPrimary) return;
                   event.currentTarget.setPointerCapture(event.pointerId);
-                  drag.current={id:event.pointerId,x:event.clientX,y:event.clientY};
+                  drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
                 }}
-                onPointerMove={event=>{
-                  const last=drag.current;
-                  if(!last||last.id!==event.pointerId||!event.currentTarget.hasPointerCapture(last.id))return;
-                  const dx=event.clientX-last.x,dy=event.clientY-last.y;
-                  if(event.pointerType==='touch'&&Math.abs(dy)>Math.abs(dx))return;
-                  if(!dx&&!dy)return;
-                  rotate(dx,event.pointerType==='touch'?0:dy);
-                  last.x=event.clientX;last.y=event.clientY;
+                onPointerMove={(event) => {
+                  const last = drag.current;
+                  if (!last || last.id !== event.pointerId || !event.currentTarget.hasPointerCapture(last.id))
+                    return;
+                  const dx = event.clientX - last.x,
+                    dy = event.clientY - last.y;
+                  if (event.pointerType === 'touch' && Math.abs(dy) > Math.abs(dx)) return;
+                  if (!dx && !dy) return;
+                  rotate(dx, event.pointerType === 'touch' ? 0 : dy);
+                  last.x = event.clientX;
+                  last.y = event.clientY;
                 }}
-                onLostPointerCapture={()=>{drag.current=null;}}
-                onKeyDown={event=>{
-                  if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;
+                onLostPointerCapture={() => {
+                  drag.current = null;
+                }}
+                onKeyDown={(event) => {
+                  if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
                   event.preventDefault();
-                  rotate(event.key==='ArrowLeft'?-24:event.key==='ArrowRight'?24:0,
-                         event.key==='ArrowUp'?-24:event.key==='ArrowDown'?24:0);
-                }}>
-                <span>↔ Drag to rotate</span>
+                  rotate(
+                    event.key === 'ArrowLeft' ? -24 : event.key === 'ArrowRight' ? 24 : 0,
+                    event.key === 'ArrowUp' ? -24 : event.key === 'ArrowDown' ? 24 : 0,
+                  );
+                }}
+              >
+                {frame !== 15 && <span>↔ Drag to rotate</span>}
               </div>
             )}
-            {frame===15 && display!=='3D helmet' && <DisplayStudy cutaway={display==='How it fits'}/>}
+            {frame === 15 && inspecting && (
+              <div className={styles.inspectTools}>
+                <span>↔ Drag to rotate</span>
+                <button
+                  className={styles.tilt}
+                  onClick={() => {
+                    updateDemo({ hinge: raised ? 0 : 22.5 });
+                    setRaised(!raised);
+                  }}
+                >
+                  {raised ? 'Lower helmet' : 'Tilt helmet'} <span>{raised ? '↘ 0°' : '↗ 22.5°'}</span>
+                </button>
+              </div>
+            )}
+            {frame === 15 && !inspecting && <DisplayStudy />}
           </div>
           <section className={styles.copy} aria-live="polite" aria-atomic="true">
             {chapter === 0 ? (
@@ -612,50 +681,122 @@ export default function Story() {
                 <h2>{title}</h2>
               </>
             )}
-            <p>{no3D && frame===8?'Unlock AI design with a designer password to turn your own idea or photo into a build.':
-              no3D && (frame===6 || frame===9)?'Explore the parts of a kit and follow its illustrated building guide.':text}</p>
+            <p>
+              {frame === 15 && inspecting && display === '3D stand'
+                ? 'Three towers share a base. Each black 2 × 4 cap fits over eight studs. Turn the stand to see both hinges.'
+                : frame === 15 && inspecting
+                  ? 'Two locking hinges anchor the helmet to the tower. Tilt it one click or drag to see the mount from any angle.'
+                  : no3D && frame === 8
+                    ? 'Unlock AI design with a designer password to turn your own idea or photo into a build.'
+                    : no3D && (frame === 6 || frame === 9)
+                      ? 'Explore the parts of a kit and follow its illustrated building guide.'
+                      : text}
+            </p>
             {detail && (
               <div className={styles.detail}>
                 <small>Example</small>
                 {detail}
               </div>
             )}
-            {frame===7 && !club && <a className={styles.action} href="/studforge/app?inventory=scan">Scan loose pieces <Arrow /></a>}
-            {club && <div className={styles.finish}>
-              <a className={styles.open} href="/studforge/clubs">Open Brick Club <Arrow /></a>
-              <a className={styles.action} href="/studforge/clubs#guide">Leader guide</a>
-            </div>}
-            {frame===8 && !no3D && <div className={styles.switcher} role="group" aria-label="Castle roof color">
-              {roofs.map((name,i)=><button key={name} aria-pressed={i===roof}
-                onClick={()=>{setRoof(i);updateDemo({roof:i});}}>{name}</button>)}
-            </div>}
-            {(frame===6||frame===9)&&!no3D&&(
+            {frame === 7 && (
+              <a className={styles.action} href="/studforge/app?inventory=scan">
+                Scan loose pieces <Arrow />
+              </a>
+            )}
+            {frame === 16 && (
+              <div className={styles.finish}>
+                <a className={styles.open} href="/studforge/clubs">
+                  Open Brick Club <Arrow />
+                </a>
+              </div>
+            )}
+            {frame === 8 && !no3D && (
+              <div className={styles.switcher} role="group" aria-label="Castle roof color">
+                {roofs.map((name, i) => (
+                  <button
+                    key={name}
+                    aria-pressed={i === roof}
+                    onClick={() => {
+                      setRoof(i);
+                      updateDemo({ roof: i });
+                    }}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {(frame === 6 || frame === 9) && !no3D && (
               <div className={styles.demo}>
                 <label htmlFor="story-range">
-                  {frame===6?'Explode':'Build step'}
-                  <output>{frame===6?explode+'%':step+' / 14'}</output>
+                  {frame === 6 ? 'Explode' : 'Build step'}
+                  <output>{frame === 6 ? explode + '%' : step + ' / 14'}</output>
                 </label>
-                <input id="story-range" type="range" min={frame===6?0:1} max={frame===6?100:14}
-                  value={frame===6?explode:step}
-                  aria-valuetext={frame===6?explode+'% exploded':'Step '+step+' of 14'}
-                  onChange={event=>{
-                    const value=event.currentTarget.valueAsNumber;
-                    if(frame===6){setExplode(value);updateDemo({explode:value/100});}
-                    else{setStep(value);updateDemo({step:value});}
-                  }}/>
+                <input
+                  id="story-range"
+                  type="range"
+                  min={frame === 6 ? 0 : 1}
+                  max={frame === 6 ? 100 : 14}
+                  value={frame === 6 ? explode : step}
+                  aria-valuetext={frame === 6 ? explode + '% exploded' : 'Step ' + step + ' of 14'}
+                  onChange={(event) => {
+                    const value = event.currentTarget.valueAsNumber;
+                    if (frame === 6) {
+                      setExplode(value);
+                      updateDemo({ explode: value / 100 });
+                    } else {
+                      setStep(value);
+                      updateDemo({ step: value });
+                    }
+                  }}
+                />
                 <div>
-                  <button onClick={()=>{if(frame===6){setExplode(0);updateDemo({explode:0});}
-                    else{setStep(1);updateDemo({step:1});}}}>{frame===6?'Assemble':'Start'}</button>
-                  <button onClick={()=>{if(frame===6){setExplode(100);updateDemo({explode:1});}
-                    else{setStep(14);updateDemo({step:14});}}}>{frame===6?'Pull apart':'Finish'}</button>
+                  <button
+                    onClick={() => {
+                      if (frame === 6) {
+                        setExplode(0);
+                        updateDemo({ explode: 0 });
+                      } else {
+                        setStep(1);
+                        updateDemo({ step: 1 });
+                      }
+                    }}
+                  >
+                    {frame === 6 ? 'Assemble' : 'Start'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (frame === 6) {
+                        setExplode(100);
+                        updateDemo({ explode: 1 });
+                      } else {
+                        setStep(14);
+                        updateDemo({ step: 14 });
+                      }
+                    }}
+                  >
+                    {frame === 6 ? 'Pull apart' : 'Finish'}
+                  </button>
                 </div>
               </div>
             )}
-            {frame===15&&<div className={styles.switcher} role="group" aria-label="Display views">
-              {['Lineup','How it fits','3D helmet'].map(mode=>(
-                <button key={mode} aria-pressed={display===mode} onClick={()=>setDisplay(mode)}>{mode}</button>
-              ))}
-            </div>}
+            {frame === 15 && !no3D && (
+              <div className={styles.switcher} role="group" aria-label="Display views">
+                {['Lineup', '3D stand', '3D helmet'].map((mode) => (
+                  <button
+                    key={mode}
+                    aria-pressed={display === mode}
+                    onClick={() => {
+                      setDisplay(mode);
+                      if (mode !== 'Lineup')
+                        updateDemo({ hinge: raised ? 22.5 : 0, fullStand: mode === '3D stand' });
+                    }}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            )}
             {print && (
               <a className={styles.action} href={printInquiry(print)}>
                 Design a part <Arrow />
@@ -666,7 +807,7 @@ export default function Story() {
                 Explore the marketplace <Arrow />
               </a>
             )}
-            {page === last && (
+            {frame === last && (
               <div className={styles.finish}>
                 <a className={styles.open} href="/studforge/app">
                   Start building free <Arrow />
@@ -678,10 +819,15 @@ export default function Story() {
             )}
           </section>
           <footer className={styles.bottom}>
-            {page === last ? (
-              <a href="mailto:tony@tonytoubia.com?subject=StudForge%20project%20estimate">For businesses ↗</a>
+            {frame === last ? (
+              <div className={styles.audiences}>
+                <a href="/studforge/clubs">Brick Club ↗</a>
+                <a href="mailto:tony@tonytoubia.com?subject=StudForge%20project%20estimate">
+                  For businesses ↗
+                </a>
+              </div>
             ) : (
-              <button className={styles.next} onClick={() => jump(page + 1)}>
+              <button className={styles.next} onClick={() => jump(frame + 1)}>
                 <span>
                   <Arrow down />
                 </span>{' '}
@@ -734,6 +880,9 @@ export default function Story() {
               ))}
               <a href={market}>
                 Marketplace <Arrow />
+              </a>
+              <a href="/studforge/clubs">
+                Brick Club <Arrow />
               </a>
               <a href="mailto:tony@tonytoubia.com?subject=StudForge%20project%20estimate">
                 For businesses <Arrow />

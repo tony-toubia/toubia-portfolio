@@ -17,6 +17,8 @@ MODULES = {
     '/src/app/studforge/models.js',
     '/src/app/studforge/scene.js',
     '/src/app/studforge/prints.js',
+    '/src/app/studforge/decal.js',
+    '/src/app/studforge/hinges.js',
     '/src/app/studforge/journey.js',
     '/public/studforge/vendor/three.module.js',
 }
@@ -53,7 +55,17 @@ def render():
           window.art = createScene(canvas);
           art.resize();
         }""")
-        frames = list(map(int, sys.argv[1:])) or range(17)
+        frames = list(map(int, sys.argv[1:])) or range(18)
+        if 15 in frames:
+            save('stand', page.evaluate("""() => {
+              canvas.style.width = '1084px';
+              art.resize();
+              art.renderStand();
+              const data = canvas.toDataURL('image/webp', .91);
+              canvas.style.width = '850px';
+              art.resize();
+              return data;
+            }"""))
         for frame in frames:
             save(frame, page.evaluate("""frame => {
               art.draw(frame);
@@ -67,7 +79,7 @@ def render():
           strip.height = 360 * 3;
         }""")
         for row in frames:
-            if row == 16:
+            if row == 17:
                 continue
             save(f'journey-{row}', page.evaluate("""row => {
               const ctx = strip.getContext('2d');
