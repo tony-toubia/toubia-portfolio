@@ -90,7 +90,7 @@ function helmetRig(stand) {
     height = fixed.y + 0.1;
   const leaves = [-0.5, 0.5].map((z) => ({
     shape: 'singleFinger',
-    c: 0xffb500,
+    c: 0x252a31,
     w: 2,
     h: 0.4,
     d: 1,
@@ -122,7 +122,7 @@ function helmetRig(stand) {
 // The artwork and the full stand inspector use the same three towers.
 function lineupStand() {
   const stand = fanStand(true);
-  const pieces = stand.map((p) => ({ piece: p, local: placement(p) }));
+  const pieces = stand.map((p) => ({ piece: p.slot ? focus : p, local: placement(p) }));
   const helmet = helmetRig(stand),
     out = new T.Matrix4();
   return (emit, root, angle) => {
@@ -257,7 +257,7 @@ export function createJourney(car, plane, loose) {
   model(17, plane, matrix(5.28, 8.09, 2, 0.37, 0.68, -0.15, 0.51), 'plane');
 
   // The same blue engine cover forms the base of the camera, then
-  // reinforces the hinge on the tallest tower before going to school.
+  // sits on the track below the helmet before going to school.
   const mountRoot = matrix(0, -7.34, 0, 0.22, -0.48, -0.055, 1.94);
   at(14, focus, mountRoot);
   const cameraParts = cameraMount().map((piece) => ({ piece, local: placement(piece) }));
