@@ -394,7 +394,7 @@ document.addEventListener('DOMContentLoaded', () => {
         else if(!swapping) toast('Loading KC Gridiron…');
         try {
             for (const id of ids) if (BrickBuilder.bakedCache.get(id) === null) BrickBuilder.bakedCache.delete(id);
-            await Promise.all([BrickBuilder.preload(ids),model.fitted && window.StudForgeResin.registerShell()]);
+            await Promise.all([BrickBuilder.preload(ids),window.StudForgeResin.equipment(model)]);
             if (pendingEquipment !== token) return;
             if (!ids.every(id => BrickBuilder.bakedCache.get(id)?.geometry)) throw Error('Missing part');
             if(model.resin) {
@@ -404,6 +404,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 window.StudForgeResin.register(model.player);
             }
+            window.StudForgeResin.dress(model);
             const orbit=swapping ? {
                 theta:viewer.spherical.theta, phi:viewer.spherical.phi,
                 zoom:viewer.explosionBase?.zoom ?? viewer.spherical.radius/viewer.home.radius,

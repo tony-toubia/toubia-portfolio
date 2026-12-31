@@ -112,7 +112,7 @@ def print_stl(name,part,mask_id=None):
     mesh = part.scale((8,8,8)).to_mesh()
     header=b'StudForge prototype - millimeters'
     if mask_id is not None:
-        # Sort the facemask triangles last. Keep a plain-text count in the STL
+        # Sort the accent triangles last. Keep a plain-text count in the STL
         # header so one watertight, standard file also drives the two finishes.
         mask = np.repeat(np.array(mesh.run_original_id)==mask_id,np.diff(mesh.run_index)//3)
         assert 0 < np.sum(mask) < len(mask)
@@ -140,6 +140,68 @@ def print_stl(name,part,mask_id=None):
     with (out/('kc-'+name+'.stl')).open('wb') as f:
         f.write(struct.pack('<80sI',header,len(faces)))
         f.write(data.tobytes())
+
+# All dimensions use the same (X, -Z, Y) transform as the viewer. The zero
+# planes are the wrist and glove contacts, not the STL minima.
+def glove(left):
+    s = 1 if left else -1
+    # Six studs engage the ordinary 2 x 3 wrist brick above the cuff.
+    cuff = box(.5*s,0,-.28,2.98,1.98,.56)
+    for x in [-.5,.5,1.5]:
+        for y in [-.5,.5]:
+            cuff += pin(peg,-.04,height).translate((x*s,y,0))
+    palm = M.sphere(1,36).scale((1.61,1.11,1.36)).translate((.16*s,0,-1.45))
+    fingers = []
+    for i in range(4):
+        y=(i-1.5)*.65
+        z=-2.47+.1*abs(i-1.4)
+        fingers.append(tube([(s*1.22,y,-1.63),(s*.91,y,z),(s*.08,y,z-.08),(-s*.48,y,z+.17)],.364))
+    fingers.append(tube([(-s*.8,-.55,-.69),(-s*1.37,-.69,-1.32),
+                         (-s*1.38,-.37,-1.83),(-s*.87,.1,-2.04)],.427))
+    if not left:
+        palm += box(-1.6,0,-1.7,.8,1.94,1.04)
+        for y in [-.5,.5]:
+            palm += pin(peg,-.035,height).rotate((0,-90,0)).translate((-2,y,-1.7))
+    padding=fuse([palm,*fingers]).simplify(.002).as_original()
+    band=cuff.as_original()
+    return padding+band,band.original_id()
+
+def football():
+    # Small alternating bumps give the leather a tactile grain. One flat
+    # landing pad and two sockets keep the long axis indexed to the palm.
+    def radius(z):
+        return 1.43*(1-(z/2.9)**2)**.73
+    cx = -1.025
+    def point(z,theta,relief=0):
+        r=radius(z)+relief
+        return (cx-r*np.cos(theta),r*np.sin(theta),z)
+    body = lathe([(0,-2.9),*[(radius(z),z) for z in np.linspace(-2.875,2.875,53)],(0,2.9)]).translate((cx,0,0))
+    grain=[]
+    for i,z in enumerate(np.linspace(-2.4,2.4,21)):
+        count=int(24*radius(z))
+        for j in range(count):
+            a=(j+.5*(i%2))*2*np.pi/count
+            p=point(z,a,-.043)
+            if p[0]<-.18 and not (abs(z)<1.25 and np.cos(a)>.9):
+                grain.append(M.sphere(.067,8).translate(p))
+    body = fuse([body,*grain])-box(1,0,0,2,5,7)
+    for y in [-.5,.5]:
+        body -= socket(bore,0).rotate((0,-90,0)).translate((0,y,0))
+    laces=[tube([point(z,0,.015) for z in np.linspace(-1.22,1.22,13)],.083)]
+    for z in np.linspace(-1.02,1.02,8):
+        laces.append(tube([point(z,a,.037) for a in [-.24,0,.24]],.071))
+    stitches=fuse(laces).simplify(.0015).as_original()
+    return body.simplify(.002).as_original()+stitches,stitches.original_id()
+
+right_glove, right_ink = glove(False)
+left_glove, left_ink = glove(True)
+pigskin, lace_ink = football()
+seated=right_glove ^ pigskin.translate((-2,0,-1.7))
+assert abs(seated.volume())<1e-7,(seated.volume(),seated.bounding_box())
+assert (right_glove ^ pigskin.translate((-2,.4,-1.7))).volume() > .001
+print_stl('glove-right',right_glove,right_ink)
+print_stl('glove-left',left_glove,left_ink)
+print_stl('football',pigskin,lace_ink)
 
 # Nominal envelope of a studded neck. Use the same socket fit on all eight studs.
 base=box(0,0,.31,3.98,1.98,.62)

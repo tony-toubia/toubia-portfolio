@@ -157,3 +157,10 @@
     left: 5px;
   }
 }
+#kc-heads:not([hidden]) ~ .viewport-hint {
+  display: none;
+}
+.kc-prints button {
+  width: 100%;
+  margin-top: 6px;
+}
