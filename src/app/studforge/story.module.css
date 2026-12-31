@@ -5,6 +5,35 @@
 }
 
 
+.clubQuiz {
+  position:absolute;
+  inset:auto 6% 3%;
+  width:88%;
+  padding:clamp(12px,2.3cqw,22px);
+  pointer-events:auto;
+  display:grid;
+  justify-items:center;
+  gap:clamp(4px,.9cqw,10px);
+  font-size:clamp(15px,3.7cqw,26px);
+  font-weight:680;
+  line-height:1.1;
+  color:#151611;
+  background:#fff8e7;
+  text-align:center;
+  border-radius:22px;
+  box-shadow:0 12px 48px #06131b55;
+  transform:translateY(calc((1 - var(--reveal,1)) * 22px));
+}
+.clubQuiz span {font:700 clamp(10px,2cqw,14px) monospace;color:#b32514}
+.clubQuiz small {font-size:clamp(13px,2.6cqw,19px)}
+.story .clubQuiz button {min-width:52px;min-height:40px;background:#ffce31;color:#191911;border-radius:11px;margin:4px;}
+.story .clubQuiz button[aria-pressed=true] {background:#141e31;color:white}
+.stage[data-chapter='8'] .art :is(.poster,.canvas) {transform:translateY(-12%) scale(.88)}
+@media(max-height:530px) {
+  .clubQuiz span{display:none}
+  .clubQuiz{padding:8px}
+  .story .clubQuiz button{min-height:34px}
+}
 .story .grab {
   position:absolute;
   inset:6% 5%;

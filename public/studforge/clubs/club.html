@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Brick Club · StudForge for schools and nonprofits</title>
+<link rel="stylesheet" href="/studforge/css/collection.css?v=6">
+<link rel="stylesheet" href="/studforge/clubs/club.css">
+<script type="module" src="/studforge/clubs/club.mjs"></script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a href="/studforge/clubs" class="logo"><i aria-hidden="true"></i>StudForge <span>Brick Club</span></a>
+<button data-do="guide" class="outline">Leader guide <span>↗</span></button>
+</div></header>
+<main class="wrap">
+<div id="notice" role="status"></div>
+<div id="space"><section class="splash"><img src="/studforge/story/2.webp" width="220" alt="">
+<h1>Brick Club</h1><p>Opening the set catalog…</p>
+<noscript>Enable JavaScript for photo scanning and activities.</noscript></section></div>
+</main>
+<footer class="wrap">Free for schools &amp; nonprofit clubs · No sign-in required
+<span>Inventory data from Rebrickable <span id="date"></span></span></footer>
+<dialog id="collection" aria-labelledby="scanTitle">
+<header><h2 id="scanTitle">Club scanner</h2><button data-act="loose" aria-label="Close scanner">×</button></header>
+<div id="stock-msg" role="status"></div><div id="stock-view"></div>
+</dialog>
+<dialog id="detail"><div id="panel"></div><button class="outline" data-do="close">Close</button></dialog>
+<input hidden type="file" id="csv" accept=".csv,text/csv">
+</body></html>

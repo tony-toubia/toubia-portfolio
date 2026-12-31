@@ -23,6 +23,11 @@ const chapters = [
     detail: '84% of this kit in your vault',
   },
   {
+    name: 'Schools & nonprofit clubs',
+    title: 'One bin.\nA whole club.',
+    text: 'Run a free Brick Club. Scan a donated bin, discover unusual pieces and plan team builds. No student accounts needed.',
+  },
+  {
     name: 'AI designer',
     title: 'Dream it up.',
     text: 'Try a new roof color on this seaside castle. Unlock AI design with a designer password to turn your own idea or photo into a build.',
@@ -73,7 +78,11 @@ const chapters = [
 
 const market = '/studforge/app?market=browse';
 const roofs = ['Blue', 'Red', 'Green'] as const;
-const destinations = new Map([['#explore',6], ['#vault',7], ['#design',8], ['#guide',9], ['#camera',14], ['#helmet',15]]);
+const destinations = new Map([['#explore',6], ['#vault',7], ['#clubs',8], ['#design',9], ['#guide',10], ['#camera',15], ['#helmet',16]]);
+// Hold the bin still for a second chapter. Keep all existing poster,
+// transition and interactive scene IDs stable on both render paths.
+const sceneAt = (page:number) => page <= 7 ? page : Math.max(7,page-1);
+const pageAt = (frame:number) => frame <= 7 ? frame : frame+1;
 type Demo = {frame:number; yaw:number; pitch:number; explode:number; step:number; roof:number};
 const last = chapters.length + words.length - 2;
 const positionOf = (chapter: number) => (chapter === 0 ? 0 : chapter + words.length - 1);
@@ -147,16 +156,28 @@ function Arrow({ down = false }: { down?: boolean }) {
   );
 }
 
+function ClubSample(){
+  const [guess,choose]=useState(0);
+  return <div className={styles.clubQuiz}>
+    <span>BRICK CLUB · QUICK CHALLENGE</span>
+    <strong>12 bricks. 3 teams. How many each?</strong>
+    <div>{[3,4,6].map(n=><button key={n} aria-pressed={guess===n} onClick={()=>choose(n)}>{n}</button>)}</div>
+    <small role="status">{guess===4?'Yes! 3 teams × 4 bricks = 12.':guess===3?'That uses 9. Share the last 3.':guess===6?'That takes 18. Try fewer.':'Pick a number to try it.'}</small>
+  </div>;
+}
+
 export default function Story() {
   const container = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const flight = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDialogElement>(null);
-  const [frame, setFrame] = useState(0);
+  const [page, setPage] = useState(0);
+  const club = page===8;
+  const frame = sceneAt(page);
   const [ready, setReady] = useState(false);
-  const chapter = Math.max(0, frame - words.length + 1);
+  const chapter = Math.max(0, page - words.length + 1);
   const { name, title, text, detail, print } = chapters[chapter];
-  const dark = frame >= 5 && frame < last;
+  const dark = frame >= 5 && page < last;
 
   const controls = useRef(new Map<number, Demo>());
   const activeDemo = useRef<(frame:number)=>void>(()=>{});
@@ -211,19 +232,19 @@ export default function Story() {
     }
     // Only keep the neighboring transitions decoded. On a slow connection
     // leave the full-sized chapter image in place until its sheet arrives.
-    function flightFrame() {
+    function flightFrame(progress:number) {
       const row = Math.floor(progress);
       const column = Math.round((progress - row) * 16) - 1;
       for (const cache of [sheets, posters]) {
         for (const i of cache.keys()) if (i < row - 1 || i > row + 1) cache.delete(i);
       }
       load(posters, row);
-      if (row < last) load(posters, row + 1);
+      if (row < sceneAt(last)) load(posters, row + 1);
       if (row > 0) load(posters, row - 1);
       if (!motion.matches) {
-        if (row < last) load(sheets, row);
+        if (row < sceneAt(last)) load(sheets, row);
         if (row > 0) load(sheets, row - 1);
-        if (row + 1 < last && progress - row > 0.3) load(sheets, row + 1);
+        if (row + 1 < sceneAt(last) && progress - row > 0.3) load(sheets, row + 1);
       }
       const atlas = sheets.get(row);
       if (!motion.matches && column >= 0 && column < 15 && atlas?.naturalWidth) {
@@ -241,7 +262,7 @@ export default function Story() {
       if (painted === progress) return;
       painted = progress;
       const current = Math.round(progress);
-      setFrame(current);
+      setPage(current);
       const distance = Math.abs(current - progress);
       const change = smooth((distance - 0.26) / 0.24);
       // Keep dusk through the exchange, then let the harbor emerge in daylight.
@@ -257,7 +278,8 @@ export default function Story() {
     // A static story on reduced-motion or software rendering still supports
     // hands-on inspection. Load the cheaper scene only after direct input.
     let loading=false;
-    activeDemo.current = (chapterFrame) => {
+    activeDemo.current = (id) => {
+      const chapterFrame=pageAt(id);
       if(!active)return;
       if(Math.abs(target-chapterFrame)>.001){
         root.scrollTo({top:chapterFrame*(root.scrollHeight-root.clientHeight)/last,behavior:'instant'});
@@ -285,11 +307,11 @@ export default function Story() {
       y = approach(y, my);
       stage(motion.matches ? Math.round(progress) : progress);
       const still=motion.matches || lowPower;
-      const position=motion.matches?Math.round(progress):progress;
+      const position=sceneAt(motion.matches?Math.round(progress):progress);
       const demo=controls.current.get(Math.round(position));
       if(still && (!scene || !demo || Math.abs(position-demo.frame)>.22)){
         setReady(false);
-        if(lowPower&&!motion.matches)flightFrame();
+        if(lowPower&&!motion.matches)flightFrame(position);
       }else if(scene){
         strip.hidden=true;
         scene.draw(position,x,y,demo);
@@ -375,7 +397,7 @@ export default function Story() {
         if (!active || motion.matches) return;
         scene ??= createScene(surface);
         scene.resize();
-        scene.draw(progress);
+        scene.draw(sceneAt(progress));
         setReady(true);
       } catch {
         // Static renders share the same camera and poses when WebGL is unavailable.
@@ -459,7 +481,7 @@ export default function Story() {
     root.scrollTo({
       top,
       behavior:
-        Math.abs(frame - to) > 1 || matchMedia('(prefers-reduced-motion: reduce)').matches
+        Math.abs(page - to) > 1 || matchMedia('(prefers-reduced-motion: reduce)').matches
           ? 'instant'
           : 'smooth',
     });
@@ -473,7 +495,7 @@ export default function Story() {
         </style>
       </noscript>
       <div className={styles.track} style={{ height: 100 + last * 72 + '%' }}>
-        <div className={styles.stage} data-dark={dark} data-scene={frame}>
+        <div className={styles.stage} data-dark={dark} data-scene={frame} data-chapter={page}>
           <header className={styles.top}>
             <button className={styles.logo} onClick={() => jump(0)} aria-label="StudForge, back to start">
               <span aria-hidden="true">
@@ -503,7 +525,8 @@ export default function Story() {
               />
             )}
             <div hidden aria-hidden="true" className={styles.flight} ref={flight} />
-            {frame === 7 && <div className={styles.scanner} />}
+            {frame === 7 && !club && <div className={styles.scanner} />}
+            {club && <ClubSample />}
             <MarketExample frame={frame} />
             {rotatable && (
               <div className={styles.grab} role="group" aria-label="Rotate model with the arrow keys or drag" tabIndex={0}
@@ -559,7 +582,11 @@ export default function Story() {
                 {detail}
               </div>
             )}
-            {frame===7 && <a className={styles.action} href="/studforge/app?inventory=scan">Scan loose pieces <Arrow /></a>}
+            {frame===7 && !club && <a className={styles.action} href="/studforge/app?inventory=scan">Scan loose pieces <Arrow /></a>}
+            {club && <div className={styles.finish}>
+              <a className={styles.open} href="/studforge/clubs">Open Brick Club <Arrow /></a>
+              <a className={styles.action} href="/studforge/clubs#guide">Leader guide</a>
+            </div>}
             {frame===8 && !no3D && <div className={styles.switcher} role="group" aria-label="Castle roof color">
               {roofs.map((name,i)=><button key={name} aria-pressed={i===roof}
                 onClick={()=>{setRoof(i);updateDemo({roof:i});}}>{name}</button>)}
@@ -600,7 +627,7 @@ export default function Story() {
                 Explore the marketplace <Arrow />
               </a>
             )}
-            {frame === last && (
+            {page === last && (
               <div className={styles.finish}>
                 <a className={styles.open} href="/studforge/app">
                   Start building free <Arrow />
@@ -612,10 +639,10 @@ export default function Story() {
             )}
           </section>
           <footer className={styles.bottom}>
-            {frame === last ? (
+            {page === last ? (
               <a href="mailto:tony@tonytoubia.com?subject=StudForge%20project%20estimate">For businesses ↗</a>
             ) : (
-              <button className={styles.next} onClick={() => jump(frame + 1)}>
+              <button className={styles.next} onClick={() => jump(page + 1)}>
                 <span>
                   <Arrow down />
                 </span>{' '}
