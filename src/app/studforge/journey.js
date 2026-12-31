@@ -1,0 +1,304 @@
+import { cameraMount, duckHelmet } from './prints.js';
+import * as T from '../../../public/studforge/vendor/three.module.js';
+import { blue, yellow, white, red, random, matchPieces, citadel, town } from './models.js';
+
+const ease = (x, a = 0, b = 1) => T.MathUtils.smoothstep(x, a, b);
+const mix = T.MathUtils.lerp;
+const pi = Math.PI;
+const turn = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), pi / 2);
+const brick = (c, w = 2, d = 1, h = 1) => ({ shape: 'box', studs: true, c, w, d, h });
+const focus = brick(blue, 4, 2, 1.14);
+const matrix = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) =>
+  new T.Matrix4()
+    .makeRotationFromEuler(new T.Euler(rx, ry, rz))
+    .scale(new T.Vector3(s, s, s))
+    .setPosition(x, y, z);
+const placement = (p) => matrix(p.x, p.y, p.z, ...p.rot);
+
+function pose(piece, transform, family = 'stock') {
+  const pos = new T.Vector3(),
+    q = new T.Quaternion(),
+    size = new T.Vector3();
+  transform.decompose(pos, q, size);
+  return { piece, pos, q, scale: size.x, family };
+}
+
+// Each chapter is a destination for physical parts. Reuse references when an
+// assembly moves as a unit; otherwise match the actual inventory one-to-one.
+function connect(left, right) {
+  const targets = new Map(right.map((b) => [b.piece, b]));
+  const paths = [],
+    remaining = [];
+  for (const a of left) {
+    const b = targets.get(a.piece);
+    if (b) {
+      paths.push({ a, b });
+      targets.delete(a.piece);
+    } else remaining.push(a);
+  }
+  const incoming = [...targets.values()];
+  const { pairs, usedFrom, usedTo } = matchPieces(
+    remaining.map((a) => a.piece),
+    incoming.map((b) => b.piece),
+  );
+  for (const { i, j, turn: rotate } of pairs) {
+    const b = incoming[j];
+    paths.push({ a: remaining[i], b: rotate ? { ...b, q: b.q.clone().multiply(turn) } : b });
+  }
+  remaining.forEach((a, i) => {
+    if (!usedFrom.has(i)) paths.push({ a });
+  });
+  incoming.forEach((b, i) => {
+    if (!usedTo.has(i)) paths.push({ b });
+  });
+  return paths;
+}
+
+const bins = [
+  [0, -7.58, 1],
+  [0, -11, 0],
+  [0, -11, 0],
+  [0, -1.24, 1.26],
+  [0, -11, 0],
+  [0, -11, 0],
+  [8, -9, 0],
+  [1, -1, 1.14],
+  [6.3, -4.7, 0.47],
+  [6.4, -3.2, 0.63],
+  [8, -9, 0],
+  [8, -9, 0],
+  [8, -9, 0],
+];
+
+export function createJourney(car, plane, loose) {
+  const frames = Array.from({ length: bins.length }, () => []);
+  const rand = random(442);
+  const at = (n, p, m, group) => frames[n - 4].push(pose(p, m, group));
+  const model = (n, parts, root, group) => {
+    for (const p of parts) at(n, p, placement(p).premultiply(root), group);
+  };
+  // The biplane feeds the spiral. Its red and white wing tips end up in
+  // the car and the vault. The same blue 2 x 4 travels all the way to town.
+  model(4, plane, matrix(0, 4.23, 0, 0.4, 0.82, 0.16), 'plane');
+  loose.forEach((p, i) => at(4, p, matrix(p.x, p.y, p.z, 0.51 + i, 0.51 + i * 1.36, i * 0.61 + 0.46)));
+  const roof = citadel();
+  const load = [
+    ...plane.filter((p) => p.studs && p.w <= 2),
+    ...loose,
+    ...car.filter((p) => p.studs && p.w <= 3 && p.d <= 3),
+    ...roof.filter((p) => p.studs && p.w === 2 && p.d === 1).slice(0, 20),
+    ...Array.from({ length: 32 }, (_, i) => brick([yellow, blue, red, white, 0x008758][i % 5], 1 + (i % 2))),
+  ];
+  load.forEach((p, i) => {
+    const a = i * 2.39996,
+      r = 4.8 + 5.85 * rand();
+    at(
+      5,
+      p,
+      matrix(
+        Math.cos(a) * r,
+        Math.sin(a) * r,
+        (rand() - 0.5) * 11,
+        rand() * pi,
+        rand() * pi,
+        a,
+        0.58 + rand() * 0.51,
+      ),
+    );
+  });
+  const scans = [brick(yellow), brick(red), brick(white), brick(red)];
+  scans.forEach((p, i) => {
+    const side = i < 2 ? -1 : 1;
+    at(6, p, matrix(side * (7.4 + (i % 2) * 2), side * (i % 2 ? 2.3 : 7), 4, 0.61, 0.58, i * 0.6, 0.92));
+    at(7, p, matrix([-8.9, -5.2, 5.2, 8.9][i], 7.3, 1, 0.48, 0.62, side * 0.15, 1.31));
+  });
+  // Loose masonry above the scanner is already the castle's real stock.
+  const masonry = roof.filter((p) => p.studs && p.w === 2 && p.d === 1);
+  masonry.slice(0, 16).forEach((p, i) => {
+    const x = ((i % 8) - 3.5) * 2.12;
+    at(7, p, matrix(x, 3.3 + Math.floor(i / 8) * 1.28, 2, 0.36, 0.19, 0, 0.96));
+  });
+
+  for (const n of [8, 9]) {
+    const guide = n === 9;
+    const root = matrix(0, guide ? -3.28 : -2.12, 0, 0.21, guide ? 0.27 : -0.44, 0, guide ? 0.69 : 0.78);
+    roof.forEach((p) => {
+      const lift = p.y > 7 ? 4.3 : p.y > 2 ? 2.3 : p.y > -0.7 ? 0.9 : 0;
+      const m = placement(p);
+      if (guide) m.setPosition(p.x * (1 + 0.04 * lift), p.y + lift, p.z);
+      at(n, p, m.premultiply(root), 'fort');
+    });
+    // A blue lintel hovers above the gate as the guide opens out.
+    at(n, focus, matrix(0, guide ? 3.15 : 1.42, 4.03).premultiply(root));
+  }
+
+  // A translucent socket marks the exact missing part. The other pieces stay
+  // assembled as we pan to the seller and close in on the bounty.
+  const socket = { ...focus, shape: 'missing', studs: false, c: 0xffffff };
+  const pieces = car.filter((p) => !p.slot);
+  const wing = pieces.slice(1, 10);
+  const ghostWing = wing.map((p) => ({ ...p, shape: 'missing', studs: false, c: 0xffffff }));
+  const carPoses = [
+    [6, matrix(0, 0, 0, 0.39, 0.59, 0.08, 0.76)],
+    [10, matrix(0, 1.4, 0, 0.4, 0.61, 0.08, 1)],
+    [11, matrix(-7, 6.8, -5, 0.35, 0.57, 0.09, 0.41)],
+    [12, matrix(-7, -3.5, -5, 0.35, 0.57, 0.06, 0.38)],
+    [13, matrix(-4.34, 2.3, 0, 0.37, 0.63, 0.12, 0.67)],
+    [16, matrix(-0.4, -3.35, 5, 0, 0, 0, 0.24).premultiply(matrix(0, -1.47, 0, 0.26, -0.33, 0, 0.714))],
+  ];
+  for (const [n, root] of carPoses) {
+    pieces.forEach((p, i) => {
+      const gap = n === 6 ? 0.74 : 0;
+      const m = placement(p);
+      if (gap)
+        m.setPosition(
+          p.x * 1.24 + (rand() - 0.5) * 1.5,
+          p.y * 2.4 + (rand() - 0.5) * 4,
+          p.z * 1.45 + (rand() - 0.5) * 1.8,
+        );
+      if (i >= 1 && i <= 9 && n >= 10 && n < 13) {
+        at(n, ghostWing[i - 1], m.premultiply(root), 'car');
+        if (n === 11 || n === 12)
+          at(n, p, matrix(3 + rand() * 3, n === 11 ? 1.4 + rand() : -4, 1, 0.5, 0.14, rand() * 0.3, 0.57));
+      } else at(n, p, m.premultiply(root), 'car');
+    });
+    if (n >= 10) at(n, n < 13 ? socket : focus, matrix(5.15, 1.81, 0, 0, 0, -0.32).premultiply(root), 'car');
+  }
+  at(4, focus, matrix(0, -7.9, 0, 0.23, 0.74, 0, 0.5));
+  at(5, focus, matrix(0, 0, 3, 0.54, 0.48, -0.2, 1.64));
+  at(6, focus, matrix(4, 6, 5, 0.54, 0.71, -0.33, 1.12));
+  at(7, focus, matrix(0, 7.43, 1, 0.52, 0.55, 0, 1.46));
+  at(10, focus, matrix(9.27, -4.27, 3, 0.49, 0.55, -0.27, 0.91));
+  at(11, focus, matrix(1, 6.43, 4, 0.55, 0.68, 0.13, 1.51));
+  at(12, focus, matrix(0.4, 3.41, 4, 0.55, 0.54, 0.14, 3.51));
+  for (const k of [-1, 1])
+    at(11, brick(k < 0 ? red : yellow, 2, 2), matrix(1 + 6 * k, 5.43, 3, 0.57, 0.58, -k * 0.25, 1.29));
+  const city = matrix(0, -1.47, 0, 0.26, -0.33, 0, 0.714);
+  model(16, town(), city, 'city');
+  model(16, plane, matrix(5.28, 8.09, 2, 0.37, 0.68, -0.15, 0.51), 'plane');
+
+  // The blue engine cover becomes a camera base, then turns upright to
+  // support the rear connector before returning to the car on the bridge.
+  const mountRoot = matrix(0, -7.6, 0, 0.26, -0.56, -0.07, 3.16);
+  const helmetRoot = matrix(-0.87, -0.43, 0, 0.17, -0.97, 0.03, 2.8);
+  at(14, focus, mountRoot);
+  at(15, focus, matrix(0, 0, -3.54, pi / 2).premultiply(helmetRoot));
+  const rigid = (parts) => parts.map((piece) => ({ piece, local: placement(piece) }));
+  const prints = [
+    { frame: 14, parts: rigid(cameraMount()), root: mountRoot },
+    { frame: 15, parts: rigid(duckHelmet()), root: helmetRoot },
+  ];
+  const legs = frames.slice(1).map((frame, i) =>
+    connect(frames[i], frame).map((path) => {
+      const { a, b } = path,
+        p = a || b;
+      // A staged construction wave keeps the foundation ahead of the spires.
+      const layer = ease(p.pos.y, -10, 11);
+      const delay = p.family === 'fort' || p.family === 'city' ? layer * 0.52 + rand() * 0.07 : rand() * 0.22;
+      return { ...path, delay, side: rand() - 0.5, depth: rand(), phase: rand() * 2 * pi };
+    }),
+  );
+  const pos = new T.Vector3(),
+    q = new T.Quaternion(),
+    size = new T.Vector3(),
+    axis = new T.Vector3(0, 1, 0);
+  const spin = new T.Quaternion(),
+    view = new T.Matrix4(),
+    local = new T.Matrix4();
+  const rot = new T.Euler();
+  // Move each printed assembly along its attachment axis. Precompute the
+  // local transforms to keep the lens, face mask and fasteners rigid.
+  const printView = new T.Matrix4(),
+    flight = new T.Matrix4();
+  function drawPrints(progress, emit) {
+    for (const { frame, parts, root } of prints) {
+      const offset = progress - frame;
+      const camera = frame === 14;
+      const away =
+        offset < 0
+          ? 1 - ease(offset, camera ? -0.69 : -0.8, -0.03)
+          : ease(offset, 0.015, camera ? 0.58 : 0.56);
+      if (away === 1) continue;
+      const scale = 1 - ease(away, 0.13, 1);
+      if (camera) {
+        flight.makeRotationY(away * 1.22).setPosition(2.13 * away, 3.65 * away, -1.42 * away);
+      } else {
+        // Rotate from a rear three-quarter view to show the four sockets.
+        flight.makeRotationY(-1.84 * away).setPosition(0, away * 0.46, away * 2.95);
+      }
+      printView.multiplyMatrices(view, root).multiply(flight.scale(size.setScalar(scale)));
+      for (const part of parts) emit(local.multiplyMatrices(printView, part.local), part.piece);
+    }
+  }
+
+  function draw(progress, mx, my, emit, drawBin) {
+    const index = Math.min(legs.length - 1, Math.floor(progress) - 4);
+    const frame = index + 4;
+    const u = progress - frame,
+      f = ease(u),
+      curve = Math.sin(pi * f);
+    const from = bins[index],
+      to = bins[index + 1];
+    const bx = mix(from[0], to[0], f),
+      by = mix(from[1], to[1], f),
+      bs = mix(from[2], to[2], f);
+    const sway = ease(progress, 4, 4.7);
+    view.makeRotationFromEuler(
+      rot.set(my * 0.074 * sway, mx * 0.13 * sway + 0.16 * curve * (index % 2 ? 1 : -1), 0.033 * curve),
+    );
+    if (progress > 13) drawPrints(progress, emit);
+    if (bs > 0.005) drawBin(bx, by, bs, 0.329 + ease(bs, 1, 1.26) * 0.138, -0.308 + 0.07 * mx + 0.22 * curve);
+    for (const { a, b, delay, phase, side, depth } of legs[index]) {
+      const pose = a || b;
+      let s;
+      if (a && b) {
+        const key = a.piece === focus;
+        const together = a.family !== 'stock' && a.family === b.family;
+        // Set the base down before the adapter lands. Allow the adapter
+        // to lift off before turning the studs toward the helmet.
+        let t = together ? f : ease(u, 0.02 + delay * 0.24, 0.88 + delay * 0.21);
+        if (key && frame === 13) t = ease(u, 0, 0.7);
+        if (key && frame === 14) t = ease(u, 0.17, 0.7);
+        const arc = Math.sin(pi * t);
+        pos.lerpVectors(a.pos, b.pos, t);
+        q.slerpQuaternions(a.q, b.q, t);
+        s = mix(a.scale, b.scale, t);
+        if (key && frame === 14) {
+          pos.x += arc * 1.32;
+          pos.z += arc * 3;
+        } else if (key && !together) {
+          pos.y += arc * (index === 8 ? 4 : 2.4);
+          pos.z += arc * 6;
+          q.multiply(spin.setFromAxisAngle(axis, arc * (index === 7 ? 0.66 : 1.36)));
+        } else if (!together) {
+          pos.x += side * arc * 4.8;
+          pos.y += arc * (1.3 + depth * 2.6);
+          pos.z += arc * (depth * 6 + 1);
+          q.multiply(spin.setFromAxisAngle(axis, arc * side * pi));
+        }
+      } else {
+        const incoming = !!b;
+        const t = incoming ? u : 1 - u;
+        const built = pose.family === 'fort' || pose.family === 'city';
+        const land = ease(t, delay, built ? 0.4 + delay : 0.78 + delay * 0.9);
+        if (land < 0.001) continue;
+        const arc = Math.sin(pi * land);
+        const bin = incoming ? from : to;
+        const fromBin = bin[2] > 0;
+        const x = fromBin ? bin[0] + side * 6 : built ? pose.pos.x * 1.16 : Math.cos(phase) * 11;
+        const y = fromBin ? bin[1] + 0.4 : built ? pose.pos.y + 5 : Math.sin(phase) * 10;
+        const destination = pose.pos;
+        pos.set(
+          mix(x, destination.x, land) + arc * side * (built ? 3 : 6),
+          mix(y, destination.y, land) + arc * (built ? 3 : 2 + depth * 4),
+          mix(fromBin ? 0 : -5, destination.z, land) + arc * depth * 5,
+        );
+        const radius = Math.max(pose.piece.w, pose.piece.d, pose.piece.h);
+        s = pose.scale * mix(Math.min(1, 1.8 / radius) * ease(land, 0, 0.54), 1, ease(land, 0.66, 1));
+        q.copy(pose.q).multiply(spin.setFromAxisAngle(axis, (1 - land) * side * 6));
+      }
+      if (s > 0.001) emit(local.compose(pos, q, size.setScalar(s)).premultiply(view), pose.piece);
+    }
+  }
+  return draw;
+}

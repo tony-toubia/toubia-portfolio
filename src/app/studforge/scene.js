@@ -1,3 +1,5 @@
+import { printGeometries } from './prints.js';
+import { createJourney } from './journey.js';
 import * as T from '../../../public/studforge/vendor/three.module.js';
 import {
   matchPieces,
@@ -6,7 +8,6 @@ import {
   robot,
   castle,
   plane,
-  town,
   red,
   blue,
   yellow,
@@ -19,8 +20,6 @@ const pi = Math.PI;
 const smooth = (x) => T.MathUtils.smoothstep(x, 0, 1);
 const mix = T.MathUtils.lerp;
 const between = (p, start, end) => smooth((p - start) / (end - start));
-const windowAt = (p, start, end, edge = 0.5) =>
-  between(p, start - edge, start) * (1 - between(p, end, end + edge));
 const point = () => new T.Vector3();
 const angles = new T.Euler();
 
@@ -53,7 +52,9 @@ function lathe(profile, segments) {
 
 function geometries() {
   return {
+    ...printGeometries(),
     box: rounded(0.048),
+    tile: new T.BoxGeometry(),
     missing: rounded(0.06),
     lip: rounded(0.12),
     disc: lathe(
@@ -147,11 +148,12 @@ function batchWriter(scene) {
     depthWrite: false,
   });
   const rubber = new T.MeshStandardMaterial({ roughness: 0.58, envMapIntensity: 0.21 });
+  const capacity = { stud: 2304, tile: 1280, guard: 2, shell: 1, stripe: 1, socket: 8 };
   for (const [name, geo] of Object.entries(geometries())) {
     const mesh = new T.InstancedMesh(
       geo,
       name === 'missing' ? ghost : name === 'tire' ? rubber : plastic,
-      name === 'stud' ? 1800 : 512,
+      capacity[name] ?? 512,
     );
     mesh.frustumCulled = false;
     mesh.castShadow = mesh.receiveShadow = name !== 'missing';
@@ -290,15 +292,11 @@ export function createScene(canvas) {
   scene.add(floor);
   const batch = batchWriter(scene);
   const car = racer(),
-    tower = castle(true),
-    bin = storage(),
-    city = town();
+    bin = storage();
   const kits = [car, rocket(), robot(), castle(), plane()];
   const rand = random(178);
   const seeds = Array.from({ length: 256 }, () => Array.from({ length: 7 }, () => rand()));
-  const cloud = seeds
-    .slice(0, 105)
-    .map(([x, y], i) => block(colors[i % colors.length], x > 0.62 ? 2 : 1, y > 0.8 ? 2 : 1));
+  const journey = createJourney(car, kits[4], loose);
   const group = new T.Matrix4(),
     local = new T.Matrix4(),
     pos = point(),
@@ -366,25 +364,23 @@ export function createScene(canvas) {
       batch.piece(local.compose(pos, quat, scale), a);
     });
   }
+  function drawBin(x, y, scale, rx, ry) {
+    floor.visible = true;
+    floor.position.set(x, y - 3.8 * scale, -14);
+    floor.scale.setScalar(scale);
+    transform(group, x, y, 0, rx, ry, 0, scale);
+    bin.forEach(solid);
+  }
   function draw(p, mouseX = 0, mouseY = 0) {
     batch.begin();
-    const kit = Math.min(4, Math.round(p));
-    const store = windowAt(p, 7, 7, 0.77) + windowAt(p, 11, 11, 0.8);
-    const sales = windowAt(p, 11, 11, 0.8);
-    const intro = 1 - between(p, 4.25, 4.96);
-    const handoff = windowAt(p, 13, 13, 0.69);
-    const binSize = intro + store * 1.36 + handoff * 0.59;
-    const binY = -7.58 * intro - store * 0.54 - handoff * 3.89;
-    floor.visible = binSize > 0.01;
-    if (floor.visible) {
-      const x = handoff * 6.28;
-      floor.position.set(x, binY - 3.8 * binSize, -14);
-      floor.scale.setScalar(binSize);
-      transform(group, x, binY, 0, 0.329 + store * 0.16, -0.308 + 0.07 * mouseX, 0, binSize);
-      bin.forEach(solid);
-    }
-
-    if (p < 4.98) {
+    floor.visible = false;
+    if (p >= 4) journey(p, mouseX, mouseY, batch.piece, drawBin);
+    else {
+      drawBin(0, -7.58, 1, 0.329, -0.308 + 0.07 * mouseX);
+      const sway = 1 - between(p, 3.65, 4);
+      mouseX *= sway;
+      mouseY *= sway;
+      const kit = Math.round(p);
       // Only unmatched pieces take the path through the bin.
       const delta = Math.abs(kit - p);
       const previous = Math.min(kits.length - 1, Math.floor(p));
@@ -432,154 +428,11 @@ export function createScene(canvas) {
           0.51 + i + t * 3,
           0.51 + i * 1.36 + 0.23 * mouseX,
           i * 0.61 + 0.46 + t * 5,
-          (1 - t) * intro,
+          1 - t,
         );
       });
     }
 
-    if (p > 4.27 && p < 5.73) {
-      const reveal = windowAt(p, 5, 5, 0.73);
-      // A vortex of the same stock, left open at the centre.
-      group.identity();
-      cloud.forEach((brick, i) => {
-        const [a, b, c, e, f, g] = seeds[i];
-        const angle = i * 2.4 + (p - 5) * 4 + mouseX * 0.15;
-        const r = (3.4 + 7 * a) * reveal;
-        part(
-          brick,
-          Math.cos(angle) * r,
-          Math.sin(angle) * r - (1 - reveal) * 6,
-          (b - 0.5) * 13,
-          c * 6 + p,
-          e * 5,
-          angle + g,
-          (0.45 + f * 0.68) * reveal,
-        );
-      });
-    }
-
-    const exploded = windowAt(p, 6, 6, 0.79),
-      buy = windowAt(p, 10, 10, 0.73);
-    const carSize = exploded * 0.8 + buy * 0.99 + handoff * 0.56;
-    if (carSize > 0.01) {
-      transform(
-        group,
-        -5.35 * handoff,
-        2.31 * handoff + buy * 1.3,
-        0,
-        0.38 + mouseY * 0.1,
-        0.59 + mouseX * 0.14,
-        0.08,
-        carSize,
-      );
-      car.forEach((piece, i) => {
-        const [a, b, c] = seeds[i];
-        const gap = exploded * (0.69 + 0.16 * mouseX + 0.21 * Math.sin((p - 6) * pi));
-        // The front wing arrives in pieces, from the seller to the empty sockets.
-        if (i >= 1 && i <= 10 && carSize > 0 && !exploded) {
-          const t = buy
-            ? between(p, 10.03 + i * 0.012, 10.39 + i * 0.014)
-            : between(p, 12.58 + i * 0.013, 13.04 + i * 0.022);
-          if (t < 1) solid({ ...piece, shape: 'missing', c: 0xffffff, studs: false });
-          const arc = Math.sin(t * pi);
-          const startX = buy ? (i - 5) * 1.8 : 15;
-          const startY = buy ? -9 : -6;
-          part(
-            piece,
-            mix(startX, piece.x, t),
-            mix(startY, piece.y, t) + arc * (buy ? 1 : 6 + a * 4),
-            mix(buy ? 2 : 10, piece.z, t) + arc * 5,
-            arc * b * 5,
-            arc * a * 6,
-            arc * c * 4,
-            t,
-          );
-          return;
-        }
-        part(
-          piece,
-          piece.x * (1 + gap * 0.34) + gap * (a - 0.5) * 2,
-          piece.y * (1 + gap * 1.4) + (b - 0.5) * gap * 6,
-          piece.z * (1 + gap * 0.74) + (c - 0.5) * gap * 3,
-          ...piece.rot,
-        );
-      });
-    }
-    const inventory = windowAt(p, 7, 7, 0.8);
-    if (inventory > 0.01) {
-      group.identity();
-      for (let i = 0; i < 5; i++) {
-        part(
-          block([blue, yellow, red, white, red][i]),
-          (i - 2) * 4,
-          store * 8,
-          0,
-          0.5,
-          0.52,
-          (i - 2) * 0.13,
-          1.29 * inventory,
-        );
-      }
-    }
-    const design = windowAt(p, 8, 9, 0.8);
-    if (design > 0.01) {
-      transform(group, 0, -0.94, 0, 0.24 + mouseY * 0.09, -0.65 + (p - 8) * 0.43 + mouseX * 0.18, 0, design);
-      tower.forEach((q) => {
-        const assemble = between(p, 7.24, 7.93);
-        const rise = between(assemble, (0.32 * (q.y + 6)) / 16, 0.69 + (0.3 * (q.y + 6)) / 16);
-        const gap = windowAt(p, 9, 9, 0.69);
-        const lift = gap * (q.y > 2 ? 3 : q.y > 0 ? 1.4 : 0);
-        part(q, q.x * (1 + 0.25 * gap), mix(-5, q.y + lift - gap, rise), q.z, 0, (1 - rise) * pi, 0, rise);
-      });
-    }
-    if (sales > 0.01) {
-      group.identity();
-      for (let i = 0; i < 3; i++) {
-        const offset = i - 1;
-        part(
-          block([red, blue, yellow][i], i === 1 ? 4 : 2, 2),
-          offset * 7,
-          5.85 + Math.sin(i * 1.7 + (p - 11) * 4) * 1.6,
-          0,
-          0.52,
-          0.71 + 0.25 * mouseX,
-          -0.35 * offset,
-          sales * 1.4,
-        );
-      }
-    }
-    const bounty = windowAt(p, 12, 12, 0.76);
-    if (bounty > 0.01) {
-      transform(group, 0, 2, 0, 0.5 + mouseY * 0.22, 0.55 + (p - 12) * 2 + mouseX * 0.37, 0.15, bounty * 3.2);
-      part(block(blue, 4, 2), 0, 0, 0, 0, 0, 0);
-    }
-    if (handoff > 0.01) {
-      // The blue bounty piece settles into the bin as the two builders meet.
-      const t = between(p, 12.54, 13.02);
-      group.identity();
-      part(
-        block(blue, 4, 2),
-        mix(0, 6, t),
-        mix(1, -3, t) + 4 * Math.sin(t * pi),
-        0,
-        0.38,
-        t * 4,
-        0.14 + t * pi,
-        (1 - t) * handoff,
-      );
-    }
-    const finale = between(p, 13.24, 14);
-    if (finale > 0.01) {
-      transform(group, 0, 0, 0, 0.42 + mouseY * 0.1, -0.42 + mouseX * 0.16 + (p - 14), 0, finale * 0.9);
-      city.forEach((piece, i) => {
-        const start = seeds[i][0] * 0.28;
-        const t = between(finale, start, 0.73 + start * 0.96);
-        part(piece, piece.x, mix(-5, piece.y, t), piece.z, ...piece.rot, t);
-      });
-      const t = (p - 13.24) / 0.76;
-      transform(group, -12 + 16 * t, 7.31, 0, 0.24, 0.52, -0.12, finale * 0.44);
-      kits[4].forEach(solid);
-    }
     batch.end();
     renderer.render(scene, camera);
   }

@@ -1,8 +1,10 @@
 """Regenerate StudForge story WebPs from the live geometry, with Playwright and Chromium.
 
 Run from the repository root after editing the models, camera or lighting.
-The contact sheet contains the 15 intermediate poses of each opening transition.
+Each sheet contains the 15 intermediate poses leading to the next chapter.
+Optionally pass individual frame numbers to regenerate just those posters and outgoing sheets.
 """
+import sys
 from base64 import b64decode
 from pathlib import Path
 from shutil import which
@@ -14,6 +16,8 @@ OUT = Path('public/studforge/story')
 MODULES = {
     '/src/app/studforge/models.js',
     '/src/app/studforge/scene.js',
+    '/src/app/studforge/prints.js',
+    '/src/app/studforge/journey.js',
     '/public/studforge/vendor/three.module.js',
 }
 
@@ -33,6 +37,7 @@ def save(name, data):
     if not data.startswith(prefix):
         raise RuntimeError('Chromium could not encode WebP')
     (OUT / f'{name}.webp').write_bytes(b64decode(data[len(prefix):]))
+    print(name, flush=True)
 
 
 def render():
@@ -48,7 +53,8 @@ def render():
           window.art = createScene(canvas);
           art.resize();
         }""")
-        for frame in range(15):
+        frames = list(map(int, sys.argv[1:])) or range(17)
+        for frame in frames:
             save(frame, page.evaluate("""frame => {
               art.draw(frame);
               return canvas.toDataURL('image/webp', .91);
@@ -57,18 +63,21 @@ def render():
           canvas.style.width = '270px';
           art.resize();
           window.strip = document.createElement('canvas');
-          strip.width = 360 * 15;
-          strip.height = 360 * 5;
+          strip.width = 360 * 5;
+          strip.height = 360 * 3;
         }""")
-        for row in range(5):
-            page.evaluate("""row => {
+        for row in frames:
+            if row == 16:
+                continue
+            save(f'journey-{row}', page.evaluate("""row => {
               const ctx = strip.getContext('2d');
+              ctx.clearRect(0, 0, strip.width, strip.height);
               for (let k = 0; k < 15; k++) {
                 art.draw(row + (k+1)/16);
-                ctx.drawImage(canvas, k*360, row*360, 360, 360);
+                ctx.drawImage(canvas, (k%5)*360, Math.floor(k/5)*360, 360, 360);
               }
-            }""", row)
-        save('flight', page.evaluate("strip.toDataURL('image/webp', .81)"))
+              return strip.toDataURL('image/webp', .81);
+            }""", row))
         browser.close()
 
 

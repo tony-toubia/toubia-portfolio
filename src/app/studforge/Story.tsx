@@ -54,6 +54,18 @@ const chapters = [
     text: 'One builder clears space in their bin. Another finally finishes that race car.',
   },
   {
+    name: 'Custom 3D printing',
+    title: 'What if it\ndoesn’t exist?',
+    text: 'We’re developing a custom 3D printing service. The orange mount shows how a tiny action camera could clip onto a 2 × 4 brick.',
+    print: 'camera mount',
+  },
+  {
+    name: 'Custom resin printing',
+    title: 'Meet the\nQuarterquack.',
+    text: 'A mascot for your stadium? We could print this duck in resin, with four sockets on the back of its helmet to snap onto the stands.',
+    print: 'helmeted duck',
+  },
+  {
     name: 'Start building',
     title: 'What will\nyou build?',
     text: 'Explore the kit library and play in 3D for free. No account needed.',
@@ -64,6 +76,12 @@ const market = '/studforge/app?market=browse';
 const last = chapters.length + words.length - 2;
 const positionOf = (chapter: number) => (chapter === 0 ? 0 : chapter + words.length - 1);
 const pad = (n: number) => String(n).padStart(2, '0');
+
+function printInquiry(example: string) {
+  const subject = 'StudForge custom print inquiry';
+  const body = `Hi Tony, I saw the ${example} on StudForge and would like to discuss a custom print.\r\n\r\nMy idea: \r\nHow it should attach: \r\nApproximate size: `;
+  return `mailto:tony@tonytoubia.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
 
 function MarketExample({ frame }: { frame: number }) {
   if (frame === 13)
@@ -137,8 +155,8 @@ export default function Story() {
   const [frame, setFrame] = useState(0);
   const [ready, setReady] = useState(false);
   const chapter = Math.max(0, frame - words.length + 1);
-  const { name, title, text, detail } = chapters[chapter];
-  const dark = frame === 5 || frame === 8 || frame === 9 || frame === 12;
+  const { name, title, text, detail, print } = chapters[chapter];
+  const dark = frame >= 5 && frame < last;
 
   useEffect(() => {
     const root = container.current!,
@@ -153,28 +171,67 @@ export default function Story() {
       mx = 0,
       my = 0;
     let lastTime = 0,
-      settle = 0,
       lowPower = false;
     const strip = flight.current!;
-    let atlas: HTMLImageElement | undefined;
+    const sheets = new Map<number, HTMLImageElement>();
+    const posters = new Map<number, HTMLImageElement>();
+    function load(cache: Map<number, HTMLImageElement>, index: number) {
+      if (cache.has(index)) return;
+      const image = new Image();
+      cache.set(index, image);
+      image.onload = () => {
+        if (active) schedule();
+      };
+      image.src = '/studforge/story/' + (cache === sheets ? 'journey-' : '') + index + '.webp';
+    }
     function lightweight() {
       lowPower = true;
       setReady(false);
-      if (!atlas) {
-        atlas = new Image();
-        atlas.src = '/studforge/story/flight.webp';
-      }
+      schedule();
     }
-    // One row per transition, in both directions. Integer positions use the
-    // full-resolution posters, including when reduced motion is requested.
+    // Only keep the neighboring transitions decoded. On a slow connection
+    // leave the full-sized chapter image in place until its sheet arrives.
     function flightFrame() {
       const row = Math.floor(progress);
       const column = Math.round((progress - row) * 16) - 1;
-      if (!motion.matches && row < words.length - 1 && column >= 0 && column < 15 && atlas?.naturalWidth) {
+      for (const cache of [sheets, posters]) {
+        for (const i of cache.keys()) if (i < row - 1 || i > row + 1) cache.delete(i);
+      }
+      load(posters, row);
+      if (row < last) load(posters, row + 1);
+      if (row > 0) load(posters, row - 1);
+      if (!motion.matches) {
+        if (row < last) load(sheets, row);
+        if (row > 0) load(sheets, row - 1);
+        if (row + 1 < last && progress - row > 0.3) load(sheets, row + 1);
+      }
+      const atlas = sheets.get(row);
+      if (!motion.matches && column >= 0 && column < 15 && atlas?.naturalWidth) {
         strip.style.backgroundImage = 'url(' + atlas.src + ')';
-        strip.style.backgroundPosition = (column * 100) / 14 + '% ' + row * 25 + '%';
+        strip.style.backgroundPosition = (column % 5) * 25 + '% ' + Math.floor(column / 5) * 50 + '%';
         strip.hidden = false;
       } else strip.hidden = true;
+    }
+    const smooth = (p: number) => {
+      const t = Math.max(0, Math.min(1, p));
+      return t * t * (3 - 2 * t);
+    };
+    let painted = -1;
+    function stage(progress: number) {
+      if (painted === progress) return;
+      painted = progress;
+      const current = Math.round(progress);
+      setFrame(current);
+      const distance = Math.abs(current - progress);
+      const change = smooth((distance - 0.26) / 0.24);
+      // Keep dusk through the exchange, then let the harbor emerge in daylight.
+      const dusk = smooth((progress - 4.17) / 0.66) * (1 - smooth((progress - (last - 0.83)) / 0.66));
+      root.style.setProperty('--dusk', String(dusk));
+      if (dusk > 0) root.style.setProperty('--glow', 64 + 10 * Math.sin(progress * 1.35) + '%');
+      root.style.setProperty('--read', String(1 - change * 0.16));
+      root.style.setProperty('--lift', (current < progress ? -1 : 1) * change * 5 + 'px');
+      root.style.setProperty('--reveal', String(1 - smooth((distance - 0.16) / 0.27)));
+      root.style.setProperty('--meter', ((progress + 1) / (last + 1)) * 100 + '%');
     }
     let scene: ReturnType<typeof import('./scene').createScene> | undefined;
     const render = (time: number) => {
@@ -187,8 +244,7 @@ export default function Story() {
       progress = approach(progress, target);
       x = approach(x, mx);
       y = approach(y, my);
-      const current = Math.round(progress);
-      setFrame(current);
+      stage(motion.matches ? Math.round(progress) : progress);
       if (lowPower) flightFrame();
       else if (scene && !motion.matches) scene.draw(progress, x, y);
       if (progress !== target || x !== mx || y !== my) schedule();
@@ -197,18 +253,15 @@ export default function Story() {
       if (!raf) raf = requestAnimationFrame(render);
     };
     const scroll = () => {
-      target = Math.min(
+      const raw = Math.min(
         last,
         Math.max(0, (root.scrollTop * last) / Math.max(1, root.scrollHeight - root.clientHeight)),
       );
-      if ((!scene && !lowPower) || Math.abs(target - progress) > 1.4) progress = target;
-      // Finish the nearest pose on pause without taking control of scroll position.
-      clearTimeout(settle);
-      if (!motion.matches)
-        settle = window.setTimeout(() => {
-          target = Math.round(target);
-          schedule();
-        }, 180);
+      // A small rest around each build makes it easy to inspect. No timeout
+      // or scroll hijack: stopping anywhere in a flight preserves that pose.
+      const fraction = raw % 1;
+      target = Math.floor(raw) + Math.min(1, Math.max(0, (fraction - 0.055) / 0.89));
+      if ((!scene && !lowPower) || Math.abs(target - progress) > 2) progress = target;
       schedule();
     };
     const resize = () => {
@@ -234,7 +287,9 @@ export default function Story() {
       }
     };
     const start = async () => {
+      schedule();
       if (motion.matches) {
+        sheets.clear();
         strip.hidden = true;
         setReady(false);
         return;
@@ -309,7 +364,8 @@ export default function Story() {
     return () => {
       active = false;
       cancelAnimationFrame(raf);
-      clearTimeout(settle);
+      sheets.clear();
+      posters.clear();
       observer.disconnect();
       document.removeEventListener('keydown', keyboard);
       root.removeEventListener('scroll', scroll);
@@ -373,10 +429,10 @@ export default function Story() {
             {frame === 7 && <div className={styles.scanner} />}
             <MarketExample frame={frame} />
           </div>
-          <section className={styles.copy} key={chapter} aria-live="polite" aria-atomic="true">
+          <section className={styles.copy} aria-live="polite" aria-atomic="true">
             {chapter === 0 ? (
               <h1>
-                There’s{frame < 5 ? ' a' : ''} <em key={frame}>{words[frame]}</em>{' '}
+                There’s{frame < 5 ? ' a' : ''} <em>{words[frame]}</em>{' '}
                 <span>
                   in your brick bin<span className={styles.period}>.</span>
                 </span>
@@ -395,6 +451,11 @@ export default function Story() {
                 <small>Example</small>
                 {detail}
               </div>
+            )}
+            {print && (
+              <a className={styles.action} href={printInquiry(print)}>
+                Ask about a custom print <Arrow />
+              </a>
             )}
             {frame >= 10 && frame <= 13 && (
               <a className={styles.action} href={market}>
@@ -431,7 +492,7 @@ export default function Story() {
             >
               <span>{pad(chapter + 1)}</span>
               <span className={styles.meter}>
-                <span style={{ width: ((frame + 1) / (last + 1)) * 100 + '%' }} />
+                <span />
               </span>
               <span>{pad(chapters.length)}</span>
               <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">

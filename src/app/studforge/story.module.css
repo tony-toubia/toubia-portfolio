@@ -51,24 +51,22 @@
   overflow: hidden;
   background: radial-gradient(ellipse at 56% 40%, #fffef9 5%, #fbf8f1 60%, #f3eee6);
   color: var(--ink);
-  transition: color 0.36s;
 }
 .stage:before {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 65% 55%, #23385a, #0c1222 70%);
+  background: radial-gradient(ellipse at var(--glow, 65%) 55%, #294771, #0c1222 72%);
   z-index: -1;
-  opacity: 0;
-  transition: opacity 0.45s;
+  opacity: calc(var(--dusk, 0) * 0.76);
+}
+.stage[data-dark='true']:before {
+  opacity: calc(0.24 + var(--dusk, 1) * 0.76);
 }
 .stage[data-dark='true'] {
   --ink: #fffaf2;
   --paper: #101624;
   --hot: #ffc600;
-}
-.stage[data-dark='true']:before {
-  opacity: 1;
 }
 .top,
 .bottom {
@@ -174,7 +172,8 @@
   top: 49.5%;
   transform: translateY(-50%);
   max-width: 48vw;
-  animation: appear 0.43s ease-out;
+  opacity: var(--read, 1);
+  translate: 0 var(--lift, 0px);
 }
 .copy h1,
 .copy h2 {
@@ -193,7 +192,6 @@
   display: inline-block;
   color: var(--hot);
   font-style: normal;
-  animation: word 0.38s both cubic-bezier(0.22, 0.8, 0.28, 1);
 }
 .copy h1 > span {
   display: block;
@@ -265,7 +263,7 @@
   display: block;
   height: 100%;
   background: var(--hot);
-  transition: width 0.36s;
+  width: var(--meter, 6.67%);
 }
 .kicker,
 .detail small {
@@ -368,6 +366,7 @@
   height: 3px;
   background: linear-gradient(90deg, transparent, #00b1a6 24% 76%, transparent);
   filter: drop-shadow(0 2px 6px #24fff1);
+  opacity: var(--reveal, 1);
   animation: scan 3s alternate infinite ease-in-out;
 }
 @keyframes scan {
@@ -385,31 +384,11 @@
     transform: translateY(4px);
   }
 }
-@keyframes word {
-  from {
-    opacity: 0;
-    transform: translateY(0.12em);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@keyframes appear {
-  from {
-    opacity: 0.2;
-    translate: 0 10px;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
 @media (max-aspect-ratio: 11/10), (max-width: 700px) and (min-height: 570px) {
   .stage {
     --pad: 5.6vw;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: max(30dvh, 213px) minmax(0, 1fr);
     padding: 12.8dvh 0 10dvh;
     justify-items: center;
   }
@@ -429,6 +408,7 @@
   }
   .copy {
     grid-row: 1;
+    align-self: center;
     position: relative;
     left: auto;
     top: auto;
@@ -593,11 +573,11 @@
     0 2px 6px #51301d0c;
   backdrop-filter: blur(14px);
   color: #141312;
-  animation: appear 0.45s ease-out;
+  opacity: var(--reveal, 1);
 }
 .receipt {
   left: 50%;
-  bottom: 11%;
+  bottom: 7%;
   transform: translateX(-50%);
   padding: 1.13em 1.32em;
   display: flex;
@@ -658,7 +638,7 @@
   color: #101010;
 }
 .labels span:first-child {
-  top: 14%;
+  top: 19%;
   left: 21%;
 }
 .labels span:last-child {
@@ -675,7 +655,7 @@
 .flight {
   position: absolute;
   inset: 0;
-  background-size: 1500% 500%;
+  background-size: 500% 300%;
   background-repeat: no-repeat;
 }
 .art:has(.flight:not([hidden])) .poster {
