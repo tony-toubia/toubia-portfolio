@@ -55,6 +55,13 @@ parts('3680', 2, 0.4, 2);
 parts('3665', 1, 1.2, 2, -1.2, -0.5);
 parts('93273', 1, 0.8, 4, 0);
 parts('61678', 1, 1.2, 4);
+parts('3008', 8, 1.2, 1);
+parts('4162', 8, 0.4, 1);
+parts('3023', 2, 0.4, 1);
+// Axis-aligned limits measured on the STL bodies, excluding mating studs.
+envelopes['sf-kc-football'] = [-2.56, -2.9, -1.45, 0, 2.9, 1.45];
+envelopes['sf-kc-glove-right'] = [-2, -2.88, -1.34, 1.81, 0, 1.34];
+envelopes['sf-kc-glove-left'] = [-1.81, -2.88, -1.34, 2, 0, 1.34];
 const core = StudForgeArticulation,
   model = StudForgeGridiron.build(),
   rig = core.resolve(model);
@@ -63,7 +70,7 @@ for (const c of rig.controls) for (const i of c.joints[0].members) owner.set(i, 
 function vector(Matrix, v) {
   return [0, 3, 6].map((k) => Matrix[k] * v[0] + Matrix[k + 1] * v[1] + Matrix[k + 2] * v[2]);
 }
-function volume(b, i) {
+function volume(b, i, control = owner.get(i)) {
   // Pins and turntable disks occupy matching sockets checked separately.
   if (['2780', '3679'].includes(b.partId)) return null;
   const [l, bottom, back, r, h, d] = envelopes[b.partId];
@@ -71,9 +78,9 @@ function volume(b, i) {
   const center = vector(b.matrix, [(l + r) / 2, (bottom + h) / 2, (back + d) / 2]).map(
     (n, j) => n + [b.x, b.y, b.z][j],
   );
-  return { i, ext, center, c: owner.get(i) };
+  return { i, ext, center, c: control };
 }
-const home = model.bricks.map(volume).filter(Boolean);
+const home = model.bricks.map((b, i) => volume(b, i)).filter(Boolean);
 // The upper arm turns around a different axis from the elbow. Rotate each
 // box using the same child-to-parent order as the viewer, then use the
 // separating axis test for 3D oriented boxes (six faces and nine edge pairs).
@@ -248,6 +255,8 @@ test('editable LDraw submodels reproduce the installed bricks, colors and transf
   }
   const colors = {
     RED: 4,
+    GOLD: 297,
+    GREEN: 288,
     YELLOW: 14,
     BLACK: 0,
     WHITE: 15,
@@ -277,7 +286,7 @@ test('editable LDraw submodels reproduce the installed bricks, colors and transf
     }
   }
   visit('KC-Gridiron.ldr', [0, 0, 0]);
-  assert.equal(visited.size, rig.controls.length + 2);
+  assert.equal(visited.size, rig.controls.length + 3);
   const expected = model.bricks.map((b) =>
     [b.partId + '.dat', colors[b.color], b.x, b.y, b.z, ...b.matrix].join(),
   );
@@ -290,16 +299,23 @@ test('the resin head uses the same joint and mounting plate as the brick helmet'
   assert.equal(alt.fitted, false);
   assert.deepEqual(core.resolve(alt).poses, rig.poses);
   const body = (m) =>
-    m.bricks.slice(0, m.headStart).filter((b) => !(b.z === 2.8 && b.y >= 35.9 && b.y <= 40.9));
+    m.bricks
+      .slice(m.bodyStart, m.headStart)
+      .filter(
+        (b) =>
+          b.layer < m.stages.findIndex((s) => s.includes('glove •')) &&
+          !b.ink &&
+          !(b.z === 2.8 && b.y >= 35.9 && b.y <= 40.9),
+      );
   assert.deepEqual(body(alt), body(model));
   assert.equal(alt.bricks.length, alt.headStart + 1);
   const head = alt.bricks.at(-1);
-  const neck = alt.bricks.find((b) => b.partId === '3020' && b.y === 45.2 && b.x === 0);
+  const neck = alt.bricks.find((b) => b.partId === '3020' && b.y === 44.8 && b.x === 0);
   assert.ok(neck);
   assert.equal(head.partId, 'sf-kc-resin');
   assert.equal(head.custom, true);
   assert.deepEqual([head.x, head.y, head.z], [neck.x, neck.y, neck.z]);
-  assert.equal(model.bricks[model.headStart].y - 0.4, neck.y);
+  assert.ok(Math.abs(model.bricks[model.headStart].y - 0.4 - neck.y) < 1e-6);
   const plan = validateGuide(StudForgeGridiron.guide(alt, signature), alt.id, alt.bricks);
   assert.notEqual(plan.revision, StudForgeGridiron.guide(model, signature).revision);
   assert.match(plan.steps.at(-1).title, /resin head/);
@@ -323,7 +339,7 @@ test('thigh pads engage all four rows of side studs on the plate grid', () => {
   }
 });
 
-test('saved KC player variants change just the head and jersey tiles', () => {
+test('saved KC player variants preserve the rig and carry matching uniform and display graphics', () => {
   const digits = {
     1: ['.W.', 'WW.', '.W.', '.W.', 'WWW'],
     5: ['WWWW', 'W...', 'WWWW', '...W', 'WWWW'],
@@ -333,7 +349,7 @@ test('saved KC player variants change just the head and jersey tiles', () => {
   };
   const sizes = { '3070b': 1, '3069b': 2, 63864: 3, 2431: 4 };
   const inPanel = (b) => b.z === 2.8 && b.y >= 35.9 && b.y <= 40.9;
-  const body = (m) => m.bricks.slice(0, m.headStart).filter((b) => !inPanel(b));
+  const body = (m) => m.bricks.slice(m.bodyStart, m.headStart).filter((b) => !inPanel(b) && !b.ink);
   const { fromVariant } = StudForgeGridiron;
   assert.deepEqual(fromVariant(0).bricks, model.bricks);
   const revisions = new Set();
@@ -347,8 +363,28 @@ test('saved KC player variants change just the head and jersey tiles', () => {
     assert.equal(m.player.name, name);
     assert.equal(m.player.number, number);
     assert.equal(m.player.file, file);
+    const labels = m.bricks.filter((b) => b.ink);
+    assert.equal(labels.length, 13);
+    assert.deepEqual(
+      labels.filter((b) => b.z > 10).map((b) => b.ink.label),
+      ['KC', name.toUpperCase(), name.toUpperCase(), String(number)],
+    );
+    assert.equal(labels.filter((b) => b.ink.label === String(number)).length, 7);
+    assert.equal(labels.filter((b) => b.ink.label === name.toUpperCase()).length, 4);
+    assert.equal(new Set(labels.map((b) => b.geometryId)).size, 13);
+    assert.ok(labels.every((b) => catalog[b.partId] && !b.custom));
+    assert.ok(m.bricks.slice(0, m.bodyStart).every((b) => !b.custom));
+    assert.ok(core.resolve(m).controls.every((c) => c.joints[0].members.every((i) => i >= m.bodyStart)));
+    const hand = core.resolve(m).controls.find((c) => c.id === 'rightElbow').joints[0];
+    assert.deepEqual(
+      hand.members
+        .map((i) => m.bricks[i])
+        .filter((b) => b.custom)
+        .map((b) => b.partId),
+      ['sf-kc-glove-right', 'sf-kc-football'],
+    );
     assert.ok(m.stages.includes('Tile the jersey number ' + number));
-    assert.deepEqual(body(m), body(model));
+    assert.deepEqual(body(m), body(fromVariant(1)));
     assert.deepEqual(fitted.bricks.slice(0, -1), m.bricks);
     assert.equal(fitted.bricks.at(-1).partId, 'sf-kc-shell');
     for (const design of [m, fitted]) revisions.add(StudForgeGridiron.guide(design, signature).revision);
@@ -383,12 +419,12 @@ test('the interchangeable head and shell stay on the neck through all 11 control
       assert.deepEqual(attached, ['3679', '3022', '3020', player.part, ...(fitted ? ['sf-kc-shell'] : [])]);
       assert.deepEqual(
         m.bricks.filter((b) => b.custom).map((b) => b.partId),
-        attached.slice(3),
+        ['sf-kc-glove-right', 'sf-kc-football', 'sf-kc-glove-left', ...attached.slice(3)],
       );
-      assert.equal(neck.pivot[1], 44.4);
-      assert.ok(m.bricks.slice(m.headStart).every((b) => b.x === 0 && b.z === 0 && b.y === 45.2));
+      assert.equal(neck.pivot[1], 44);
+      assert.ok(m.bricks.slice(m.headStart).every((b) => b.x === 0 && b.z === 0 && b.y === 44.8));
       const plan = validateGuide(StudForgeGridiron.guide(m, signature), m.id, m.bricks);
-      assert.equal(plan.steps.length, fitted ? 68 : 66);
+      assert.equal(plan.steps.length, m.stages.length + (fitted ? 6 : 5));
       assert.deepEqual(
         plan.steps.flatMap((s) => inventory(plan, s)),
         m.bricks.map((_, i) => i),
@@ -424,6 +460,9 @@ test('the printable solids have paired edges, a recessed stud and a matching key
   }
   const shell = points('shell');
   points('fit');
+  points('football');
+  points('glove-right');
+  points('glove-left');
   const matches = (v, x, y, z) =>
     v.some(([a, b, c]) => Math.abs(a - x) < 0.01 && Math.abs(b - y) < 0.01 && Math.abs(c - z) < 0.01);
   for (const player of StudForgeGridiron.players) {
@@ -438,13 +477,40 @@ test('the printable solids have paired edges, a recessed stud and a matching key
   assert.ok(matches(shell, 2.48, 0, (8.79 + 0.24 - 0.935) * 8));
 });
 
+test('printed gloves and ball clear the wrist, field and other limbs in the four display poses', () => {
+  const m = StudForgeGridiron.fromVariant(2);
+  const volumes = [],
+    moving = new Map();
+  for (const c of m.motion.controls) {
+    const control = rig.controls.find((standard) => standard.id === c.id);
+    for (const i of c.joints[0].members) moving.set(i, control);
+  }
+  for (const [i, b] of m.bricks.slice(0, m.headStart).entries()) {
+    const control = moving.get(i) ?? null;
+    const box = volume(b, i, control);
+    if (box) volumes.push(box);
+  }
+  const poses = [{}, ...Object.values(rig.poses)];
+  for (const pose of poses)
+    for (let step = 1; step <= 10; step++) {
+      const angles = Object.fromEntries(Object.entries(pose).map(([id, v]) => [id, (v * step) / 10]));
+      const boxes = volumes.map((box) => advance(box, angles));
+      for (const a of boxes.filter((box) => m.bricks[box.i].custom)) {
+        for (const b of boxes) {
+          if (a.i === b.i || a.right <= b.left || b.right <= a.left) continue;
+          assert.ok(!intersects(a, b), 'overlap ' + a.i + ' ' + b.i + ' ' + JSON.stringify(angles));
+        }
+      }
+    }
+});
+
 test('the taller fitted shell clears the shoulder pads, ball and arms through the presets', () => {
   const c = rig.controls.find((c) => c.id === 'helmet');
   // Conservative swept bounds. The mask and ear tabs sit lower than the dome.
   const shell = [
-    { center: [0, 51.2, 0], ext: [4.96, 4.1, 4.35], c },
-    { center: [0, 47.6, 3.15], ext: [4.84, 1.47, 1.93], c },
-    { center: [0, 46.4, 0], ext: [2.9, 1.2, 2.3], c },
+    { center: [0, 50.8, 0], ext: [4.96, 4.1, 4.35], c },
+    { center: [0, 47.2, 3.15], ext: [4.84, 1.47, 1.93], c },
+    { center: [0, 46, 0], ext: [2.9, 1.2, 2.3], c },
   ];
   for (const pose of Object.values(rig.poses)) {
     for (let k = 0; k <= 10; k++) {

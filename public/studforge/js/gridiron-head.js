@@ -77,29 +77,29 @@
       const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
       add(color, new T.TubeGeometry(curve, Math.max(10, points.length * 3), r, 8, false));
       // Slight inset avoids coincident tube edges when fusing the longer locks.
-      const end = player.id === 'mahomes' ? r : r * 0.97;
+      const end = r * 0.97;
       for (const p of [points[0], points.at(-1)]) oval(color, ...p, end, end, end, 0, 8);
     }
     function contour(color, rings) {
       const shell = new T.LatheGeometry(
         rings.map(([y, r]) => new T.Vector2(r, y)),
-        56,
+        color === 'SF_RESIN' ? 24 : 56,
       );
       return add(color, shell.scale(1, 1, 0.87));
     }
     // The same socket as the catalog mounting plate. The head snaps over the
-    // eight exposed studs at y=45.2, with a solid neck above the top of the plate.
+    // eight exposed studs at y=44.8, with a solid neck above the top of the plate.
     add('DARK_RED', seat.geometry.clone().translate(0, 0.4, 0));
     add('DARK_RED', new T.BoxGeometry(3.98, 0.23, 1.98).translate(0, 0.51, 0));
     contour('SF_RESIN', [
       [0.4, 0],
       [0.4, 1.84],
       [0.76, 1.83],
-      [1.13, 1.82],
-      [1.4, 2.05],
-      [1.8, 2.56],
-      [2.32, 2.95],
-      [3, 3.14],
+      [1.22, 1.8],
+      [1.4, 2.25],
+      [1.76, 2.69],
+      [2.28, 2.99],
+      [3.07, 3.09],
       [3.95, 3.19],
       [4.95, 3.16],
       [5.8, 3.05],
@@ -149,16 +149,23 @@
         oval('SF_STUD', s * 3.4, 3.22, 0.48, 0.225, 0.225, 0.17);
         oval('WHITE', s * 3.4 - 0.055, 3.295, 0.625, 0.072, 0.072, 0.042);
       }
-      oval('SF_INK', s * 1.17, 3.94, 2.56, 0.34, 0.45, 0.15, 0, 28);
-      oval('WHITE', s * 1.17 - 0.078, 4.12, 2.687, 0.087, 0.092, 0.05);
+      oval('WHITE', s * 1.13, 3.97, 2.545, 0.423, 0.223, 0.175, s * 0.055, 24);
+      oval('SF_INK', s * 1.11, 3.965, 2.636, 0.211, 0.22, 0.133, 0, 24);
+      line('SF_INK', 0.053, [
+        [0.76 * s, 4.04, 2.706],
+        [1.1 * s, 4.16, 2.665],
+        [1.52 * s, 4.088, 2.52],
+      ]);
+      oval('WHITE', s * 1.11 - 0.051, 4.036, 2.75, 0.047, 0.047, 0.029);
       line('SF_SHADE', kelce || walker ? 0.136 : 0.103, [
-        [0.65 * s, 4.76, 2.685],
-        [1.09 * s, 4.87, 2.59],
-        [1.46 * s, 4.86, 2.45],
-        [1.79 * s, 4.68, 2.27],
+        [0.65 * s, 4.53, 2.685],
+        [1.09 * s, 4.67, 2.59],
+        [1.46 * s, 4.7, 2.45],
+        [1.79 * s, 4.58, 2.27],
       ]);
     }
-    oval('SF_RESIN', 0, 3.4, 2.74, 0.33, 0.27, 0.31, 0, 24);
+    oval('SF_RESIN', 0, 3.63, 2.68, 0.21, 0.49, 0.25, 0, 12);
+    oval('SF_RESIN', 0, 3.39, 2.765, 0.32, 0.2, 0.31, 0, 10);
     line('SF_LIP', 0.065, [
       [-0.88, 2.89, 2.62],
       [-0.55, 2.65, 2.63],
@@ -376,31 +383,34 @@
     });
   }
   // Read the same one-piece STL supplied for test prints, in mm, Z up.
-  async function registerShell() {
-    const key = 'sf-kc-shell';
+  async function registerPrint(file) {
+    const key = 'sf-kc-' + file;
+    const shell = file === 'shell',
+      ball = file === 'football';
     if (BrickBuilder.bakedCache.get(key)) return;
-    const response = await fetch('designs/kc-shell.stl?v=1');
-    if (!response.ok) throw Error('Could not load helmet');
+    const response = await fetch('designs/kc-' + file + '.stl?v=1');
+    if (!response.ok) throw Error('Could not load ' + file);
     const data = new DataView(await response.arrayBuffer());
     const count = data.getUint32(80, true);
-    if (!count || count * 50 + 84 !== data.byteLength) throw Error('Invalid shell mesh');
+    if (!count || count * 50 + 84 !== data.byteLength) throw Error('Invalid part mesh');
     const maskCount = Number(
       /mask=(\d+)/.exec(new TextDecoder().decode(new Uint8Array(data.buffer, 0, 80)))?.[1],
     );
-    if (!(maskCount > 0 && maskCount < count)) throw Error('Missing facemask');
-    const colors = { RED: [], WHITE: [] };
+    if (!(maskCount > 0 && maskCount < count)) throw Error('Missing color group');
+    const body = [],
+      accent = [];
     for (let i = 0; i < count; i++) {
       const at = 84 + i * 50;
       const points = [];
       for (let j = at + 12; j < at + 48; j += 12) {
         points.push(
           data.getFloat32(j, true) / 8,
-          data.getFloat32(j + 8, true) / 8 + 0.935,
+          data.getFloat32(j + 8, true) / 8 + (shell ? 0.935 : 0),
           -data.getFloat32(j + 4, true) / 8,
         );
       }
       const mask = i >= count - maskCount;
-      colors[mask ? 'WHITE' : 'RED'].push(...points);
+      (mask ? accent : body).push(...points);
     }
     function finish(vertices) {
       return BrickBuilder.creaseGeometry(
@@ -409,31 +419,33 @@
         Array.from({ length: vertices.length / 9 }, (_, i) => i),
       );
     }
-    const geometry = finish(colors.RED);
-    const details = [{ colorKey: 'WHITE', geometry: finish(colors.WHITE) }];
-    const { paintDecal } = await import('./kc-decal.js');
-    // Wrap the same two marks used on the homepage around the cheek panels.
-    // Their edges follow the wall taper in gridiron-print.py.
-    for (const side of [-1, 1]) {
-      const map = new THREE.CanvasTexture(paintDecal(side > 0));
-      map.colorSpace = THREE.SRGBColorSpace;
-      const decal = new THREE.PlaneGeometry(4.2, 4.2, 36, 36);
-      const pos = decal.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const y = 6.29 + pos.getY(i),
-          angle = (-side * pos.getX(i)) / 4.42;
-        const r =
-          y <= 6.4
-            ? 4.88
-            : y <= 7.52
-              ? 4.88 - (0.05 * (y - 6.4)) / 1.12
-              : y < 8.19
-                ? 4.83 - (0.25 * (y - 7.52)) / 0.67
-                : 4.58 - (0.39 * (y - 8.19)) / 0.56;
-        pos.setXYZ(i, side * (r + 0.025) * Math.cos(angle), y, 0.885 * (r + 0.025) * Math.sin(angle));
+    const geometry = finish(body);
+    const details = [{ colorKey: shell || ball ? 'WHITE' : 'RED', geometry: finish(accent) }];
+    if (shell) {
+      const { paintDecal } = await import('./kc-decal.js');
+      // Wrap the same two marks used on the homepage around the cheek panels.
+      // Their edges follow the wall taper in gridiron-print.py.
+      for (const side of [-1, 1]) {
+        const map = new THREE.CanvasTexture(paintDecal(side > 0));
+        map.colorSpace = THREE.SRGBColorSpace;
+        const decal = new THREE.PlaneGeometry(4.2, 4.2, 36, 36);
+        const pos = decal.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const y = 6.29 + pos.getY(i),
+            angle = (-side * pos.getX(i)) / 4.42;
+          const r =
+            y <= 6.4
+              ? 4.88
+              : y <= 7.52
+                ? 4.88 - (0.05 * (y - 6.4)) / 1.12
+                : y < 8.19
+                  ? 4.83 - (0.25 * (y - 7.52)) / 0.67
+                  : 4.58 - (0.39 * (y - 8.19)) / 0.56;
+          pos.setXYZ(i, side * (r + 0.025) * Math.cos(angle), y, 0.885 * (r + 0.025) * Math.sin(angle));
+        }
+        decal.computeVertexNormals();
+        details.push({ colorKey: 'WHITE', geometry: BrickBuilder.bounded(decal), map });
       }
-      decal.computeVertexNormals();
-      details.push({ colorKey: 'WHITE', geometry: BrickBuilder.bounded(decal), map });
     }
     const bounds = geometry.boundingBox.union(details[0].geometry.boundingBox);
     geometry.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
@@ -441,10 +453,118 @@
       geometry,
       liteGeometry: geometry,
       details,
-      name: 'Printed helmet • recessed crown fit',
+      name: shell
+        ? 'Printed helmet • recessed crown fit'
+        : ball
+          ? 'Textured football • two sockets'
+          : file === 'glove-right'
+            ? 'Right glove • two ball studs'
+            : 'Left glove • curled fingers',
       size: bounds.getSize(new THREE.Vector3()).toArray(),
       bbox: [...bounds.min.toArray(), ...bounds.max.toArray()],
     });
   }
-  window.StudForgeResin = { register, registerShell, mount };
+  // Keep labels on their own tile through guide steps and explosion. Inventory
+  // continues to count the real, undecorated tile under each print.
+  function artwork(b) {
+    const { label, style } = b.ink;
+    const w = b.partId === '87079' ? 4 : 2,
+      h = b.partId === '3069b' ? 1 : 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = w * 96;
+    canvas.height = h * 96;
+    const ctx = canvas.getContext('2d');
+    const split = style === 'first' || style === 'last';
+    const numeral = /^(upper|lower)/.test(style);
+    const width = canvas.width * (split || numeral ? 2 : 1),
+      height = canvas.height * (numeral ? 2 : 1);
+    if (style === 'last' || style.endsWith('Right')) ctx.translate(-canvas.width, 0);
+    if (style.startsWith('lower')) ctx.translate(0, -canvas.height);
+    ctx.fillStyle = style === 'gold' || style === 'city' ? '#ffcf56' : '#fffdf6';
+    ctx.font = '900 ' + Math.floor(height * (split ? (b.color === 'BLACK' ? 0.85 : 0.7) : 0.98)) + 'px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const span = width * (split ? 0.96 : 0.83);
+    if (numeral || style === 'number') {
+      ctx.lineWidth = height * 0.065;
+      ctx.strokeStyle = '#f3ad26';
+      ctx.lineJoin = 'round';
+      ctx.strokeText(label, width / 2, height * 0.55, span);
+    }
+    ctx.fillText(label, width / 2, height * 0.55, span);
+    return { canvas, w, h };
+  }
+
+  function dress(model) {
+    for (const b of model.bricks) {
+      if (!b.ink || BrickBuilder.bakedCache.has(b.geometryId)) continue;
+      const tile = BrickBuilder.bakedCache.get(b.partId);
+      const { canvas, w, h } = artwork(b);
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      // Separate the lettering from its tile by more than a depth step at phone zoom.
+      const face = new THREE.PlaneGeometry(w - 0.025, h - 0.025)
+        .rotateZ((b.ink.turn * Math.PI) / 2)
+        .rotateX(-Math.PI / 2)
+        .translate(0, 0.036, 0);
+      BrickBuilder.bakedCache.set(b.geometryId, {
+        ...tile,
+        details: [...tile.details, { geometry: BrickBuilder.bounded(face), colorKey: 'WHITE', map }],
+      });
+    }
+  }
+
+  // Millimeter output at actual size. Use the same clipped artwork as the
+  // viewport, ordered left to right as viewed from outside the jersey.
+  function printSheet(model) {
+    // Keep the paired name and number labels together, in reading order from behind.
+    const region = (b) => (b.z > 10 ? 0 : b.z < 0 ? 1 : b.x === 0 ? 2 : 3);
+    const rows = model.bricks
+      .filter((b) => b.ink)
+      .sort((a, b) => region(a) - region(b) || b.y - a.y || (a.z < 0 ? b.x - a.x : a.x - b.x));
+    const art = rows.map((b, i) => {
+      const { canvas, w, h } = artwork(b);
+      const x = 8 + (i % 4) * 38,
+        y = 18 + Math.floor(i / 4) * 25;
+      const name = ['Base', 'Back', 'Collar', 'Sleeve'][region(b)] + ' · ' + b.partId;
+      return (
+        '<g transform="translate(' +
+        x +
+        ' ' +
+        y +
+        ')"><text font-size="3">' +
+        name +
+        '</text><rect y="2" width="' +
+        (w * 8 - 0.3) +
+        '" height="' +
+        (h * 8 - 0.3) +
+        '" fill="' +
+        (b.color === 'BLACK' ? '#141414' : '#ab1424') +
+        '"/><image y="2" preserveAspectRatio="none" width="' +
+        (w * 8 - 0.3) +
+        '" height="' +
+        (h * 8 - 0.3) +
+        '" href="' +
+        canvas.toDataURL() +
+        '"/></g>'
+      );
+    });
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="164mm" height="137mm" viewBox="0 0 164 137" font-family="Arial,sans-serif"><text x="8" y="9" font-size="4">KC Gridiron · ' +
+      (model.player?.name || 'Brick kit') +
+      ' · Print at 100%</text>' +
+      art.join('') +
+      '<path d="M8 121v3h50v-3" fill="none" stroke="black" stroke-width=".25"/><text x="8" y="130" font-size="3">50 mm scale check · Cut each label separately</text></svg>';
+    const anchor = document.createElement('a');
+    anchor.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    anchor.download = 'kc-' + (model.player?.id || 'brick') + '-labels.svg';
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(anchor.href), 30000);
+  }
+  async function equipment(model) {
+    const files = model.resin ? ['glove-left', 'glove-right', 'football'] : [];
+    if (model.fitted) files.push('shell');
+    await Promise.all(files.map(registerPrint));
+  }
+  window.StudForgeResin = { register, equipment, dress, printSheet, mount };
 })();

@@ -188,22 +188,30 @@
                 if (rig.openingPose && !viewer.sharedPose && !sf.studio?.trayOn && !sf.studio?.transitioning && !sf.studio?.recording) {
                     applyPreset(rig.openingPose);
                 }
-                if (model.resin) {
+                if (model.id==='gridiron') {
                     const prints=document.createElement('details');
                     prints.className='kc-prints';
-                    prints.innerHTML='<summary>Print the head &amp; helmet</summary><p>Print the fit test at 100% in millimeters. Separate the tabs and seat the square key over the stud. Check the grip before printing both parts. Colors and decals are for display.</p>';
-                    for(const [file,label] of [['fit','Fit test'],[model.player.file,model.player.name+' head'],['shell','Helmet']]){
+                    prints.innerHTML='<summary>Print parts &amp; labels</summary><p>Print the fit test at 100% in millimeters. Separate the tabs and seat the square key over the stud. Check the grip before printing. The STLs are single-material. Print labels at actual size and check the 50 mm line.</p>';
+                    if(!model.resin)prints.innerHTML='<summary>Print tile labels</summary><p>Print at actual size. Check the 50 mm scale before trimming.</p>';
+                    const files=model.resin?[['fit','Fit test'],[model.player.file,model.player.name+' head'],['shell','Helmet'],['glove-right','Right glove'],['glove-left','Left glove'],['football','Football']]:[];
+                    for(const [file,label] of files){
                         const link=document.createElement('a');
-                        link.href='designs/kc-'+file+'.stl?v=1';
+                        link.href='designs/kc-'+file+'.stl?v='+(file===model.player.file?2:1);
                         link.download='kc-'+file+'.stl';
                         link.textContent=label+' ↓ STL';
                         prints.append(link);
                     }
+                    const labels=document.createElement('button');
+                    labels.className='action-btn secondary';
+                    labels.type='button';
+                    labels.textContent='Download tile labels ↓ SVG';
+                    labels.addEventListener('click',()=>window.StudForgeResin.printSheet(model));
+                    prints.append(labels);
                     panel.body.querySelector('.sfpose-looks').after(prints);
                 }
                 if (model.id==='gridiron' && !model.resin) {
                     const download=document.createElement('a');
-                    download.href='designs/kc-gridiron.mpd?v=3';
+                    download.href='designs/kc-gridiron.mpd?v=4';
                     download.download='KC-Gridiron.mpd';
                     download.className='action-btn secondary';
                     download.textContent='Download editable LDraw model ↓';

@@ -5,10 +5,10 @@
     id: 'gridiron',
     name: 'KC Gridiron',
     category: 'Chiefs football',
-    pieces: 759,
+    pieces: 1099,
     icon: '🏈',
     prompt: 'KC Gridiron',
-    thumb: 'story/gridiron.png?v=3',
+    thumb: 'story/gridiron.png?v=5',
     motionCount: 11,
   };
   const I = [1, 0, 0, 0, 1, 0, 0, 0, 1],
@@ -73,8 +73,7 @@
       controls = [],
       stages = [],
       sections = {},
-      tips = {},
-      soles = [];
+      tips = {};
     let group = null;
     const stage = (title) => stages.push(title);
     const add = (id, color, x, y, z, matrix = I) => {
@@ -104,7 +103,7 @@
     const sides = [-1, 1];
     const frontUp = [-1, 0, 0, 0, 0, 1, 0, 1, 0];
     const toSide = (s) => [0, s, 0, 0, 0, s, 1, 0, 0];
-    // Courses 68, 108 and 113 are the hip pin, shoulder pin and head mount.
+    // Courses 68, 108 and 112 are the hip pin, shoulder pin and head mount.
     const swivel = (id, label, parent, x, level, limit, factor) => {
       const c = {
         id,
@@ -117,6 +116,126 @@
       controls.push(c);
       return c;
     };
+    // Standard plates and bricks form a removable display. Keep the two-stud
+    // support between the leg planes. The bridge grips the underside of the
+    // belt, so changing knee angles cannot drag the field off the ground.
+    const print = (label, style = 'number', turn = 0) => {
+      const b = bricks.at(-1);
+      b.ink = { label, style, turn };
+      b.geometryId = ['kc', b.partId, style, label, turn].join('-').toLowerCase();
+    };
+    const turf = 'GREEN',
+      trim = 'GOLD';
+    const legend = player?.name.toUpperCase() || 'GRIDIRON';
+    const number = String(player?.number ?? 'KC');
+    stage('Lay out the 36 × 24 display foundation');
+    for (let x = -12; x <= 12; x += 12) for (let z = -10; z <= 10; z += 4) put(3029, black, x, -5, z);
+    // The seams of the binding course cross those of the foundation.
+    for (const z of [-9, -3, 3, 9]) {
+      if (z === -9 || z === 3) stage('Bind the ' + (z < 0 ? 'back' : 'front') + ' half of the field');
+      if (Math.abs(z) === 9) for (const s of sides) put(3958, wine, s * 15, -4, z);
+      for (let x = -10; x <= 10; x += 4) put(3032, wine, x, -4, z, side);
+      if (z === -3)
+        for (const s of sides) {
+          put(3029, wine, s * 16, -4, 0, side);
+          for (const dz of [-3, 3]) put(3795, wine, s * 13, -4, dz, side);
+        }
+    }
+    for (let z = -10; z <= 10; z += 4) {
+      if ((z + 10) % 8 === 0) stage('Lay the turf • rows ' + (z + 11) + '–' + (z + 18));
+      for (const x of [-12, 0, 12]) put(3029, turf, x, -3, z);
+    }
+    for (const s of sides) {
+      stage('Mark the ' + (s < 0 ? 'left' : 'right') + ' sideline and hash marks');
+      for (let z = s < 0 ? -4 : -8; z <= 8; z += 4) {
+        put(2431, white, s * 14.5, -2, z, side);
+        put(2431, red, s * 17.5, -2, z, side);
+        if (s < 0 || z >= 0) put('3069b', white, s * 10, -2, z + 0.5);
+      }
+    }
+    stage('Build the front rail and gold end caps');
+    for (const s of sides) {
+      put(3034, black, s * 4, -2, 11);
+      put(3034, black, s * 4, -1, 11);
+      for (const x of [2, 6]) put(30414, black, s * x, 2, 11.5);
+      put(3009, black, s * 3, 2, 10.5);
+      put(3004, black, s * 7, 2, 10.5);
+      put(4162, trim, s * 4, 3, 11.5);
+      put(4162, black, s * 4, 3, 10.5);
+      put(3034, red, s * 12, -2, 11);
+      for (const x of [10, 14]) put(87079, red, s * x, -1, 11);
+      put('3068b', trim, s * 17, -2, 11);
+    }
+    stage('Click the four name tiles onto the front rail');
+    tips[stages.length - 1] =
+      'Apply the four labels from left to right before seating the tiles. Each tile can be replaced separately.';
+    for (const [i, x] of [-6, -2, 2, 6].entries()) {
+      panel(87079, black, x, -0.2, 12.4);
+      if (i === 0) print('KC', 'city');
+      else if (i === 3) print(number, 'gold');
+      else print(legend, i === 1 ? 'first' : 'last');
+    }
+    // A 16 × 16 sign. Each five-plate course advances exactly two studs
+    // up the sign, with the side studs in the upper of those two rows.
+    for (let j = 0; j < 8; j++) {
+      const h = -3 + 5 * (j + 1);
+      stage('Raise the number board • course ' + (j + 1) + ' of 8');
+      for (const x of [-14, -6]) put(3034, wine, x, h - 4, -11);
+      for (const x of [-14, -6]) put(3034, red, x, h - 3, -11);
+      for (const x of [-16, -12, -8, -4]) put(30414, red, x, h, -10.5);
+      for (const x of [-14, -6]) put(3008, wine, x, h, -11.5);
+    }
+    stage('Lock the number board across its seams');
+    for (const z of [-10.5, -11.5]) {
+      const color = z === -10.5 ? trim : black;
+      put(4162, color, -10, 38, z);
+      for (const x of [-16, -4]) put(2431, color, x, 38, z);
+    }
+    for (const y of [0.8, 4.8, 8.8, 12.8]) for (const x of [-14, -6]) panel(3035, red, x, y, -9.6);
+    const glyphs = {
+      1: ['010', '110', '010', '010', '111'],
+      5: ['111', '100', '111', '001', '111'],
+      8: ['111', '101', '111', '101', '111'],
+      7: ['111', '001', '011', '010', '010'],
+      9: ['111', '101', '111', '001', '111'],
+      K: ['101', '101', '110', '101', '101'],
+      C: ['111', '100', '100', '100', '111'],
+    };
+    for (let j = 0; j < 5; j++) {
+      if (j % 2 === 0) stage('Tile the gold ' + number + ' • ' + ['top', 'middle', 'bottom'][j / 2]);
+      const row = Array.from(number, (c) => glyphs[c][j]).join('0');
+      const start = -10 - row.length + 1;
+      for (let k = 0; k < row.length; k++)
+        panel('3068b', row[k] === '1' ? gold : black, start + 2 * k, 10.8 - j * 2, -9.2);
+      if (row.length === 3) for (const s of sides) panel(87079, black, -10 + s * 5, 10.8 - j * 2, -9.2);
+    }
+    stage('Frame the scoreboard in dark red and gold');
+    for (const s of sides) {
+      for (const x of [-14, -6]) panel(4162, wine, x, 6.8 + s * 7.5, -9.2);
+      for (const x of [-16, -12, -8, -4]) panel(87079, wine, x, 6.8 + s * 6, -9.2);
+      for (const y of [3.8, 7.8]) add(2431, wine, -10 + s * 7.5, y, -9.2, [0, 0, 1, 1, 0, 0, 0, 1, 0]);
+      add('3069b', wine, -10 + s * 7.5, 10.8, -9.2, [0, 0, 1, 1, 0, 0, 0, 1, 0]);
+    }
+    // Leave a clear path for a trailing cleat, even in the running pose.
+    for (const b of bricks) b.x -= 4;
+    stage('Anchor the support at midfield');
+    put(3032, black, 0, -2, -6);
+    put(3020, grey, 0, -1, -6, side);
+    put(3020, black, 0, 0, -6, side);
+    for (let h = 3; h <= 63; h += 5) {
+      if ((h - 3) % 20 === 0) stage('Lock the Technic support • section ' + (1 + (h - 3) / 20));
+      for (const s of sides) put(3701, black, s * 0.5, h, -6, side);
+      if (h === 63) break;
+      put(3020, black, 0, h + 1, -6, side);
+      put(3020, grey, 0, h + 2, -6, side);
+    }
+    stage('Bridge the support to the underside of the belt');
+    put(2456, black, 0, 66, -5, side);
+    put(2456, black, 0, 69, -5, side);
+    put(3007, black, 0, 72, -5, side);
+    // The top two studs catch the belt and a second bridge crosses the join.
+    const bodyStart = bricks.length;
+
     // A two-stud fork leaves clearance for both rotating hip cheeks.
     stage('Lock the hip fork together');
     for (const s of sides) put(3700, black, s * 0.5, 68, 0, side);
@@ -127,6 +246,7 @@
     panel(15068, white, 0, 27.8, 1.4);
     stage('Bridge the waist and seat the belt');
     put(3035, white, 0, 73, 0);
+    put(3020, black, 0, 73, -4, side);
     for (const s of sides) {
       put(3710, white, s * 3.5, 74, 0, side);
       put(3710, white, s * 3.5, 75, 0, side);
@@ -135,7 +255,8 @@
     put(30414, black, 0, 76, 1.5);
     for (const s of sides) put(87087, white, s * 2.5, 76, 1.5);
     put(2456, white, 0, 76, 0);
-    put(3009, black, 0, 76, -1.5);
+    for (const s of sides) put(3004, black, s * 2, 76, -1.5);
+    put(3001, black, 0, 76, -3, side);
     put(3032, white, 0, 77, 0);
     put(3032, wine, 0, 78, 0);
     panel(3034, black, 0, 30.4, 2.4);
@@ -199,7 +320,7 @@
       for (const z of [-1.5, -0.5, 0.5, 1.5]) put(3665, red, s * 4.5, 105, z, s > 0 ? side : left);
     stage('Box in the shoulder bearings');
     for (const s of sides) {
-      put(3701, black, s * 5.5, 108, 0, side);
+      put(3701, red, s * 5.5, 108, 0, side);
       put(30414, red, 2 * s, 108, 1.5);
       put(30414, wine, 2 * s, 108, -1.5, back);
     }
@@ -210,42 +331,42 @@
     for (const s of sides) {
       for (const d of sides) {
         put(15068, red, s * 3, 109, d, d > 0 ? I : back);
-        put(15068, wine, s * 5, 109, d, d > 0 ? I : back);
+        put(3022, red, s * 5, 110, d);
+        put(15068, red, s * 5, 110, d, d > 0 ? I : back);
       }
       put('3069b', gold, s, 110, 1.5);
       put('3069b', red, s, 110, -1.5);
     }
-    put(3020, black, 0, 110, 0);
-    for (const s of sides) put('3069b', wine, 1.5 * s, 111, 0, side);
+
+    for (const s of sides) put('3069b', red, 1.5 * s, 110, 0, side);
     stage('Seat the neck and fit its 2 × 4 adapter');
-    put(3680, black, 0, 111, 0);
+    put(3680, red, 0, 110, 0);
     // The disk and frame occupy the same course, per LDraw 3680c01.
-    group = swivel('helmet', resin ? 'Head turn' : 'Helmet turn', null, 0, 111, 40, 1);
-    put(3679, grey, 0, 111, 0);
+    group = swivel('helmet', resin ? 'Head turn' : 'Helmet turn', null, 0, 110, 40, 1);
+    put(3679, grey, 0, 110, 0);
     tips[stages.length - 1] =
       'Press the turntable disk into its frame. Check that the neck adapter turns freely.';
-    put(3022, black, 0, 112, 0);
-    put(3020, wine, 0, 113, 0);
+    put(3022, red, 0, 111, 0);
+    put(3020, red, 0, 112, 0);
     group = null;
-    stage('Build the back protector and spine');
-    add(3036, wine, 0, 38.4, -2.4, rear);
+    stage('Add the name bar and back number');
+    add(3036, red, 0, 38.4, -2.4, rear);
     for (const s of sides) {
-      for (const t of sides) {
-        add(15068, red, s * 2, 38.4 + t, -2.4, t > 0 ? rear : rearDown);
-        add(11477, wine, s * 3.5, 38.4 + t, -2.4, t > 0 ? rear : rearDown);
-      }
-      add(2431, wine, s * 2, 35.9, -2.8, rear);
-      add(2431, red, s * 2, 40.9, -2.8, rear);
+      add(87079, red, s * 2, 40.4, -2.8, rear);
+      print(legend, s === 1 ? 'first' : 'last', 2);
+      add(87079, red, s * 2, 38.4, -2.8, rear);
+      print(number, s === 1 ? 'upperLeft' : 'upperRight', 2);
+      add(87079, red, s * 2, 36.4, -2.8, rear);
+      print(number, s === 1 ? 'lowerLeft' : 'lowerRight', 2);
     }
-    for (let i = 0; i < 4; i++) add('2412b', i === 3 ? gold : wine, 0, 36.9 + i, -2.8, rear);
     add(3034, red, 0, 43.2, -2.4, rear);
     for (const x of [-3, -1, 1, 3]) add(15068, red, x, 43.2, -2.4, rear);
-    stage('Attach the jersey and V collar');
+    stage('Contour the chest and add the V collar');
     panel(3033, red, 0, 38.4, 2.4);
-    for (const s of sides)
-      for (const dh of sides) {
-        add(50950, red, s * 4.5, 38.4 + dh * 1.5, 3.6, dh > 0 ? frontUp : front);
-      }
+    for (const s of sides) {
+      add(11477, red, s * 4.5, 36.4, 2.4, front);
+      add(93273, red, s * 4.5, 39.4, 2.4, frontUp);
+    }
     panel(3034, red, 0, 43.2, 2.4);
     for (const s of sides) {
       panel(15068, red, 3 * s, 43.2, 2.4);
@@ -254,6 +375,7 @@
     }
     panel('3069b', gold, 0, 42.7, 2.8);
     panel('3069b', wine, 0, 43.7, 2.8);
+    print('KC', 'city');
     const badge = [...jerseys[player?.number ?? 'kc'], '..YYYY..'];
     for (const [row, str] of badge.entries()) {
       if (row === 0) stage(resin ? `Tile the jersey number ${player.number}` : 'Tile the KC monogram');
@@ -282,14 +404,13 @@
       group = knee;
       sections[stages.length] = name + ' leg';
       stage(name + ' cleat • stack the sole and toe');
-      soles.push(bricks.length);
       put(3032, black, x, 1, 1, side);
       put(3032, white, x, 2, 1, side);
       put(3031, red, x, 3, 0);
       for (const i of [-1, 1]) put(15068, red, x + i, 2, 3);
-      for (const s of sides) {
-        put(11211, red, x + s * 1.5, 6, -1, s > 0 ? side : left);
-        add('2412b', gold, x + s * 2.4, 1.9, -1, toSide(s));
+      for (const d of sides) {
+        put(s === d ? 11211 : 3004, red, x + d * 1.5, 6, -1, d > 0 ? side : left);
+        if (s === d) add('2412b', gold, x + d * 2.4, 1.9, -1, toSide(d));
       }
       put(3003, red, x, 6, -1);
       put(3020, black, x, 4, 1);
@@ -339,11 +460,11 @@
         }
       }
       stage(name + ' inner knee cheek');
-      put(3022, grey, x - s, 28, 0);
-      put(3022, black, x - s, 29, 0);
+      put(3022, white, x - s, 28, 0);
+      put(3022, white, x - s, 29, 0);
       put(3700, grey, x - 0.5 * s, 32, 0, side);
-      put(3004, black, x - 1.5 * s, 32, 0, side);
-      put('3068b', black, x - s, 33, 0);
+      put(3004, white, x - 1.5 * s, 32, 0, side);
+      put('3068b', white, x - s, 33, 0);
       group = hip;
       stage(name + ' knee • insert the friction pin');
       tips[stages.length - 1] =
@@ -355,12 +476,17 @@
       put(3022, black, x + s, 29, 0);
       put(3700, grey, x + 0.5 * s, 32, 0, side);
       put(11211, red, x + 1.5 * s, 32, 0, s > 0 ? side : left);
-      add(4150, black, x + s * 2.4, 12.8, 0, toSide(s));
+      add(4150, white, x + s * 2.4, 12.8, 0, toSide(s));
       put(11211, red, x + s, 35, 0.5);
       put(3004, white, x + s, 35, -0.5);
       panel(3022, white, x + s, 13, 1.4);
-      panel(3020, red, x, 13, 1.8);
-      for (const dx of sides) panel(15068, white, x + dx, 13, 1.8);
+      panel(3022, white, x + s, 13, 1.8);
+      panel(3022, white, x + s, 13, 2.2);
+      panel(3031, white, x, 13, 2.6);
+      for (const dx of sides) {
+        panel(15068, white, x + dx, 12, 2.6);
+        add(15068, white, x + dx, 14, 2.6, frontUp);
+      }
       put(3022, white, x + s, 36, 0);
       stage(name + ' thigh • build the inner rails');
       put(3031, white, x, 37, 0);
@@ -368,7 +494,7 @@
         if (h === 50) stage(name + ' thigh • bridge the upper rails');
         for (const d of sides) {
           put(30414, white, x, h, d * 1.5, d === 1 ? I : back);
-          put(3004, d > 0 ? red : white, x + d * 1.5 * s, h, 0, side);
+          put(d > 0 ? 11211 : 3004, d > 0 ? red : white, x + d * 1.5 * s, h, 0, s > 0 ? side : left);
         }
         put(3003, white, x, h, 0);
         put(3031, white, x, h + 1, 0);
@@ -384,6 +510,13 @@
           add(61678, c, x + dx, 21, d * 3.6, d > 0 ? frontUp : rearDown);
         }
       }
+      stage(name + ' thigh • wrap the outside stripe');
+      add(3031, white, s * 5.4, 17, 0, vertical(s));
+      for (const z of [-1.5, -0.5, 0.5, 1.5]) {
+        add(93273, Math.abs(z) === 0.5 ? red : white, s * 5.4, 17, z, vertical(s));
+      }
+      // Two pairs of studs at heights 19.5 and 21.5 hold the side stripe.
+      add(87079, red, s * 5.4, 21, 0, [0, s, 0, 1, 0, 0, 0, 0, -s]);
       stage(name + ' thigh • close the hip cradle');
       put(3031, white, x, 58, 0);
       put(3031, white, x, 59, 0);
@@ -394,7 +527,7 @@
         for (const dx of [-1.5, -0.5, 0.5, 1.5])
           put(11477, dx * s > 1 ? red : white, x + dx, 60, d * 2, d > 0 ? I : back);
       put(3020, white, x, 64, 0);
-      put(3020, grey, x, 65, 0);
+      put(3020, white, x, 65, 0);
       put(3700, black, s * 1.5, 68, 0, side);
       put(11211, white, 3 * s, 68, 0.5);
       put(3004, white, 3 * s, 68, -0.5);
@@ -465,7 +598,8 @@
       add(3031, red, 10.4 * s, 42.2, 0, vertical(s));
       for (const z of [-1.5, 1.5]) add(93273, red, 10.4 * s, 42.2, z, vertical(s));
       for (const dh of sides) add('3069b', dh === 1 ? red : gold, s * 10.8, 42.2 + 1.5 * dh, 0, toSide(s));
-      add(4150, white, s * 10.8, 42.2, 0, toSide(s));
+      add('3068b', red, s * 10.8, 42.2, 0, toSide(s));
+      print(number, 'number', s > 0 ? 2 : 0);
       put(3031, red, x, 109, 0);
       for (const dz of [-1.5, -0.5, 0.5, 1.5]) put(61678, red, x, 112, dz, s > 0 ? side : left);
       group = null;
@@ -476,20 +610,26 @@
       group = twist;
       pin(x, 83);
       group = elbow;
-      stage(name + ' glove • curve the knuckles and thumb');
-      put(3021, black, x + 0.5 * s, 56, 0);
-      for (const d of sides) {
-        put(11211, white, x, 59, d * 0.5, d > 0 ? I : back);
-        const face = d > 0 ? front : rear;
-        add(3022, white, x, 22.6, d * 1.4, face);
-        for (const dx of sides) add(11477, white, x + dx * 0.5, 22.6, d * 1.4, face);
+      if (resin) {
+        stage(name + ' glove • align the six wrist studs');
+        add('sf-kc-glove-' + tag, white, x, 24.8, 0);
+        bricks.at(-1).custom = true;
+      } else {
+        stage(name + ' glove • curve the knuckles and thumb');
+        put(3021, black, x + 0.5 * s, 56, 0);
+        for (const d of sides) {
+          put(11211, white, x, 59, d * 0.5, d > 0 ? I : back);
+          const face = d > 0 ? front : rear;
+          add(3022, white, x, 22.6, d * 1.4, face);
+          for (const dx of sides) add(11477, white, x + dx * 0.5, 22.6, d * 1.4, face);
+        }
+        put(s < 0 ? 11211 : 3004, white, x + 1.5 * s, 59, 0, s < 0 ? left : side);
+        put(3020, white, x, 60, 0);
+        put(3004, white, x - 1.5 * s, 63, 0, side);
+        put('3069b', white, x - 1.5 * s, 64, 0, side);
+        put(3021, red, x + 0.5 * s, 61, 0);
+        put(3021, white, x + 0.5 * s, 62, 0);
       }
-      put(s < 0 ? 11211 : 3004, white, x + 1.5 * s, 59, 0, s < 0 ? left : side);
-      put(3020, white, x, 60, 0);
-      put(3004, white, x - 1.5 * s, 63, 0, side);
-      put('3069b', white, x - 1.5 * s, 64, 0, side);
-      put(3021, red, x + 0.5 * s, 61, 0);
-      put(3021, white, x + 0.5 * s, 62, 0);
       stage(name + ' wrist • wrap the tape and cuff');
       put(3002, white, x + 0.5 * s, 65, 0);
       put(3021, red, x + 0.5 * s, 66, 0);
@@ -517,36 +657,43 @@
       put('3068b', black, x + s, 84, 0);
       if (s === -1) {
         stage('Attach the laced football to the glove');
-        // The football mounts to the side studs of the right glove.
-        // Its plate spans two horizontal studs. The white grille forms the laces.
-        const out = [0, -1, 0, 1, 0, 0, 0, 0, 1];
-        add(3795, 'BROWN', -10.4, 23.6, 0, out);
-        // Build the leather shell on three faces of a pair of side-stud bricks.
-        for (const d of sides) {
-          add(30414, 'BROWN', -11.6, 23.6, 0.5 * d, d > 0 ? out : [0, -1, 0, -1, 0, 0, 0, 0, -1]);
-          add('3069b', white, -10.8, 23.6 + d * 2.5, 0, toSide(-1));
-          add(
-            3020,
-            'BROWN',
-            -11.6,
-            23.6,
-            d * 1.4,
-            d > 0 ? [0, 0, 1, 1, 0, 0, 0, 1, 0] : [0, 0, -1, 1, 0, 0, 0, -1, 0],
-          );
-          for (const dh of sides)
+        if (resin) {
+          add('sf-kc-football', 'BROWN', -10, 23.1, 0);
+          bricks.at(-1).custom = true;
+          tips[stages.length - 1] =
+            'Face the laces out. Seat the flat sockets on the two studs of the right glove.';
+        } else {
+          // The football mounts to the side studs of the right glove.
+          // Its plate spans two horizontal studs. The white grille forms the laces.
+          const out = [0, -1, 0, 1, 0, 0, 0, 0, 1];
+          add(3795, 'BROWN', -10.4, 23.6, 0, out);
+          // Build the leather shell on three faces of a pair of side-stud bricks.
+          for (const d of sides) {
+            add(30414, 'BROWN', -11.6, 23.6, 0.5 * d, d > 0 ? out : [0, -1, 0, -1, 0, 0, 0, 0, -1]);
+            add('3069b', white, -10.8, 23.6 + d * 2.5, 0, toSide(-1));
             add(
-              15068,
+              3020,
               'BROWN',
               -11.6,
-              23.6 + dh,
+              23.6,
               d * 1.4,
-              d > 0 ? (dh > 0 ? frontUp : front) : dh > 0 ? rear : rearDown,
+              d > 0 ? [0, 0, 1, 1, 0, 0, 0, 1, 0] : [0, 0, -1, 1, 0, 0, 0, -1, 0],
             );
+            for (const dh of sides)
+              add(
+                15068,
+                'BROWN',
+                -11.6,
+                23.6 + dh,
+                d * 1.4,
+                d > 0 ? (dh > 0 ? frontUp : front) : dh > 0 ? rear : rearDown,
+              );
+          }
+          add(3020, 'BROWN', -12, 23.6, 0, out);
+          for (const d of sides) add('3069b', 'BROWN', -12.4, 23.6 + 1.5 * d, 0, toSide(-1));
+          add('2412b', white, -12.4, 23.6, 0.5, out);
+          add('3069b', 'BROWN', -12.4, 23.6, -0.5, out);
         }
-        add(3020, 'BROWN', -12, 23.6, 0, out);
-        for (const d of sides) add('3069b', 'BROWN', -12.4, 23.6 + 1.5 * d, 0, toSide(-1));
-        add('2412b', white, -12.4, 23.6, 0.5, out);
-        add('3069b', 'BROWN', -12.4, 23.6, -0.5, out);
       }
       group = null;
     }
@@ -625,6 +772,8 @@
       }
       group = null;
     }
+    // Fit the existing head modules one plate deeper into the revised collar.
+    for (const b of bricks.slice(headStart)) b.y = n(b.y - 0.4);
     const poses = {
       Ready: {
         helmet: -20,
@@ -678,7 +827,7 @@
       controls,
       openingPose: 'Ready',
       poses,
-      soles,
+      // The waist is supported, even when neither boot touches the turf.
       lift: 0,
       fingerprint: window.StudForgeArticulation.fingerprint(bricks),
     };
@@ -696,13 +845,14 @@
           : 'Drag the head or limbs to pose the player. Choose + Helmet to fit the printed helmet into the recessed stud mount.'
         : 'Drag the helmet to turn it or grab a limb to change the stance. Pick a player to swap the head and jersey number. Check fit and balance before ordering bricks.',
       difficulty: 'Advanced',
-      estTime: '135 mins',
-      dims: { w: 24, d: 8, h: resin ? 46 : 45 },
+      estTime: '180 mins',
+      dims: { w: 36, d: 25, h: 48 },
       bricks,
       motion,
       stages,
       sections,
       tips,
+      bodyStart,
       headStart,
     };
   }

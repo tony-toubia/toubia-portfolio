@@ -8,6 +8,8 @@ await import('../../public/studforge/js/gridiron.js');
 const m = StudForgeGridiron.build();
 const colors = {
   RED: 4,
+  GOLD: 297,
+  GREEN: 288,
   YELLOW: 14,
   BLACK: 0,
   WHITE: 15,
@@ -16,9 +18,9 @@ const colors = {
   DARK_RED: 320,
   TRANS_BLUE: 43,
 };
-const owner = m.bricks.map((_, i) => (i >= m.headStart ? 'Helmet' : 'Body'));
-const origins = { Body: [0, 0, 0], Helmet: [0, m.bricks[m.headStart].y - 0.4, 0] },
-  children = { Body: [], Helmet: [] };
+const owner = m.bricks.map((_, i) => (i < m.bodyStart ? 'Field' : i >= m.headStart ? 'Helmet' : 'Body'));
+const origins = { Field: [0, 0, 0], Body: [0, 0, 0], Helmet: [0, m.bricks[m.headStart].y - 0.4, 0] },
+  children = { Body: ['Field'], Field: [], Helmet: [] };
 for (const control of m.motion.controls) {
   const j = control.joints[0];
   origins[control.id] = j.pivot;
@@ -27,7 +29,7 @@ for (const control of m.motion.controls) {
   for (const i of j.members) if (i < m.headStart) owner[i] = control.id;
 }
 children.helmet.push('Helmet');
-const ids = Object.keys(origins);
+const ids = ['Body', ...Object.keys(origins).filter((k) => k !== 'Body')];
 const files = Object.fromEntries(
   ids.map((id) => [id, id === 'Body' ? 'KC-Gridiron.ldr' : id === 'helmet' ? 'Neck.ldr' : id + '.ldr']),
 );
@@ -56,6 +58,7 @@ for (const id of ids) {
       layer = b.layer;
     }
     assert.ok(Number.isInteger(colors[b.color]));
+    if (b.ink) lines.push('0 // Optional label ' + b.ink.label + ' ' + b.ink.style);
     lines.push(
       [1, colors[b.color], ...relative([b.x, b.y, b.z]), ...matrix(b.matrix), b.partId + '.dat'].join(' '),
     );
