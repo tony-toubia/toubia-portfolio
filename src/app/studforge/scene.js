@@ -45,6 +45,55 @@ function rounded(radius) {
   return geo;
 }
 
+// A single continuous outer wall from the stud face to the bottom bevel.
+// Remove only the flat underside and turn its perimeter back inside the shell.
+function openShell() {
+  const radius = 0.048,
+    edge = 0.5 - radius;
+  const shell = rounded(radius);
+  const { position, normal } = shell.attributes;
+  const xyz = Array.from(position.array),
+    normals = Array.from(normal.array);
+  const indices = [];
+  for (let i = 0; i < shell.index.count; i += 3) {
+    const tri = [0, 1, 2].map((k) => shell.index.getX(i + k));
+    if (!tri.every((j) => position.getY(j) === -0.5)) indices.push(...tri);
+  }
+  const quad = (a, b, c, d, n) => {
+    const i = xyz.length / 3;
+    xyz.push(...a, ...b, ...c, ...d);
+    normals.push(...n, ...n, ...n, ...n);
+    indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  };
+  const ring = (w, d, y) => [
+    [-w, y, -d],
+    [w, y, -d],
+    [w, y, d],
+    [-w, y, d],
+  ];
+  const outside = ring(edge, edge, -0.5),
+    inside = ring(0.44, 0.414, -0.5),
+    roof = ring(0.44, 0.414, 0.32);
+  const faces = [
+    [0, 0, 1],
+    [-1, 0, 0],
+    [0, 0, -1],
+    [1, 0, 0],
+  ];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    quad(outside[i], outside[j], inside[j], inside[i], [0, -1, 0]);
+    quad(inside[i], inside[j], roof[j], roof[i], faces[i]);
+  }
+  quad(...roof, [0, -1, 0]);
+  shell.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+  shell.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
+  shell.deleteAttribute('uv');
+  shell.clearGroups();
+  shell.setIndex(indices);
+  return shell;
+}
+
 function lathe(profile, segments) {
   return new T.LatheGeometry(
     profile.map(([r, y]) => new T.Vector2(r, y)),
@@ -93,7 +142,7 @@ function geometries() {
       ],
       12,
     ),
-    wall: new T.BoxGeometry(),
+    openShell: openShell(),
     missing: rounded(0.06),
     lip: rounded(0.12),
     disc: lathe(
@@ -203,8 +252,8 @@ export function batchWriter(scene, decal = paintDecal) {
   }
   const capacity = {
     box: 1152,
-    stud: 5500,
-    wall: 1024,
+    stud: 7168,
+    openShell: 512,
     tube: 1024,
     post: 1024,
     guard: 2,
@@ -225,7 +274,7 @@ export function batchWriter(scene, decal = paintDecal) {
     mesh.name = name;
     mesh.frustumCulled = false;
     mesh.receiveShadow = name !== 'missing';
-    mesh.castShadow = mesh.receiveShadow && !['tube', 'post', 'wall'].includes(name);
+    mesh.castShadow = mesh.receiveShadow && !['tube', 'post'].includes(name);
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     meshes[name] = mesh;
     scene.add(mesh);
@@ -233,6 +282,8 @@ export function batchWriter(scene, decal = paintDecal) {
   function put(shape, matrix, w, h, d, c) {
     const mesh = meshes[shape];
     if (!mesh) throw new Error('Unknown story geometry: ' + shape);
+    if (mesh.count >= mesh.instanceMatrix.count)
+      throw new Error('Story instance limit exceeded for ' + shape);
     const idx = mesh.count++;
     m.copy(matrix);
     const e = m.elements;
@@ -272,13 +323,9 @@ export function batchWriter(scene, decal = paintDecal) {
     put('disc', offset(matrix, 0, h / 2 + 0.1, 0), w * 0.15, 0.09, w * 0.15, red);
   }
   function hollow(matrix, w, h, d, c) {
-    const recess = 0.24;
-    put('box', offset(matrix, 0, recess / 2, 0), w - 0.018, h - recess, d - 0.018, c);
+    const recess = h * 0.82;
+    put('openShell', matrix, w - 0.018, h - 0.01, d - 0.018, c);
     const y = (recess - h) / 2;
-    for (const k of [-1, 1]) {
-      put('wall', offset(matrix, 0, y, k * (d / 2 - 0.09)), w - 0.018, recess, 0.162, c);
-      put('wall', offset(matrix, k * (w / 2 - 0.09), y, 0), 0.162, recess, d - 0.34, c);
-    }
     if (w === 1 && d === 1) return;
     for (let x = 0; x < Math.max(1, w - 1); x++)
       for (let z = 0; z < Math.max(1, d - 1); z++)
@@ -447,6 +494,34 @@ export function createScene(canvas, lightweight = false) {
   floor.position.z = -14;
   scene.add(floor);
   const batch = batchWriter(scene);
+  const drawModels = storyModels(batch, floor);
+  return {
+    /** @param {Parameters<typeof drawModels>[3]} demo */
+    draw(p, mouseX = 0, mouseY = 0, demo = null) {
+      drawModels(p, mouseX, mouseY, demo);
+      renderer.render(scene, camera);
+    },
+    resize() {
+      const size = Math.min(
+        lightweight ? 640 : 1440,
+        Math.round(canvas.clientWidth * Math.min(2, Math.max(1.33, devicePixelRatio))),
+      );
+      if (size > 0 && canvas.width !== size) renderer.setSize(size, size, false);
+    },
+    dispose() {
+      batch.dispose();
+      floor.material.dispose();
+      floor.geometry.dispose();
+      key.shadow.dispose();
+      env.dispose();
+      blob.dispose();
+      renderer.dispose();
+    },
+  };
+}
+
+// Exercise the same complete draw path in regression tests without a GPU.
+export function storyModels(batch, floor) {
   const car = racer(),
     bin = storage();
   const kits = [car, rocket(), robot(), castle(), plane()];
@@ -605,25 +680,6 @@ export function createScene(canvas, lightweight = false) {
     }
 
     batch.end();
-    renderer.render(scene, camera);
   }
-  return {
-    draw,
-    resize() {
-      const size = Math.min(
-        lightweight ? 640 : 1440,
-        Math.round(canvas.clientWidth * Math.min(2, Math.max(1.33, devicePixelRatio))),
-      );
-      if (size > 0 && canvas.width !== size) renderer.setSize(size, size, false);
-    },
-    dispose() {
-      batch.dispose();
-      floor.material.dispose();
-      floor.geometry.dispose();
-      key.shadow.dispose();
-      env.dispose();
-      blob.dispose();
-      renderer.dispose();
-    },
-  };
+  return draw;
 }

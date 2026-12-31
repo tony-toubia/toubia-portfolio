@@ -200,9 +200,7 @@ export function createJourney(car, plane, loose) {
     const guide = n === 9;
     const root = matrix(0, guide ? -3.28 : -2.12, 0, 0.21, guide ? 0.27 : -0.44, 0, guide ? 0.69 : 0.78);
     roof.forEach((p) => {
-      const lift = p.y > 7 ? 4.3 : p.y > 2 ? 2.3 : p.y > -0.7 ? 0.9 : 0;
       const m = placement(p);
-      if (guide) m.setPosition(p.x, p.y + lift, p.z);
       at(n, p.slot ? focus : p, m.premultiply(root), 'fort');
     });
   }
@@ -284,6 +282,9 @@ export function createJourney(car, plane, loose) {
       .sort((a, b) => underside(a) - underside(b))
       .map(({ piece }, i) => [piece, 1 + Math.floor((14 * i) / guide.length)]),
   );
+  // Keep complete cars rigid while moving between marketplace examples.
+  const carRoots = new Map(carPoses.map(([n, m]) => [n, pose(null, m)]));
+  const carView = new T.Matrix4();
   const legs = frames.slice(1).map((frame, i) =>
     connect(frames[i], frame).map((path) => {
       const { a, b } = path,
@@ -367,9 +368,28 @@ export function createJourney(car, plane, loose) {
       }
       drawPrints(progress, emit, angle);
     }
+    const panCar = frame >= 10 && frame < 13;
+    if (panCar) {
+      const a = carRoots.get(frame),
+        b = carRoots.get(frame + 1);
+      carView
+        .compose(
+          pos.lerpVectors(a.pos, b.pos, f),
+          q.slerpQuaternions(a.q, b.q, f),
+          size.setScalar(mix(a.scale, b.scale, f)),
+        )
+        .premultiply(view);
+    }
     if (bs > 0.005) drawBin(bx, by, bs, 0.329 + ease(bs, 1, 1.26) * 0.138, -0.308 + 0.07 * mx + 0.22 * curve);
     for (const { a, b, delay, phase, side, depth } of legs[index]) {
       const pose = a || b;
+      if (panCar && a?.family === 'car' && b?.family === 'car' && a.piece === b.piece) {
+        const p = a.piece;
+        const mount = p === socket ? slot : p;
+        local.makeRotationFromEuler(rot.set(...mount.rot)).setPosition(mount.x, mount.y, mount.z);
+        emit(local.premultiply(carView), p);
+        continue;
+      }
       let s;
       if (a && b) {
         const key = a.piece === focus;
@@ -442,6 +462,13 @@ export function createJourney(car, plane, loose) {
             localPos.copy(axis).applyQuaternion(pose.q),
             0.95 * pose.scale * land * (1 - ease(t, finish - 0.08, finish)),
           );
+      }
+      // Show the modules separating in transit. Finish and step 14 must
+      // leave each course on the one below, with no air gaps.
+      if (frame === 8 && a?.family === 'fort') {
+        const height = a.piece === focus ? lintel.y : a.piece.y;
+        const lift = height > 7 ? 4.3 : height > 2 ? 2.3 : height > -0.7 ? 0.9 : 0;
+        pos.addScaledVector(localPos.copy(axis).applyQuaternion(q), s * lift * Math.sin(pi * f));
       }
       if (strength && demo.frame === 6) {
         const anchor = (frame === 6 ? a : b)?.piece;

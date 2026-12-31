@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { storyProgress } from '../../src/app/studforge/scroll.js';
-import { batchWriter } from '../../src/app/studforge/scene.js';
+import { nextPose, storyProgress } from '../../src/app/studforge/scroll.js';
+import { storyModels, batchWriter } from '../../src/app/studforge/scene.js';
 import { cameraMount } from '../../src/app/studforge/prints.js';
 import { Matrix4, Euler, Vector3, Box3, Scene } from '../../public/studforge/vendor/three.module.js';
 import { createJourney } from '../../src/app/studforge/journey.js';
@@ -461,4 +461,94 @@ test('the explorer and the finished car use the same fitted poses including the 
       assert.ok(actual.elements.every((v, i) => Math.abs(v - expected.elements[i]) < 1e-6));
     }
   }
+});
+
+test('fast forward and reverse swipes visit every assembled chapter', () => {
+  for (const [a, b] of [
+    [0, 17],
+    [17, 0],
+  ]) {
+    const seen = [], poses = new Set([a * 16]);
+    let p = a;
+    for (let i = 0; i < 350 && p !== b; i++) {
+      const next = nextPose(p, b, 0.86);
+      assert.ok(Math.abs(next - p) <= 1 / 16);
+      poses.add(Math.round(next * 16));
+      if (Number.isInteger(next)) seen.push(next);
+      p = next;
+    }
+    assert.equal(poses.size, 273);
+    assert.deepEqual(
+      seen,
+      Array.from({ length: 17 }, (_, i) => a + Math.sign(b - a) * (i + 1)),
+    );
+  }
+});
+
+test('all 273 mobile poses fit real GPU buffers, stay finite and rewind exactly', () => {
+  const scene = new Scene(),
+    batch = batchWriter(scene, () => null);
+  const draw = storyModels(batch, { position: new Vector3(), scale: new Vector3() });
+  const stats = [];
+  try {
+    for (const direction of [1, -1])
+      for (let i = 0; i <= 272; i++) {
+        const index = direction > 0 ? i : 272 - i;
+        draw(index / 16);
+        const counts = [];
+        for (const mesh of scene.children) {
+          if (!mesh.count) continue;
+          assert.ok(mesh.count <= mesh.instanceMatrix.count, mesh.name + ' at ' + index);
+          const data = mesh.instanceMatrix.array.subarray(0, mesh.count * 16);
+          assert.ok(data.every(Number.isFinite), mesh.name + ' at ' + index);
+          counts.push(
+            mesh.name,
+            mesh.count,
+            data.reduce((a, b) => a + b, 0),
+          );
+        }
+        assert.ok(counts.length);
+        if (direction > 0) stats.push(counts);
+        else assert.deepEqual(counts, stats[index]);
+      }
+  } finally {
+    batch.dispose();
+  }
+});
+
+test('a blue 2 × 4 has a single outer shell with a recessed underside and three tubes', () => {
+  const scene = new Scene(),
+    batch = batchWriter(scene, () => null);
+  try {
+    const key = [...captureJourney()(12).keys()].find((p) => p.open && p.c === blue && p.w === 4);
+    batch.begin();
+    batch.piece(new Matrix4(), key);
+    batch.end();
+    const shell = scene.getObjectByName('openShell');
+    assert.equal(shell.count, 1);
+    assert.equal(scene.getObjectByName('tube').count, 3);
+    assert.equal(scene.getObjectByName('stud').count, 8);
+    const { position } = shell.geometry.attributes;
+    const ys = new Set();
+    for (let i = 0; i < position.count; i++) if (position.getZ(i) === 0.5) ys.add(position.getY(i));
+    for (const y of ys) assert.ok(Math.abs(y) > 0.44);
+  } finally {
+    batch.dispose();
+  }
+});
+
+test('step 14 leaves all 406 citadel parts in their fitted poses', () => {
+  const capture = captureJourney(),
+    before = capture(8);
+  const after = capture(9, { frame: 9, step: 14, pitch: 0, yaw: 0 });
+  const local = (poses) => {
+    const anchor = new Matrix4().fromArray(poses.get(before.keys().next().value)).invert();
+    return [...before.keys()].map((p) =>
+      new Vector3().setFromMatrixPosition(new Matrix4().fromArray(poses.get(p)).premultiply(anchor)),
+    );
+  };
+  const a = local(before),
+    b = local(after);
+  assert.equal(a.length, 406);
+  assert.ok(a.every((p, i) => p.distanceTo(b[i]) < 1e-5));
 });

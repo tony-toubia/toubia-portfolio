@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { atLineup, storyProgress } from './scroll';
+import { atLineup, storyProgress, nextPose } from './scroll';
 import styles from './story.module.css';
 
 const words = ['race car', 'rocket', 'robot', 'castle', 'plane', 'magic'];
@@ -278,7 +278,7 @@ export default function Story() {
       if (cache.has(index)) return;
       const image = new Image();
       cache.set(index, image);
-      image.onload = () => {
+      image.onerror = image.onload = () => {
         if (active) schedule();
       };
       image.src = '/studforge/story/' + (cache === sheets ? 'journey-' : '') + index + '.webp';
@@ -288,9 +288,9 @@ export default function Story() {
       setReady(false);
       schedule();
     }
-    // Only keep the neighboring transitions decoded. On a slow connection
-    // leave the full-sized chapter image in place until its sheet arrives.
-    function flightFrame(progress: number) {
+    // Preload before advancing. Don't put the completed chapter over an
+    // unfinished build while its transition sheet is still downloading.
+    function prepareFrame(progress: number) {
       const row = Math.floor(progress);
       const column = Math.round((progress - row) * 16) - 1;
       for (const cache of [sheets, posters]) {
@@ -305,7 +305,14 @@ export default function Story() {
         if (row + 1 < last && progress - row > 0.3) load(sheets, row + 1);
       }
       const atlas = sheets.get(row);
-      if (!motion.matches && column >= 0 && column < 15 && atlas?.naturalWidth) {
+      const frame = column >= 0 && column < 15 ? atlas : posters.get(Math.round(progress));
+      return !!frame?.complete;
+    }
+    function flightFrame(progress: number) {
+      const row = Math.floor(progress);
+      const column = Math.round((progress - row) * 16) - 1;
+      const atlas = sheets.get(row);
+      if (column >= 0 && column < 15 && atlas?.naturalWidth) {
         strip.style.backgroundImage = 'url(' + atlas.src + ')';
         strip.style.backgroundPosition = (column % 5) * 25 + '% ' + Math.floor(column / 5) * 50 + '%';
         strip.hidden = false;
@@ -377,7 +384,9 @@ export default function Story() {
       raf = 0;
       const approach = (a: number, b: number) =>
         motion.matches || Math.abs(b - a) < 0.002 ? b : a + (b - a) * amount;
-      progress = approach(progress, target);
+      const next = motion.matches ? target : nextPose(progress, target, amount);
+      const waiting = !motion.matches && (lowPower || !scene) && !prepareFrame(next);
+      if (!waiting) progress = next;
       x = approach(x, mx);
       y = approach(y, my);
       stage(motion.matches ? Math.round(progress) : progress);
@@ -402,17 +411,18 @@ export default function Story() {
           setNo3D(true);
           lightweight();
         }
-      } else if (still) {
+      } else {
         setReady(false);
-        if (lowPower && !motion.matches) flightFrame(position);
+        if (!motion.matches) flightFrame(position);
       }
-      if (progress !== target || x !== mx || y !== my || tilt !== desired) schedule();
+      if ((!waiting && progress !== target) || x !== mx || y !== my || tilt !== desired) schedule();
     };
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(render);
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
     let touched = false;
+    let jumpRequested = true;
     const scroll = (settled = false) => {
       const raw = Math.min(
         last,
@@ -426,7 +436,10 @@ export default function Story() {
             if (!touched) scroll(true);
           }, 160);
       }
-      if ((!scene && !lowPower) || Math.abs(target - progress) > 2) progress = target;
+      if (jumpRequested) {
+        progress = target;
+        jumpRequested = false;
+      }
       schedule();
     };
     const onScroll = () => scroll(false);
@@ -495,7 +508,9 @@ export default function Story() {
         scene ??= createScene(surface);
         scene.resize();
         scene.draw(progress);
+        strip.hidden = true;
         setReady(true);
+        schedule();
       } catch {
         // Static renders share the same camera and poses when WebGL is unavailable.
         scene?.dispose();
@@ -543,14 +558,23 @@ export default function Story() {
     motion.addEventListener('change', start);
     const openChapter = () => {
       const anchor = destinations.get(window.location.hash);
-      if (anchor !== undefined) root.scrollTop = (anchor * (root.scrollHeight - root.clientHeight)) / last;
+      if (anchor !== undefined) {
+        jumpRequested = true;
+        root.scrollTop = (anchor * (root.scrollHeight - root.clientHeight)) / last;
+        scroll();
+      }
     };
+    const navigate = () => {
+      jumpRequested = true;
+    };
+    root.addEventListener('chapterjump', navigate);
     window.addEventListener('hashchange', openChapter);
     openChapter();
     scroll();
     void start();
     return () => {
       active = false;
+      root.removeEventListener('chapterjump', navigate);
       window.removeEventListener('hashchange', openChapter);
       cancelAnimationFrame(raf);
       sheets.clear();
@@ -574,6 +598,7 @@ export default function Story() {
 
   function jump(to: number) {
     const root = container.current!;
+    if (Math.abs(frame - to) > 1) root.dispatchEvent(new Event('chapterjump'));
     const top = ((root.scrollHeight - root.clientHeight) * to) / last;
     root.scrollTo({
       top,

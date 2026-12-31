@@ -174,10 +174,6 @@
   .inspectTools {
     bottom: 0;
   }
-  .stage:is([data-scene='6'], [data-scene='7'], [data-scene='8'], [data-scene='9'], [data-scene='15']) {
-    grid-template-rows: auto minmax(0, 1fr);
-    row-gap: 1dvh;
-  }
   .stage:is([data-scene='6'], [data-scene='7'], [data-scene='8'], [data-scene='9'], [data-scene='15']) h2 {
     font-size: min(10vw, 5.9dvh);
   }
