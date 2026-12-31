@@ -49,6 +49,12 @@ parts('11477', 1, 0.8, 2, 0);
 parts('50950', 1, 1.2, 3);
 parts('2486', 7.4, 2.4, 0.8);
 parts('4176', 6, 2.4, 2, -2.4, -0.5);
+parts('3029', 12, 0.4, 4);
+parts('3033', 10, 0.4, 6);
+parts('3680', 2, 0.4, 2);
+parts('3665', 1, 1.2, 2, -1.2, -0.5);
+parts('93273', 1, 0.8, 4, 0);
+parts('61678', 1, 1.2, 4);
 const core = StudForgeArticulation,
   model = StudForgeGridiron.build(),
   rig = core.resolve(model);
@@ -58,7 +64,8 @@ function vector(Matrix, v) {
   return [0, 3, 6].map((k) => Matrix[k] * v[0] + Matrix[k + 1] * v[1] + Matrix[k + 2] * v[2]);
 }
 function volume(b, i) {
-  if (b.partId === '2780') return null;
+  // Pins and turntable disks occupy matching sockets checked separately.
+  if (['2780', '3679'].includes(b.partId)) return null;
   const [l, bottom, back, r, h, d] = envelopes[b.partId];
   const ext = vector(b.matrix, [(r - l) / 2, (h - bottom) / 2, (d - back) / 2]).map(Math.abs);
   const center = vector(b.matrix, [(l + r) / 2, (bottom + h) / 2, (back + d) / 2]).map(
@@ -67,48 +74,60 @@ function volume(b, i) {
   return { i, ext, center, c: owner.get(i) };
 }
 const home = model.bricks.map(volume).filter(Boolean);
+// The upper arm turns around a different axis from the elbow. Rotate each
+// box using the same child-to-parent order as the viewer, then use the
+// separating axis test for 3D oriented boxes (six faces and nine edge pairs).
+const axes = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const radius = (box, axis) =>
+  box.ext[0] * Math.abs(dot(box.basis[0], axis)) +
+  box.ext[1] * Math.abs(dot(box.basis[1], axis)) +
+  box.ext[2] * Math.abs(dot(box.basis[2], axis));
 function advance(v, angles) {
   let center = v.center,
-    angle = 0;
+    basis = axes;
   if (v.c)
     for (const c of [v.c, ...core.ancestors(rig, v.c)]) {
       const j = c.joints[0],
         degrees = (angles[c.id] || 0) * j.factor;
+      if (!degrees) continue;
       center = core.rotatePoint(center, j.pivot, j.axis, degrees);
-      angle += (degrees * Math.PI) / 180;
+      basis = basis.map((a) => core.rotatePoint(a, [0, 0, 0], j.axis, degrees));
     }
-  return { ...v, center, angle };
+  const box = { ...v, center, basis };
+  box.half = axes.map((a) => radius(box, a));
+  box.left = center[0] - box.half[0];
+  box.right = center[0] + box.half[0];
+  return box;
 }
 function intersects(a, b) {
-  const [x, y, z] = a.center,
-    [u, v, w] = b.center;
-  if (Math.abs(x - u) >= a.ext[0] + b.ext[0] - 0.001) return false;
-  const delta = a.angle - b.angle,
-    c = Math.abs(Math.cos(delta)),
-    s = Math.abs(Math.sin(delta));
-  for (const [p, q] of [
-    [a, b],
-    [b, a],
-  ]) {
-    const cos = Math.cos(p.angle),
-      sin = Math.sin(p.angle);
-    if (
-      Math.abs((y - v) * cos + (z - w) * sin) >= p.ext[1] + c * q.ext[1] + s * q.ext[2] - 0.001 ||
-      Math.abs((z - w) * cos - (y - v) * sin) >= p.ext[2] + c * q.ext[2] + s * q.ext[1] - 0.001
-    )
-      return false;
-  }
+  for (const i of [1, 2])
+    if (Math.abs(a.center[i] - b.center[i]) >= a.half[i] + b.half[i] - 0.001) return false;
+  if (a.basis === axes && b.basis === axes) return true;
+  const delta = a.center.map((v, i) => v - b.center[i]);
+  const separated = (n) => Math.abs(dot(delta, n)) >= radius(a, n) + radius(b, n) - 0.001;
+  if (a.basis.some(separated) || b.basis.some(separated)) return false;
+  for (const u of a.basis)
+    for (const v of b.basis) {
+      const n = cross(u, v);
+      if (dot(n, n) > 1e-10 && separated(n)) return false;
+    }
   return true;
 }
 function conflicts(angles) {
   const dynamic = Object.keys(angles).length > 0;
-  const now = home.map((v) => advance(v, angles)),
+  const now = home.map((v) => advance(v, angles)).sort((a, b) => a.left - b.left),
     errors = [];
   for (const [i, a] of now.entries())
-    for (let j = 0; j < i; j++) {
+    for (let j = i + 1; j < now.length && now[j].left < a.right - 0.001; j++) {
       const b = now[j];
       if (dynamic && a.c === b.c) continue;
-      if (intersects(a, b)) errors.push([b.i, a.i]);
+      if (intersects(a, b)) errors.push([a.i, b.i]);
     }
   return errors;
 }
@@ -132,11 +151,12 @@ test('the catalog, independent sections, and guide account for every piece once'
     assert.equal(a * (e * i - h * f) - b1 * (d * i - g * f) + c * (d * h - g * e), 1);
   }
 });
-test('every joint passes through a real friction pin with one socket on each side', () => {
+test('each flexion joint has a friction pin with one socket on each side', () => {
   const { rods } = connections(model.bricks);
   assert.equal(rods.length, 8);
-  assert.equal(rig.controls.length, 8);
-  for (const c of rig.controls) {
+  const bends = rig.controls.filter((c) => c.joints[0].axis[0] === 1);
+  assert.equal(bends.length, 8);
+  for (const c of bends) {
     const j = c.joints[0];
     const pin = rods.find((r) => r.origin.every((n, i) => Math.abs(n - j.pivot[i]) < 0.001));
     assert.equal(pin.id, '2780');
@@ -157,17 +177,42 @@ test('every joint passes through a real friction pin with one socket on each sid
     }
   }
 });
+test('each swivel has one fixed frame and an independently rotating disk at its pivot', () => {
+  const turns = rig.controls.filter((c) => c.joints[0].axis[1] === 1);
+  assert.deepEqual(
+    turns.map((c) => c.id),
+    ['helmet', 'rightTwist', 'leftTwist'],
+  );
+  assert.equal(rig.controls.length, StudForgeGridiron.template.motionCount);
+  for (const c of turns) {
+    const j = c.joints[0];
+    for (const id of ['3679', '3680']) {
+      const index = model.bricks.findIndex(
+        (b) => b.partId === id && [b.x, b.y, b.z].every((v, k) => v === j.pivot[k]),
+      );
+      assert.ok(index >= 0);
+      // At the neck the lower frame is fixed. In the arms the disk turns
+      // with the shoulder while the lower frame carries the elbow.
+      const upper = c.id === 'helmet' ? c.id : c.parent;
+      const lower = c.id === 'helmet' ? null : c.id;
+      assert.equal(owner.get(index)?.id ?? null, id === '3679' ? upper : lower);
+    }
+  }
+});
 test('elbows and knees follow their parent, including the drag pivot', () => {
   for (const c of rig.controls.filter((c) => c.parent)) {
     const joint = c.joints[0];
     const p = core.ancestors(rig, c)[0].joints[0];
     const global = core.globalJoint(rig, c, joint, { [c.parent]: 40, [c.id]: 10 });
     assert.deepEqual(global.pivot, core.rotatePoint(joint.pivot, p.pivot, p.axis, 40 * p.factor));
-    assert.notDeepEqual(global.pivot, joint.pivot);
+    if (c.id.endsWith('Elbow')) assert.notDeepEqual(global.axis, joint.axis);
+    else assert.notDeepEqual(global.pivot, joint.pivot);
   }
   const bad = structuredClone(model);
   bad.motion.controls[0].parent = bad.motion.controls[1].id;
+  bad.motion.controls[1].parent = bad.motion.controls[0].id;
   assert.equal(core.resolve(bad), null);
+  bad.motion.controls[1].parent = null;
   bad.motion.controls[0].parent = 'unknown';
   assert.equal(core.resolve(bad), null);
 });
@@ -211,6 +256,7 @@ test('editable LDraw submodels reproduce the installed bricks, colors and transf
     DARK_RED: 320,
     TRANS_BLUE: 43,
   };
+  assert.equal(new Set([...files.keys()].map((name) => name.toLowerCase())).size, files.size);
   const actual = [],
     visited = new Set();
   function visit(id, offset) {
@@ -243,11 +289,13 @@ test('the static display uses one custom head on the same socket and shares the 
   assert.equal(core.resolve(alt), null);
   assert.ok(alt.displayOnly && !model.displayOnly);
   const body = (m) =>
-    m.bricks.slice(0, m.headStart).filter((b) => !(b.z === 2.8 && b.y >= 24.7 && b.y <= 29.7));
+    m.bricks
+      .slice(0, m.headStart)
+      .filter((b) => !(b.z === 2.8 && b.y >= 35.9 && b.y <= 40.9) && !(b.y === 44.4 && b.x === 0));
   assert.deepEqual(body(alt), body(model));
   assert.equal(alt.bricks.length, alt.headStart + 1);
   const head = alt.bricks.at(-1);
-  const neck = alt.bricks.find((b) => b.partId === '3001' && b.y === 34 && b.x === 0);
+  const neck = alt.bricks.find((b) => b.partId === '3020' && b.y === 45.2 && b.x === 0);
   assert.ok(neck);
   assert.equal(head.partId, 'sf-kc-resin');
   assert.equal(head.custom, true);
@@ -259,17 +307,17 @@ test('the static display uses one custom head on the same socket and shares the 
   assert.equal(frame(plan, plan.steps.length - 1).visible.length, alt.pieces);
 });
 
-test('thigh pads engage both rows of side studs on the plate grid', () => {
+test('thigh pads engage all four rows of side studs on the plate grid', () => {
   for (const side of [-1, 1]) {
     const x = 3 * side;
-    const plate = model.bricks.find((b) => b.partId === '3031' && b.z === 2.4 && b.x === x);
+    const plate = model.bricks.find((b) => b.partId === '3035' && b.z === 2.4 && b.x === x);
     assert.ok(plate);
-    const mounts = model.bricks.filter((b) => b.partId === '30414' && b.x === x && b.z === 1.5 && b.y < 20);
-    assert.equal(mounts.length, 2);
+    const mounts = model.bricks.filter((b) => b.partId === '30414' && b.x === x && b.z === 1.5 && b.y < 24);
+    assert.equal(mounts.length, 4);
     for (const mount of mounts) {
       // The row is 10 LDU below the brick top and the plate is 8 LDU thick.
       const row = mount.y * 20 - 10;
-      assert.ok([-30, -10, 10, 30].includes(row - plate.y * 20));
+      assert.ok([-70, -50, -30, -10, 10, 30, 50, 70].includes(row - plate.y * 20));
       assert.equal(mount.z * 20 + 10, plate.z * 20 - 8);
       assert.deepEqual(vector(mount.matrix, [0, 0, 1]), vector(plate.matrix, [0, 1, 0]));
     }

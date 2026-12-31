@@ -11,7 +11,7 @@
         sf.widget(button);
         const style = document.createElement('style');
         style.textContent = '.sfpose-controls label{display:block;margin:12px 0;font-size:14px}.sfpose-controls label>span{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}.sfpose-controls input{width:100%;accent-color:var(--lego-yellow)}.sfpose-controls output{color:var(--lego-yellow);font-family:var(--font-mono)}.sfpose-axis{position:absolute;bottom:64px;left:14px;max-width:calc(100% - 28px);padding:8px 12px;border:1px solid var(--lego-yellow);border-radius:8px;background:#151b27ed;color:var(--lego-yellow);font-size:13px;pointer-events:none;z-index:5}.sfpose-tip{font-size:13px;color:var(--text-secondary);line-height:1.5}';
-        style.textContent += '.sfpose-looks{display:flex;gap:6px;margin:10px 0}.sfpose-looks button{min-height:44px;flex:1;font-size:13px}.sfpose-looks button[aria-pressed=true]{background:var(--lego-yellow);color:#151b27}';
+        style.textContent += '.sfpose-looks{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.sfpose-looks button{min-height:44px;flex:1;font-size:13px}.sfpose-looks button[aria-pressed=true]{background:var(--lego-yellow);color:#151b27}';
         document.head.appendChild(style);
         style.textContent += '.sfpose-controls label{padding:8px;border:1px solid transparent;border-radius:8px;cursor:pointer}.sfpose-controls label.on{border-color:var(--lego-yellow);background:#f2cd3712}.sfpose-controls small{display:block;color:var(--text-secondary);font-size:12px;margin-bottom:6px}';
         const hint = document.createElement('div'); hint.className = 'sfpose-axis'; hint.hidden = true; hint.setAttribute('role', 'status');
@@ -133,7 +133,8 @@
                 if (sf.studio?.trayOn) { sf.toast('Close the parts tray before posing'); return; }
                 if (sf.studio?.transitioning) { sf.toast('Wait for the pieces to return to the kit'); return; }
                 sf.studio?.setSpin(false); sf.studio?.closeInspector();
-                sf.setExplode(0); sf.goStep(viewer.maxLayer);
+                if (viewer.explodeProgress) sf.setExplode(0);
+                if (viewer.currentStep !== viewer.maxLayer) sf.goStep(viewer.maxLayer);
                 rest = viewer.brickMeshes.map(mesh => ({ position: mesh.position.toArray(), quaternion: mesh.quaternion.clone() }));
                 baseY = viewer.modelGroup.position.y;
                 viewer.modelGroup.position.y += rig.lift; viewer.target.y += rig.lift; viewer.updateCameraPosition();
@@ -184,9 +185,12 @@
                     preset.textContent=name;preset.dataset.look=name;
                     panel.body.querySelector('.sfpose-looks').append(preset);
                 }
+                if (rig.openingPose && !viewer.sharedPose && !sf.studio?.trayOn && !sf.studio?.transitioning && !sf.studio?.recording) {
+                    applyPreset(rig.openingPose);
+                }
                 if (model.id==='gridiron') {
                     const download=document.createElement('a');
-                    download.href='designs/kc-gridiron.mpd?v=2';
+                    download.href='designs/kc-gridiron.mpd?v=3';
                     download.download='KC-Gridiron.mpd';
                     download.className='action-btn secondary';
                     download.textContent='Download editable LDraw model ↓';
@@ -194,19 +198,26 @@
                 }
             }
         }
+        function applyPreset(look) {
+            if (!rig?.poses || !Object.hasOwn(rig.poses, look)) return;
+            setActive(true);
+            if (!active) return;
+            for (const control of rig.controls) {
+                values[control.id] = core.clamp(rig.poses[look][control.id] ?? 0, control);
+            }
+            selected = null;
+            apply();
+            updateControls();
+        }
         button.addEventListener('click', () => {
+            // A model may already be posed on load. Reveal its controls on the first tap.
+            if (rig?.openingPose && active) return panel.show();
             setActive(!active);
             if (active && rig?.poses) panel.show();
         });
         panel.body.addEventListener('click', e => {
             const look=e.target.closest('[data-look]')?.dataset.look;
-            if(look && rig?.poses && Object.hasOwn(rig.poses,look)) {
-                setActive(true);
-                if(!active)return;
-                for(const c of rig.controls) values[c.id]=core.clamp(rig.poses[look][c.id]??0,c);
-                selected=null;apply();updateControls();
-                return;
-            }
+            if (look) return applyPreset(look);
             const choice = rig?.controls.find(c => c.id === e.target.closest('[data-select]')?.dataset.select);
             if (choice) { selected = choice.id; setActive(true); if (active) { showHighlights(); updateControls(); } }
             if (e.target.closest('[data-toggle]')) setActive(!active);

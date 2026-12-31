@@ -17,18 +17,20 @@ const colors = {
   TRANS_BLUE: 43,
 };
 const owner = m.bricks.map((_, i) => (i >= m.headStart ? 'Helmet' : 'Body'));
-const origins = { Body: [0, 0, 0], Helmet: [0, 34, 0] },
+const origins = { Body: [0, 0, 0], Helmet: [0, m.bricks[m.headStart].y - 0.4, 0] },
   children = { Body: [], Helmet: [] };
 for (const control of m.motion.controls) {
   const j = control.joints[0];
   origins[control.id] = j.pivot;
   children[control.id] = [];
   children[control.parent || 'Body'].push(control.id);
-  for (const i of j.members) owner[i] = control.id;
+  for (const i of j.members) if (i < m.headStart) owner[i] = control.id;
 }
-children.Body.push('Helmet');
+children.helmet.push('Helmet');
 const ids = Object.keys(origins);
-const files = Object.fromEntries(ids.map((id) => [id, id === 'Body' ? 'KC-Gridiron.ldr' : id + '.ldr']));
+const files = Object.fromEntries(
+  ids.map((id) => [id, id === 'Body' ? 'KC-Gridiron.ldr' : id === 'helmet' ? 'Neck.ldr' : id + '.ldr']),
+);
 const T = ([x, y, z]) => [x, -y, -z].map((v) => Math.round(v * 20));
 const matrix = (m) => m.map((v, i) => ([1, 2, 3, 6].includes(i) ? -v : v));
 const lines = [];

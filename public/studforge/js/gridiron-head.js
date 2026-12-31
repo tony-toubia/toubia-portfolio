@@ -48,7 +48,7 @@
       return add(color, shell.scale(1, 1, 0.87));
     }
     // The same socket as the catalog mounting plate. The head snaps over the
-    // eight exposed studs at y=34, with a solid neck above the top of the plate.
+    // eight exposed studs at y=45.2, with a solid neck above the top of the plate.
     add('DARK_RED', seat.geometry.clone().translate(0, 0.4, 0));
     add('DARK_RED', new T.BoxGeometry(3.98, 0.23, 1.98).translate(0, 0.51, 0));
     contour('SF_RESIN', [
