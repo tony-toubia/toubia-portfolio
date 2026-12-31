@@ -178,6 +178,7 @@
         return {min,max,stops};
     }
     function inspect(model) {
+        if(model?.fittings?.drive&&!model.reference)return window.StudForgeTechniques?.inspectDrive?.(model)||null;
         if(cache.has(model)) return cache.get(model);
         if(!model?.bricks?.length||model.reference||model.kind==='mosaic'||!model.bricks.every(b=>b.fp&&window.LEGO_PARTS[b.partId])) return null;
         const catalog=window.LEGO_PARTS;

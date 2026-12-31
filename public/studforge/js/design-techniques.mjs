@@ -2,6 +2,7 @@
 // Reserve existing cells before tiling. Accept the new model only after the
 // same fitted-geometry check used for imported kits succeeds for every mount.
 import {connections} from './technic-bench.mjs';
+import {driveRequest,driveParts,reserveDrive,fitDrive,inspectDrive} from './axle-frame.mjs';
 
 const I=[1,0,0,0,1,0,0,0,1],front=[0,0,-1,0,1,0,1,0,0],back=[0,0,1,0,1,0,-1,0,0];
 const outward=[1,0,0,0,0,-1,0,1,0];
@@ -9,6 +10,13 @@ const geometry={panel:['32000','4274','3069b'],flap:['60478','63868']};
 
 export function requests(list,base,colors) {
     if(!Array.isArray(list)||!base)return [];
+    const crank=list.find(m=>m?.kind==='crank');
+    if(crank){
+        if(list.length!==1||typeof crank.color!=='string'||!Object.hasOwn(colors,crank.color)||
+            ![crank.x,crank.y,crank.z].every(Number.isInteger))return [];
+        const drive=driveRequest(crank,base);
+        return drive?[drive]:[];
+    }
     return list.slice(0,4).filter(m=>m&&['panel','flap'].includes(m.kind)&&typeof m.color==='string'&&
         Object.hasOwn(colors,m.color)&&[m.x,m.y,m.z].every(Number.isInteger)&&
         m.x>=0&&m.z>=0&&m.y>=1&&m.z<base.d&&m.x<base.w&&
@@ -18,7 +26,7 @@ export function requests(list,base,colors) {
 }
 
 export async function prepare(list,builder) {
-    const ids=[...new Set(list.flatMap(m=>geometry[m.kind]))];
+    const ids=[...new Set(list.flatMap(m=>m.kind==='crank'?driveParts(m):geometry[m.kind]))];
     if(!ids.length)return true;
     try {
         await builder.preload(ids);
@@ -27,6 +35,7 @@ export async function prepare(list,builder) {
 }
 
 function reserve(grid,plan) {
+    if(plan[0]?.kind==='crank')return reserveDrive(grid,plan[0]);
     const taken=new Set();
     const bounds=grid.bounds();
     for(const m of plan) {
@@ -64,6 +73,19 @@ function fit(model,plan,api) {
     const graph=api.StudForgeContacts.analyze(bricks,api.LEGO_PARTS);
     // Retiling must leave one connected body, even at ground level.
     if(graph.groups.length!==1||!graph.groups[0].grounded)return false;
+    if(plan[0]?.kind==='crank'){
+        if(!fitDrive(model,plan[0],graph))return false;
+    }else if(!fitTrim(model,plan,graph))return false;
+    if(api.StudForgeConcept.quality(model,model.concept?.identity).length)return false;
+    model.difficulty=bricks.length<60?'Beginner':bricks.length<140?'Intermediate':bricks.length<260?'Advanced':'Master Builder';
+    model.steps=new Set(bricks.map(b=>b.layer)).size;
+    model.description=model.description.replace(/built in \d+ steps/,'built in '+model.steps+' steps');
+    model.estTime=Math.max(10,Math.round(bricks.length*.11/5)*5)+' mins';
+    return true;
+}
+
+function fitTrim(model,plan,graph){
+    const {bricks}=model;
     const baseCount=bricks.length;
     let layer=Math.max(...bricks.map(b=>b.layer));
     const assemblies=[];
@@ -108,12 +130,7 @@ function fit(model,plan,api) {
                 p.mounts.every(s=>s.holder===index&&stages[0].ids.includes(s.pin))))return false;
         } else if(!mounts.grips.some(g=>g.bar===index&&g.clip===stages[0].ids[0]))return false;
     }
-    if(api.StudForgeConcept.quality(model,model.concept?.identity).length)return false;
     model.fittings={baseCount,assemblies};
-    model.difficulty=bricks.length<60?'Beginner':bricks.length<140?'Intermediate':bricks.length<260?'Advanced':'Master Builder';
-    model.steps=new Set(bricks.map(b=>b.layer)).size;
-    model.description=model.description.replace(/built in \d+ steps/,'built in '+model.steps+' steps');
-    model.estTime=Math.max(10,Math.round(bricks.length*.11/5)*5)+' mins';
     return true;
 }
 
@@ -121,6 +138,6 @@ export function construction(api) {
     return {
         requests:(list,base)=>requests(list,base,api.LEGO_COLORS),
         prepare:list=>prepare(list,api.BrickBuilder),
-        reserve,fit:(model,plan)=>fit(model,plan,api),
+        reserve,inspectDrive,fit:(model,plan)=>fit(model,plan,api),
     };
 }

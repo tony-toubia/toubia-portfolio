@@ -3,10 +3,17 @@ import sharp from 'sharp';
 
 export type ReferenceSource = { title: string; url: string };
 export type Concept = { id: string; name: string; description: string; features: string[]; mounts?: Mount[]; sketch: { base: { w: number; d: number; color: string }; ops: Record<string, unknown>[] } };
-type Mount = { kind:'panel'|'flap'; x:number; y:number; z:number; color:string };
-export function mountRequests(raw:unknown,colors:string[],base:Concept['sketch']['base']):Mount[] {
+type Mount = { x:number; y:number; z:number; color:string } & ({kind:'panel'|'flap'}|{kind:'crank';depth:4|6|8});
+export function mountRequests(raw:unknown,colors:string[],base:Concept['sketch']['base'],drives=false):Mount[] {
   if(!Array.isArray(raw))return [];
-  return raw.slice(0,4).filter((m):m is Mount => !!m && ['panel','flap'].includes(m.kind) &&
+  if(drives && raw.some(m=>m?.kind==='crank')){
+    if(raw.length!==1)return [];
+    const {x,y,z,color,depth}=raw[0];
+    if(![x,y,z].every(Number.isInteger)||![4,6,8].includes(depth)||!colors.includes(color)||
+       x<1||x+4>=base.w||y<6||y>45||z<depth+2||z+2>=base.d)return [];
+    return [{kind:'crank',x,y,z,depth,color}];
+  }
+  return raw.slice(0,4).filter((m):m is Mount & {kind:'panel'|'flap'} => !!m && ['panel','flap'].includes(m.kind) &&
     colors.includes(m.color) && [m.x,m.y,m.z].every(Number.isInteger) && m.x>=0 && m.y>=1 && m.z>=0 &&
     m.x+(m.kind==='panel'?2:1)<=base.w && m.z+(m.kind==='panel'?2:4)<=base.d &&
     (m.kind==='panel'?m.y<=46:m.y<=48&&m.y>=3&&m.z>=1))
@@ -17,7 +24,7 @@ export type ConceptSelection = { prompt: string; concept: Concept; sources: Refe
 export const isFlatMosaic = (concept: Concept) => concept.sketch.ops.length > 0 && concept.sketch.ops.every(op => op.op === 'box' && !op.hollow && op.y0 === 1 && op.y1 === 1);
 
 /** Closed objects and required properties for strict Responses API output. */
-export function conceptSchema(colors: string[], shaped = false, shells = false, mounts = false) {
+export function conceptSchema(colors: string[], shaped = false, shells = false, mounts = false, drives = false) {
   const object = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
   const string = { type: 'string' }, coord = { type: 'integer', description: 'Integer grid coordinate; x/z within base, y 1–48 plates.' }, color = { type: 'string', enum: [...new Set(colors)] };
   const base = object({ w: { type: 'integer', description: '6–32 studs wide' }, d: { type: 'integer', description: '6–32 studs deep' }, color });
@@ -27,6 +34,8 @@ export function conceptSchema(colors: string[], shaped = false, shells = false, 
     ...(shells && kind !== 'taper' ? { hollow: { type: 'boolean', description: 'True for perimeter walls only. No lid, floor or fill.' } } : {}),
   });
   const floor = (kind: string) => object({ op: { type: 'string', const: kind }, ...rect, y: coord });
+  const trim=object({kind:{type:'string',enum:['panel','flap']},x:coord,z:coord,y:coord,color});
+  const drive=object({kind:{type:'string',const:'crank'},x:coord,z:coord,y:coord,color,depth:{type:'integer',enum:[4,6,8]}});
   const forms = [form('box'), floor('slab')];
   if (shaped) forms.push(form('oval'), form('taper'));
   if (shells) forms.push(floor('ovaldeck'));
@@ -35,9 +44,8 @@ export function conceptSchema(colors: string[], shaped = false, shells = false, 
     sources: { type: 'array', items: object({ title: string, url: string }) },
     concepts: { type: 'array', description: 'Return 1–3 recognizable options, or empty only for an unresolved reference.', items: object({
       id: string, name: string, description: string, features: { type: 'array', items: string, description: '3–5 visible distinguishing features' },
-      ...(mounts ? {mounts:{type:'array',description:'Zero to four optional connections on the front of the model.',items:object({
-        kind:{type:'string',enum:['panel','flap']},x:coord,z:coord,y:coord,color,
-      })}} : {}),
+      ...(mounts ? {mounts:{type:'array',description:drives?'One crank alone or up to four trim details. Empty when unused.':'Zero to four optional connections on the front of the model.',
+        items:drives?{anyOf:[trim,drive]}:trim}} : {}),
       sketch: object({ base, ops: { type: 'array', description: '12–32 operations, never more than 32. Preserve room for details within the final 60-operation limit.', items: { anyOf: forms } } }),
     }) },
   });

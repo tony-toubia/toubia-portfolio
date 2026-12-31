@@ -28,8 +28,29 @@ export function sunset(){
     return {blueprint:{name:'Sunset ridge',category:'Brick art',description:'A raised landscape with a numbered color chart.',
         base:{w:32,d:32,color:'BLACK'},ops:[{op:'art',finish:'relief',rows}]},concept:{name:'Sunset ridge',id:'test-sunset'}};
 }
-export async function sample(sf,key,techniques){
-    const opts=key==='lander'?lander():key==='sunset'?sunset():null;
+export function gearbox(depth=6){
+    const z=depth+2;
+    const box=(x0,x1,z0,z1,y0,y1,color)=>({op:'box',x0,x1,z0,z1,y0,y1,color});
+    const ops=[
+        box(0,11,1,z+2,1,1,'DARK_GREY'),
+        box(2,9,3,z,2,2,'LIGHT_GREY'),
+        box(3,8,3,z,3,5,'BLUE'),
+        box(4,7,3,z,6,6,'LIGHT_GREY'),
+        ...[2,8].flatMap(x=>[
+            box(x,x+1,4,z-1,6,8,'BLUE'),
+            box(x,x+1,4,z-1,9,9,'ORANGE'),
+            box(x,x+1,4,z-1,10,10,'DARK_GREY'),
+        ]),
+        box(3,8,4,z-1,11,11,'BLUE'),
+        box(4,7,4,z-1,12,12,'DARK_GREY'),
+        box(5,6,4,z-1,13,13,'ORANGE'),
+    ];
+    return {blueprint:{name:'Workshop gearbox',description:'A hand drive with two supported bearings and a rear gear.',
+        base:{w:12,d:depth+6,color:'DARK_GREY'},ops},concept:{name:'Workshop gearbox',id:'test-gearbox'},
+        mounts:[{kind:'crank',x:4,y:7,z,depth,color:'RED'}],fasteners:2,bond:2};
+}
+export async function sample(sf,key,techniques,depth){
+    const opts=key==='gearbox'?gearbox(depth):key==='lander'?lander():key==='sunset'?sunset():null;
     if(!opts||sf.model&&!sf.isHome)return;
     const before=sf.model;
     if(opts.mounts&&!await techniques.prepare(opts.mounts))return sf.toast('Could not load the sample connectors.');

@@ -235,11 +235,30 @@ export function customGuide(model,contacts,catalog,interior) {
         const {bricks,plan}=customGuide(body,contacts,catalog,interior);
         bricks.push(...model.bricks.slice(baseCount));
         const steps=plan.steps.slice();
+        if(model.fittings.drive){
+            // Keep each frame course distinct from unrelated trim at the
+            // same height. The previous schedule has already checked access.
+            const {frame}=model.fittings.drive;
+            const courses=['foundation','bearings','bearings','rails','rails','cap'];
+            const actions=new Map(frame.map((id,k)=>[model.bricks[id],courses[k]]));
+            for(let i=steps.length-1;i>=0;i--){
+                const s=steps[i];
+                if(!s.add?.some(j=>actions.has(bricks[j])))continue;
+                const groups=new Map();
+                for(const j of s.add){
+                    const action=actions.get(bricks[j])||s.action;
+                    if(!groups.has(action))groups.set(action,[]);
+                    groups.get(action).push(j);
+                }
+                steps.splice(i,1,...Array.from(groups,([action,add])=>({...s,action,add})));
+            }
+        }
         for(const {stages} of assemblies)for(const {ids,action} of stages)
             steps.push({at:0,add:ids,action,inferred:true});
         const sig=signature(bricks),id='custom-'+sig;
         const modules=[{...plan.modules[0],end:bricks.length},...plan.modules.slice(1)];
-        const data={...plan,id,signature:sig,modules,steps,revision:'mounts-1-'+steps.length};
+        const revision=(model.fittings.drive?'drive-1-':'mounts-1-')+steps.length;
+        const data={...plan,id,signature:sig,modules,steps,revision};
         return {bricks,plan:displayGuide(validateGuide(data,id,bricks),bricks)};
     }
     const {nodes,faults,groups}=contacts.analyze(model.bricks,catalog);

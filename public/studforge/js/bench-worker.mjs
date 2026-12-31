@@ -1,5 +1,5 @@
 import {connections} from './technic-bench.mjs';
-import {runBench} from './virtual-bench.mjs?v=2';
+import {runBench} from './virtual-bench.mjs?v=3';
 
 self.onmessage=async({data:{model,interior}})=>{
     try {
@@ -11,9 +11,9 @@ self.onmessage=async({data:{model,interior}})=>{
         self.window=self;
         await import('./parts-catalog.js?v=5');
         await import('./bond.js?v=3');
-        await import('./build-contacts.js?v=2');
+        await import('./build-contacts.js?v=3');
         await import('./structure.js?v=1');
-        await import('./mechanics.js?v=1');
+        await import('./mechanics.js?v=2');
         const result=runBench(model,self,interior,progress=>self.postMessage({progress}));
         self.postMessage({result});
     } catch(e) {

@@ -1,4 +1,4 @@
-import {customGuide,canPlan} from './custom-guide.mjs?v=2';
+import {customGuide,canPlan} from './custom-guide.mjs?v=3';
 import {designKey,cleanNotes} from './build-notes.mjs?v=3';
 
 // Local notes apply to the precise layout and step sequence. One bad step

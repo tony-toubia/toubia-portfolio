@@ -2,6 +2,7 @@
 // frames. Lengths are in studs. The shaft is always local X. A receiver's
 // axis is independent. Unknown parts never acquire holes from their bounds.
 const axles={32062:2,4519:3,3705:4,32073:5,3706:6,44294:7,3707:8,60485:9,3737:10,23948:11,3708:12,50450:32};
+export const plainAxle=length=>Object.keys(axles).find(id=>axles[id]===length);
 const pins={2780:2,4459:2,3673:2,6558:3,32556:3,'32556a':3};
 const split={3749:0,43093:0,11214:.5,18651:-.5};
 const stopped={24316:3,87083:4,15462:5,55013:8};
