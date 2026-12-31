@@ -14,6 +14,18 @@ function gear(p){
 }
 function gcd(a,b){return b?gcd(b,a%b):a;}
 
+// The wheel and pinion must share one keyed shaft and occupy separate
+// planes. The two meshes reverse rotation twice.
+export function solveCompound([input,wheel,pinion,output]){
+    const a=solveTrain([input,wheel]),b=solveTrain([pinion,output]);
+    if(!a||!b||!near(wheel.x,pinion.x)||!near(wheel.y,pinion.y)||
+        !near(pinion.z-wheel.z,1)||!wheel.matrix.every((v,i)=>near(v,pinion.matrix[i]))||
+        wheel.onDriveShaft!==pinion.onDriveShaft||!wheel.onDriveShaft)return null;
+    const n=a.teeth[1]*b.teeth[1],d=a.teeth[0]*b.teeth[0],g=gcd(n,d);
+    return {factors:[1,a.factors[1],a.factors[1]*b.factors[1]],meshes:[...a.meshes,...b.meshes],
+        teeth:[...a.teeth,...b.teeth],ratio:n/g+':'+d/g,direction:'Same direction',compound:true};
+}
+
 // Solve only the declared path. Proximity alone does not make a loose
 // part move. Reject unexpected contact across the path or tooth-on-tooth
 // alignment, including after rotation away from the assembly pose.

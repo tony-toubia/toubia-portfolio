@@ -50,9 +50,24 @@ export function gearbox(depth=6){
         mounts:[{kind:'crank',x:4,y:7,z,depth,color:'RED'}],fasteners:2,bond:2};
 }
 export function gearTrain(train='reduction'){
-    const box=(x0,x1,z0,z1,y0,y1,color)=>({op:'box',x0,x1,z0,z1,y0,y1,color});
+    if(train==='bevel'||train==='piston'){
+        const bevel=train==='bevel',name=bevel?'Right-angle drive':'Twin-piston engine';
+        const box=(x0,x1,z0,z1,y0,y1,color)=>({op:'box',x0,x1,z0,z1,y0,y1,color});
+        const ops=[
+            box(0,13,1,12,1,1,'DARK_GREY'),
+            box(2,11,2,9,2,2,'BLUE'),
+            box(3,10,3,8,3,5,'DARK_GREY'),
+            box(3,10,3,8,6,6,'ORANGE'),
+            box(4,9,3,8,7,7,'LIGHT_GREY'),
+        ];
+        const description=bevel?'Two bevel gears turn the drive through a corner.':'A hand crank drives two pistons on opposite strokes.';
+        return {blueprint:{name,description,base:{w:14,d:14,color:'DARK_GREY'},ops},
+            concept:{name,id:'test-gears'},mounts:[{kind:'gears',x:4,y:8,z:8,depth:6,color:'RED',train}],fasteners:2,bond:2};
+    }
+    const dz=train==='compound'?1:0;
+    const box=(x0,x1,z0,z1,y0,y1,color)=>({op:'box',x0,x1,z0:z0+dz,z1:z1+dz,y0,y1,color});
     const ops=[
-        box(0,13,1,12,1,1,'DARK_GREY'),
+        box(0,13,1-dz,12,1,1,'DARK_GREY'),
         box(2,11,3,8,2,2,'LIGHT_GREY'),
         box(3,10,3,8,3,5,'BLUE'),
         box(4,9,3,8,6,6,'LIGHT_GREY'),
@@ -65,9 +80,10 @@ export function gearTrain(train='reduction'){
         box(4,9,4,7,12,12,'DARK_GREY'),
         box(5,8,4,7,13,13,'ORANGE'),
     ];
-    return {blueprint:{name:'Gear workshop',description:'Turn the red crank to drive the yellow pointer through the rear gears.',
-        base:{w:14,d:14,color:'DARK_GREY'},ops},concept:{name:'Gear workshop',id:'test-gears'},
-        mounts:[{kind:'gears',x:4,y:7,z:8,depth:6,color:'RED',train}],fasteners:2,bond:2};
+    const name=dz?'Compound gearbox':'Gear workshop';
+    return {blueprint:{name,description:'Turn the red crank to drive the yellow pointer through the rear gears.',
+        base:{w:14,d:14,color:'DARK_GREY'},ops},concept:{name,id:'test-gears'},
+        mounts:[{kind:'gears',x:4,y:7,z:8+dz,depth:6,color:'RED',train}],fasteners:2,bond:2};
 }
 export async function sample(sf,key,techniques,depth,train){
     const opts=key==='gears'?gearTrain(train):key==='gearbox'?gearbox(depth):key==='lander'?lander():key==='sunset'?sunset():null;

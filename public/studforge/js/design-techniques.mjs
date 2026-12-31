@@ -2,7 +2,7 @@
 // Reserve existing cells before tiling. Accept the new model only after the
 // same fitted-geometry check used for imported kits succeeds for every mount.
 import {connections} from './technic-bench.mjs?v=3';
-import {driveRequest,driveParts,reserveDrive,fitDrive,inspectDrive} from './axle-frame.mjs?v=2';
+import {driveRequest,driveParts,reserveDrive,fitDrive,inspectDrive} from './axle-frame.mjs?v=3';
 const isDrive=m=>m?.kind==='gears'||m?.kind==='crank';
 
 const I=[1,0,0,0,1,0,0,0,1],front=[0,0,-1,0,1,0,1,0,0],back=[0,0,1,0,1,0,-1,0,0];

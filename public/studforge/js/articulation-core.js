@@ -59,10 +59,26 @@
             b * co + (z * a - x * c) * si + y * dot * (1 - co) + pivot[1],
             c * co + (x * b - y * a) * si + z * dot * (1 - co) + pivot[2]];
     }
+    // Each rod turns about a moving crank pin. The piston stays on
+    // its vertical line, one fixed rod length away from that pin.
+    function jointPose(joint,value) {
+        const degrees = value * joint.factor;
+        if (!joint.motion) return { degrees, shift:[0,0,0] };
+        const {offset,length}=joint;
+        const angle=degrees*Math.PI/180,x=offset*Math.cos(angle),y=offset*Math.sin(angle);
+        const reach=y+Math.sqrt(length*length-x*x);
+        const rise=reach-Math.sqrt(length*length-offset*offset);
+        if(joint.motion==='slider')return {degrees:0,shift:[0,rise,0],height:reach-length+Math.abs(offset)};
+        return {degrees:(Math.asin(x/length)-Math.asin(offset/length))*180/Math.PI,shift:[x-offset,y,0]};
+    }
+    function posePoint(point,joint,pose) {
+        const p=rotatePoint(point,joint.pivot,joint.axis,pose.degrees);
+        return p.map((x,i)=>x+pose.shift[i]);
+    }
     // A printed face or fixed-color submesh belongs to its enclosing brick.
     function memberIndex(object, meshes) {
         while (object) { const index = meshes.indexOf(object); if (index >= 0) return index; object = object.parent; }
         return -1;
     }
-    globalThis.StudForgeArticulation = { resolve, fingerprint, clamp, rotatePoint, memberIndex, hasProfile: id => !!profiles[id], ids: Object.keys(profiles) };
+    globalThis.StudForgeArticulation = { resolve, fingerprint, clamp, rotatePoint, jointPose, posePoint, memberIndex, hasProfile: id => !!profiles[id], ids: Object.keys(profiles) };
 })();

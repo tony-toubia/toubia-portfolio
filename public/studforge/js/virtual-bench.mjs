@@ -3,7 +3,7 @@
 import {customGuide} from './custom-guide.mjs?v=3';
 import {frame} from './assembly-core.mjs?v=3';
 import {connections} from './technic-bench.mjs?v=3';
-import {inspectDrive} from './axle-frame.mjs?v=2';
+import {inspectDrive} from './axle-frame.mjs?v=3';
 const rectangular=n=>/^(Brick|Plate|Tile) \d+ x \d+$/.test(n.d?.name);
 const plain=n=>rectangular(n)&&!n.b.ghost&&!n.b.geometryId&&
     !n.b.links?.length&&!n.b.motionUnit&&!n.possible.size&&n.b.fp&&!n.b.dx&&!n.b.dy&&!n.b.dz&&

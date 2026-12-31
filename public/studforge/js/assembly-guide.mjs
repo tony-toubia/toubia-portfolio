@@ -1,5 +1,5 @@
 import {hasGuide, displayGuide, frame, inventory, validateGuide} from './assembly-core.mjs?v=3';
-import {canPlan,customGuide} from './custom-guide.mjs?v=3';
+import {canPlan,customGuide} from './custom-guide.mjs?v=4';
 import {guideNotes} from './build-notes.mjs?v=3';
 import {manualMatch} from './manual-links.mjs?v=1';
 
@@ -10,12 +10,40 @@ const target = query.has('idea') && !query.has('build') && !query.has('ref') &&
 
 const isArtwork=m=>!!window.StudForgeTechniques&&m?.blueprint?.ops?.[0]?.op==='art';
 const driveTitles={
+    compoundShafts:'Fit the three shafts',compoundStops:'Space the two gear planes',
+    innerPair:'Mesh the inner pair',outerPair:'Mesh the outer pair',
+    cornerBase:'Start the corner supports',cornerHoles:'Align the two axes',cornerCap:'Cap the two supports',
+    bevelInput:'Fit the input bevel',bevelOutput:'Turn the drive through 90°',inputArm:'Attach the front crank',sidePointer:'Fit the side pointer',
+    engineBase:'Raise the crank supports',engineBearings:'Line up the crank bearings',
+    engineHeight:'Space the cylinder supports',engineTop:'Seat the upper bearings',
+    crankCore:'Assemble the crankshaft',crankEnds:'Center the crankshaft',pistonHeads:'Connect both pistons',
+    cylinderBlock:'Lower both cylinders',cylinderPins:'Secure and test the engine',
     foundation:'Start the drive frame',bearings:'Align the bearings',rails:'Brace the sides',cap:'Tie the frame together',
     pairShafts:'Fit the two axles',idlerShafts:'Fit the three axles',trainStops:'Space the axles',
     meshGear:'Mesh the next gear',pointer:'Fit the output pointer',
     shaft:'Slide in the axle',bushes:'Fit both bushes',driveGear:'Fit the rear gear',crank:'Attach and test the crank',
 };
 const instructions={
+    compoundShafts:'From the front, insert the 12L axle on the left and 10L axles in the middle and right end holes. Leave about 3¼ studs behind the first two and 2¼ behind the last.',
+    compoundStops:'On the left axle, fit two bushes at each end. Fit a full bush behind each other bearing. Use a half bush at the middle front and a full one at the right front.',
+    innerPair:'Rear view. Mesh the small blue gear on the center shaft with the large output gear on your left. Slide both up to the bushes.',
+    outerPair:'Rear view. Place the large blue gear on the same shaft as the small blue one. Turn the input axle until its small gear meshes with it.',
+    cornerBase:'Place the two blocks on adjacent edges with a clear corner between them.',
+    cornerHoles:'Line up the middle holes in each pair. One pair faces the front and the other faces right.',
+    cornerCap:'Bridge each pair with its own plate. Leave the space between the supports open.',
+    bevelInput:'Hold the bevel gear and a half bush inside the frame. Slide a 5L axle from the front through the center holes, bush and gear.',
+    bevelOutput:'Fit the second gear and half bush from above. Slide the side axle inward and align a tooth with a gap on the first gear.',
+    inputArm:'Slide on the outer half bush and long crank. Leave slight play beside the bearing.',
+    sidePointer:'Fit the outer half bush and short pointer. Check for one full side turn per crank turn.',
+    engineBase:'Raise both ends of the platform. Leave room for the crankshaft to swing between them.',
+    engineBearings:'Place the Technic bricks with the rows of holes facing you. Check the center holes line up.',
+    engineHeight:'Add two plates to each bearing to space the upper supports two studs above the crank axis.',
+    engineTop:'Fit the two top Technic bricks. Keep the middle open for the cylinders.',
+    crankCore:'Slide a connecting rod onto each offset crank pin. Join the two ends to the center piece with the pins on opposite sides. Lower the unit into the gap.',
+    crankEnds:'Slide a 4L axle through the front and a 3L through the rear bearing into the crank ends. Fit two front bushes and one rear bush, then the crank.',
+    pistonHeads:'Press each piston socket onto its rod. Keep both piston crowns pointing upward.',
+    cylinderBlock:'Lower the open cylinders over the pistons and line up their side holes with the upper bearings.',
+    cylinderPins:'Slide two 7L axles through the holes on either side of center. Secure each end with a half bush. Turn the crank and check both strokes.',
     foundation:'Seat the bottom plate on all four corners. Both bearing bricks will stand on this plate.',
     bearings:'Place a Technic brick across each end. Look through the rows of holes to check they line up.',
     rails:'Fit a rail along each long edge. Leave the center hollow for the axle.',
@@ -145,7 +173,7 @@ function init() {
         if(isArtwork(m))hint.textContent='Test guide · Use a numbered color chart for each region. Switch to 3D to check the layers.';
         if(m?.fittings)hint.textContent='Test guide · Build the body first. Jump to the connector steps to fit the front details.';
         if(m?.fittings?.drive)hint.textContent='Test guide · Build the hollow frame, align the bearings and slide in the axle. Try the crank in Joints.';
-        if(m?.fittings?.drive?.seat.kind==='gears')hint.textContent='Test guide · Fit the axles, mesh the rear gears and test the crank. Compare the input and output in the Virtual Test Bench.';
+        if(m?.fittings?.drive?.seat.kind==='gears')hint.textContent='Test guide · Fit the bearings and axles, then turn the crank. Inspect the moving parts in the Virtual Test Bench.';
         if(demoChart&&isArtwork(m)&&m.concept?.id==='test-sunset'){
             requestAnimationFrame(()=>{if(demoChart&&model===m&&!document.querySelector('dialog[open]'))launch.click();});
         }
@@ -217,7 +245,7 @@ function init() {
                 obj.material = cache.get(real);
             });
         }
-        if(step.action==='driveGear'||step.action==='meshGear')group.rotation.y=Math.PI;
+        if(['driveGear','meshGear','innerPair','outerPair'].includes(step.action))group.rotation.y=Math.PI;
         const bounds = new THREE.Box3().setFromObject(group);
         const size = bounds.getSize(new THREE.Vector3());
         const scale = 6 / Math.max(size.x,size.y,size.z,.01);

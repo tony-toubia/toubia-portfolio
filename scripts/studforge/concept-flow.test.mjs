@@ -173,6 +173,33 @@ test('only opted-in previews accept a known gear train and preserve it during de
     assert.equal(e.support.mountRequests([m,m],colors,sketch.base,true,true).length,0);
 });
 
+test('only a motion-capable preview can request a signed compound, corner or piston assembly',async()=>{
+    const colors=[...vocab.colors,'DARK_GREY','BLUE','ORANGE'];
+    const request={...vocab,colors,mode:'concepts',prompt:'a piston engine',shaped:true,shells:true,construction:1,drives:1,gears:1,motion:1};
+    for(const key of ['compound','bevel','piston']){
+        const {blueprint,mounts}=gearTrain(key),m=mounts[0],{base,ops}=blueprint;
+        const answer={concepts:[{...concept,name:blueprint.name,description:blueprint.description,sketch:{base,ops},
+            mounts:[{...m,length:0,offset:2,factors:[99],geometryId:'unknown'}]}]};
+        const e=endpoint([answer,{name:blueprint.name,description:blueprint.description,
+            ops:[{op:'box',x0:0,x1:1,z0:3,z1:4,y0:2,y1:2,color:'WHITE'}]}],'preview');
+        const selected=(await e.post(request)).data.concepts[0];
+        assert.deepEqual(selected.mounts,mounts);
+        const items=e.calls[0].text.format.schema.properties.concepts.items.properties.mounts.items;
+        assert.ok(items.anyOf[2].properties.train.enum.includes(key));
+        assert.equal(e.support.mountRequests(mounts,colors,base,true,true,false).length,0);
+        const bad=key==='compound'?{z:8}:{y:35};
+        assert.equal(e.support.mountRequests([{...m,...bad}],colors,base,true,true,true).length,0);
+        await e.post({...request,mode:'blueprint',selection:selected.selection,detailOnly:true});
+        assert.match(e.calls[1].instructions,key==='compound'?/reserved gear train/:/reserved mechanism/);
+        for(const [env,flags] of [['production',{}],['preview',{motion:0}],['preview',{gears:0}]]){
+            const old=endpoint([answer],env);
+            const output=await old.post({...request,...flags});
+            assert.equal(output.data.concepts[0].mounts?.length||0,0);
+            assert.doesNotMatch(JSON.stringify(old.calls[0].text.format.schema),/"compound"|"bevel"|"piston"/);
+        }
+    }
+});
+
 test('shape-aware custom designs append details to the verified draft without regenerating the structure', async () => {
     const design={...concept,sketch:{...sketch,ops:[{...sketch.ops[0],op:'oval'},{...sketch.ops[1],op:'taper'},sketch.ops[2]]}};
     const extra={...sketch.ops[0],x0:4,x1:4,z0:4,z1:4,y0:13,y1:13};

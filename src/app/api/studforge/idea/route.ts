@@ -480,6 +480,7 @@ export async function POST(req: NextRequest) {
     const mounts = shaped && rec(body).construction === 1 && preview;
     const drives = mounts && rec(body).drives === 1;
     const gears = drives && rec(body).gears === 1;
+    const motion = gears && rec(body).motion === 1;
     const shells = shaped && vocab.shells;
     const forms = shaped ? ['box','slab','oval','taper'] : ['box','slab'];
     if (shells) forms.push('ovaldeck');
@@ -506,8 +507,13 @@ export async function POST(req: NextRequest) {
             ] : []),
             ...(gears ? [
               'When the user wants meshing gears, a ratio, a geared crank or linked motion, prioritize a gear train in at least one concept. Use mounts=[{kind:"gears",x,y,z,depth:6,color,train}] alone. This replaces the single-shaft drive. The builder adds two or three supported axles, a front crank in the chosen color, a short yellow output pointer and rear gears. Only those parts move.',
-              'Choose train "reduction" for 3:1 (8 drives 24), "speedup" for 1:3 (24 drives 8), "equal" for reversed 1:1 (16 drives 16) or "idler" for same-direction 1:1 (8 drives 24 drives 8). Other ratios and extra linkages are unavailable. Choose a contrasting crank color like RED.',
+              'Choose train "reduction" for 3:1 (8 drives 24), "speedup" for 1:3 (24 drives 8), "equal" for reversed 1:1 (16 drives 16) or "idler" for same-direction 1:1 (8 drives 24 drives 8). Choose a contrasting crank color like RED.',
               'Use a 6x6 seat. On a 14x14 base choose x=4,y=7,z=8. Paint a solid plinth x=3..10,z=3..8,y=1..5, then one single-color box x=4..9,z=3..8,y=6. Keep x=4..9,z=3..8 empty y=7..10 for the frame. Leave front and rear approaches clear of any raised details. Add bodywork at the sides or on top from y=11. Keep at least three studs behind and four in front.',
+            ] : []),
+            ...(motion ? [
+              'For two-stage reduction use train "compound". Two 8-to-24 pairs on three shafts give 9:1 with the same direction. Leave four studs behind the seat. On the 14x14 example shift the entire seat, plinth and supports one stud forward to z=9 (z=4..9).',
+              'For a right-angle drive use train "bevel" with a side pointer and two 12-tooth gears. For reciprocating motion use "piston" with a working twin-piston crankshaft and no output pointer. Prefer the requested mechanism on at least one draft. Only listed mechanisms are supported.',
+              'For bevel or piston use one gears mount with depth 6. On a 14x14 base place x=4,y=8,z=8 over a solid plinth x=3..10,z=3..8,y=1..6 and a single-color box x=4..9,z=3..8,y=7. Leave the entire 6x6 seat open to the sky, the front and rear clear and four studs free on the right. Style the base and left side. StudForge adds the mechanism, supports and moving parts.',
             ] : []),
           ] : []),
           'Oval and taper use box coordinates. oval is a vertical cylinder with elliptical footprint inscribed in x/z. taper is a rectangular stack that narrows linearly to 35% at y1. Use these to shape bodies, turrets, towers, haunches, noses, ears and snouts, with offset stacked sections and a broad foundation. No disconnected parts.',
@@ -517,7 +523,7 @@ export async function POST(req: NextRequest) {
         `Colors: ${vocab.colors.join(', ')}. Return only JSON: {identity, requiresReference:boolean, referenceStatus, message:string, sources:[{title,url}], concepts:[{id:"concept-1",name,description,features:[strings],sketch:{base:{w,d,color},ops:[{op:"${forms.filter(k=>k!=="slab" && k!=="ovaldeck").join('"|"')}",x0,x1,z0,z1,y0,y1,color${shells ? ',hollow (box and oval only)' : ''}}|{op:"slab"${shells ? '|"ovaldeck"' : ''},x0,x1,z0,z1,y,color}]}}]}.`,
       ].join('\n'),
       user: `${blueprintUserMessage(vocab.prompt,vocab.variant,vocab.subject,null)}\n${official ? `Exact official identity: ${official.identity}. Official sources: ${JSON.stringify(official.sources)}.${!supplied ? " The attached image is rasterized from the school's genuine vector logo: white cartoon hawk, black outlines, red shirt with white H, upright striding pose and right-pointing beak. Preserve these cues; do not use another Highlands school or a generic spread-wing eagle." : ' The user supplied a different visual reference; prioritize that actual image and do not claim it is the official logo.'}` : ''}\n${supplied ? 'The attached image is the user-selected real visual reference. Isolate the primary subject from its background. Preserve silhouette, proportions, main color regions and landmarks. Infer plausible sides and back with structural depth. Do not turn the image into a relief, plaque, flat cutout or photo stand. State what you inferred.' : ''}\n${str(rec(body).correction, 1800)}`,
-      image, search: !official && !supplied, schema: conceptSchema(vocab.colors, shaped, shells, mounts, drives, gears), maxTokens: 14000, effort: 'medium', timeoutMs: 110000,
+      image, search: !official && !supplied, schema: conceptSchema(vocab.colors, shaped, shells, mounts, drives, gears, motion), maxTokens: 14000, effort: 'medium', timeoutMs: 110000,
     });
     if (!ans.ok) return local(ans.reason, ans.status);
     if (ans.refused) return local('concept-refused');
@@ -545,7 +551,7 @@ export async function POST(req: NextRequest) {
       const checked = validateBlueprint({ ...normalized, name: r.name, description: r.description }, vocab);
       if (!checked.ok) { rejected.push({ index: i, errors: checked.errors.slice(0, 5).map(error => error.replace(/unknown colour .*/, 'unknown colour').replace(/unknown op .*/, 'unknown op')), opCount: sketch.ops.length }); return []; }
       const concept: Concept = { id: `concept-${i + 1}`, name: checked.bp.name, description: checked.bp.description, features: strList(r.features, 5, 100), sketch: { base: checked.bp.base, ops: checked.bp.ops } };
-      if (mounts) concept.mounts = mountRequests(r.mounts,vocab.colors,concept.sketch.base,drives,gears);
+      if (mounts) concept.mounts = mountRequests(r.mounts,vocab.colors,concept.sketch.base,drives,gears,motion);
       if (shaped && !concept.sketch.ops.some(op => Number(op.y1 ?? op.y) > 1)) {
         rejected.push({ index: i, errors: ['3D designs require raised geometry'], opCount: sketch.ops.length });
         return [];
@@ -594,6 +600,8 @@ export async function POST(req: NextRequest) {
     if (official && !reference) return local('reference-unavailable');
     const system = [blueprintSystemPrompt(vocab, details),
       ...(preview && selected?.concept.mounts?.length ? [selected.concept.mounts[0].kind==='gears' ?
+        ['bevel','piston'].includes(selected.concept.mounts[0].train) ?
+        'Preserve the reserved mechanism. No roof over x..x+5, z-5..z. Keep the entire 6x6 seat empty from y upward and leave the front, rear and right approaches clear. StudForge inserts all moving parts and bearings.' :
         'Preserve the reserved gear train. Keep the 6x6 frame x..x+5, z-5..z empty at y..y+3. Keep its foundation and the entire front and rear approaches clear for insertion and free rotation. StudForge adds the gears, axles, crank and pointer locally. Detail only the surrounding shell.' :
         selected.concept.mounts[0].kind==='crank' ?
         'Preserve the reserved crank. Keep x..x+3, z-depth+1..z empty at y..y+3. Preserve its foundation, the entire forward crank sweep and rear gear clearance. StudForge adds all mechanism parts locally. Detail only the surrounding shell.' :

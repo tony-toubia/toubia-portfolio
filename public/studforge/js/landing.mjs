@@ -174,6 +174,13 @@ function init() {
             for (const e of entries.slice(0,7)) choice((e.name||e.prompt)+(e.ref?' · #'+e.ref:''),()=>sf.gallery.open(e.savedEntry||e));
             if (entries.some(direct)) parts();
         }
+        if(window.StudForgeTechniques){
+            for(const [key,label] of [['compound','Compound gears · 9:1'],['bevel','Right-angle bevel drive'],['piston','Twin-piston engine']]){
+                if(('test bench motion '+label).toLowerCase().includes(text.toLowerCase())){
+                    choice(label+' · Test bench',()=>location.assign(location.pathname+'?example=gears&bench=gears&train='+key));
+                }
+            }
+        }
         for (const [title,id] of [['Explore the library','explore-kits'],['Create a model','create-idea'],['My Brick Vault','btn-collection'],['What can I build?','my-picks'],['Marketplace & bounties','btn-market'],['For businesses','business-link']]) {
             if (title.toLowerCase().includes(text.toLowerCase())) choice(title,()=>$(id).click());
         }

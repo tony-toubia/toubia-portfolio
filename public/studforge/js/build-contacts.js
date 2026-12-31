@@ -61,6 +61,14 @@
                     node.links.add(shaft.i);
                     shaft.extras.push(i);
                     connect(node,shaft);
+                    // The cylinder sleeves and crank center each bridge
+                    // two supports. Keep one owner for inventory and steps.
+                    if(b.secondHost){
+                        const other=nodes.find(p=>p.b.driveShaft===b.secondHost&&p.b.ghost);
+                        if(!other||other===shaft||other===node){node.unresolved=true;continue;}
+                        node.links.add(other.i);
+                        connect(node,other);
+                    }
                     continue;
                 }
                 // Tires and panes share the host footprint. Keep the pair
