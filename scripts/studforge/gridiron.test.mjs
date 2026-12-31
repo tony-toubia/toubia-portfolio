@@ -188,7 +188,7 @@ test('separate limbs clear the torso, each other, and the ball through the pose 
 
 test('editable LDraw submodels reproduce the installed bricks, colors and transforms', () => {
   const source = readFileSync(
-    new URL('../../public/studforge/designs/KC-Gridiron.mpd', import.meta.url),
+    new URL('../../public/studforge/designs/kc-gridiron.mpd', import.meta.url),
     'utf8',
   );
   const files = new Map();

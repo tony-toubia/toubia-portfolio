@@ -191,7 +191,7 @@
                     study.target='_blank';study.rel='noopener';
                     study.textContent='View the Mahomes head concept (still image) ↗';
                     const download=document.createElement('a');
-                    download.href='designs/KC-Gridiron.mpd';
+                    download.href='designs/kc-gridiron.mpd';
                     download.download='KC-Gridiron.mpd';
                     download.className='action-btn secondary';
                     download.textContent='Download editable LDraw model ↓';
