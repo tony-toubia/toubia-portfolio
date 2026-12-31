@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { storyProgress } from './scroll';
+import { atLineup, storyProgress } from './scroll';
 import styles from './story.module.css';
 
 const words = ['race car', 'rocket', 'robot', 'castle', 'plane', 'magic'];
@@ -79,6 +79,7 @@ const chapters = [
 const market = '/studforge/app?market=browse';
 const roofs = ['Blue', 'Red', 'Green'] as const;
 const destinations = new Map([
+  ['#rocket', 1],
   ['#explore', 6],
   ['#vault', 7],
   ['#design', 8],
@@ -170,8 +171,8 @@ function Arrow({ down = false }: { down?: boolean }) {
   );
 }
 
-// Place the still resin artwork on the three 2 × 4 caps in the fixed
-// render of fanStand(true). The helmet inspector contains no figure artwork.
+// The stand stays in the scene. Only the still resin artwork and labels
+// are layered over its final pose, in the same 600-unit camera frame.
 function DisplayStudy() {
   return (
     <svg
@@ -180,7 +181,6 @@ function DisplayStudy() {
       role="img"
       aria-label="Chiefs fan concept. A printed helmet snaps onto a hinged mount. Resin figures of Patrick Mahomes, Travis Kelce and Kenneth Walker snap onto stepped brick towers."
     >
-      <image href="/studforge/story/stand.webp" width="600" height="600" />
       {[
         [306.5, 262, 382],
         [413.8, 313, 1084],
@@ -321,6 +321,13 @@ export default function Story() {
       painted = progress;
       const current = Math.round(progress);
       setFrame(current);
+      const aligned = atLineup(progress);
+      root.toggleAttribute('data-lineup', aligned);
+      // Returning to the stand should build the lineup even after a close-up.
+      if (!aligned && controls.current.delete(15)) {
+        setDisplay('Lineup');
+        setRaised(false);
+      }
       const distance = Math.abs(current - progress);
       const change = smooth((distance - 0.26) / 0.24);
       // Keep dusk through the exchange, then let the harbor emerge in daylight.
@@ -338,7 +345,7 @@ export default function Story() {
     let loading = false;
     activeDemo.current = (chapterFrame) => {
       if (!active) return;
-      if (Math.abs(target - chapterFrame) > 0.001) {
+      if (Math.abs(target - chapterFrame) > 0.001 || Math.abs(progress - chapterFrame) > 0.001) {
         root.scrollTo({
           top: (chapterFrame * (root.scrollHeight - root.clientHeight)) / last,
           behavior: 'instant',
@@ -379,13 +386,25 @@ export default function Story() {
       const demo = controls.current.get(Math.round(position));
       const desired = demo?.hinge ?? 0;
       tilt = demo?.frame === 15 ? approach(tilt, desired) : 0;
-      if (still && (!scene || !demo || Math.abs(position - demo.frame) > 0.22)) {
+      const interactive =
+        demo && (demo.frame === 15 ? atLineup(position) : Math.abs(position - demo.frame) <= 0.22);
+      if (scene && (!still || interactive)) {
+        try {
+          scene.draw(position, x, y, demo?.frame === 15 ? { ...demo, hinge: tilt } : demo);
+          strip.hidden = true;
+          setReady(true);
+        } catch (error) {
+          // A failed draw must never leave a previous kit under the new heading.
+          console.error('Could not draw StudForge story', error);
+          scene.dispose();
+          scene = undefined;
+          controls.current.clear();
+          setNo3D(true);
+          lightweight();
+        }
+      } else if (still) {
         setReady(false);
         if (lowPower && !motion.matches) flightFrame(position);
-      } else if (scene) {
-        strip.hidden = true;
-        scene.draw(position, x, y, demo?.frame === 15 ? { ...demo, hinge: tilt } : demo);
-        setReady(true);
       }
       if (progress !== target || x !== mx || y !== my || tilt !== desired) schedule();
     };
@@ -783,9 +802,13 @@ export default function Story() {
                     key={mode}
                     aria-pressed={display === mode}
                     onClick={() => {
+                      if (mode === display) return;
                       setDisplay(mode);
-                      if (mode !== 'Lineup')
-                        updateDemo({ hinge: raised ? 22.5 : 0, fullStand: mode === '3D stand' });
+                      if (mode === 'Lineup') {
+                        setRaised(false);
+                        controls.current.delete(15);
+                        activeDemo.current(15);
+                      } else updateDemo({ hinge: raised ? 22.5 : 0, fullStand: mode === '3D stand' });
                     }}
                   >
                     {mode}

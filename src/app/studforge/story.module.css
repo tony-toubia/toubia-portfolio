@@ -109,8 +109,8 @@
 }
 .lineup {
   position: absolute;
-  width: 97%;
-  inset: 0 1.5%;
+  width: 100%;
+  inset: 0;
   margin: auto;
   font-size: 27px;
   font-weight: 650;
@@ -123,7 +123,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.art:has(.lineup) > :is(.flight, .canvas, .poster) {
+.story:not([data-lineup]) .lineup {
   visibility: hidden;
 }
 .switcher {

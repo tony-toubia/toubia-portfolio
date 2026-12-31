@@ -1,3 +1,4 @@
+import { atLineup } from './scroll.js';
 import { cameraMount, chiefsHelmet } from './prints.js';
 import * as T from '../../../public/studforge/vendor/three.module.js';
 import {
@@ -119,9 +120,9 @@ function helmetRig(stand) {
     for (const p of helmet) emit(out.multiplyMatrices(joint, p.local), p.piece);
   };
 }
-// The artwork and the full stand inspector use the same three towers.
-function lineupStand() {
-  const stand = fanStand(true);
+// Inspection is opt-in. The regular scroll path builds the entire display.
+function inspectionStand(full) {
+  const stand = fanStand(full);
   const pieces = stand.map((p) => ({ piece: p.slot ? focus : p, local: placement(p) }));
   const helmet = helmetRig(stand),
     out = new T.Matrix4();
@@ -129,10 +130,6 @@ function lineupStand() {
     for (const p of pieces) emit(out.multiplyMatrices(root, p.local), p.piece);
     helmet(emit, root, angle);
   };
-}
-
-export function drawLineupStand(emit) {
-  lineupStand()(emit, matrix(0.28, -2.36, 0, 0.145, 0, 0, 0.93), 0);
 }
 
 export function createJourney(car, plane, loose) {
@@ -261,11 +258,13 @@ export function createJourney(car, plane, loose) {
   const mountRoot = matrix(0, -7.34, 0, 0.22, -0.48, -0.055, 1.94);
   at(14, focus, mountRoot);
   const cameraParts = cameraMount().map((piece) => ({ piece, local: placement(piece) }));
-  let fullStand;
+  const inspectors = new Map();
   const wideRoot = matrix(0, 0, 0, 0.31, 0.31, 0, 0.9);
-  const stand = fanStand(),
+  const closeRoot = matrix(0, -1.25, 0, 0.18, 0.26, 0, 1.44).multiply(matrix(5.45, 0, 0));
+  // Keep the final camera aligned with the static lineup artwork.
+  const stand = fanStand(true),
     helmet = helmetRig(stand);
-  const standRoot = matrix(0, -1.25, 0, 0.18, 0.26, 0, 1.44).multiply(matrix(5.45, 0, 0));
+  const standRoot = matrix(0.28, -2.36, 0, 0.145, 0, 0, 0.93);
   for (const p of stand) at(15, p.slot ? focus : p, placement(p).premultiply(standRoot), 'stand');
   // The explorer uses the real car, including the blue cover. Each part
   // interpolates from its fitted pose to its own endpoint from the storyboard.
@@ -295,7 +294,7 @@ export function createJourney(car, plane, loose) {
         p.family === 'fort' || p.family === 'school' || p.family === 'city'
           ? (p.piece.order ?? layer) * 0.48
           : p.family === 'stand'
-            ? (0.5 + layer) * 0.16
+            ? 0.06 + (p.piece.order ?? layer) * 0.45
             : (p.piece.order ?? rand()) * 0.17;
       return { ...path, delay, side: rand() - 0.5, depth: rand(), phase: rand() * 2 * pi };
     }),
@@ -327,9 +326,9 @@ export function createJourney(car, plane, loose) {
       for (const part of cameraParts) emit(local.multiplyMatrices(printView, part.local), part.piece);
     }
     const distance = Math.abs(progress - 15);
-    if (distance < 0.44) {
-      // Wait for the fixed plates to land, then bring the joined unit in.
-      const lift = ease(distance, 0.02, 0.44);
+    if (distance < 0.32) {
+      // Bring the print in as the upper courses lock the fixed leaves in place.
+      const lift = ease(distance, 0.04, 0.32);
       const scale = 1 - ease(lift, 0.23, 1);
       flight.makeScale(scale, scale, scale).setPosition(-2.5 * (1 - scale) - 3 * lift, 1.8 * lift, 0);
       helmet(emit, printView.multiplyMatrices(view, standRoot).multiply(flight), angle, lift);
@@ -337,17 +336,21 @@ export function createJourney(car, plane, loose) {
   }
 
   function draw(progress, mx, my, emit, drawBin, demo = null) {
+    // Hold the terminal pose for the same half-step as the mobile poster.
+    // The stand stays level while the print seats on its studs.
+    if (atLineup(progress)) progress = 15;
+    const lineupMotion = ease(Math.abs(progress - 15), 0.14, 0.5);
     const index = Math.min(legs.length - 1, Math.floor(progress) - 4);
     const frame = index + 4;
     const u = progress - frame,
       f = ease(u),
-      curve = Math.sin(pi * f);
+      curve = Math.sin(pi * f) * lineupMotion;
     const from = bins[index],
       to = bins[index + 1];
     const bx = mix(from[0], to[0], f),
       by = mix(from[1], to[1], f),
       bs = mix(from[2], to[2], f);
-    const sway = ease(progress, 4, 4.7);
+    const sway = ease(progress, 4, 4.7) * lineupMotion;
     view.makeRotationFromEuler(
       rot.set(my * 0.074 * sway, mx * 0.13 * sway + 0.16 * curve * (index % 2 ? 1 : -1), 0.033 * curve),
     );
@@ -356,9 +359,10 @@ export function createJourney(car, plane, loose) {
       view.multiply(flight.makeRotationFromEuler(rot.set(demo.pitch * strength, demo.yaw * strength, 0)));
     if (progress > 13) {
       const angle = strength && demo.frame === 15 ? (((demo.hinge ?? 0) * pi) / 180) * strength : 0;
-      if (demo?.fullStand && demo.frame === 15 && Math.abs(progress - 15) < 0.19) {
-        fullStand ??= lineupStand();
-        fullStand(emit, printView.multiplyMatrices(view, wideRoot), angle);
+      if (demo?.frame === 15 && progress === 15) {
+        const full = !!demo.fullStand;
+        if (!inspectors.has(full)) inspectors.set(full, inspectionStand(full));
+        inspectors.get(full)(emit, printView.multiplyMatrices(view, full ? wideRoot : closeRoot), angle);
         return;
       }
       drawPrints(progress, emit, angle);
@@ -410,8 +414,12 @@ export function createJourney(car, plane, loose) {
       } else {
         const incoming = !!b;
         const t = incoming ? u : 1 - u;
-        const built = pose.family === 'fort' || pose.family === 'school' || pose.family === 'city';
-        const finish = pose.family === 'stand' ? 0.36 + delay : built ? 0.43 + delay : 0.79 + delay;
+        const built =
+          pose.family === 'stand' ||
+          pose.family === 'fort' ||
+          pose.family === 'school' ||
+          pose.family === 'city';
+        const finish = pose.family === 'stand' ? 0.32 + delay : built ? 0.43 + delay : 0.79 + delay;
         const fitted = pose.family !== 'stock';
         const land = ease(t, delay, finish - (fitted ? 0.08 : 0));
         if (land < 0.001) continue;
