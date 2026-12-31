@@ -82,6 +82,10 @@ test('all current imports regenerate the checked-in profiles, with a separate mi
 test('reference books have local-only pages independent of live kit guides',()=>{
     const books=read('docs/studforge-reference-books.json');
     assert.ok(['mosaic','relief','frame','mounts'].every(t=>books.some(b=>b.topic===t)));
+    const athletes=books.find(b=>b.id===43015);
+    assert.equal(athletes.topic,'athlete');
+    assert.deepEqual(athletes.files.map(f=>[f.pose,f.pages]),[['upright',148],['running',148]]);
+    assert.equal(new Set(athletes.files.map(f=>f.sha256)).size,2);
     for(const {id,files} of books)for(const file of files){
         assert.match(booklet(id,file,true).pathname,/\/\.cache\/reference-books\//);
         assert.ok(file.examples.length&&file.examples.every(e=>Number.isInteger(e.page)&&e.page>=1&&e.page<=file.pages&&e.note));

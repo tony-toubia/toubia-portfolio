@@ -96,6 +96,13 @@ test('planned sections expand in bounds in all orientations with real part geome
         const ops=planner.expand([{...pattern,id,rotY,x:2,z:2,y:3}],base,vocab.colors);
         ops.unshift({op:'slab',x0:0,x1:11,z0:0,z1:11,y:1,color:'LIGHT_GREY'});
         assert.ok(ops.length>1);
+        if(id.endsWith('Stance')){
+            const bridge=ops.find(o=>o.op==='slab'&&o.y===17);
+            assert.ok(bridge);
+            assert.equal((bridge.x1-bridge.x0+1)*(bridge.z1-bridge.z0+1),12);
+            const {x0,x1,z0,z1}=bridge;
+            ops.push({op:'box',x0,x1,z0,z1,y0:19,y1:26,color:'RED'});
+        }
         for(const op of ops)if(op.op==='part')assert.ok(support.draftPart(op,base));
         const model=generator.generateFromPrompt('study',0,{fasteners:2,bond:2,blueprint:{name:'Study',base,ops},previewConcept:true});
         assert.equal(model.warnings?.length||0,0,id+' '+JSON.stringify(model.warnings));
@@ -108,10 +115,52 @@ test('planned sections expand in bounds in all orientations with real part geome
     assert.equal(planner.expand([{...pattern,id:'__proto__'}],sketch.base,vocab.colors),null);
     assert.equal(planner.compileSections([section('A',1),section('B',1)],sketch.ops,sketch.base,vocab.colors),null);
 });
-test('preview review sees three rendered views and can revise only one signed assembly',async()=>{
+async function reviewImages(){
     const sharp=require('sharp');
     const views=await Promise.all(['red','green','blue'].map(async background=>'data:image/png;base64,'+
         (await sharp({create:{width:128,height:128,channels:3,background}}).png().toBuffer()).toString('base64')));
+    return views;
+}
+test('sports sketches carry the stance through review and detailing without leaking source material',async()=>{
+    const request={...plannedRequest,prompt:'A soccer player sprinting with one leg up'};
+    const base={w:12,d:12,color:'LIGHT_GREY'};
+    const floor={op:'slab',x0:0,x1:11,z0:0,z1:11,y:1,color:'LIGHT_GREY'};
+    const legs={...pattern,id:'runningStance',x:2,z:2,y:3};
+    const shirt={op:'box',x0:2,x1:7,z0:3,z1:4,y0:19,y1:26,color:'RED'};
+    const stripe={...shirt,y0:27,y1:27,color:'WHITE'};
+    const sprint={...concept,name:'Striker',description:'Runner in a red jersey',features:['Planted boot','Raised leg','Red jersey'],
+        sketch:{base,ops:[floor,legs,shirt]},sections:[section('Field',1),section('Legs',1),section('Jersey',1)]};
+    const original=endpoint([{concepts:[sprint]},{critique:'Keep the stride.',index:-1,ops:[]},{ops:[stripe]}],'production');
+    const draft=(await original.post(request)).data.concepts[0];
+    assert.deepEqual(draft.sections.map(s=>s.count),[1,6,1]);
+    assert.equal(draft.sketch.ops.some(o=>o.op==='pattern'),false);
+    assert.ok(draft.sketch.ops.some(o=>o.op==='slab'&&o.y===17&&o.x0===2&&o.x1===7));
+    assert.deepEqual(draft.sketch.ops.filter(o=>o.op==='box'&&o.x0===6).map(o=>o.y0),[11,9]);
+    const approved={...request,selection:draft.selection};
+    const review=await original.post({...approved,review:1,views:await reviewImages()});
+    assert.equal(review.data.critique,'Keep the stride.');
+    const final=await original.post({...approved,mode:'blueprint',detailOnly:true});
+    assert.deepEqual(final.data.blueprint.ops,[...draft.sketch.ops,stripe]);
+    const [plan,check,details]=original.calls;
+    assert.match(plan.instructions,/runningStance/);
+    assert.match(plan.instructions,/plantedStance/);
+    assert.match(JSON.stringify(plan.text.format.schema),/runningStance/);
+    assert.match(check.instructions,/hip connection/);
+    assert.match(details.instructions,/sleeve edges/);
+    assert.doesNotMatch(JSON.stringify(original.calls),/43015|664467[56]|dbix|Messi|\.pdf/i);
+    const unrelated=endpoint([{concepts:[sprint]}],'production');
+    assert.equal((await unrelated.post(plannedRequest)).data.reason,'concept-invalid');
+    assert.doesNotMatch(JSON.stringify(unrelated.calls[0]),/runningStance|plantedStance|planted boot/);
+    for(const brief of ['A stadium for soccer','record player','portrait of a footballer','a football helmet','a basketball court','a quarterback bust','a Mahomes helmet','a Messi jersey','a Messi poster']){
+        assert.doesNotMatch(original.planner.patternNotes(brief),/runningStance|plantedStance/);
+        assert.equal(original.planner.athleteNotes(brief,'plan').length,0);
+    }
+    for(const brief of ['A quarterback in red','a football player wearing a helmet','a sprinter','a full-body hockey figure','a runner mid-stride','Lionel Messi celebrating','Patrick Mahomes','Kelce wearing a helmet','Kenneth Walker III']){
+        assert.ok(original.planner.patternsFor(brief).includes('runningStance'));
+    }
+});
+test('preview review sees three rendered views and can revise only one signed assembly',async()=>{
+    const views=await reviewImages();
     const change={critique:'The entrance needs a repeating arch.',index:1,ops:[{...pattern,id:'arcade'}]};
     const e=endpoint([{concepts:[planFixture]},change,{...change,index:8},{...change,ops:[{...pattern,x:9}]}],'preview');
     const first=(await e.post(plannedRequest)).data.concepts[0];
