@@ -141,6 +141,26 @@ test('the camera adapter fits the four center studs on the blue brick', () => {
   ]);
 });
 
+test('the blue brick rides the track below the helmet in both display views', () => {
+  const capture = captureJourney();
+  const key = [...capture(5).keys()].find((p) => p.c === blue && p.w === 4 && p.d === 2);
+  for (const fullStand of [false, true]) {
+    const stand = fanStand(fullStand);
+    const seats = stand.filter((p) => p.slot || p.c === blue);
+    assert.equal(seats.length, 1);
+    const [seat] = seats;
+    assert.ok(seat.slot && seat.c === blue && seat.layer === 2);
+    const poses = capture(15, { frame: 15, yaw: 0, pitch: 0, fullStand });
+    const shell = [...poses.keys()].find((p) => p.shape === 'shell');
+    const relative = new Matrix4()
+      .fromArray(poses.get(key))
+      .invert()
+      .multiply(new Matrix4().fromArray(poses.get(shell)));
+    const [x, y, z] = relative.elements.slice(12);
+    assert.ok(Math.abs(x) < 1e-6 && Math.abs(z) < 1e-6 && y > 4);
+  }
+});
+
 test('the lineup uses stepped 2 × 4 figure bases and captures both fixed hinges in the first tower', () => {
   const stand = fanStand(true);
   const caps = stand.filter((p) => p.cap);
@@ -161,6 +181,7 @@ test('the lineup uses stepped 2 × 4 figure bases and captures both fixed hinges
         stand.some(
           (p) =>
             p.x === 0 &&
+            p.c === hinge.c &&
             p.w === 4 &&
             p.d === 2 &&
             p.studs &&

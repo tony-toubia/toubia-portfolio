@@ -178,7 +178,7 @@ function DisplayStudy() {
       className={styles.lineup}
       viewBox="0 0 600 600"
       role="img"
-      aria-label="Chiefs fan concept. A printed helmet snaps onto a pair of locking hinges. Resin figures of Patrick Mahomes, Travis Kelce and Kenneth Walker snap onto stepped brick towers."
+      aria-label="Chiefs fan concept. A printed helmet snaps onto a hinged mount. Resin figures of Patrick Mahomes, Travis Kelce and Kenneth Walker snap onto stepped brick towers."
     >
       <image href="/studforge/story/stand.webp" width="600" height="600" />
       {[
@@ -205,15 +205,11 @@ function DisplayStudy() {
         <text x="392" y="114" transform="rotate(4 392 114)">
           Resin figures
         </text>
-        <text x="64" y="410" transform="rotate(-4 64 410)">
-          Twin hinges
-        </text>
       </g>
       <path
         className={styles.sketch}
         d="M24 163Q112 150 231 148M85 170Q61 191 80 225L65 216M80 225L82 209
-        M390 133Q371 133 356 149L359 135M356 149L372 148M461 134Q475 155 458 181L456 166M458 181L473 175M523 141Q561 162 555 213L546 199M555 213L565 199
-        M187 384Q225 377 249 340L234 345M249 340L249 356"
+        M390 133Q371 133 356 149L359 135M356 149L372 148M461 134Q475 155 458 181L456 166M458 181L473 175M523 141Q561 162 555 213L546 199M555 213L565 199"
       />
     </svg>
   );
@@ -683,9 +679,9 @@ export default function Story() {
             )}
             <p>
               {frame === 15 && inspecting && display === '3D stand'
-                ? 'Three towers share a base. Each black 2 × 4 cap fits over eight studs. Turn the stand to see both hinges.'
+                ? 'Rotate the stand to see how the towers share a base. Each black 2 × 4 cap snaps onto eight studs.'
                 : frame === 15 && inspecting
-                  ? 'Two locking hinges anchor the helmet to the tower. Tilt it one click or drag to see the mount from any angle.'
+                  ? 'Tilt the helmet one click or drag to see how its 2 × 2 mount attaches to the tower.'
                   : no3D && frame === 8
                     ? 'Unlock AI design with a designer password to turn your own idea or photo into a build.'
                     : no3D && (frame === 6 || frame === 9)

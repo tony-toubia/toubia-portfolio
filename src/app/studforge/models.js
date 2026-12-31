@@ -624,34 +624,35 @@ function schoolhouse() {
 function fanStand(lineup = false) {
   return build(-5.2, (p, b) => {
     const slate = 0x393f49,
-      cream = 0xffe6bb;
+      stone = 0xadb3ba;
     for (const row of [0, 1]) {
-      let x = lineup ? -13 : -10;
-      const lengths = lineup ? (row ? [4, 6, 8, 8] : [6, 8, 6, 6]) : row ? [6, 6] : [8, 4];
+      let x = lineup ? -13 : -12;
+      const lengths = lineup ? (row ? [4, 6, 8, 8] : [6, 8, 6, 6]) : row ? [6, 8] : [8, 6];
       for (const w of lengths) {
         p(x, row, -2, w, 4, row ? slate : ink);
         x += w;
       }
     }
+    // The traveling 2 × 4 bridges the track under the center of the helmet.
+    b(-11, 2, -1, 4, 2, blue).slot = true;
     for (const x of lineup ? [0, 5, 10] : [0]) {
       b(x - 2, 2, -1, 4, 2, ink);
       p(x - 2, 5, -1, 4, 2, yellow);
       for (const i of [-2, 0]) b(x + i, 6, -1, 2, 2, red);
-      const seat = b(x - 2, 9, -1, 4, 2, x === 0 ? blue : cream);
-      if (x === 0) seat.slot = true;
-      if (x !== 10) p(x - 2, 12, -1, 4, 2, cream);
+      b(x - 2, 9, -1, 4, 2, stone);
+      if (x !== 10) p(x - 2, 12, -1, 4, 2, stone);
       if (x === 0) {
-        b(-2, 13, -1, 4, 2, cream);
+        b(-2, 13, -1, 4, 2, stone);
         // Two 44302b leaves facing left. A full brick clamps both
         // between courses. The mating leaves share their Z axis.
         for (const z of [-1, 0]) {
-          const leaf = p(-2, 16, z, 2, 1, slate, 1, true, 'dualFinger');
+          const leaf = p(-2, 16, z, 2, 1, stone, 1, true, 'dualFinger');
           leaf.rot = [0, pi, 0];
         }
-        p(0, 16, -1, 2, 2, slate);
-      } else if (x === 5) p(x - 2, 13, -1, 4, 2, cream);
+        p(0, 16, -1, 2, 2, stone);
+      } else if (x === 5) p(x - 2, 13, -1, 4, 2, stone);
       const top = x === 0 ? 23 : x === 5 ? 17 : 12;
-      for (let y = x === 0 ? 17 : 14; y < top; y += 3) b(x - 2, y, -1, 4, 2, cream);
+      for (let y = x === 0 ? 17 : 14; y < top; y += 3) b(x - 2, y, -1, 4, 2, stone);
       // The black 2 × 4 foot is the socketed base of the custom
       // resin figure. Its top is flush with the bottom of the jersey.
       p(x - 2, top, -1, 4, 2, ink, 1, false).cap = true;
