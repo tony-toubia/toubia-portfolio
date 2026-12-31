@@ -8,6 +8,8 @@ import ts from 'typescript';
 import {gearbox,gearTrain} from '../../public/studforge/js/technique-samples.mjs';
 
 const root = process.cwd(), require = createRequire(import.meta.url);
+const { NextRequest } = require('next/server');
+const testPassword = 'isolated designer fixture';
 const sketch = { base: { w: 10, d: 8, color: 'LIGHT_GREY' }, ops: [
     { op: 'box', x0: 3, x1: 6, z0: 2, z1: 5, color: 'RED', y0: 1, y1: 6 },
     { op: 'box', x0: 3, x1: 6, z0: 2, z1: 5, color: 'WHITE', y0: 7, y1: 12 },
@@ -19,9 +21,10 @@ const prompt = 'Highlands Hawks mascot for Highlands Elementary in Fairway KS';
 function moduleFrom(file, fetcher, modules = {}, deployment = 'test') {
     const source = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
     const module = { exports: {} };
-    vm.runInNewContext(source, { module, exports: module.exports, require: id => modules[id] || require(id), process: { cwd: () => root, env: { STUDFORGE_OPENAI_API_KEY: 'fixture-secret', NODE_ENV: 'test', VERCEL_ENV: deployment } }, fetch: fetcher, Buffer, URL, AbortSignal, AbortController, setTimeout, clearTimeout, console });
+    vm.runInNewContext(source, { module, exports: module.exports, require: id => modules[id] || require(id), process: { cwd: () => root, env: { STUDFORGE_OPENAI_API_KEY: 'fixture-secret', STUDFORGE_AI_PASSWORD: testPassword, NODE_ENV: 'test', VERCEL_ENV: deployment } }, fetch: fetcher, Buffer, URL, AbortSignal, AbortController, setTimeout, clearTimeout, console });
     return module.exports;
 }
+const gate = moduleFrom('src/lib/studforge/gate.ts');
 function endpoint(answers, deployment = 'test') {
     const calls = [];
     const fetcher = async (url, options) => {
@@ -37,16 +40,48 @@ function endpoint(answers, deployment = 'test') {
             {type:'message',content:[{type:'output_text',text:JSON.stringify(answer.raw||answer)}]}]});
     };
     const support = moduleFrom('src/lib/studforge/concepts.ts', fetcher);
-    const route = moduleFrom('src/app/api/studforge/idea/route.ts', fetcher, { '@/lib/studforge/concepts': support, '@/lib/studforge/gate': { AI_COOKIE: 'test', tokenValid: () => true }, '@/lib/studforge/omr-examples': { exampleFor: () => null, blueprintUserMessage: p => p, withCredit: p => p } }, deployment);
-    const post = async body => {
-        const req = new Request('http://localhost/api/studforge/idea', { method: 'POST', body: JSON.stringify(body) });
-        req.cookies = { get: () => ({ value: 'test' }) };
+    const route = moduleFrom('src/app/api/studforge/idea/route.ts', fetcher, { '@/lib/studforge/concepts': support, '@/lib/studforge/gate': gate, '@/lib/studforge/omr-examples': { exampleFor: () => null, blueprintUserMessage: p => p, withCredit: p => p } }, deployment);
+    const post = async (body, cookie = gate.AI_COOKIE + '=' + gate.issueToken()) => {
+        const req = new NextRequest('https://example.test/api/studforge/idea', {
+            method: 'POST', headers: { cookie }, body: JSON.stringify(body),
+        });
         const response = await route.POST(req);
         return { status: response.status, data: await response.json() };
     };
     return { post, calls, support };
 }
 const vocab = { colors: ['LIGHT_GREY', 'RED', 'WHITE'], modules: [{ id: 'example', params: [] }], parts: [{ id: '3001', name: 'Brick', w: 2, l: 4, hp: 3 }] };
+
+test('designer login unlocks concept and detail requests with a scoped cookie', async () => {
+    const auth = moduleFrom('src/app/api/studforge/auth/route.ts', undefined, { '@/lib/studforge/gate': gate });
+    const url = 'https://example.test/api/studforge/auth';
+    const login = password => auth.POST(new NextRequest(url, {
+        method: 'POST', body: JSON.stringify({ password }),
+    }));
+    const extra = { ...sketch.ops[0], y0: 13, y1: 15 };
+    const e = endpoint([{ concepts: [concept] }, { name: concept.name, description: concept.description, ops: [extra] }]);
+    const request = { prompt: 'a red and white bird', ...vocab, mode: 'concepts', shaped: true };
+    assert.equal((await e.post(request, '')).status, 401);
+    assert.equal((await login('incorrect')).status, 401);
+    assert.equal(e.calls.length, 0);
+
+    const session = await login(testPassword);
+    assert.equal(session.status, 200);
+    const token = session.cookies.get(gate.AI_COOKIE);
+    assert.ok(token.httpOnly && token.secure);
+    assert.equal(token.path, '/api/studforge');
+    const cookie = token.name + '=' + token.value;
+    const planned = await e.post(request, cookie);
+    assert.equal(planned.status, 200);
+    const detail = { ...request, mode: 'blueprint', detailOnly: true, selection: planned.data.concepts[0].selection };
+    const built = await e.post(detail, cookie);
+    assert.deepEqual(built.data.blueprint.ops, [...sketch.ops, extra]);
+
+    const logout = await auth.DELETE(new NextRequest(url, { method: 'DELETE', headers: { cookie } }));
+    assert.equal(logout.cookies.get(gate.AI_COOKIE).maxAge, 0);
+    assert.equal((await e.post(detail, '')).status, 401);
+    assert.equal(e.calls.length, 2);
+});
 
 test('only opted-in preview concepts request fittings and reserve their positions in the detail pass',async()=>{
     const panel={kind:'panel',x:4,y:1,z:5,color:'RED'};

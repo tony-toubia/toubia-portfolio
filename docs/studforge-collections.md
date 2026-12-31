@@ -118,6 +118,8 @@ The supplier may enter a carrier and tracking number together for shipping. Only
 
 Apply `db/studforge/d1/0004_fulfillment.sql` after `0003_offers.sql` in each target database before deploying this server. Active old holds keep their deadlines and have an unknown acceptance time. Verify two accounts can negotiate, reject stale terms, pack, dispatch once and confirm receipt. Check the supplier revision, private tracking and unaffected bins. Keep the additive schema on rollback. Reconcile any active or handed-off offers first. Older clients cannot finish these orders.
 
+Apply `db/studforge/d1/0015_handoff_arrays.sql` to databases using `0004_fulfillment.sql`. It replaces the dispatch trigger so SQLite preserves the copies and lots as JSON arrays when stock changes hands. It leaves existing rows unchanged and can run without the optional test checkout migrations.
+
 ### Sprint 6 US test checkout
 
 See the [test checkout guide](studforge-checkout.md) for a local role-switching demo, the optional test database migration, seller fee examples, and provider sandbox setup. New offers and counters exclude shipping. Review old drafts before posting. No production payments or real labels are enabled.

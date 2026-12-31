@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import { migrateHandoff } from './migrate-handoff.mjs';
 import { testWebhook } from '../../src/lib/studforge/test-webhook.mjs';
 import { confirmTestEvent } from '../../src/lib/studforge/test-checkout.mjs';
 import assert from 'node:assert/strict';
@@ -24,6 +25,25 @@ const origin = 'https://preview.example.org';
 const hash = data => createHash('sha256').update(data).digest();
 const details = {cents:2400,priceBasis:'items',delivery:'ship',notes:'',box:'yes',manual:'yes',stickers:'unknown'};
 
+test('handoff migration verifies the existing trigger, refuses drift and can be rerun', async t=>{
+    const db = new DatabaseSync(':memory:');
+    t.after(()=>db.close());
+    for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment'])
+        db.exec(read('db/studforge/d1/'+name+'.sql').toString());
+    let writes = 0;
+    const query = async sql=>{
+        if (sql.startsWith('SELECT')) return db.prepare(sql).all();
+        writes++;
+        db.exec(sql);
+        return [];
+    };
+    assert.equal(await migrateHandoff(query),'updated');
+    assert.equal(await migrateHandoff(query),'already current');
+    db.exec('DROP TRIGGER sf_handoff; CREATE TRIGGER sf_handoff AFTER UPDATE ON sf_fulfillment BEGIN SELECT 1; END;');
+    await assert.rejects(migrateHandoff(query),/Unexpected or missing/);
+    assert.equal(writes,1);
+});
+
 function setup(t) {
     const db = new DatabaseSync(':memory:');
     t.after(()=>db.close());
@@ -45,6 +65,7 @@ function setup(t) {
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0012_test_members.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0013_test_fulfillment.sql').toString());
     for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0014_test_returns.sql').toString());
+    for (let i=0;i<2;i++) db.exec(read('db/studforge/d1/0015_handoff_arrays.sql').toString());
     async function q(sql,...params) {
         try { return db.prepare(sql).all(...params.map(String)); }
         catch(e) {

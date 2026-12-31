@@ -11,7 +11,7 @@ const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
 const load=name=>JSON.parse(gunzipSync(read('public/studforge/data/collection/'+name+'.json.gz')));
 const catalog=inventoryCatalog(load('catalog'),load('manifests'));
 const db=new DatabaseSync(':memory:');
-for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment','0005_test_checkout','0006_test_payouts','0007_test_delivery','0008_test_resolution','0009_test_readiness','0010_test_operations','0011_test_recovery','0012_test_members','0013_test_fulfillment','0014_test_returns'])
+for (const name of ['0001_market','0002_bounties','0003_offers','0004_fulfillment','0005_test_checkout','0006_test_payouts','0007_test_delivery','0008_test_resolution','0009_test_readiness','0010_test_operations','0011_test_recovery','0012_test_members','0013_test_fulfillment','0014_test_returns','0015_handoff_arrays'])
     db.exec(read('db/studforge/d1/'+name+'.sql').toString());
 const q=async(sql,...values)=>db.prepare(sql).all(...values.map(String));
 const port=Number(process.env.STUDFORGE_DEMO_PORT||4346);
@@ -53,7 +53,14 @@ createServer(async(req,res)=>{
     const path=req.url.split('?')[0];
     if (req.method==='GET' && assets.has(path)) {
         const [type,file]=assets.get(path);
-        return reply(200,read(file),type);
+        try {
+            return reply(200,read(file),type);
+        } catch (error) {
+            if (error.code !== 'ENOENT') return reply(500);
+            // Production cards are hosted separately. Keep the demo offline.
+            if (path !== '/kit.png') return reply(404);
+            return reply(200, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 72"><rect width="96" height="72" rx="8" fill="#252c36"/><text x="48" y="41" text-anchor="middle" font-family="sans-serif" fill="#ffd144">#21319</text></svg>', 'image/svg+xml');
+        }
     }
     if (req.method!=='POST' || req.headers.origin!==origin || path!=='/demo') return reply(403);
     try {
