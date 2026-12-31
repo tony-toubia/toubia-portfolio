@@ -1,7 +1,8 @@
+import { compareLots } from './vault-match.mjs';
 import { moderation } from './test-moderation.mjs?v=1';
 import { reputation, standards } from './test-trust.mjs?v=2';
 import { checkoutPanel } from './checkout.mjs?v=9';
-import { countOwned, listable, snapshot, isCurrent, selling, options, requested, terms } from './market-core.mjs?v=3';
+import { countOwned, listable, snapshot, isCurrent, selling, options, requested, terms } from './market-core.mjs?v=5';
 import { matchStock, demand, offerPicks } from './bounty-match.mjs?v=2';
 const names = {copy:'Set',lot:'Loose lot',bin:'Mixed bin',gaps:'Missing pieces',kit:'Whole kit',piece:'Piece or figure'};
 const today = () => {
@@ -34,6 +35,7 @@ async function coverPhoto(file) {
 }
 export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,showPhotos,say,guarded,
     searchParts,findSets,stock,catalog,device,revision,owner,pilot,checkout=()=>'',trade,available=stock}) {
+    let shopping=null, alertCount=0;
     let offers=[], offerFolder, offerBounty, moreOffers, quote, selectedOffer;
     let board, stage, mode, draft, dirty, amounts, search, limit, tab, feed=[], more, publication;
     let requests=[], hasMoreRequests=false, requestFilter='all', pickLimit=30;
@@ -67,8 +69,8 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     function start(ref) {
         const source = snapshot(ref.kind==='gaps'?available():stock(),catalog(),ref);
         const saved = ref.kind==='lot' ? stock().lots.find(l=>l.id===ref.id).sale : 0;
-        draft = {id:crypto.randomUUID(),source,details:{quantity:saved || 1},photo:null};
-        if (ref.kind==='gaps') draft.details.amounts = source.lines.map(l=>l.qty);
+        draft = {id:crypto.randomUUID(),source,details:{quantity:saved || (ref.kind==='piece' && ref.qty) || 1},photo:null};
+        if (ref.kind==='gaps') draft.details.amounts = source.lines.map(l=>l.short);
         edit();
     }
     function edit() {
@@ -78,6 +80,9 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         search=''; limit=40;
     }
     function home() {
+        shopping=null;
+        alertCount=0;
+        requestFilter='all';
         safety.reset();
         offers=[]; requests=[]; selectedOffer=null; quote=null; stage='home'; dirty=false; draft=null; amounts=null; tab='all'; search=''; limit=40;
     }
@@ -88,6 +93,16 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             try { await panel.act('testOrders'); } catch { /* Keep browsing available during a test outage. */ }
         }
         if (ref) start(ref);
+        else if (pilot() && owner()) {
+            // Private, in-app alerts for the newest board page. No bin or
+            // inventory identifiers leave this browser to calculate a match.
+            try {
+                const page=await trade('requests',{before:''});
+                const free=available();
+                alertCount=page.rows.filter(row=>!row.mine && !row.held && !row.pending &&
+                    matchStock(free,row.source,row.details).meets).length;
+            } catch { /* A board outage must not block drafts or orders. */ }
+        }
     }
     async function persist(rows,message) {
         board = await device().writeDrafts(board.revision,rows,revision(),owner());
@@ -124,13 +139,26 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         feed=next ? feed.concat(page.rows) : page.rows;
         more=page.more; stage='browse'; dirty=false; draft=null; limit=40;
     }
+    async function shop(requirements) {
+        shopping=requirements;
+        await browse();
+        render();
+    }
     function listings() {
+        const choices=shopping ? compareLots(feed,shopping) : [];
+        const matches=new Map(choices.map(({row,count})=>[row.id,count]));
+        const rows=shopping ? choices.map(c=>c.row) : feed;
         return `<div class="stock-actions">${back()}<h3>Member listings</h3>${btn('browse','Refresh')}</div>
             <p>Reserve a bundle for ${minutes()} minutes. The buyer pays US shipping separately.</p>
-            ${feed.length ? feed.map(row=>`<button type="button" class="mk-card stock-row" data-act="mk-detail" data-arg="${esc(row.id)}">
+            ${shopping?`<div class="stock-progress"><h3>Matches for ${fmt(total(shopping))} pieces</h3>
+                <p>Each option is an entire lot. Coverage is independent and can overlap. Prices exclude shipping.</p>
+                ${btn('allLots','All listings')} ${btn('listBounty','Request these pieces')}</div>`:''}
+            ${rows.length ? rows.map(row=>`<button type="button" class="mk-card stock-row" data-act="mk-detail" data-arg="${esc(row.id)}">
                 ${cover(row)}<span class="mk-name"><small class="mk-selling">${row.mine?'Your listing':row.reserved?'Held for you':row.until_time?'On hold':names[row.source.ref.kind]} · ${esc(options.delivery[row.details.delivery])}</small>
                 <strong>${heading(row.source)}</strong><small>${detail(row.source)} · ${label(row.source.condition)} · ${row.source.owned ? fmt(row.source.units-row.source.owned)+' missing' : '× '+fmt(row.details.quantity)}</small>${reputation(row.trust)}</span>
-                <span class="mk-cost">${money(row.details.cents)}</span></button>`).join('') :
+                ${shopping?`<span class="mk-fit meets">${fmt(matches.get(row.id))} matched</span>`:''}
+                <span class="mk-cost">${money(row.details.cents)}<small>+ shipping</small></span></button>`).join('') :
+                shopping?'<div class="stock-empty">No matching lots on the loaded pages. Try a bounty or check all listings.</div>':
                 '<div class="stock-empty">No listings yet. Open a saved set or loose lot draft to publish the first one.</div>'}
             ${more?btn('next','Load more','','stock-more'):''}`;
     }
@@ -367,13 +395,16 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             <div class="stock-actions">${preview?btn('sendOffer','Send private offer','','stock-primary'):decision(row)+btn('refreshOffers','Refresh offers')}</div>`;
     }
     function requestBoard() {
-        const cards=requests.map(row=>({row,plan:row.mine||row.held?null:matchStock(available(),row.source,row.details)}))
+        const free=available();
+        const cards=requests.map(row=>({row,plan:row.mine||row.held?null:matchStock(free,row.source,row.details)}))
+            .sort((a,b)=>Number(!!b.plan?.meets)-Number(!!a.plan?.meets) ||
+                (b.plan?.found||0)/(b.plan?.total||1)-(a.plan?.found||0)/(a.plan?.total||1))
             .filter(({row,plan})=>requestFilter==='all'||(requestFilter==='mine'?row.mine:plan?.meets));
         return `<div class="stock-actions">${back()}<h3>Bounty board</h3>${btn('offers','My offers')}${btn('requests','Refresh')}</div>
             ${tabs({all:'All requests',matches:'I can fill',mine:'My requests'},requestFilter,'requestFilter')}
             <p>Open a match to make a private offer. Reserved items, sale stock and pieces in sets are excluded from loose matches.</p>
             ${cards.map(({row,plan})=>`<button type="button" class="stock-row mk-card" data-act="mk-request" data-arg="${esc(row.id)}">
-                ${cover(row)}<span class="mk-name"><small class="mk-wanted">${row.mine?'Your request':names[row.source.ref.kind]} · ${esc(options.delivery[row.details.delivery])}</small>
+                ${cover(row)}<span class="mk-name"><small class="mk-wanted">${row.mine?'Your request':row.held?'Reserved':'Open · '+names[row.source.ref.kind]} · ${esc(options.delivery[row.details.delivery])}</small>
                 <strong>${heading(row.source)}</strong><small>${detail(row.source)}</small>
                 ${row.held?'<span class="mk-fit meets">Reserved</span>':row.pending?'<span class="mk-fit meets">'+(row.mine?fmt(row.pending)+' pending':'Offer sent')+'</span>':''}
                 ${plan?`<span class="mk-fit ${plan.meets?'meets':''}">${fmt(plan.found)} of ${fmt(plan.total)} available · ${plan.meets?'Meets minimum':fmt(plan.minimum)+' needed'}</span>`:''}</span>
@@ -407,14 +438,17 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         const action = (name,title,hint) => `<button class="mk-action mk-${name}" type="button" data-act="mk-${name}">
             <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round">${icons[name]}</svg>
             <span><b>${title}</b><small>${hint}</small></span><span aria-hidden="true">→</span></button>`;
-        return `${pilot()&&owner()?`<div class="stock-actions">${btn('requests','Bounty board','','stock-primary')}${btn('browse','Member listings')}${btn('offers','My offers')}${btn('folder','Track fulfillment','fulfillment')}</div>
+        return `${pilot()&&owner()?`<div class="stock-actions">${btn('browse','Shop member listings','','stock-primary')}${btn('requests','Bounty board')}${btn('offers','My offers')}${btn('folder','Track fulfillment','fulfillment')}</div>
+            ${alertCount?btn('alerts','You can fill '+fmt(alertCount)+' recent '+(alertCount===1?'bounty':'bounties')+' →','','stock-primary'):''}
             ${checkout()?panel.notice()+'<div class="stock-actions">'+btn('testOrders',panel.unread()?'Test orders · '+panel.unread()+' unread →':'Test orders →','','stock-primary')+btn('testSales','My test sales')+btn('testOpsHelp','Support')+btn('safety','Safety')+'</div>'+standards():''}
             <p>US shipping only. Keep contact and payment details private. No real payments or postage.</p>`:
-            `<section class="stock-progress"><h3>Try Marketplace as a guest</h3>
-            <p>Prepare a private listing or a request for missing pieces here. Only signed-in members can publish, respond and track handoffs.</p>
+            `<section class="stock-progress"><h3>Find sets &amp; missing pieces</h3>
+            <p>Prepare a request with a budget or list your spare bricks. Only signed-in members can see listings, post and respond.</p>
+            <div class="stock-actions">${btn('mode','Find a set','kit','stock-primary')}${btn('mode','Find a part','piece')}${button('shortages','My missing pieces')}</div>
+            <p>Guests can review a private draft before signing in.</p>
             ${pilot()?button('account','Sign in to Marketplace','','stock-primary'):'<p>Member tools are unavailable here. Your drafts stay in this browser.</p>'}</section>`}
             <div class="mk-intro"><strong>Private drafts</strong> Saved on this device. Review before posting.</div>
-            <div class="mk-options">${action('sell','Create listing','Sell a set, loose pieces or a bin')}${action('want','Create bounty','Find a kit, part or missing pieces')}</div>
+            <div class="mk-options">${action('want','Create bounty','Set your budget for a kit or parts')}${action('sell','Create listing','Sell a set, loose pieces or a bin')}</div>
             <div class="stock-actions"><h3>My drafts · ${count}</h3>${count ? tabs({all:'All',sell:'Listings',want:'Bounties'},tab,'tab') : ''}</div>
             ${count ? '<div id="mk-cards"></div>' :
                 `<div class="stock-empty"><h3>Start with your collection</h3><p>Turn a finished count into a listing or choose missing pieces for a bounty. You can also look up a whole kit or part without owning it.</p>
@@ -489,7 +523,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         return `<div class="stock-lead">${cover(draft)}<div><small class="${listing()?'mk-selling':'mk-wanted'}">${listing()?'Listing':'Bounty'} · ${names[kind()]}</small>
             <h3>${heading(s)}</h3><small>${detail(s)}</small>
             ${s.condition?'<p>'+label(s.condition)+'</p>':''}
-            ${s.owned ? `<p>${fmt(s.owned)} counted · ${fmt(s.units-s.owned)} missing${figures}</p>` : ''}</div></div>`;
+            ${s.owned ? `<progress value="${s.owned}" max="${s.units}" aria-label="Set completeness"></progress><p>${Math.floor(100*s.owned/s.units)}% complete · ${fmt(s.owned)} counted · ${fmt(s.units-s.owned)} missing${figures}</p>` : ''}</div></div>`;
     }
     function lineTable(rows, title) {
         return rows.length ? `<details class="stock-progress mk-table"><summary>${title} · ${items(total(rows))}</summary><div id="mk-lines"></div></details>` : '';
@@ -503,7 +537,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     function choices() {
         const s=draft.source;
         return `<section class="stock-progress"><div class="stock-actions"><h3 id="mk-total" role="status"></h3></div>
-            <p>Zero skips a line. Totals and buttons include every line, even when filtered. Loose stock stays in your bins.</p>
+            <p>${s.ref.parts?'Verify the quantities against your current Vault before posting. ':''}Zero skips a line. Totals and buttons include every line, even when filtered. Loose stock stays in your bins.</p>
             <div class="stock-actions">${btn('all','All missing · '+fmt(s.units))}
             ${s.short<s.units ? btn('short','Still needed · '+fmt(s.short)) : ''}${btn('none','Clear all')}</div>
             ${filter('Filter by part, figure or color')}<div id="mk-amounts" role="region" aria-label="Requested items" tabindex="0"></div></section>`;
@@ -602,6 +636,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
     function render() {
         clear();
         say();
+        view.setAttribute?.('data-stage',stage);
         view.innerHTML=({safety:safety.render,orders:panel.list,checkout:panel.detail,home:dashboard,pick:picker,edit:editor,preview:review,saved:review,browse:listings,detail:review,board:requestBoard,request:review,offers:inbox,offer:offerDetail,counter:counterForm,makeOffer:offerForm,reviewOffer:offerDetail})[stage]();
         const form = view.querySelector('#market-form');
         if (form) {
@@ -667,6 +702,9 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         if (!['morePicks','moreNeeds','moreOfferLines'].includes(action)) pickLimit=30;
         switch (action) {
             case 'home': if (!discard()) return; home(); break;
+            case 'allLots': shopping=null; break;
+            case 'listBounty': start({kind:'gaps',parts:shopping}); break;
+            case 'alerts': requestFilter='matches'; await loadRequests(); break;
             case 'browse': await browse(); break;
             case 'next': await browse(true); break;
             case 'detail': draft=feed.find(row=>row.id===key); stage='detail'; limit=40; break;
@@ -780,5 +818,5 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         if (action==='withdrawOffer') say('Offer withdrawn.');
         if (action==='withdraw') say('Listing withdrawn. Your inventory is still marked for sale.');
     }
-    return {open,render,act,discard,clear:()=>{clear();safety.reset();},preview};
+    return {open,shop,render,act,discard,clear:()=>{clear();safety.reset();},preview};
 }

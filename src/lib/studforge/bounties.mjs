@@ -18,6 +18,7 @@ function share(source, details) {
         fingerprint:source.fingerprint,units:source.units});
     if (kind==='gaps') {
         visible.lines=requested(source,details.amounts);
+        if(source.ref.parts) visible.cover=visible.lines[0].key;
         visible.units=visible.lines.reduce((sum,row)=>sum+row.qty,0);
         delete details.amounts;
     }
@@ -52,7 +53,7 @@ export async function bountyAction(q,owner,origin,input,getCatalog,pilot=false) 
     }
     if (action!=='postRequest' || input.confirm!==true || !Number.isSafeInteger(revision) ||
         !Number.isSafeInteger(details?.cents) || !['kit','piece','gaps'].includes(ref?.kind)) return invalid();
-    if (ref.kind==='gaps' && (!Array.isArray(ref.ids) || !ref.ids.length || ref.ids.length>2500)) return invalid();
+    if (ref.kind==='gaps' && !Array.isArray(ref.parts) && (!Array.isArray(ref.ids) || !ref.ids.length || ref.ids.length>2500)) return invalid();
     const [current]=await q('SELECT stock FROM sf_collections WHERE owner=? AND revision=?',owner,revision);
     if (!current) return stale();
     let preview,requestKey,expires;

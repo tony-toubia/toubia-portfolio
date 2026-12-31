@@ -9,11 +9,15 @@
     <link rel="stylesheet" href="css/assembly-guide.css?v=5">
     <link rel="stylesheet" href="css/bench.css?v=2">
     <link rel="stylesheet" href="css/market.css?v=8">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/redesign.css?v=1">
 </head>
 <body>
+    <script>
+        // Paint the library and its lightweight poster while the compiler loads.
+        if (!location.search.match(/[?&](idea|ref|build|preview|guide|example)=/)) {
+            document.body.classList.add('home-open', 'booting');
+        }
+    </script>
 
     <!-- Header: the brand, the current model's summary, Save/Share, and the ⋯ menu -->
     <header class="top-nav">
@@ -25,7 +29,7 @@
                 <span class="stud s4"></span>
             </div>
             <div class="brand-text">
-                <h1 class="brand-title">STUDFORGE</h1>
+                <h1 class="brand-title">StudForge</h1>
                 <span class="brand-sub">BRICK WORKSHOP</span>
             </div>
         </div>
@@ -35,18 +39,24 @@
             <span class="summary-meta"><span id="model-piece-count">0 pcs</span><span class="dot">·</span><span id="model-step-count">0 steps</span><span id="summary-slot"></span></span>
         </button>
         <div class="nav-spacer"></div>
+        <button class="nav-btn home-only" id="explore-kits">Explore</button>
+        <button class="nav-btn home-only" id="create-idea">Create</button>
+        <button class="nav-btn" id="find-any" aria-label="Search sets, parts and tools" title="Search sets, parts and tools">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <span>Search ⌘K</span>
+        </button>
         <button class="nav-btn" id="btn-market" type="button" aria-haspopup="dialog" aria-label="Marketplace" title="Marketplace">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 11v10h16V11M4 3h16l2 6a3.33 3.33 0 0 1-6.66 0 3.34 3.34 0 0 1-6.68 0A3.33 3.33 0 0 1 2 9zM9 21v-6h6v6M9 3l-.34 6m6.34-6 .34 6"/></svg>
             <span>Marketplace</span>
         </button>
-        <button class="nav-btn" id="btn-collection" type="button" aria-haspopup="dialog" aria-label="My collection" title="My collection">
+        <button class="nav-btn" id="btn-collection" type="button" aria-haspopup="dialog" aria-label="My Brick Vault" title="My Brick Vault">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M3 7h18v14H3zM6 7V3h4v4m4 0V3h4v4M3 12h18m-12 4h6"/></svg>
-            <span>Collection</span>
+            <span>My Brick Vault</span>
         </button>
         <button class="nav-btn primary" id="btn-to-kit" type="button" title="Back to the kit you were building" hidden><span class="to-kit-wide">BACK TO KIT</span><span class="to-kit-phone">KIT</span><span class="nb-ico">→</span></button>
         <div class="nav-actions" id="head-actions"></div>
         <div class="sf-menu" id="share-menu">
-            <button class="nav-btn" id="btn-share-menu" type="button" aria-haspopup="true" aria-expanded="false" title="Share this build"><span class="nb-ico">↗</span><span class="nb-label">SHARE</span><span class="car">▾</span></button>
+            <button class="nav-btn" id="btn-share-menu" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Share this build" title="Share this build"><svg width="16" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7"><path d="M10 12V2m-4 4 4-4 4 4M4 9H2v9h16V9h-2"/></svg><span class="nb-label">SHARE</span><span class="car">▾</span></button>
             <div class="sf-menu-list right" id="share-list" role="menu"></div>
         </div>
         <div class="sf-menu" id="more-menu">
@@ -55,6 +65,8 @@
                 <button class="sf-menu-item" id="btn-audio" type="button" role="menuitem"><span class="mi-ico">🔊</span><span class="mi-text">Sound on<small>Click to mute</small></span></button>
                 <a class="sf-menu-item" id="btn-back-home" href="/" target="_top" role="menuitem"><span class="mi-ico">←</span><span class="mi-text">Back to portfolio<small>tonytoubia.com</small></span></a>
                 <button class="sf-menu-item" id="btn-keys" type="button" role="menuitem"><span class="mi-ico">⌨️</span><span class="mi-text">Keyboard shortcuts<small>/ prompt · ← → steps · E explode · R reset</small></span></button>
+                <button class="sf-menu-item" id="switch-theme" role="menuitem">Dark library</button>
+                <button class="sf-menu-item" id="business-link" role="menuitem">For businesses</button>
                 <div id="more-extra"></div>
             </div>
         </div>
@@ -65,16 +77,50 @@
     <section class="sf-home" id="sf-home" aria-label="Kit library" hidden>
         <div class="home-scroll" id="home-scroll">
             <div class="home-wrap">
-                <div class="home-hero">
+                <section class="landing" aria-labelledby="landing-title">
+                    <div class="pitch">
+                        <p class="eyebrow">Free to explore · No sign-in</p>
+                        <h2 id="landing-title">Take it apart.<br>Build it for real.</h2>
+                        <p>Explore every brick in 3D. See what you already own and find the pieces you need.</p>
+                        <div class="landing-actions">
+                            <button class="sun" id="explode-demo">Explode the dragon</button>
+                            <button id="match-demo">Check my bricks</button>
+                        </div>
+                        <div class="shortcuts"><button id="open-demo">Build step by step →</button><button id="shop-demo">Shop sets &amp; parts →</button></div>
+                    </div>
+                    <div class="demo-stage">
+                        <div class="stage-label">
+                            <div><strong>Red Dragon</strong> <small id="demo-count" role="status">Loading 3D…</small></div>
+                            <button id="turn-demo" aria-label="Rotate dragon 45 degrees">Rotate 45° ↻</button>
+                        </div>
+                        <div id="dragon" role="img" aria-label="Red brick dragon with outstretched wings. Drag sideways to rotate."></div>
+                        <div class="demo-dock">
+                            <label for="demo-range">Explode</label>
+                            <input id="demo-range" type="range" min="0" max="100" value="0">
+                            <output id="demo-pct" for="demo-range">0%</output>
+                            <button id="reset-demo">Reset</button>
+                        </div>
+                    </div>
+                </section>
+                <div class="landing-footer">
+                    <button id="browse-kits">Browse the kit library ↓</button>
+                    <div class="home-access"><span id="home-access">Build and count on this device.</span>
+                        <button type="button" id="home-account" hidden>Sign in</button></div>
+                </div>
+                <div class="quick-builds">
+                    <button id="my-picks"><strong>What can I build?</strong><span>Match sets to my loose bricks</span></button>
+                    <button id="my-gaps"><strong>Almost there</strong><span>See builds just 1–10 pieces away</span></button>
+                    <button id="my-create"><strong>Design something new</strong><span>Start with an idea or photo</span></button>
+                </div>
+                <div class="home-hero" id="design-studio">
                     <div class="home-intro">
-                        <span class="home-kicker"><span class="hk-dot"></span>KIT LIBRARY</span>
-                        <h2 class="home-title">Pick a kit to build</h2>
-                        <p class="home-sub">Explore 3D kits, follow the steps or find what you can build from your own bricks.</p>
-                        <div class="home-access"><span id="home-access">Browse, build and count pieces without signing in.</span>
-                            <button type="button" id="home-account" hidden>Sign in</button></div>
+                        <span class="home-kicker">CREATE</span>
+                        <h2 class="home-title">What would you love to build?</h2>
+                        <p class="home-sub">Try a ready build, turn a photo into brick art or explore custom AI designs.</p>
+                        <button type="button" id="use-vault" aria-pressed="false">Use my bricks</button>
                     </div>
                     <form class="home-make" id="home-make" autocomplete="off">
-                        <div class="home-make-top"><label class="home-make-h" for="home-prompt">LOCAL BUILDER · FREE</label><button type="button" class="home-more" id="home-more">All tools →</button></div>
+                        <div class="home-make-top"><label class="home-make-h" for="home-prompt">Ready builds · Free</label><button type="button" class="home-more" id="home-more">All tools →</button></div>
                         <div class="home-make-row">
                             <input type="text" id="home-prompt" maxlength="200" placeholder="Try a red dragon or a bakery" spellcheck="false" enterkeyhint="go" aria-label="Describe an idea for a local preview">
                             <button type="submit" class="forge-btn" id="home-forge"><span class="hf-label">Preview</span></button>
@@ -82,16 +128,27 @@
                         </div>
                         <div class="home-routes">
                             <button type="button" id="home-photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m3 18 5-4 3 2 5-6 5 6"/></svg><span>From a photo<small>Mosaic or AI 3D</small></span></button>
-                            <button type="button" id="home-ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg><span>AI designer<small id="home-ai-status">Custom 3D · password</small></span></button>
+                            <button type="button" id="home-ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg><span>AI designer<small id="home-ai-status">Custom 3D · Pilot</small></span></button>
                         </div>
                     </form>
                 </div>
+                <h2 class="home-title" id="kit-title">Explore the library</h2>
                 <div id="home-library" class="home-library"></div>
             </div>
         </div>
     </section>
 
     <!-- Make: one bar with every way to start a model. On phones it becomes the full-height Make sheet. -->
+    <dialog class="launch-menu" id="commands" aria-label="Search and actions">
+        <form method="dialog"><input type="search" id="query-any" placeholder="Sets, parts or actions" aria-label="Sets, parts or actions"><button value="close" aria-label="Close">×</button></form>
+        <div id="quick-results"></div>
+    </dialog>
+    <dialog class="launch-menu" id="business" aria-labelledby="business-title">
+        <form method="dialog"><strong>StudForge for businesses</strong><button aria-label="Close">×</button></form>
+        <h2 id="business-title">Bring your brand to life, brick by brick.</h2>
+        <p>Plan a custom build, an interactive 3D demonstration or a team workshop. Share your audience, timeline and quantity to discuss feasibility and pricing.</p>
+        <a href="mailto:tony@tonytoubia.com?subject=StudForge%20project%20estimate">Request a project estimate →</a>
+    </dialog>
     <section class="create-bar" id="create-bar" aria-label="Make a model">
         <div class="make-head"><span class="make-title">MAKE SOMETHING</span><button class="nav-icon-btn" id="btn-make-close" type="button" title="Close">✕</button></div>
         <div class="create-row">
@@ -137,6 +194,8 @@
 
             <!-- 3D canvas: only controls for looking at the model -->
             <div class="viewport-card" id="viewport-card">
+                <button id="check-kit" type="button">Check my bricks</button>
+                <button id="exit-mask" hidden>Show all pieces</button>
                 <div id="viewport-3d" class="canvas-3d-box"></div>
 
                 <div class="view-cluster" id="view-cluster">
@@ -157,16 +216,17 @@
                 <!-- The control dock: the step scrubber (synced with the Build tab) and the explode slider, always in view.
                      On phones the view cluster above moves into its tools row (camera views, parts layout, spin, reset). -->
                 <div class="ctl-dock" id="ctl-dock">
+                <button id="dock-mode" aria-expanded="false" aria-controls="dock-tools">Tools</button>
                 <div class="step-scrub" id="step-scrub">
-                    <button id="btn-prev-step" class="step-btn" type="button" title="Previous step (←)" aria-label="Previous step">◀</button>
-                    <button id="btn-play-step" class="step-btn play" type="button" title="Play the build" aria-label="Play the build">▶︎</button>
+                    <button id="btn-prev-step" class="step-btn" type="button" title="Previous step (←)" aria-label="Previous step">‹</button>
+                    <button id="btn-play-step" class="step-btn play" type="button" title="Play the build" aria-label="Play the build"></button>
                     <span id="val-step" class="tool-val">STEP 1 / 1</span>
                     <input type="range" id="slider-step" min="0" max="1" step="1" value="1" class="tech-slider" aria-label="Build step" />
                     <span id="val-step-hint" class="tool-hint"></span>
-                    <button id="btn-next-step" class="step-btn" type="button" title="Next step (→)" aria-label="Next step">▶</button>
+                    <button id="btn-next-step" class="step-btn" type="button" title="Next step (→)" aria-label="Next step">›</button>
                 </div>
                 <div class="dock-explode" id="dock-explode" title="Explode the layers (E)">
-                    <label class="dk-label" for="slider-explode"><span class="vc-ico">💥</span><span>EXPLODE</span></label>
+                    <label class="dk-label" for="slider-explode"><span class="vc-ico">↕</span><span>EXPLODE</span></label>
                     <input type="range" id="slider-explode" min="0" max="1" step="0.02" value="0" class="tech-slider" aria-label="Explode layers" />
                     <span id="val-explode" class="tool-val">0%</span>
                 </div>
@@ -288,28 +348,29 @@
     <script src="js/knowledge.js?v=2"></script>
     <script src="js/construction.js?v=1"></script>
     <script src="js/generator.js?v=14"></script>
-    <script src="js/audio.js?v=2"></script>
+    <script src="js/audio.js?v=3"></script>
     <script src="js/contact-pass.js?v=3"></script>
-    <script src="js/viewer.js?v=21"></script>
+    <script src="js/viewer.js?v=23"></script>
     <script src="js/piece-images.js?v=9"></script>
     <script src="js/piece-inspector.js?v=2"></script>
-    <script src="js/main.js?v=21"></script>
+    <script src="js/main.js?v=23"></script>
     <!-- Feature modules register themselves with window.studForge; load them after main.js -->
     <div id="feature-scripts">
+    <script type="module" src="js/landing.mjs?v=1"></script>
     <script src="js/ai-gate.js?v=4"></script>
     <script src="js/parts-tray-core.js?v=1"></script>
     <script src="js/studio.js?v=12"></script>
     <script src="js/articulation.js?v=7"></script>
-    <script src="js/buy.js?v=5"></script>
-    <script src="js/gallery.js?v=12"></script>
+    <script src="js/buy.js?v=7"></script>
+    <script src="js/gallery.js?v=14"></script>
     <script src="js/concept-core.js?v=6"></script>
-    <script src="js/idea-ai.js?v=20"></script>
+    <script src="js/idea-ai.js?v=22"></script>
     <script src="js/instructions.js?v=7"></script>
     <script src="js/mosaic.js?v=2"></script>
     <script src="js/omr.js?v=8"></script>
     <script src="js/realsets.js?v=5"></script>
-    <script src="js/reference.js?v=18"></script>
-    <script type="module" src="js/collection.mjs?v=27"></script>
+    <script src="js/reference.js?v=19"></script>
+    <script type="module" src="js/collection.mjs?v=29"></script>
     <script src="js/library-progress.js?v=5"></script>
     <script type="module" src="js/assembly-guide.mjs?v=8"></script>
     <script type="module" src="js/bench.mjs?v=4"></script>

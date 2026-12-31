@@ -262,6 +262,8 @@
         let ownedText = '';
         try { ownedText = localStorage.getItem(STORE_KEY) || ''; } catch (e) { /* private mode: fine, just not remembered */ }
         let entries = parseOwned(ownedText);
+        let manual = false;
+        const inventory = model => (!manual && sf.collection?.compare?.(model)?.entries) || entries;
         let est = null;
         let lastSwap = null;          // { roles: { role: previousValueOrNull } } for UNDO
         let swapsFor = null;          // the model the tip was worked out for
@@ -278,7 +280,8 @@
 <div class="${PRE}-range" id="${PRE}-range"></div>
 <div class="${PRE}-ownnote" id="${PRE}-ownnote" hidden></div>
 <div class="${PRE}-block">
-  <button class="${PRE}-toggle" id="${PRE}-own-toggle" type="button" aria-expanded="false" aria-controls="${PRE}-own"><span>🧱</span><span class="t-main">I own some of these bricks</span><span class="t-badge" id="${PRE}-own-badge"></span><span class="t-car">▾</span></button>
+  <button class="${PRE}-toggle" id="${PRE}-own-toggle" type="button" aria-expanded="false" aria-controls="${PRE}-own"><span>🧱</span><span class="t-main">Try a manual inventory</span><span class="t-badge" id="${PRE}-own-badge"></span><span class="t-car">▾</span></button>
+  <button class="action-btn secondary" id="${PRE}-use-vault" type="button" hidden>Use My Brick Vault</button>
   <div class="${PRE}-own" id="${PRE}-own" hidden>
     <p class="${PRE}-note">One per line, like <code>10 x 3001 red</code> or <code>2x4 brick red 10</code>, or paste a copied parts list. No colour means any colour.</p>
     <textarea class="${PRE}-ta" id="${PRE}-ta" placeholder="10 x 3001 red&#10;2x4 plate 6&#10;3024 white 20" spellcheck="false" aria-label="Bricks you own"></textarea>
@@ -315,7 +318,10 @@
 
         function renderEstimate() {
             if (!sf.model) return;
-            est = estimate(sf.model, entries);
+            const plan = sf.collection?.compare?.(sf.model);
+            const usingVault = plan && !manual;
+            $('use-vault').hidden = !plan || !manual;
+            est = estimate(sf.model, usingVault ? plan.entries : entries);
             const toBuy = est.pieces - est.ownedPieces;
             $('total').textContent = `≈ ${money(est.total)}`;
             $('pieces').textContent = String(toBuy);
@@ -324,6 +330,12 @@
             const note = $('ownnote');
             note.hidden = !est.ownedPieces;
             if (est.ownedPieces) note.textContent = `You own ${est.ownedPieces} of ${est.pieces} pieces (−${money(est.ownedValue)})`;
+            if (usingVault) {
+                note.hidden = false;
+                note.textContent = `Vault · ${est.ownedPieces} of ${est.pieces} matched` +
+                    (plan.unknown ? ` · Estimate includes ${plan.unknown} to verify` : '');
+                $('pieces-l').textContent = 'UNMATCHED';
+            }
             price.textContent = `≈ ${money(est.total)}`;
             $('rows').innerHTML = est.rows.map((r) => `<tr class="${r.need === 0 ? 'owned' : ''}"><td><div class="${PRE}-pn" title="${esc(r.partName)}">${esc(r.partName)}</div><div class="${PRE}-pc"><i style="background:${r.colorHex}"></i>${esc(r.colorName)} · #${esc(r.partId)}</div></td><td class="num">${r.need < r.quantity ? `${r.need}<span style="color:var(--text-muted)">/${r.quantity}</span>` : r.quantity}</td><td class="num">${money(r.unit)}</td><td class="num line">${money(r.line)}</td></tr>`).join('');
             $('bd-n').textContent = `${est.rows.length} line${est.rows.length === 1 ? '' : 's'}`;
@@ -355,7 +367,14 @@
         const ownToggle = $('own-toggle'), ownBox = $('own');
         const setOwnOpen = (open) => { ownBox.hidden = !open; ownToggle.setAttribute('aria-expanded', String(open)); if (open && !(sf.isPhone && sf.isPhone())) ta.focus({ preventScroll: true }); };   // no surprise keyboard on phones
         ownToggle.addEventListener('click', () => setOwnOpen(ownBox.hidden));
+        $('use-vault').addEventListener('click', () => {
+            manual = false;
+            setOwnOpen(false);
+            swapsFor = null;
+            renderEstimate();
+        });
         function applyOwned() {
+            manual = true;
             ownedText = ta.value;
             entries = parseOwned(ownedText);
             try { if (ownedText.trim()) localStorage.setItem(STORE_KEY, ownedText); else localStorage.removeItem(STORE_KEY); } catch (e) { /* not persisted */ }
@@ -419,7 +438,7 @@
                 const patch = {}; for (const r of roles) patch[r] = to;
                 let dry;
                 try { dry = sf.generator.generateFromPrompt(sf.state.prompt, sf.state.variant, mergedOpts(patch)); } catch (e) { continue; }
-                const saving = est.total - estimate(dry, entries).total;
+                const saving = est.total - estimate(dry, inventory(dry)).total;
                 if (saving > 0.005) found.push({ from, to, roles, saving, patch });
             }
             found.sort((a, b) => b.saving - a.saving);
@@ -465,7 +484,7 @@
         if (sf.model) renderEstimate();
 
         // Small API for other features and tests.
-        const api = { parseOwned, estimate: (m) => estimate(m || sf.model, entries), unitPrice, refresh: renderEstimate, get entries() { return entries; }, get estimate_() { return est; }, findSwaps, show: () => sf.showPanel('buy') };
+        const api = { parseOwned, estimate: (m) => estimate(m || sf.model, inventory(m || sf.model)), unitPrice, refresh: () => { swapsFor = null; renderEstimate(); }, get entries() { return entries; }, get estimate_() { return est; }, findSwaps, show: () => sf.showPanel('buy') };
         sf.buy = api;
         window.studForgeBuy = api;
     }

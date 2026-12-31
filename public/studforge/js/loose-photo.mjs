@@ -81,7 +81,8 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
             <select id="scan-scale"><option value="">${anchor==null?'Estimate from tray':anchor===at?'Reset to estimate':'Using piece '+(anchor+1)}</option>
             ${scaleOptions.map((size,i)=>`<option value="${i}" ${anchor===at&&p.size===i?'selected':''}>${size}</option>`).join('')}</select></label>`:'';
         return `<div class="scan-work"><div class="scan-left">
-            <div class="scan-status"><b>${count} confirmed · ${left} left</b>${btn('retake','Retake')}</div>
+            <div class="scan-status"><b aria-live="polite">${count} confirmed · ${left} left</b>${btn('retake','Retake')}</div>
+            <progress class="scan-progress" aria-label="Pieces reviewed" max="${pieces.length || 1}" value="${pieces.length-left}"></progress>
             <div class="scan-frame ${adding?'marking':''}" style="aspect-ratio:${canvas.width}/${canvas.height};--tray-width:${40*canvas.width/canvas.height}dvh">
                 <canvas id="scan-tray" aria-label="Your photo"></canvas>${pins}</div>
             ${crowded?'<p role="alert">Some pieces may be touching or hidden. Use a smaller batch or check the outlines.</p>':''}
@@ -92,6 +93,7 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
             <div class="scan-status"><div class="scan-arrows"><button type="button" aria-label="Previous piece" data-act="scan-previous">←</button><b>Piece ${at+1} / ${pieces.length}</b><button type="button" aria-label="Next piece" data-act="scan-next">→</button></div>
             ${btn('skip',p.skip?'Restore':'Skip')}</div>
             ${btn('tray','↑ View whole photo')}
+            <small class="scan-tally">${count} confirmed · ${pieces.length-left-count} skipped · ${left} left</small>
             <div class="scan-crop"><canvas id="scan-detail" width="180" height="180" aria-label="Piece ${at+1} close-up"></canvas>
             ${p.key?`<div><small>CONFIRMED</small>${itemLabel(p.key)}${btn('reset','Change')}</div>`:p.skip?'<b>Skipped</b>':calibration||'<b>Manual match</b>'}</div>
             ${pending(p)?`

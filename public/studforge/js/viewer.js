@@ -224,6 +224,7 @@ class StudForgeViewer extends StudForgeStudio {
     constructor(containerId) {
         super();
         this.container = document.getElementById(containerId);
+        this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
         this.quality = StudForgeViewer.detectQuality();
         this.brickBuilder = new BrickBuilder({ quality: this.quality });
         this.activeModel = null;
@@ -297,6 +298,8 @@ class StudForgeViewer extends StudForgeStudio {
             this.spherical.phi = this.home.phi = this.artwork ? .05 : Math.PI/3;
         }
         this.brickBuilder.heavyLeft = window.BrickBuilder.HEAVY_BUDGET;   // each model gets the lite tier's full heavy-part budget
+        this.explosionBase = null;
+        this.explodeProgress = 0;
         this.activeModel = modelData;
         this.clearModel();
 
@@ -409,6 +412,9 @@ class StudForgeViewer extends StudForgeStudio {
      */
     setExplode(value) {
         this.renderer.shadowMap.needsUpdate = true;
+        if (value > 0 && this.homeTarget && !this.explosionBase) {
+            this.explosionBase = {target:this.target.clone(), zoom:this.spherical.radius/this.home.radius};
+        }
         this.explodeProgress = Math.max(0, Math.min(1, value));
         const p = this.explodeProgress, steps = Math.max(1, this.maxLayer);
         const lift = (this.height * 1.4 + 6) * p, spread = 0.75 * p;
@@ -417,6 +423,48 @@ class StudForgeViewer extends StudForgeStudio {
             const dx = o.x - this.centre.x, dz = o.z - this.centre.z;
             mesh.position.set(o.x + dx * spread, o.y + t * lift, o.z + dz * spread);
         }
+        if (p && this.explosionBase) this.fitExplosion();
+        else if (this.explosionBase) {
+            this.target.copy(this.explosionBase.target);
+            this.spherical.radius = this.home.radius * this.explosionBase.zoom;
+            this.explosionBase = null;
+            this.updateCameraPosition();
+        }
+    }
+
+    // Solve the perspective frustum for each brick sphere along the user's
+    // chosen orbit. Leave room for both the mobile dock and the desktop tools.
+    fitExplosion() {
+        if (!this.explodeProgress || this.partsTray || !this.brickMeshes.length) return;
+        const h = this.container.clientHeight;
+        if (!h) return;
+        const {theta,phi} = this.spherical;
+        const rotation = new THREE.Spherical(1,Math.max(.05,Math.min(Math.PI/2.05,phi)),theta);
+        const back = new THREE.Vector3().setFromSpherical(rotation);
+        const right = new THREE.Vector3(back.z,0,-back.x).normalize();
+        const up = new THREE.Vector3().crossVectors(back,right);
+        const tangent = Math.tan(this.camera.fov*Math.PI/360);
+        const tx = tangent*this.camera.aspect*.93;
+        const ty = tangent*Math.max(.2,1-((this.bottomPad||72)+(this.viewShift?8:56))/h)*.93;
+        const point = new THREE.Vector3();
+        this.target.copy(this.homeTarget);
+        this.target.y += (this.height*.7+3)*this.explodeProgress;
+        let distance = this.home.radius;
+        for (const mesh of this.brickMeshes) {
+            if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+            const sphere = mesh.geometry.boundingSphere;
+            point.copy(sphere.center).multiply(mesh.scale).applyQuaternion(mesh.quaternion)
+                .add(mesh.position).add(this.modelGroup.position).sub(this.target);
+            const radius = sphere.radius*Math.max(Math.abs(mesh.scale.x),Math.abs(mesh.scale.y),Math.abs(mesh.scale.z));
+            distance = Math.max(distance,point.dot(back)+radius+Math.max(
+                (Math.abs(point.dot(right))+radius)/tx,(Math.abs(point.dot(up))+radius)/ty));
+        }
+        this.spherical.radius = distance;
+        this.camera.far = Math.max(500,distance*4);
+        this.camera.updateProjectionMatrix();
+        this.scene.fog.near = Math.max(60,distance*1.35);
+        this.scene.fog.far = this.scene.fog.near+80;
+        this.updateCameraPosition();
     }
 
     setStep(stepIndex) {
@@ -431,10 +479,12 @@ class StudForgeViewer extends StudForgeStudio {
     stepCount(step) { let n = 0; for (const m of this.brickMeshes) if (!m.userData.segment && (m.userData.layer || 0) === step) n++; return n; }
 
     resetView() {
+        this.sharedPose = false;
         if (this.partsTray && window.studForge?.studio?.fitTray) { window.studForge.studio.fitTray(); return; }
         this.spherical.theta = this.home.theta; this.spherical.phi = this.home.phi; this.spherical.radius = this.home.radius;
         this.target.copy(this.homeTarget);
-        this.updateCameraPosition();
+        if (this.explodeProgress && !this.partsTray) { this.explosionBase = {target:this.homeTarget.clone(),zoom:1}; this.fitExplosion(); }
+        else this.updateCameraPosition();
     }
 
     setPresetView(view) {
@@ -499,6 +549,7 @@ class StudForgeViewer extends StudForgeStudio {
         if (this.appliedShift) this.camera.setViewOffset(w, h, 0, this.appliedShift, w, h);   // the dock shift, at the new size
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(w, h);
+        if (this.explodeProgress) this.fitExplosion();
     }
 
     framingRadius() {
@@ -599,8 +650,26 @@ class StudForgeViewer extends StudForgeStudio {
             const w = this.container.clientWidth || 1, h = this.container.clientHeight || 1;
             if (shift) this.camera.setViewOffset(w, h, 0, shift, w, h); else this.camera.clearViewOffset();
         }
-        if (!this.artwork && !this.partsTray && !this.poseActive && !this.motionHover && !this.isDragging && this.explodeProgress === 0 && !this.isStepMode) { this.spherical.theta += 0.0018; this.updateCameraPosition(); }
-        this.renderFrame();
+        if (!this.artwork && !this.partsTray && !this.poseActive && !this.motionHover && !this.isDragging &&
+            this.explodeProgress === 0 && !this.isStepMode && !this.missingMask && !this.sharedPose && !this.reducedMotion?.matches) {
+            this.spherical.theta += .0018;
+            this.updateCameraPosition();
+        }
+        if (!this.missingMask || this.partsTray) return this.renderFrame();
+        // Swap materials only for this render. Hover, articulation, screenshots
+        // and subsequent builds must retain their own materials.
+        this.ghost ||= new THREE.MeshBasicMaterial({color:0x526177,transparent:true,opacity:.09,depthWrite:false});
+        const originals = [];
+        try {
+            this.brickMeshes.forEach((mesh,index) => {
+                if (this.missingMask.has(index)) return;
+                originals.push([mesh,mesh.material]);
+                mesh.material = this.ghost;
+            });
+            this.renderer.render(this.scene,this.camera);
+        } finally {
+            for (const [mesh,material] of originals) mesh.material = material;
+        }
     }
 }
 

@@ -72,8 +72,10 @@
         if (Object.keys(o).length) q += `&o=${b64url.encode(o)}`;
         return q;
     };
-    /** The standalone app URL (works locally and at tonytoubia.com/studforge/index.html, also from inside the portfolio iframe). */
-    const shareLink = (prompt, variant, opts, ref) => { const query = shareQuery(prompt, variant, opts, ref); return query === null ? null : `${location.origin}${location.pathname}?${query}`; };
+    // Embedded links reopen the portfolio route. Standalone installs keep their own path.
+    const sharePath = () => window.parent && window.parent !== window && location.pathname === '/studforge/index.html'
+        ? '/studforge' : location.pathname;
+    const shareLink = (prompt, variant, opts, ref) => { const query = shareQuery(prompt, variant, opts, ref); return query === null ? null : `${location.origin}${sharePath()}?${query}`; };
     const parseShare = () => {
         const sp = new URLSearchParams(location.search);
         const localId = sp.get('build');
@@ -100,7 +102,7 @@
     const syncUrl = (prompt, variant, opts, ref) => {
         try {
             const sp = new URLSearchParams(location.search);
-            sp.delete('preview'); sp.delete('guide'); sp.delete('example'); sp.delete('idea'); sp.delete('v'); sp.delete('o'); sp.delete('ref'); sp.delete('build');
+            sp.delete('pose'); sp.delete('replay'); sp.delete('preview'); sp.delete('guide'); sp.delete('example'); sp.delete('idea'); sp.delete('v'); sp.delete('o'); sp.delete('ref'); sp.delete('build');
             const rest = sp.toString();
             const query = shareQuery(prompt, variant, opts, ref) ?? `build=${encodeURIComponent(resumeId(window.studForge.model, opts))}`;
             history.replaceState(history.state, '', `${location.pathname}?${rest ? rest + '&' : ''}${query}${location.hash}`);
@@ -254,14 +256,56 @@
         const say = (msg) => (sf.toast ? sf.toast(msg) : toast(msg));
 
         // ── Share menu: copy the link, download the card
-        const currentLink = () => shareLink(sf.state.prompt, sf.state.variant, sf.state.opts, refOf());
+        const currentLink = (replay = false) => {
+            const link = shareLink(sf.state.prompt, sf.state.variant, sf.state.opts, refOf());
+            const orbit = sf.viewer?.spherical;
+            if (!link || !orbit) return link;
+            const pose = [orbit.theta % (Math.PI*2), orbit.phi, sf.viewer.explodeProgress]
+                .map(x => Number(x).toFixed(4)).join(',');
+            return link + '&pose=' + pose + (replay === true ? '&replay=1' : '');
+        };
+        const incoming = new URLSearchParams(location.search);
+        let pose = (incoming.has('idea') || incoming.has('ref')) && incoming.get('pose');
+        let animation;
+        function restoreView() {
+            animation?.abort();
+            if (!pose || !sf.viewer?.spherical) return;
+            const fields = pose.split(',');
+            pose = null;
+            if (fields.length!==3 || !fields.every(x => x && Number.isFinite(Number(x)))) return;
+            const [angle,tilt,spread] = fields.map(Number);
+            const viewer = sf.viewer;
+            viewer.sharedPose = true;
+            viewer.spherical.theta = angle % (Math.PI*2);
+            viewer.spherical.phi = Math.min(Math.PI/2.05,Math.max(.05,tilt));
+            viewer.updateCameraPosition();
+            const end = Math.max(0,Math.min(1,spread));
+            const set = fraction => sf.setExplode(fraction,{silent:true});
+            if (incoming.get('replay')!=='1' || viewer.reducedMotion?.matches) return set(end);
+            animation = new AbortController();
+            const controller = animation;
+            const stop = () => controller.abort();
+            for (const event of ['pointerdown','keydown','wheel']) {
+                document.addEventListener(event, stop, {capture:true, passive:true, signal:controller.signal});
+            }
+            const start = performance.now();
+            function tick(t) {
+                if (controller.signal.aborted) return;
+                if (sf.isHome) return stop();
+                const p = Math.max(0,Math.min(1,(t-start)/1600));
+                set(.85*(1-p*p*(3-2*p)));
+                if (p<1) requestAnimationFrame(tick);
+                else stop();
+            }
+            requestAnimationFrame(tick);
+        }
         const shareText = () => (refOf() ? `${sf.model.name} (set ${refOf()}) — ${sf.model.bricks.length} pieces, a real set to build step by step on StudForge` : `${sf.model.name} — ${sf.model.bricks.length} pieces, forged from "${sf.state.prompt}" on StudForge`);
         let sharing = false;
-        const copyLink = async () => {
+        const copyLink = async (replay = false) => {
             if (!sf.model || sharing) return;
             sharing = true;
             try {
-                const url = currentLink();
+                const url = currentLink(replay);
                 if (!url) { say('Custom builds cannot be shared by link yet. Use Download card to share this exact model, or Save to reopen it here.'); return; }
                 const copied = await copyText(url);
                 if (copied) say('Link copied. Anyone can open this build.'); else toast(url);
@@ -291,7 +335,8 @@
             finally { rendering = false; }
         };
         if (sf.shareItem) {
-            sf.shareItem({ id: 'copy-link', icon: '🔗', label: 'Copy link', hint: 'Anyone can open this build', order: 10, onClick: copyLink });
+            sf.shareItem({ id: 'copy-link', icon: '🔗', label: 'Copy link', hint: 'Share this angle and explosion', order: 10, onClick: copyLink });
+            sf.shareItem({ id: 'replay', icon: '↻', label: 'Share assembly replay', hint: 'Watch the pieces snap together', order: 15, onClick: () => copyLink(true) });
             sf.shareItem({ id: 'card', icon: '🖼️', label: 'Download card', hint: 'A PNG to post', order: 20, onClick: downloadCard });
         }
 
@@ -391,6 +436,7 @@
 
         // ── follow every model: the address bar, recent, the Save heart
         sf.on('model', () => {
+            restoreView();
             syncUrl(sf.state.prompt, sf.state.variant, sf.state.opts, refOf());
             noteRecent();
             paintSave();

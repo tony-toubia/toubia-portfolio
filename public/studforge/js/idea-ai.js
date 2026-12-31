@@ -124,9 +124,14 @@
         });
 
         /* ── the engine's vocabulary, so OpenAI maps onto what exists ── */
+        const preferredColors = defaults => {
+            if (!sf.preferVault) return defaults;
+            const palette = sf.collection.palette().filter(name => defaults.includes(name));
+            return palette.length ? palette : defaults;
+        };
         const vocab = () => ({
             builders: ((window.FORGE && window.FORGE.builders) || []).map((b) => ({ kind: b.kind, keys: (b.keys || []).slice(0, 8) })),
-            colors: Object.keys(window.LEGO_COLORS || {}),
+            colors: preferredColors(Object.keys(window.LEGO_COLORS || {})),
             styles: Object.keys((sf.generator && sf.generator.styles) || {}),
         });
         /** What the knowledge base knows about the prompt's subject (real palette, piece budget, top parts), or null. */
@@ -172,7 +177,8 @@
             prompt = String(prompt || '').trim().slice(0, 200);
             const B = window.FORGE && window.FORGE.blueprint;
             if (!prompt || offline || !B) return null;
-            const data = await call({ mode: 'blueprint', prompt, variant, ...B.vocab(), subject: subjectFor(prompt), ...approved }, 'blueprint');
+            const vocabulary = B.vocab();
+            const data = await call({ mode: 'blueprint', prompt, variant, ...vocabulary, colors:preferredColors(vocabulary.colors), subject: subjectFor(prompt), ...approved }, 'blueprint');
             if (!data) return null;
             const v = B.validate(data.blueprint);
             if (!v.ok) { console.warn('StudForge: OpenAI\'s blueprint did not validate:', v.errors.join('; ')); return null; }
@@ -299,6 +305,12 @@
         }
         async function ranked(items) {
             const list=await window.StudForgeRanking?.compare(items)||items;
+            if (sf.preferVault) {
+                for (const item of list) item.vault = sf.collection.compare(item.model);
+                const short = item => item.vault ? item.vault.count-item.vault.have : Infinity;
+                list.sort((a,b) => (a.review?.tier??99)-(b.review?.tier??99) ||
+                    short(a)-short(b) || (a.vault?.estimate??Infinity)-(b.vault?.estimate??Infinity));
+            }
             if(list.length>1&&list[0].review?.tier===0&&list[0].review.summary!=='Limited support data'&&
                 (list[1].review?.tier!==0||list[0].review.score-list[1].review.score>.01)) list[0].suggested=true;
             return list;
@@ -326,6 +338,13 @@
             add('small',(approved.direct ? 'Ready to build' : '3D draft')+'  ·  '+draft.bricks.length+' pcs'+
                 (draft.dims ? '  ·  '+draft.dims.w+' × '+draft.dims.d+' studs' : ''));
             add('strong',concept.name);
+            if (comparison?.vault) {
+                const {have,count,missing,estimate,unknown} = comparison.vault;
+                add('small', `Vault · ${have}/${count} matched` +
+                    (missing.size ? ` · ${missing.size} short ≈ $${estimate.toFixed(2)}` : '') +
+                    (unknown ? ` · ${unknown} to verify` : ''));
+                card.lastElementChild.classList.add('vault-fit');
+            }
             add('p',concept.description);
             if(draft.fittings?.drive){
                 const {size,train}=window.StudForgeTechniques.inspectDrive(draft).drive;
@@ -424,7 +443,7 @@
                 }
                 status.textContent='Finding references and designing new shapes…';
                 const B = window.FORGE && window.FORGE.blueprint;
-                const data = await call({ mode:'concepts', shaped:true, shells:true, prompt, variant, subject:subjectFor(prompt), colors:Object.keys(window.LEGO_COLORS || {}).filter(k=>!k.startsWith('LDRAW_')), referenceImage:referenceImage || undefined, correction }, 'concepts');
+                const data = await call({ mode:'concepts', shaped:true, shells:true, prompt, variant, subject:subjectFor(prompt), colors:preferredColors(Object.keys(window.LEGO_COLORS || {}).filter(k=>!k.startsWith('LDRAW_'))), referenceImage:referenceImage || undefined, correction }, 'concepts');
                 if (mine !== revision || !dialog.open) return;
                 if (!data || !B || !window.StudForgeConcept) { status.textContent = message(); return; }
                 paintReference(data);

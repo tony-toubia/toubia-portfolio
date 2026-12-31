@@ -49,7 +49,21 @@ document.addEventListener('DOMContentLoaded', () => {
     // full screen with ?standalone=1, so the app keeps its own back link (which leaves the frame: target _top).
     if (window.self !== window.top && !/[?&]standalone=1\b/.test(location.search)) document.body.classList.add('in-iframe');
 
-    const viewer = new window.StudForgeViewer('viewport-3d');
+    let viewer;
+    try {
+        viewer = new window.StudForgeViewer('viewport-3d');
+    } catch (error) {
+        document.body.classList.add('home-open','booting','no-renderer');
+        document.getElementById('demo-count').textContent='3D unavailable';
+        const message = document.querySelector('.pitch p:not(.eyebrow)');
+        message.textContent='The 3D workshop could not start. Enable WebGL or try another browser.';
+        const retry = document.getElementById('explode-demo');
+        retry.textContent='Try again';
+        retry.onclick=()=>location.reload();
+        console.error('StudForge viewer', error);
+        return;
+    }
+    if (document.body.classList.contains('booting')) document.body.classList.remove('booting','home-open');
     const pieceImages = new window.StudForgePieceImages(viewer);
     const generator = new window.BrickGenerator();
     const $ = (id) => document.getElementById(id);
@@ -330,6 +344,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function loadBlueprint(model) {
         stopPlay();
         if (homeOpen) closeHome();
+        viewer.sharedPose = false;
+        viewer.missingMask = null;
+        $('exit-mask').hidden = true;
         currentModel = model;
         body.classList.remove('no-model');
         viewer.loadModel(model);
@@ -485,11 +502,11 @@ document.addEventListener('DOMContentLoaded', () => {
     $('btn-next-step').addEventListener('click', () => { stopPlay(); nextStep(); });
     // Play: step through the build from the start (or from where you are), one step at a time.
     let playTimer = 0;
-    function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer = 0; } const b = $('btn-play-step'); if (b) { b.textContent = '▶︎'; b.classList.remove('on'); b.title = 'Play the build'; } }
+    function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer = 0; } const b = $('btn-play-step'); if (b) { b.setAttribute('aria-label','Play the build'); b.classList.remove('on'); b.title = 'Play the build'; } }
     $('btn-play-step').addEventListener('click', () => {
         if (playTimer) { stopPlay(); return; }
         if (viewer.currentStep >= viewer.maxLayer) goStep(0);
-        const b = $('btn-play-step'); b.textContent = '❚❚'; b.classList.add('on'); b.title = 'Pause';
+        const b = $('btn-play-step'); b.setAttribute('aria-label','Pause'); b.classList.add('on'); b.title = 'Pause';
         playTimer = setInterval(() => { if (viewer.currentStep >= viewer.maxLayer) { stopPlay(); return; } goStep(viewer.currentStep + 1); }, 850);
     });
 
@@ -502,8 +519,14 @@ document.addEventListener('DOMContentLoaded', () => {
     // A preset stays marked until the camera is moved by hand.
     viewer.renderer.domElement.addEventListener('pointerdown', () => { for (const x of $('view-seg').children) x.classList.remove('on'); });
     $('btn-cam-reset').addEventListener('click', () => viewer.resetView());
+    window.studForgeAudio.isMuted = store.get('studforge.audio') !== 'on';
     const paintAudio = (muted) => { $('btn-audio').innerHTML = `<span class="mi-ico">${muted ? '🔇' : '🔊'}</span><span class="mi-text">${muted ? 'Sound off' : 'Sound on'}<small>${muted ? 'Click to turn on' : 'Click to mute'}</small></span>`; };
-    $('btn-audio').addEventListener('click', () => paintAudio(window.studForgeAudio.toggleMute()));
+    paintAudio(window.studForgeAudio.isMuted);
+    $('btn-audio').addEventListener('click', () => {
+        const muted = window.studForgeAudio.toggleMute();
+        store.set('studforge.audio',muted?'off':'on');
+        paintAudio(muted);
+    });
     $('btn-keys').addEventListener('click', () => toast('/ prompt · ← → steps · E explode · R reset · Esc close', 4200));
 
     /* ── keyboard ─────────────────────────────────────────────── */
@@ -572,14 +595,23 @@ document.addEventListener('DOMContentLoaded', () => {
         const r = vpCard.getBoundingClientRect(), d = ctlDock.getBoundingClientRect();
         if (!r.height || !d.height) return;
         const cover = Math.max(0, Math.round(r.bottom - d.top));
+        const changed = viewer.bottomPad !== cover + 12;
         viewer.bottomPad = cover + 12;
         viewer.viewShift = isPhone() ? Math.round(cover / 2) : 0;
+        if (changed && viewer.explodeProgress) viewer.fitExplosion();
         vpCard.style.setProperty('--dock-cover', `${cover}px`);
     }
     const resetBtn = $('btn-cam-reset');
+    const modeButton = $('dock-mode');
+    modeButton.onclick = () => {
+        const open = ctlDock.classList.toggle('expanded');
+        modeButton.setAttribute('aria-expanded',String(open));
+        modeButton.textContent = open ? 'Less' : 'Tools';
+    };
     function placeControls() {
         // Phones: the views, parts layout and spin become the dock's tools row, and reset sits by the explode slider.
         if (isPhone()) {
+            $('dock-explode').prepend(modeButton);
             if (cluster.parentElement !== dockTools) dockTools.appendChild(cluster);
             if (resetBtn.parentElement !== $('dock-explode')) $('dock-explode').appendChild(resetBtn);
         } else {
@@ -618,6 +650,10 @@ document.addEventListener('DOMContentLoaded', () => {
         paintHomeChrome(); setSheet(sheet); placeControls();
         emit('home', false);
     }
+    $('exit-mask').onclick = () => {
+        viewer.missingMask = null;
+        $('exit-mask').hidden = true;
+    };
     $('btn-library').addEventListener('click', () => openHome());
     $('btn-to-kit').addEventListener('click', () => { if (currentModel) closeHome(); });
     // Home previews never incur a paid design call. The designer opens for explicit review.
@@ -672,7 +708,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.studForge = {
         viewer, pieceImages, inspectPiece: enlargePiece, generator, forge, reforge, on, emit, registerPanel, dock, widget, showPanel, showTab, goStep, stopPlay, state,
         addSource, showSource, openMake, closeMake, openHome, closeHome, get isHome() { return homeOpen; }, registerEngine, setEngine, shareItem, headerAction, summarySlot, toast, isPhone,
-        setExplode: (v) => setExplode(v, { user: true }),
+        setExplode: (v, options) => setExplode(v, { user: !options?.silent }),
         /** fn(tab) → HTML for the phone sheet's peek line, or null to pass. The first non-null answer wins; all null → the default step line. */
         setPeek(fn) { if (fn && !peekers.includes(fn)) peekers.push(fn); paintPeek(); },
         get engine() { return engines[engine] ? engine : 'quick'; },

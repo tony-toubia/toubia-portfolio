@@ -38,6 +38,24 @@ export function snapshot(stock, catalog, ref) {
         const lines = lots.map(({key,condition,qty}) => ({key,condition,qty}));
         return {ref:{kind,id}, title:'Mixed parts lot', cover:l.key, lines, units:sum(lines)};
     }
+    // A design request is a buyer-reviewed list, not a physical set. Resolve
+    // catalog keys again on the server. Never accept a title, price or photo
+    // from the scene, or manufacture a set copy to hold these requirements.
+    if (kind === 'gaps' && Array.isArray(ref.parts)) {
+        check(!ids && ref.parts.length > 0 && ref.parts.length <= 1000,'Select 1–1,000 part types.');
+        const seen = new Set();
+        const parts = ref.parts.map(({key,qty}) => {
+            check(typeof key==='string' && key.startsWith('p:') && catalog.known.has(key) && !seen.has(key),
+                'Review each part and color.');
+            check(Number.isSafeInteger(qty) && qty>0 && qty<=1000000,'Check requested quantities.');
+            seen.add(key);
+            return {key,qty};
+        });
+        const units = sum(parts);
+        check(units<=1000000,'Split this request into smaller groups.');
+        return {ref:{kind,parts}, title:'Parts for a custom build', cover:parts[0].key,
+            lines:parts.map(p=>({...p,condition:'any',short:p.qty})),units,short:units};
+    }
     check(kind === 'gaps' && ids?.length && new Set(ids).size === ids.length, 'Choose copies with confirmed shortages.');
     // Compare two projections. A potential pick is not an assignment.
     const full = shoppingList({...stock, lots:[]}, catalog, ids);
