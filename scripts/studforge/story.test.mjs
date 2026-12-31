@@ -7,6 +7,8 @@ import { createJourney } from '../../src/app/studforge/journey.js';
 import {
   blue,
   citadel,
+  schoolhouse,
+  fanStand,
   town,
   racer,
   rocket,
@@ -76,14 +78,14 @@ test('the featured blue brick follows a continuous, reversible path from the bin
   const key = [...capture(5).keys()].find((p) => p.c === blue && p.w === 4 && p.d === 2);
   assert.ok(key);
   const samples = [];
-  for (let tick = 64; tick <= 16 * 16; tick++) {
+  for (let tick = 64; tick <= 17 * 16; tick++) {
     const position = tick / 16;
     const m = capture(position).get(key);
     assert.ok(m && Math.hypot(...m.slice(0, 3)) > 0.1, 'visible at ' + position);
     samples.push([position, m]);
   }
   for (const [position, m] of samples.reverse()) assert.deepEqual(capture(position).get(key), m);
-  for (let chapter = 5; chapter < 16; chapter++) {
+  for (let chapter = 5; chapter < 17; chapter++) {
     const before = capture(chapter - 0.00001).get(key),
       after = capture(chapter + 0.00001).get(key);
     assert.ok(
@@ -96,7 +98,7 @@ test('the featured blue brick follows a continuous, reversible path from the bin
 test('the guide separates the actual castle and the completed racer stays on the bridge', () => {
   const capture = captureJourney();
   const fort = capture(8);
-  assert.equal(fort.size, citadel().length + 1);
+  assert.equal(fort.size, citadel().length);
   for (const p of [8.25, 8.5, 8.75, 9]) {
     const guide = capture(p);
     assert.equal(guide.size, fort.size);
@@ -106,94 +108,283 @@ test('the guide separates the actual castle and the completed racer stays on the
   assert.equal(complete.size, kits[0].length);
   assert.ok([...capture(10).keys()].some((p) => p.shape === 'missing'));
   assert.ok(![...complete.keys()].some((p) => p.shape === 'missing'));
-  const city = capture(16);
+  const club = capture(16);
+  assert.equal(club.size, schoolhouse().length);
+  assert.ok([...complete.keys()].some((p) => club.has(p) && p.c === blue && p.w === 4 && p.d === 2));
+  const city = capture(17);
   assert.equal(city.size, complete.size + town().length + kits[4].length);
   for (const piece of complete.keys()) assert.ok(city.has(piece));
 });
 
-test('both printed adapters line up with the four center studs on the same blue brick', () => {
+test('the camera adapter fits the four center studs on the blue brick', () => {
   const capture = captureJourney();
   const blueBrick = [...capture(13).keys()].find(
-    (p) => p.c === blue && p.w === 4 && p.d === 2 && p.h === 1.14,
+    (p) => p.c === blue && p.w === 4 && p.d === 2 && p.h === 1.2,
   );
-  for (const frame of [14, 15]) {
-    const poses = capture(frame);
-    const base = new Matrix4().fromArray(poses.get(blueBrick)).invert();
-    const contacts = [];
-    for (const [piece, transform] of poses) {
-      if (piece.shape !== 'socket') continue;
-      const socket = new Matrix4().fromArray(transform).premultiply(base);
-      const [x, y, z] = socket.elements.slice(12);
-      // Both faces sit flush on top of the brick; socket axes point along the studs.
-      assert.ok(Math.abs(y - piece.h / 2 - blueBrick.h / 2) < 0.00001);
-      assert.ok(Math.abs(socket.elements[5] - 1) < 0.00001);
-      contacts.push([Number(x.toFixed(4)), Number(z.toFixed(4))]);
-    }
-    assert.deepEqual(contacts.sort(), [
-      [-0.5, -0.5],
-      [-0.5, 0.5],
-      [0.5, -0.5],
-      [0.5, 0.5],
-    ]);
+  const poses = capture(14);
+  const base = new Matrix4().fromArray(poses.get(blueBrick)).invert();
+  const contacts = [];
+  for (const [piece, transform] of poses) {
+    if (piece.shape !== 'socket') continue;
+    const socket = new Matrix4().fromArray(transform).premultiply(base);
+    const [x, y, z] = socket.elements.slice(12);
+    // Both faces sit flush on top of the brick; socket axes point along the studs.
+    assert.ok(Math.abs(y - piece.h / 2 - blueBrick.h / 2) < 0.00001);
+    assert.ok(Math.abs(socket.elements[5] - 1) < 0.00001);
+    contacts.push([Number(x.toFixed(4)), Number(z.toFixed(4))]);
   }
+  assert.deepEqual(contacts.sort(), [
+    [-0.5, -0.5],
+    [-0.5, 0.5],
+    [0.5, -0.5],
+    [0.5, 0.5],
+  ]);
 });
 
+test('the lineup uses stepped 2 × 4 figure bases and captures both fixed hinges in the first tower', () => {
+  const stand = fanStand(true);
+  const caps = stand.filter((p) => p.cap);
+  assert.equal(caps.length, 3);
+  for (const [i, p] of caps.entries()) {
+    assert.deepEqual([p.w, p.d, p.studs, p.open], [4, 2, false, true]);
+    const support = stand.find(
+      (q) => q.x === p.x && q.z === p.z && q.studs && Math.abs(q.y + q.h / 2 - p.y + p.h / 2) < 0.00001,
+    );
+    assert.deepEqual([support.w, support.d], [4, 2]);
+    if (i) assert.ok(caps[i - 1].y > p.y);
+  }
+  const fixed = stand.filter((p) => p.shape === 'dualFinger');
+  assert.equal(fixed.length, 2);
+  for (const hinge of fixed) {
+    for (const sign of [-1, 1])
+      assert.ok(
+        stand.some(
+          (p) =>
+            p.x === 0 &&
+            p.w === 4 &&
+            p.d === 2 &&
+            p.studs &&
+            Math.abs(p.y - hinge.y - (sign * (p.h + hinge.h)) / 2) < 1e-6,
+        ),
+      );
+  }
+});
+test('the two locking hinge axes coincide and each socket follows its own stud through a click', () => {
+  const capture = captureJourney();
+  for (const fullStand of [false, true]) {
+    let first;
+    for (const hinge of [0, 11.25, 22.5]) {
+      const poses = capture(15, { frame: 15, yaw: 0.61, pitch: 0.13, hinge, fullStand });
+      assert.equal([...poses.keys()].filter((p) => p.cap).length, fullStand ? 3 : 1);
+      const shapes = (name) => [...poses.keys()].filter((p) => p.shape === name);
+      const joint = shapes('dualFinger'),
+        moving = shapes('singleFinger');
+      assert.deepEqual([joint.length, moving.length, shapes('socket').length], [2, 2, 4]);
+      const point = (part, x, y, z = 0) =>
+        new Vector3(x, y, z).applyMatrix4(new Matrix4().fromArray(poses.get(part)));
+      const contacts = shapes('socket').map((p) => point(p, 0, -p.h / 2));
+      for (const p of moving) {
+        const fixed = joint.find((q) => q.z === p.z);
+        // CAD axis on both leaves is 30 LDU out and 2 LDU down from the top.
+        assert.ok(point(fixed, 1.5, 0.1).distanceTo(point(p, 1.5, 0.1)) < 1e-6);
+        for (const x of [-0.5, 0.5]) {
+          const index = contacts.findIndex((q) => q.distanceTo(point(p, x, 0.2)) < 1e-6);
+          assert.ok(index >= 0, 'one unique socket at each stud');
+          contacts.splice(index, 1);
+        }
+      }
+      const shell = shapes('shell')[0];
+      const pos = point(shell, 0, 0);
+      const axis = point(joint[0], 1.5, 0.1, joint[0].z);
+      if (!first) first = { axis, pos };
+      assert.ok(axis.distanceTo(first.axis) < 1e-6);
+      assert.ok(Math.abs(first.pos.distanceTo(axis) - pos.distanceTo(axis)) < 1e-6);
+      const angle = pos.clone().sub(axis).angleTo(first.pos.clone().sub(axis));
+      assert.ok(Math.abs(angle - (hinge * Math.PI) / 180) < 1e-6);
+    }
+  }
+});
 
 test('the explorer reassembles all the car parts and reveals castle layers in order', () => {
   const capture = captureJourney();
-  const demo = {frame:6,yaw:0,pitch:0,explode:0};
-  const car = capture(6,demo);
-  assert.equal(car.size,kits[0].length);
-  const rotated = capture(6,{...demo,yaw:1.1});
-  const mid = capture(6,{...demo,explode:.5});
-  const loose = capture(6,{...demo,explode:1});
-  assert.equal(loose.size,capture(6).size);
-  for(const [piece,m] of car){
+  const demo = { frame: 6, yaw: 0, pitch: 0, explode: 0 };
+  const car = capture(6, demo);
+  assert.equal(car.size, kits[0].length);
+  const rotated = capture(6, { ...demo, yaw: 1.1 });
+  const mid = capture(6, { ...demo, explode: 0.29 });
+  const loose = capture(6, { ...demo, explode: 1 });
+  assert.equal(loose.size, capture(6).size);
+  for (const [piece, m] of car) {
     assert.ok(rotated.has(piece) && loose.has(piece));
-    assert.notDeepEqual(rotated.get(piece),m);
-    for(const i of [12,13,14])
-      assert.ok(Math.abs((loose.get(piece)[i]+m[i])/2-mid.get(piece)[i])<1e-6);
+    assert.notDeepEqual(rotated.get(piece), m);
+    // The initial movement must be exactly along the local attachment axis.
+    const relative = new Matrix4()
+      .fromArray(m)
+      .invert()
+      .multiply(new Matrix4().fromArray(mid.get(piece)));
+    const [x, y, z] = relative.elements.slice(12);
+    assert.ok(Math.abs(x) < 1e-6 && Math.abs(z) < 1e-6);
+    if (piece.host) assert.ok(y > 0.8);
+    else assert.ok(Math.abs(y - (piece.layer ?? kits[0].find((p) => p.slot).layer) * 0.29) < 1e-6);
   }
-  assert.deepEqual(capture(7,demo),capture(7));
+  assert.deepEqual(capture(7, demo), capture(7));
   const original = capture(8);
-  const redRoof = capture(8,{...demo,frame:8,roof:1});
-  assert.equal(original.size,redRoof.size);
-  assert.ok([...redRoof.keys()].filter(p=>!original.has(p)&&p.c===0xe92314).length>5);
-  assert.deepEqual(capture(8),original);
-  let seen=new Map();
-  for(let step=1;step<=14;step++){
-    const stage=capture(9,{...demo,frame:9,step});
-    assert.ok(stage.size>seen.size);
-    for(const piece of seen.keys())assert.ok(stage.has(piece));
-    seen=stage;
+  const redRoof = capture(8, { ...demo, frame: 8, roof: 1 });
+  assert.equal(original.size, redRoof.size);
+  assert.ok([...redRoof.keys()].filter((p) => !original.has(p) && p.c === 0xe92314).length > 5);
+  assert.deepEqual(capture(8), original);
+  let seen = new Map();
+  for (let step = 1; step <= 14; step++) {
+    const stage = capture(9, { ...demo, frame: 9, step });
+    assert.ok(stage.size > seen.size);
+    for (const piece of seen.keys()) assert.ok(stage.has(piece));
+    seen = stage;
   }
-  assert.equal(seen.size,capture(9).size);
+  assert.equal(seen.size, capture(9).size);
 });
 
-test('chapter easing is reversible and only settles near a chapter',()=>{
-  for(const settled of [false,true]){
-    let last=0;
-    for(let i=0;i<=1600;i++){
-      const raw=i/100, value=storyProgress(raw,settled);
-      assert.ok(Number.isFinite(value)&&value>=last&&value-last<.04);
-      assert.ok(Math.abs(16-value-storyProgress(16-raw,settled))<1e-8);
-      last=value;
+test('chapter easing is reversible and only settles near a chapter', () => {
+  for (const settled of [false, true]) {
+    let last = 0;
+    for (let i = 0; i <= 1700; i++) {
+      const raw = i / 100,
+        value = storyProgress(raw, settled);
+      assert.ok(Number.isFinite(value) && value >= last && value - last < 0.04);
+      assert.ok(Math.abs(17 - value - storyProgress(17 - raw, settled)) < 1e-8);
+      last = value;
     }
-    assert.equal(storyProgress(6.5,settled),6.5);
+    assert.equal(storyProgress(6.5, settled), 6.5);
   }
-  assert.equal(storyProgress(6.15,true),6);
-  assert.ok(storyProgress(6.15,false)>6);
-  assert.equal(storyProgress(6.39,true),storyProgress(6.39,false));
+  assert.equal(storyProgress(6.15, true), 6);
+  assert.ok(storyProgress(6.15, false) > 6);
+  assert.equal(storyProgress(6.39, true), storyProgress(6.39, false));
 });
 
-test('the HERO13 camera envelope uses millimeters at the same pitch as the brick',()=>{
-  const envelope=new Box3();
-  for(const part of cameraMount().filter(p=>p.solid)){
-    const {x,y,z,w,h,d,rot}=part;
-    const transform=new Matrix4().makeRotationFromEuler(new Euler(...rot)).setPosition(x,y,z);
-    const half=new Vector3(w,h,d).multiplyScalar(.5);
-    envelope.union(new Box3(half.clone().negate(),half).applyMatrix4(transform));
+test('the HERO13 camera envelope uses millimeters at the same pitch as the brick', () => {
+  const envelope = new Box3();
+  for (const part of cameraMount().filter((p) => p.solid)) {
+    const { x, y, z, w, h, d, rot } = part;
+    const transform = new Matrix4().makeRotationFromEuler(new Euler(...rot)).setPosition(x, y, z);
+    const half = new Vector3(w, h, d).multiplyScalar(0.5);
+    envelope.union(new Box3(half.clone().negate(), half).applyMatrix4(transform));
   }
-  const mm=envelope.getSize(new Vector3()).multiplyScalar(8).toArray();
-  assert.deepEqual(mm.map(x=>Number(x.toFixed(1))),[71.8,50.8,33.6]);
+  const mm = envelope.getSize(new Vector3()).multiplyScalar(8).toArray();
+  assert.deepEqual(
+    mm.map((x) => Number(x.toFixed(1))),
+    [71.8, 50.8, 33.6],
+  );
+});
+
+test('every model is one stud-connected assembly with clear space for the side fittings', () => {
+  for (const make of [
+    racer,
+    rocket,
+    robot,
+    castle,
+    plane,
+    citadel,
+    schoolhouse,
+    town,
+    fanStand,
+    function lineup() {
+      return fanStand(true);
+    },
+  ]) {
+    const kit = make();
+    const blocks = kit.filter((p) => !p.host);
+    const grid = new Map();
+    const links = new Map(kit.map((p) => [p, new Set()]));
+    const key = (x, y, z) => [x, y, z].join('/');
+    function join(a, b) {
+      links.get(a).add(b);
+      links.get(b).add(a);
+    }
+    for (const p of blocks) {
+      assert.ok([0.4, 1.2, 2].includes(p.h));
+      const x0 = p.x - p.w / 2,
+        z0 = p.z - p.d / 2;
+      assert.ok([x0, z0, p.w, p.d, p.layer].every(Number.isInteger));
+      const y0 = p.y - p.h / 2;
+      assert.ok(
+        Math.abs(y0 - p.layer * 0.4 - (blocks[0].y - blocks[0].h / 2 - blocks[0].layer * 0.4)) < 1e-6,
+      );
+      for (let x = x0; x < x0 + p.w; x++)
+        for (let z = z0; z < z0 + p.d; z++) {
+          for (let y = p.layer; y < p.layer + Math.round(p.h / 0.4); y++) {
+            const cell = key(x, y, z);
+            assert.ok(!grid.has(cell), make.name + ' overlap at ' + cell);
+            grid.set(cell, p);
+          }
+        }
+    }
+    for (const [cell, part] of grid) {
+      const [x, y, z] = cell.split('/').map(Number);
+      if (y !== part.layer) continue;
+      const lower = grid.get(key(x, y - 1, z));
+      if (!lower) continue;
+      assert.ok(lower.studs && lower.order < part.order, make.name + ' bad seat at ' + cell);
+      join(part, lower);
+    }
+    for (const p of kit.filter((p) => p.host)) {
+      const h = p.host;
+      const axis = new Vector3(0, 1, 0).applyEuler(new Euler(...p.rot));
+      if (h.fit === 'side') {
+        const out = new Vector3(...h.out);
+        assert.ok(axis.distanceTo(out) < 1e-6);
+        const center = new Vector3(h.x, h.y + (h.w === 2 ? 0 : 0.1), h.z).addScaledVector(out, 0.5 + p.h / 2);
+        assert.ok(center.distanceTo(new Vector3(p.x, p.y, p.z)) < 1e-6);
+        assert.equal(h.w, p.w);
+        for (let x = h.x - h.w / 2; x < h.x + h.w / 2; x++)
+          for (let layer = h.layer; layer < h.layer + Math.round(h.h / 0.4); layer++)
+            assert.ok(!grid.has(key(x + out.x, layer, h.z - 0.5 + out.z)));
+      } else {
+        assert.equal(h.fit, 'axle');
+        assert.equal(p.shape, 'tire');
+        assert.equal(p.x, h.x);
+        assert.equal(p.y, h.y);
+        assert.ok(Math.abs(axis.z - Math.sign(p.z)) < 1e-6);
+        assert.ok(Math.abs(p.z) - p.h / 2 < h.d / 2 + 0.8);
+        for (const b of blocks) {
+          if (Math.abs(p.z - b.z) >= (p.h + b.d) / 2) continue;
+          const dx = Math.max(0, Math.abs(p.x - b.x) - b.w / 2);
+          const dy = Math.max(0, Math.abs(p.y - b.y) - b.h / 2);
+          assert.ok(Math.hypot(dx, dy) >= p.w / 2 - 1e-6, make.name + ' obstructed wheel');
+        }
+      }
+      join(h, p);
+    }
+    const reached = new Set([kit[0]]);
+    for (const p of reached) for (const neighbor of links.get(p)) reached.add(neighbor);
+    assert.equal(reached.size, kit.length, make.name + ' detached group');
+  }
+});
+test('both robot eyes have dedicated forward studs and smooth outer faces', () => {
+  const eyes = robot().filter((p) => p.c === 0x17c5c9);
+  assert.equal(eyes.length, 2);
+  for (const eye of eyes) {
+    assert.equal(eye.studs, false);
+    assert.equal(eye.host.fit, 'side');
+    assert.deepEqual(eye.host.out, [0, 0, 1]);
+    assert.equal(matchPieces([eye.host], [{ ...eye.host, fit: undefined, out: undefined }]).pairs.length, 0);
+  }
+});
+test('the explorer and the finished car use the same fitted poses including the blue engine cover', () => {
+  const capture = captureJourney();
+  for (const poses of [capture(6, { frame: 6, explode: 0, yaw: 0, pitch: 0 }), capture(13), capture(17)]) {
+    const rootPiece = kits[0][0];
+    const root = new Matrix4()
+      .fromArray(poses.get(rootPiece))
+      .multiply(new Matrix4().makeTranslation(-rootPiece.x, -rootPiece.y, -rootPiece.z));
+    for (const p of kits[0]) {
+      const part = p.slot
+        ? [...poses.keys()].find((q) => q.c === blue && q.w === 4 && q.h === 1.2 && q.d === 2)
+        : p;
+      const actual = new Matrix4().fromArray(poses.get(part));
+      const expected = new Matrix4()
+        .makeRotationFromEuler(new Euler(...p.rot))
+        .setPosition(p.x, p.y, p.z)
+        .premultiply(root);
+      assert.ok(actual.elements.every((v, i) => Math.abs(v - expected.elements[i]) < 1e-6));
+    }
+  }
 });
