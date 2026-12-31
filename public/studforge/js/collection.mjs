@@ -4,7 +4,7 @@ import { addCopy, addLot, addLots, checkCollection, countItem, copyNeeds, discov
     inventoryCatalog, loosePool, needs, physicalSet, release, reviewCount, shortageCSV, transfer,
     addPartial, compareVersions, fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList } from './collection-core.mjs?v=3';
 import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=8';
-import { marketplace } from './market.mjs?v=17';
+import { marketplace } from './market.mjs?v=18';
 import { forPlanning } from './bounty-match.mjs?v=2';
 import { listable } from './market-core.mjs?v=5';
 import { imageLookup, inventoryColors } from './collection-images.mjs?v=1';
@@ -68,6 +68,7 @@ function init() {
     document.body.append(modal);
     const view = modal.querySelector('#stock-view'), nav = modal.querySelector('nav'), msg = modal.querySelector('#stock-msg');
     const panel = sf.registerPanel({id:'collection', title:'PHYSICAL COLLECTION', group:'parts', order:10});
+    const compactTabs = {overview:'Vault', sets:'Sets', loose:'Parts', market:'Market', builds:'Builds', backup:'Files'};
     const tabs = { overview:'Vault', sets:'My sets', loose:'Loose parts', market:'Marketplace', builds:'What can I build?', backup:'Import & export' };
     const api = accounts(), login = modal.querySelector('#stock-login');
     const membershipPanel=membership({api,view,button,escape});
@@ -350,8 +351,8 @@ function init() {
         paintPanel();
         sf.buy?.refresh();
         if (db) {
-            document.querySelector('#my-gaps span').textContent = openShortages().length ?
-                fmt(openShortages().length)+' sets with verified gaps' : 'See builds just 1–10 pieces away';
+            document.getElementById('my-gaps').textContent = openShortages().length ?
+                fmt(openShortages().length)+' sets with verified gaps' : 'Find nearly complete sets';
         }
     }
     const design = () => sf.isHome ? sf.featured?.model : sf.model;
@@ -382,18 +383,25 @@ function init() {
     }
     function overview() {
         const free = [...loosePool(available()).values()].reduce((a,b)=>a+b,0);
-        const card = (action,heading,sub) => button(action,`<strong>${heading}</strong><span>${sub}</span>`);
+        const copies=stock().copies.length;
         const model = design();
-        return `<div class="vault-grid">
-            ${card('sets','My sets',fmt(stock().copies.length)+' copies · Add or count')}
-            ${card('loose','Loose bricks',fmt(free)+' available · Manage bins')}
-            ${card(cameraPilot?'scanNow':'pick',cameraPilot?'Scan bricks':'Add loose bricks',cameraPilot?'Review a photo on this device':'Find a part by number or color')}
-            ${card('builds','What can I build?','See your closest matches')}
-            ${card('shortages','Almost there',openShortages().length?fmt(openShortages().length)+' sets with verified gaps':'See builds just 1–10 pieces away')}
-            ${model ? card('match','Check this build',escape(model.name)) : ''}
-        </div>
-        <p>Only loose bricks count toward another build. Open a set’s settings to move its pieces back to a bin. Sale stock and holds stay separate.</p>
-        <div class="stock-actions">${button('find','Add a set','','stock-primary')}${button('backup','Import or export')}</div>`;
+        const gaps=openShortages().length;
+        const add = cameraPilot ? button('scanNow','Scan bricks') : button('pick','Add loose bricks');
+        return `<section class="stock-progress vault-start">
+            <h3>${free ? fmt(free)+' loose bricks available' : copies ? fmt(copies)+' sets in your Vault' : 'Add your first bricks'}</h3>
+            <p>${free ? 'Find builds that fit the pieces you have.' : 'Add a set by number or count loose bricks to see what you can build.'}</p>
+            <div class="stock-actions">
+            ${free ? button('builds','Find matching builds','','stock-primary') : ''}
+            ${button('find','Add a set','',free?'':'stock-primary')}${add}
+            </div>
+        </section>
+        ${model || free || copies ? `<div class="stock-actions">
+            ${model ? button('match','Check '+escape(model.name)) : ''}
+            ${gaps || free ? button('shortages',gaps ? fmt(gaps)+' sets with missing pieces' : 'Nearly complete builds') : ''}
+        </div>` : ''}
+        <details><summary>How matching works</summary>
+            <p>Only loose bricks count toward another build. Move pieces from a set back to a bin to reuse them. Sale stock and holds stay separate.</p>
+        </details>`;
     }
     function matchScreen() {
         const model = design();
@@ -404,30 +412,31 @@ function init() {
         const missingRows = rows.filter(row=>row.key && row.qty>row.have);
         const unresolved = rows.filter(row=>!row.key);
         const canTrade = !cloud || provider==='passkey';
-        const add = cameraPilot ? button('scanNow','Scan bricks') : button('pick','Add loose bricks');
+        const countFirst = !stock().lots.length && missing.size > 0;
+        const add = button(cameraPilot?'scanNow':'pick', cameraPilot?'Scan bricks':'Add loose bricks', '', countFirst?'stock-primary':'');
         const label = missing.size ? fmt(missing.size)+' unmatched' : unknown?'Check the remaining pieces':'Ready to build';
         return `<section class="vault-meter">
             <strong style="--percent:${percent}%">${percent}%</strong>
             <div><small>${escape(model.name)}</small><h3>${label}</h3>
             <p>${fmt(have)} of ${fmt(count)} in your loose stock${unknown?' · '+fmt(unknown)+' to verify':''}</p></div>
         </section>
-        <p>Only exact matches count. Sets, holds and sale stock stay separate.</p>
-        <div class="stock-actions">${add}${button('find','Add a set')}${missing.size ? button('showGaps','See gaps in 3D') : ''}</div>
-        ${!stock().lots.length?'<p>Start with one loose part or import a list. Unmatched pieces may already be in your collection.</p>':''}
+        <p>${countFirst?'Count loose bricks first to avoid buying pieces you own.':'Only exact matches count. Sets, holds and sale stock stay separate.'}</p>
+        <div class="stock-actions">${add}${missing.size ? button('showGaps','See gaps in 3D') : ''}</div>
         ${unknown?`<details class="stock-progress"><summary>${fmt(unknown)} pieces need verification</summary>
             <p>Excluded from requests and pricing. Verify the mold and color separately.</p>
             ${unresolved.map(r=>`<p>#${escape(r.part)} · ${escape(r.color)} × ${fmt(r.qty)}</p>`).join('')}</details>`:''}
-        ${missingRows.length?`<h3>Review ${fmt(missingRows.length)} part and color combinations</h3>
+        ${missingRows.length?`<details class="stock-progress"><summary>Review ${fmt(missingRows.length)} part and color combinations</summary>
             ${list(missingRows,r=>`<div class="stock-row">${itemLabel(r.key)}
                 <span class="stock-meta">${fmt(r.have)} / ${fmt(r.qty)}</span>
                 ${canTrade?button('requestLine','Find '+fmt(r.qty-r.have),r.key):''}</div>`,
                 '')}
+            </details>
             <div class="vault-checkout">
                 <b>≈ $${estimate.toFixed(2)} for ${fmt(missing.size)} pieces</b>
                 <p>Parts estimate only. US shipping and fees are extra.</p>
                 <div class="stock-actions">
-                    ${cloud && provider==='passkey'?button('shopBuild','Compare member lots','','stock-primary'):''}
-                    ${canTrade?button('wantBuild','Review bounty','','stock-primary'):''}
+                    ${cloud && provider==='passkey'?button('shopBuild','Compare member lots','',countFirst?'':'stock-primary'):''}
+                    ${canTrade?button('wantBuild','Review bounty','',countFirst || (cloud && provider==='passkey')?'':'stock-primary'):''}
                     ${button('exportBuild','Download list')}
                 </div>
             </div>` : button('showGaps','Open build','','stock-primary')}`;
@@ -767,7 +776,7 @@ function init() {
     async function startScan() {
         if(!cameraPilot || !['loose','check'].includes(page)) return;
         const origin=page;
-        const {loosePhoto,kitScan,countScan}=await import('./loose-photo.mjs?v=3');
+        const {loosePhoto,kitScan,countScan}=await import('./loose-photo.mjs?v=4');
         if (!modal.open || page!==origin) return;
         const kit=origin==='check'?kitScan(catalog,current()):null;
         if(kit && held(kit.id)) throw Error('This set is reserved.');
@@ -952,7 +961,12 @@ function init() {
         modal.dataset.page=page;
         modal.querySelector('#stock-title').textContent = page === 'market' ? 'Marketplace' : 'My Brick Vault';
         const active = {scan:'loose',check:'sets', add:'sets', partial:'sets', shopping:'sets',returnItem:'sets',editCopy:'sets', find:'sets', editLot:'loose', newLot:'loose', pick:'loose'}[page] || page;
-        nav.innerHTML = Object.entries(tabs).filter(([k])=>k!=='market'||!cloud||provider==='passkey').map(([k,label]) => button(k,label,'',active===k?'active':'')).join('');
+        nav.innerHTML = Object.entries(tabs).filter(([k])=>k!=='market'||!cloud||provider==='passkey').map(([k,label]) =>
+            button(k,`<span class="full-tab">${label}</span><span class="short-tab">${compactTabs[k]}</span>`,'',active===k?'active':'')).join('');
+        for (const tab of nav.querySelectorAll('button')) {
+            tab.title=tabs[tab.dataset.act];
+            if (tab.dataset.act===active) tab.setAttribute('aria-current','page');
+        }
         const selectedTab=nav.querySelector('.active');
         if (selectedTab && nav.scrollWidth>nav.clientWidth) {
             nav.scrollLeft=selectedTab.offsetLeft-(nav.clientWidth-selectedTab.offsetWidth)/2;

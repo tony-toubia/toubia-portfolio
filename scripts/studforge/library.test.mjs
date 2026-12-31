@@ -71,3 +71,19 @@ test('the library is the home screen on every visit unless a share link names a 
  // Earlier visits and a saved last kit no longer skip the library; the last kit is offered there instead.
  assert.equal(core.shouldBrowseOnStart('', '1','6285-1'),true);
 });
+
+test('library ranks literal matches first and understands related kit terms without relaxing tags',()=>{
+ const entries=[
+  {name:'Knight castle',ref:'101-1',tags:['Real set']},
+  {name:'Medieval Market',ref:'120-1',tags:['Saved']},
+  {name:'Freight train',ref:'103-1',tags:['Real set']},
+ ];
+ const hits=(q,tags)=>plain(core.searchEntries(entries,q,tags).map(e=>e.name));
+ assert.deepEqual(hits('show me medieval sets'),['Medieval Market','Knight castle']);
+ assert.deepEqual(hits('fortresses',['Saved']),['Medieval Market']);
+ assert.deepEqual(hits('fortress',['Real set']),['Knight castle']);
+ assert.deepEqual(hits('a medieval castle',['Real set']),['Knight castle']);
+ assert.deepEqual(hits('locomotives'),['Freight train']);
+ assert.deepEqual(hits('#103-1'),['Freight train']);
+ assert.deepEqual(hits('blue locomotive'),[]);
+});

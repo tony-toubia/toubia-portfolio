@@ -10,7 +10,7 @@ import { hoseLength } from './community-previews.mjs';
 // separately versioned module used for offline previews.
 const context = vm.createContext({ console, URLSearchParams, AbortController, studForgeAudio: { playBrickSnap() {} } });
 context.self = context.window = context;
-for (const file of ['vendor/three.min.js', 'js/brick-builder.js', 'js/contact-pass.js', 'js/viewer.js', 'js/piece-images.js', 'js/piece-inspector.js']) {
+for (const file of ['vendor/three.min.js', 'js/abs-plastic.js', 'js/brick-batches.js', 'js/brick-builder.js', 'js/contact-pass.js', 'js/viewer.js', 'js/piece-images.js', 'js/piece-inspector.js']) {
     vm.runInContext(fs.readFileSync('public/studforge/' + file, 'utf8'), context, { filename: file });
 }
 const { THREE, StudForgeViewer: Viewer, StudForgeContactPass: Contacts } = context;
@@ -52,6 +52,7 @@ test('idea preview uses the fitted orientations from the viewer for pins and pan
     const b={partId:'4274',baked:true,geometryId:'4274',x:4,y:2,z:1,matrix:[0,0,-1,0,1,0,1,0,0]};
     let captured;
     const fake={
+        syncQuality(){},
         renderer:{getContext:()=>({isContextLost:()=>true})},
         brickBuilder:{createBrickMesh(){return new THREE.Group();}},
         createPlacement(part,layer){
@@ -101,7 +102,11 @@ test('studio finishes apply once, including double-sided clones, without mutatin
     const rgb = body.color.toArray();
     assert.deepEqual(twin.color.toArray(), rgb);
     assert.ok(tire.roughness > body.roughness && tire.clearcoat === 0);
-    assert.equal(glass.depthWrite, false);
+    assert.equal(glass.depthWrite, true); // nearest physical surface wins, even within one mesh
+    assert.equal(glass.transmission,.92);
+    assert.equal(glass.ior,1.49);
+    assert.equal(body.ior,1.54);
+    assert.equal(body.clearcoat,1);
     assert.ok(glass.transmission > 0);
     assert.equal(metal.metalness, original.metalness);
     assert.equal(metal.roughness, original.roughness);
@@ -123,7 +128,9 @@ test('camera-only frames use one model draw, reuse the depth target and preserve
     assert.equal(draws[1].scene, pass.scene);
     assert.equal(draws[1].target, null);
     assert.equal(renderer.shadowMap.autoUpdate, true);
-    assert.equal(target.texture.encoding, THREE.sRGBEncoding);
+    assert.equal(target.texture.colorSpace, THREE.LinearSRGBColorSpace);
+    assert.equal(target.texture.type, THREE.HalfFloatType);
+    assert.equal(target.samples,4);
     assert.equal(target.depthTexture.type, THREE.UnsignedIntType);
     viewer.camera.setViewOffset(960, 540, 0, 48, 960, 540);
     viewer.renderFrame();
@@ -205,7 +212,7 @@ test('catalog photos use exact molds, independent physical colors and explicit f
     const studio = Object.assign(Object.create(Studio.prototype), {brickBuilder:new Builder({palette:Object.create(palette)})});
     const entry = {geometry:new THREE.BoxGeometry(), details:[]};
     const mesh = studio.mesh({item, entry});
-    assert.ok(mesh.material.color.equals(new THREE.Color(item.hex).convertSRGBToLinear()));
+    assert.ok(mesh.material.color.equals(new THREE.Color(item.hex)));
     assert.equal(palette['inventory-0'], undefined);
     assert.equal(studio.mesh({item, entry:{...entry, details:[{colorKey:'RED', geometry:entry.geometry}]}}), null);
     assert.equal(studio.mesh({brick:{partId:'missing', color:'BLACK', baked:true}}), null);
@@ -521,4 +528,91 @@ test('offscreen contact shading respects the destination and capture restores th
         const p = new THREE.Vector3(x,y,z).project(studio.camera);
         assert.ok(Math.max(Math.abs(p.x), Math.abs(p.y)) <= .871);
     }
+});
+
+test('quality aliases and physical thickness are isolated from the performance tier',()=>{
+    assert.equal(Viewer.mode('high'),'photoreal');
+    assert.equal(Viewer.mode('lite'),'performance');
+    assert.equal(Viewer.mode('constructor'),null);
+    const palette={BLUE:{hex:'#69b9ec',category:'Transparent'}};
+    const high=new Builder({quality:'photoreal',palette});
+    const low=new Builder({quality:'performance',palette});
+    const wide=high.bakedMaterial('BLUE','plastic',2);
+    assert.equal(wide.thickness,1.6);
+    assert.equal(wide.attenuationDistance,2.3);
+    assert.ok(wide.attenuationColor.equals(new THREE.Color('#69b9ec')));
+    assert.equal(high.bakedMaterial('BLUE').thickness,.8);
+    assert.equal(low.getMaterial('BLUE').transmission,0);
+    assert.equal(low.getMaterial('BLUE').depthWrite,false);
+});
+
+test('one opaque batch spans dyes and restores pick targets after steps, highlighting and a render exception',()=>{
+    const parent=new THREE.Group();
+    const builder=new Builder({palette:{RED:{hex:'#ee0000'},BLUE:{hex:'#0011ee'},CLEAR:{hex:'#99eeff',category:'Transparent'}}});
+    const geometry=new THREE.BoxGeometry();
+    const meshes=['BLUE','RED','RED','BLUE','CLEAR'].map((color,i)=>{
+        const m=new THREE.Mesh(geometry,builder.getMaterial(color));
+        m.position.x=i; parent.add(m);
+        return m;
+    });
+    meshes[3].scale.x=-1;
+    const batches=new context.StudForgeBatches(parent,meshes);
+    assert.equal(batches.groups.length,1);
+    const {batch}=batches.groups[0];
+    const slot=i=>{const mat=new THREE.Matrix4(); batch.getMatrixAt(i,mat); return mat.elements[12];};
+    batches.begin();
+    assert.equal(batch.count,3);
+    assert.ok(batch.instanceColor.getZ(0)>batch.instanceColor.getX(0));
+    assert.notEqual(batch.instanceColor.getX(1),batch.instanceColor.getX(2));
+    assert.equal(meshes[3].layers.mask,1);
+    assert.equal(meshes[4].layers.mask,1);
+    batches.end();
+    meshes[0].visible=false;
+    batches.begin(); assert.equal(slot(0),1); batches.end();
+    meshes[0].visible=true;
+    meshes[1].material=meshes[1].material.clone();
+    batches.begin(); assert.equal(slot(0),0); assert.equal(slot(1),2); assert.equal(meshes[1].layers.mask,1); batches.end();
+    const {viewer,renderer}=renderHarness();
+    viewer.batches=batches;
+    renderer.render=()=>{throw Error('draw failed');};
+    assert.throws(()=>viewer.renderFrame(),/draw failed/);
+    assert.ok(meshes.every(m=>m.layers.mask===1));
+    assert.equal(batch.visible,false);
+    assert.equal(renderer.shadowMap.autoUpdate,true);
+    batches.dispose();
+    assert.equal(parent.children.length,5);
+});
+
+test('surface coordinates follow the stud cap and frost only the slanted roof',()=>{
+    const builder=new Builder();
+    const part={id:'roof', isSlope:true, width:2, length:2};
+    const g=builder.merge([builder.slopeGeometry(2,2,1.2,1,.3),builder.studGeometry(.28).translate(0,1.2,-.5)]);
+    context.StudForgeABS.prepare(g,part);
+    const {sfFace,normal,uv}=g.attributes;
+    assert.equal(sfFace.count,uv.count);
+    assert.ok(sfFace.array.includes(1));
+    assert.equal(sfFace.array.filter(x=>x===2).length,6);
+    for(let i=0;i<sfFace.count;i++) {
+        if(sfFace.getX(i)===1) assert.ok(normal.getY(i)>.98);
+        if(sfFace.getX(i)===2) assert.ok(normal.getY(i)>.2 && normal.getY(i)<.97);
+    }
+});
+
+test('macro tessellation is bounded and uses a different cache entry from a dense kit',()=>{
+    const old=context.LEGO_PARTS;
+    const part={id:'3003',width:2,length:2,height:1.2,hasStuds:true};
+    context.LEGO_PARTS={'3003':part};
+    try {
+        const high=new Builder(), low=new Builder({quality:'performance'});
+        const brick={partId:'3003'};
+        high.fitDetail([brick]);
+        const close=high.getGeometry(part);
+        high.fitDetail(Array(96).fill(brick));
+        const regular=high.getGeometry(part);
+        low.fitDetail([brick]);
+        assert.ok(close.attributes.position.count>regular.attributes.position.count);
+        assert.ok(low.getGeometry(part).attributes.position.count<regular.attributes.position.count);
+        high.fitDetail([brick]);
+        assert.equal(high.getGeometry(part),close);
+    } finally {context.LEGO_PARTS=old;}
 });

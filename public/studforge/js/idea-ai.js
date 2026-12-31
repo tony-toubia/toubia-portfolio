@@ -4,7 +4,7 @@
     const KEY = 'studforge.ai.v1', ROUTE = '/api/studforge/idea';
     const MODES = ['off', 'brief', 'design'];
     // Existing AI preferences migrate to the common preview-first designer.
-    const readPref = () => { try { const v = localStorage.getItem(KEY); return v === 'on' || v === 'brief' || v === 'design' ? 'design' : 'off'; } catch { return 'off'; } };
+    const readPref = () => { try { return localStorage.getItem(KEY) === 'off' ? 'off' : 'design'; } catch { return 'design'; } };
     const savePref = (mode) => { try { localStorage.setItem(KEY, mode === 'brief' ? 'on' : mode); } catch { /* private mode */ } };
 
     const css = `
@@ -45,13 +45,7 @@
 .sfconcept-card img { display:block; width:100%; aspect-ratio:1; border-radius:9px; background:#d1ddec; }
 .sfconcept-card small { color:#b9ccec; display:block; margin-top:12px; font:600 11px/1.4 var(--font-mono); }
 .sfconcept-card[aria-pressed="true"] small { color:#ffd500; }
-.sfconcept .sfconcept-paths { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:12px 0 0; }
-.sfconcept-paths small { flex:1 1 245px; color:#b0bfd5; font-size:12px; line-height:1.35; padding:0 8px; }
-.sfconcept-paths button { font-size:14px; padding:9px 12px; }
-.sfconcept-paths button:not([disabled]) { min-height:44px; }
-.sfconcept-paths button.sfconcept-custom:not([aria-pressed=true]) { color:#ffdf59; border-color:#8c7732; }
 .sfconcept .sfconcept-actions:not(:has(> button:not([hidden]))) { display:none; }
-.sfconcept-paths button[aria-pressed=true] { color:#ffe477; border-color:#d1ad38; background:#322d24; }
 .sfconcept .sfconcept-actions { position:sticky; bottom:-24px; background:#101a2cf7; padding:13px 0; border-top:1px solid #2d415d; }
 .sfconcept .sfconcept-reference:empty { display:none; }
 .sfconcept .sfconcept-reference img { max-height:92px; max-width:116px; padding:6px; }
@@ -66,7 +60,6 @@
 .sfconcept-card strong { display: block; margin-top: 10px; font-size: 16px; }
 .sfconcept-card p { font-size: 12px; margin: 8px 0; }
 .sfconcept .sfconcept-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
-.sfconcept .sfconcept-other { margin-right:auto; color:#c8daff; background:transparent; }
 .sfconcept .sfconcept-build { background: #ffd500; color: #182234; font-weight: 700; border-color: #ffd500; }
 .sfconcept .sfconcept-reference { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .sfconcept-reference img { max-width: 260px; max-height: 150px; padding: 10px; background: #fff; border-radius: 8px; object-fit: contain; }
@@ -75,8 +68,6 @@
 .sfconcept .sfconcept-checks { padding: 10px 12px; margin: 10px 0; border: 1px solid #52627b; border-radius: 8px; font-size: 12px; }
 .sfconcept-checks summary { cursor: pointer; font-weight: 600; }
 .sfconcept-checks ul { margin: 10px 0 0; padding-left: 18px; }
-.sfconcept-local-go { background: #24314a; color: #e8eef7; border: 1px solid #52627b; }
-.sfconcept-preview-go { white-space: nowrap; }
 @media (max-width: 600px) { .sfconcept { padding: 16px; } .sfconcept h2 { font-size: 21px; } .sfconcept .sfconcept-cards { grid-template-columns: 1fr; } .sfconcept-preview-go { order: 3; flex: 1; height: 46px; font-size: 13px; } }
 @media(max-width:600px) {
     .sfconcept .sfconcept-actions { bottom:-16px; gap:6px; }
@@ -91,7 +82,6 @@
     .sfconcept .sfconcept-card small { margin-top:6px; }
     .sfconcept .sfconcept-actions { background:#101a2c; }
     .sfconcept .sfconcept-reference img { max-height:65px; }
-    .sfconcept-paths small { padding:4px 0; }
 }
 `;
 
@@ -105,14 +95,14 @@
 
         // Keep old preferences while delaying authentication until an AI request.
         const ENGINE_MODE = { quick: 'off', plan: 'design', design: 'design' }, MODE_ENGINE = { off: 'quick', brief: 'design', design: 'design' };
-        const designE = sf.registerEngine({ id: 'design', icon: '✨', label: 'Preview ideas', short: 'Preview ideas', hint: 'Choose a reference-based sketch, then build the details', tiny: 'Reference → sketch → build', order: 10 });
-        let unlocked = false;
+        const designE = sf.registerEngine({ id: 'design', icon: '✨', label: 'AI designer', short: 'AI', hint: 'Choose a reference-based sketch, then build the details', tiny: 'Reference → sketch → build', order: 10 });
+        let unlocked = false, activeRequest;
         designE.setLocked(false);
         const gate = window.studForgeGate;
         if (gate?.status) gate.status().then(s=>{
             unlocked=!!s.unlocked;
             const label=document.getElementById('home-ai-status');
-            if (label) label.textContent=s.configured===false?'Setup required':unlocked?'Custom 3D · unlocked':'Custom 3D · password';
+            if (label) label.textContent=s.configured===false?'AI design is unavailable. Explore the library for free builds.':unlocked?'Your prompt goes to OpenAI and uses credits.':'Uses OpenAI credits. Designer password required.';
             if (s.configured===false) offline=true;
         });
         const setMode = (m) => { mode = MODES.includes(m) ? m : 'brief'; savePref(mode); if (sf.engine !== MODE_ENGINE[mode]) sf.setEngine(MODE_ENGINE[mode]); paintTake(sf.model); };
@@ -148,22 +138,23 @@
             if(payload.mode==='concepts'&&window.StudForgeTechniques?.inspectDrive){payload.drives=1;payload.gears=1;}
             const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 130000);
             try {
+                activeRequest = controller;
                 const res = await fetch(ROUTE, { method: 'POST', signal: controller.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
                 // 404/405/501...: no such route on this server (static hosting); stop asking for the session.
                 const data = await res.json().catch(() => null);
                 lastReason = data && (data.reason || data.error) || (!res.ok ? 'unavailable' : '');
                 if (res.status === 404 || res.status === 405 || res.status === 501) { offline = true; return null; }
                 if (!data || data.source !== 'openai' || !data[field]) {
-                    if (data && data.reason === 'no-key') { offline = true; console.info('StudForge: OpenAI not configured on this server, forging locally.'); }
+                    if (data && data.reason === 'no-key') { offline = true; console.info('StudForge: OpenAI not configured on this server.'); }
                     else if (data && data.reason) console.info(`StudForge: no ${field} from OpenAI (${data.reason}).`);
                     return null;
                 }
                 return data;
             } catch {
                 lastReason = 'unreachable';
-                if (!offline) console.info('StudForge: idea route unreachable, forging locally.');
+                if (!controller.signal.aborted) console.info('StudForge: idea route unreachable.');
                 return null;
-            } finally { clearTimeout(timer); }
+            } finally { clearTimeout(timer); if (activeRequest === controller) activeRequest = null; }
         }
         /** Ask the route for a brief. Resolves to the brief, or null for "forge locally". */
         async function ask(prompt) {
@@ -187,15 +178,40 @@
 
         /* ── intercept the FORGE button and Enter: ask first, then forge with the brief or the blueprint ── */
         const btn = document.getElementById('btn-generate'), input = sf.promptInput;
-        const previewButton = document.createElement('button'); previewButton.id = 'btn-preview-ideas'; previewButton.type = 'button'; previewButton.className = 'forge-btn sfconcept-preview-go'; previewButton.textContent = 'PREVIEW IDEAS'; previewButton.title = 'Choose the look and real reference before building';
-        if (btn.parentNode) btn.parentNode.insertBefore(previewButton, btn);
-        const paintGenerate = () => { btn.classList.remove('sfconcept-local-go'); if (mode === 'off') { btn.classList.add('sfconcept-local-go'); btn.textContent = 'QUICK BUILD'; btn.title = 'Build instantly with local shapes; use Preview ideas for reference-based design'; } else { btn.textContent = 'PREVIEW IDEAS'; btn.title = 'Review a sketch before building'; } previewButton.hidden = enabled(); };
+        const paintGenerate = () => {
+            btn.textContent = enabled() ? 'Generate with AI' : 'QUICK BUILD';
+            btn.title = enabled() ? 'Send your idea to OpenAI and review designs' : 'Build on this device';
+        };
         input.addEventListener('input', () => { if (!busy) paintGenerate(); });
         sf.on('engine', () => { if (!busy) paintGenerate(); }); sf.on('model', () => { if (!busy) paintGenerate(); });
-        const restore = () => { btn.disabled = false; previewButton.disabled = false; btn.classList.remove('sfai-asking'); sf.setPrompt(input.value); paintGenerate(); };
+        const restore = () => { btn.disabled = false; btn.classList.remove('sfai-asking'); sf.setPrompt(input.value); paintGenerate(); };
         const wait = (label) => { busy = true; btn.disabled = true; btn.classList.add('sfai-asking'); btn.innerHTML = `<span class="sfai-spark">✨</span> ${label}`; };
         const dialog = document.createElement('dialog'); dialog.className = 'sfconcept'; dialog.setAttribute('aria-labelledby', 'sfconcept-title');
-        dialog.innerHTML = `<button type="button" class="sfconcept-close" aria-label="Close idea previews">✕</button><h2 id="sfconcept-title">Choose your build</h2><p class="sfconcept-intro"></p><div class="sfconcept-fields"><div><label for="sfconcept-prompt">Your idea</label><textarea id="sfconcept-prompt" placeholder="Describe the subject or add details for your photo" maxlength="200"></textarea></div><div><label for="sfconcept-image">Reference image · optional</label><input id="sfconcept-image" type="file" accept="image/png,image/jpeg,image/webp"></div></div><div class="sfconcept-paths"><button type="button" class="sfconcept-instant">Ready builds</button><button type="button" class="sfconcept-custom">Custom 3D · AI</button><small>Mosaics stay on this device. AI uses a separate designer password and sends your description and selected image to OpenAI. Named subjects may use web search.</small></div><p class="sfconcept-status" role="status" aria-live="polite"></p><div class="sfconcept-reference"></div><div class="sfconcept-cards"></div><div class="sfconcept-actions"><button type="button" class="sfconcept-other">Custom 3D · AI</button><button type="button" class="sfconcept-revise">Try different looks</button><button type="button" class="sfconcept-build" disabled>Build selected</button></div>`;
+        dialog.innerHTML = `
+            <button type="button" class="sfconcept-close" aria-label="Close designer">×</button>
+            <div class="sfconcept-label"></div>
+            <h2 id="sfconcept-title" tabindex="-1"></h2>
+            <p class="sfconcept-intro"></p>
+            <div class="sfconcept-progress" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="sfconcept-fields">
+                <textarea id="sfconcept-prompt" aria-label="Your idea" placeholder="Describe the shape, colors and details…" maxlength="200"></textarea>
+                <div class="sfconcept-file">
+                    <input id="sfconcept-image" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+                    <button type="button" class="sfconcept-attach">+ Add photo</button>
+                    <button type="button" class="sfconcept-remove" hidden>Remove photo</button>
+                </div>
+                <small class="sfconcept-privacy"></small>
+            </div>
+            <p class="sfconcept-status" role="status" aria-live="polite"></p>
+            <div class="sfconcept-reference"></div>
+            <div class="sfconcept-cards"></div>
+            <div class="sfconcept-actions">
+                <button type="button" class="sfconcept-edit">Edit idea</button>
+                <button type="button" class="sfconcept-revise">More designs</button>
+                <button type="button" class="sfconcept-instant">Preview mosaic</button>
+                <button type="button" class="sfconcept-custom">Generate with AI</button>
+                <button type="button" class="sfconcept-build" disabled>Build in 3D</button>
+            </div>`;
         document.body.appendChild(dialog);
         const edit = dialog.querySelector('textarea'), upload = dialog.querySelector('input'), cards = dialog.querySelector('.sfconcept-cards'), reference = dialog.querySelector('.sfconcept-reference'), status = dialog.querySelector('.sfconcept-status'), build = dialog.querySelector('.sfconcept-build'), revise = dialog.querySelector('.sfconcept-revise');
         const look = document.createElement('button');
@@ -229,13 +245,73 @@
         if (cards.parentNode) cards.parentNode.insertBefore(checks, cards);
         let revision = 0, selection = null, referenceImage = '', conceptPrompt = '', conceptVariant = 0;
         const message = () => ({ 'no-key': 'AI design is unavailable here. Your current kit is still open; you can use Quick for a local idea.', locked: 'Unlock the AI engine to plan this idea.', 'rate-limited': 'The designer is busy. Please try again shortly.', timeout: 'This design took too long to finish. Try again or simplify the idea; your current kit is still open.', 'reference-unavailable': 'The official reference image could not be loaded. Add the actual image or try again.', 'concept-drift': 'The design changed the approved look. Please try this concept again.' }[lastReason] || 'I could not finish this design. Try again or revise the idea; your current kit is still open.');
-        function controls(working) { look.disabled=other.disabled=custom.disabled=local.disabled=revise.disabled = working; previewButton.disabled=working; upload.disabled = working; edit.disabled = working; build.disabled = working || !selection; cards.querySelectorAll('button').forEach(b => b.disabled = working); }
-        function closeConcepts() { resetSections(); referenceImage=''; upload.value=''; reference.replaceChildren(); revision++; uploadTicket++; selection = null; busy = false; controls(false); restore(); if (dialog.open) dialog.close(); }
-        dialog.querySelector('.sfconcept-close').addEventListener('click', closeConcepts);
+        const custom=dialog.querySelector('.sfconcept-custom'), local=dialog.querySelector('.sfconcept-instant');
+        const title=dialog.querySelector('#sfconcept-title'), intro=dialog.querySelector('.sfconcept-intro');
+        const attach=dialog.querySelector('.sfconcept-attach'), removePhoto=dialog.querySelector('.sfconcept-remove');
+        const editIdea=dialog.querySelector('.sfconcept-edit'), close=dialog.querySelector('.sfconcept-close');
+        let currentPath='custom', uploadTicket=0;
+        function controls(working) {
+            look.disabled = custom.disabled = local.disabled = revise.disabled = working;
+            upload.disabled = edit.disabled = working;
+            build.disabled = working || !selection;
+            cards.querySelectorAll('button').forEach(b => b.disabled = working);
+        }
+        function stage(name) {
+            const composing=name==='edit', reviewing=name==='review', mosaic=currentPath==='art';
+            const working=!composing && !reviewing;
+            dialog.setAttribute('data-stage',name);
+            dialog.querySelector('.sfconcept-label').textContent = mosaic?'Photo mosaic':currentPath==='local'?'Ready builds':'AI designer';
+            title.textContent = ({
+                edit:mosaic?'Choose a photo':'Describe your model',
+                photo:'Preparing your photo…',
+                generating:currentPath==='custom'?'Designing your model…':'Preparing previews…',
+                review:mosaic?'Choose a finish':'Choose a design',
+                building:'Building your model…'
+            })[name];
+            close.setAttribute('aria-label',working?'Cancel and close designer':'Close designer');
+            intro.textContent = working ? (name==='building' ? selection?.name : edit.value.trim()) : '';
+            dialog.querySelector('.sfconcept-fields').hidden=!composing;
+            dialog.querySelector('.sfconcept-progress').hidden=!working;
+            dialog.querySelector('.sfconcept-actions').hidden=working;
+            dialog.querySelector('.sfconcept-privacy').textContent = mosaic ? 'Your photo stays on this device.' :
+                'Your prompt and attached photo go to OpenAI. Named subjects may use web search. AI uses credits.';
+            edit.hidden=mosaic;
+            attach.textContent=referenceImage?'Replace photo':mosaic?'Choose photo':'+ Add photo';
+            removePhoto.hidden=!referenceImage;
+            custom.hidden=!composing || mosaic;
+            custom.textContent=referenceImage?'Generate from photo':'Generate with AI';
+            local.hidden=!composing || !mosaic || !referenceImage;
+            local.disabled=!referenceImage || !composing;
+            revise.hidden=!reviewing || (currentPath==='local' && window.StudForgeArena?.matches(conceptPrompt));
+            editIdea.hidden=!reviewing || currentPath==='local';
+            editIdea.textContent=mosaic?'Change photo':'Edit idea';
+            build.hidden=!reviewing || !selection;
+            cards.hidden=!reviewing;
+            reference.hidden=working || !reference.childElementCount;
+            if (working || composing) look.hidden=true;
+            if (reviewing) look.hidden=!sections.size;
+            if (working) checks.hidden=true;
+            dialog.scrollTop=0;
+            if (dialog.open && !composing) title.focus();
+        }
+        function closeConcepts() { activeRequest?.abort(); resetSections(); referenceImage=''; upload.value=''; reference.replaceChildren(); revision++; uploadTicket++; selection = null; busy = false; controls(false); restore(); if (dialog.open) dialog.close(); }
+        close.addEventListener('click', closeConcepts);
         dialog.addEventListener('cancel', e => { e.preventDefault(); closeConcepts(); });
         edit.addEventListener('input', () => {
-            selection=null; build.disabled=true; cards.replaceChildren(); reference.replaceChildren(); showChecks([]);
-            setupChoices(referenceImage?'photo':'custom');
+            selection=null; build.disabled=true; status.textContent='';
+            showChecks([]);
+        });
+        edit.addEventListener('keydown', e => {
+            if (e.key==='Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); custom.click(); }
+        });
+        attach.addEventListener('click',()=>upload.click());
+        removePhoto.addEventListener('click',()=>{
+            referenceImage=''; upload.value=''; setupChoices(currentPath==='art'?'photo':'custom');
+            attach.focus();
+        });
+        editIdea.addEventListener('click',()=>{
+            setupChoices(currentPath==='art'?'photo':'custom');
+            (currentPath==='art'?attach:edit).focus();
         });
         function paintReference(data) {
             reference.replaceChildren();
@@ -295,8 +371,6 @@
             }
         }
         const Art=window.StudForgeArt, Design=window.StudForgeDesign;
-        const other=dialog.querySelector('.sfconcept-other'), custom=dialog.querySelector('.sfconcept-custom'), local=dialog.querySelector('.sfconcept-instant');
-        let currentPath='custom', uploadTicket=0;
         function pathFor(prompt) {
             if (!Design || !Art) return 'custom';
             if (referenceImage || Art.school(prompt)) return 'art';
@@ -368,7 +442,7 @@
             }
             card.addEventListener('click',()=>{
                 if(busy || edit.value.trim()!==conceptPrompt) return;
-                selection=approved; build.textContent='Build selected';
+                selection=approved; build.hidden=false; build.textContent=approved.direct?'Build in 3D':'Build this design';
                 cards.querySelectorAll('button').forEach(c=>c.setAttribute('aria-pressed',String(c===card)));
                 build.disabled=false;
                 status.textContent=concept.name+(approved.direct ? ' selected. Build the model shown.' : ' selected. We’ll add details to this shape.');
@@ -413,20 +487,13 @@
                 'No ready build passed the checks. Try Custom 3D for a new design.';
         }
         async function previewConcepts(prompt, variant = 0, correction = '', path = pathFor(prompt)) {
-            currentPath=path; revise.hidden=false; build.hidden=false; build.textContent='Build selected';
+            currentPath=path; resetSections();
             const mine = ++revision; conceptPrompt = prompt; conceptVariant = variant; selection = null; cards.replaceChildren(); reference.replaceChildren();
             showChecks([]);
             controls(true); wait('PREPARING IDEAS…');
             status.textContent='Checking the shapes and how the pieces connect…';
-            const alternate=pathFor(prompt);
-            local.hidden=alternate==='custom';
-            local.textContent=alternate==='art' ? 'Make a mosaic' : 'Ready builds';
-            custom.textContent=referenceImage?'Design 3D from photo':'Custom 3D · AI';
-            local.setAttribute('aria-pressed',String(path!=='custom'));
-            custom.setAttribute('aria-pressed',String(path==='custom'));
-            other.hidden=true;
-            if (path==='local' && window.StudForgeArena?.matches(prompt)) revise.hidden=true;
-            revise.textContent=path==='art' ? 'Change backdrop' : 'Try different looks';
+            stage('generating');
+            revise.textContent=path==='art' ? 'Change backdrop' : 'More designs';
             try {
                 if(path!=='custom') {
                     try { await readyIdeas(prompt,variant,mine); }
@@ -435,18 +502,21 @@
                 }
                 if (offline) { status.textContent='AI design is unavailable here. Try a local build or a photo mosaic.'; return; }
                 if(gate && !unlocked) {
-                    const ok=await gate.isUnlocked() || await gate.unlock();
+                    status.textContent='Checking designer access…';
+                    const signedIn=await gate.isUnlocked();
                     if(mine!==revision || !dialog.open) return;
-                    if(!ok) { status.textContent='Unlock Custom 3D to use AI, or choose a ready build.'; return; }
+                    const ok=signedIn || await gate.unlock();
+                    if(mine!==revision || !dialog.open) return;
+                    if(!ok) { status.textContent='Enter the designer password to generate this idea.'; return; }
                     unlocked=true;
-                    const label=document.getElementById('home-ai-status'); if (label) label.textContent='Custom 3D · unlocked';
+                    const label=document.getElementById('home-ai-status'); if (label) label.textContent='Your prompt goes to OpenAI and uses credits.';
                 }
-                status.textContent='Finding references and designing new shapes…';
+                status.textContent='Creating 3D drafts and checking how the bricks fit…';
                 const B = window.FORGE && window.FORGE.blueprint;
                 const data = await call({ mode:'concepts', shaped:true, shells:true, prompt, variant, subject:subjectFor(prompt), colors:preferredColors(Object.keys(window.LEGO_COLORS || {}).filter(k=>!k.startsWith('LDRAW_'))), referenceImage:referenceImage || undefined, correction }, 'concepts');
                 if (mine !== revision || !dialog.open) return;
                 if (!data || !B || !window.StudForgeConcept) { status.textContent = message(); return; }
-                paintReference(data);
+                if (data.sources?.length || data.referenceImage || referenceImage) paintReference(data);
                 status.textContent = data.message || 'Choose a sketch to continue.';
                 const rejected = [], reports = [], footprints = new Set(), accepted = [];
                 for (const [index, concept] of data.concepts.slice(0, 3).entries()) {
@@ -489,12 +559,14 @@
             finally {
                 if (mine === revision) {
                     busy = false; restore(); controls(false);
-                    if(cards.childElementCount && dialog.open) {
-                        other.textContent=path==='custom' ? local.textContent : 'Custom 3D · AI';
-                        other.hidden=(path==='custom' && local.hidden) || dialog.scrollHeight<=dialog.clientHeight;
-                        // Keep the settings just above the rendered choices.
-                        dialog.scrollTop=Math.min(cards.offsetTop-12,Math.max(0,dialog.scrollHeight-dialog.clientHeight));
+                    if (cards.childElementCount) {
+                        stage('review');
                         cards.scrollLeft=0;
+                        status.textContent=path==='art'?'Select a mosaic to build.':'Select a preview to continue.';
+                    } else {
+                        const error=status.textContent;
+                        setupChoices(path==='art'?'photo':'custom', true);
+                        status.textContent=error || 'No designs were returned. Try a more specific description.';
                     }
                 }
             }
@@ -506,26 +578,24 @@
             sf.setPrompt(prompt);
             previewConcepts(prompt,conceptVariant+1,'',path);
         };
-        revise.addEventListener('click',()=>switchPath(edit.value.trim()===conceptPrompt ? currentPath : pathFor(edit.value.trim())));
+        revise.addEventListener('click',()=>switchPath(currentPath));
         local.addEventListener('click',()=>{
             const path=pathFor(edit.value.trim());
             if (path==='custom') { upload.focus(); status.textContent='Choose a photo for your mosaic.'; return; }
             switchPath(path);
         });
-        custom.addEventListener('click',()=>switchPath('custom'));
-        other.addEventListener('click',()=>switchPath(currentPath==='custom' ? pathFor(edit.value.trim()) : 'custom'));
+        custom.addEventListener('click',()=>{ if (!custom.hidden) switchPath('custom'); });
         upload.addEventListener('change', async () => {
-            other.hidden=true;
-            revise.hidden=true; build.hidden=true;
+            if (!upload.files?.length) return;
             const ticket=++uploadTicket, file=upload.files && upload.files[0];
-            referenceImage=''; selection=null; build.disabled=true; cards.replaceChildren(); reference.replaceChildren(); showChecks([]);
-            setupChoices('photo');
+            const kind=currentPath==='art'?'photo':'custom';
+            setupChoices(kind);
             if (!file) return;
             if (file.size>20000000 || !['image/png','image/jpeg','image/webp'].includes(file.type)) {
                 status.textContent='Choose a PNG, JPEG or WebP under 20 MB.'; upload.value=''; return;
             }
             const url=URL.createObjectURL(file);
-            controls(true);
+            controls(true); stage('photo');
             try {
                 const data=await Art.decode(url);
                 if(ticket!==uploadTicket || !dialog.open) return;
@@ -535,15 +605,15 @@
                 if(referenceImage.length>1050000) referenceImage=canvas.toDataURL('image/webp',.88);
                 if(referenceImage.length>1050000) throw Error('Reference too large');
                 if(!edit.value.trim()) edit.value='Build the main subject of this photo';
-                controls(false); setupChoices('photo');
+                controls(false); setupChoices(kind);
             } catch {
-                if(ticket===uploadTicket) { referenceImage=''; upload.value=''; controls(false); setupChoices('photo'); status.textContent='This image could not be read. Try a smaller PNG, JPEG or WebP.'; }
+                if(ticket===uploadTicket) { referenceImage=''; upload.value=''; controls(false); setupChoices(kind); status.textContent='This image could not be read. Try a smaller PNG, JPEG or WebP.'; }
             } finally { URL.revokeObjectURL(url); }
         });
         build.addEventListener('click', async () => {
             if (!selection || busy || edit.value.trim() !== conceptPrompt) return;
             const approved = selection, mine = ++revision, prompt = conceptPrompt;
-            controls(true); wait('BUILDING YOUR LOOK…'); status.textContent = 'Adding the details and checking how the pieces fit…';
+            controls(true); stage('building'); wait('BUILDING YOUR LOOK…'); status.textContent = 'Adding the details and checking how the pieces fit…';
             try {
                 if (approved.direct) {
                     sf.setPrompt(prompt); sf.forge(prompt,approved.seed,approved.opts); closeConcepts(); return;
@@ -590,73 +660,59 @@
                     status.scrollIntoView?.({block:'nearest'});
                 }
             } catch { if (mine === revision) status.textContent = message(); }
-            finally { if (mine === revision) { busy = false; restore(); controls(false); } }
+            finally { if (mine === revision) { busy = false; restore(); controls(false); stage('review'); } }
         });
-        // Opening a designer or choosing a file is never consent to upload.
-        function explain(kind) {
-            const photo=kind==='photo', customMode=kind==='custom';
-            dialog.querySelector('#sfconcept-title').textContent=photo?'Build from a photo':customMode?'Design a custom model':'Choose your build';
-            dialog.querySelector('.sfconcept-intro').textContent=photo?
-                'Make a tiled or raised mosaic here, or use OpenAI for a freestanding model. A single photo leaves the sides and back to interpretation.':
-                customMode?'Describe the shape, colors and features you want. Add a photo for a closer match. You’ll review the designs first.':
-                'Suggestions use support and movement checks, library examples and your build notes.';
-        }
-        function setupChoices(kind) {
-            const path=pathFor(edit.value.trim());
-            const photo=kind==='photo';
-            explain(kind);
-            local.hidden=!photo && path==='custom';
-            local.disabled=photo && !referenceImage;
-            local.textContent=photo || path==='art' ? 'Make a mosaic' : 'Preview local builds';
-            custom.textContent=referenceImage?'Design 3D from photo':'Generate AI previews';
-            local.setAttribute('aria-pressed','false');
-            custom.setAttribute('aria-pressed','false');
-            revise.hidden=true; other.hidden=true; build.hidden=true;
-            if (referenceImage) {
-                paintReference({identity:'Your photo · still on this device',referenceStatus:'image'});
-                status.textContent='Choose a mosaic to match the colors, or a 3D model to interpret the subject from all sides.';
-            } else if (photo) {
-                status.textContent='Choose a photo first. A clear subject on a simple background works best.';
-            } else {
-                status.textContent=kind==='unmatched'?'No built-in design matches this idea. Try a simpler subject or generate custom AI previews.':
-                    'Describe your idea or choose a photo, then generate AI previews. You choose the design before building.';
-            }
+        // An attachment is private until the user explicitly requests an AI design.
+        function setupChoices(kind, keepChecks=false) {
+            currentPath=kind==='photo'?'art':'custom';
+            selection=null; resetSections(); cards.replaceChildren(); reference.replaceChildren();
+            if (!keepChecks) showChecks([]);
+            if (referenceImage) paintReference({identity:'Attached photo',referenceStatus:'image'});
+            status.textContent='';
+            stage('edit');
         }
         function start(kind,prompt='') {
             if (busy) return;
+            currentPath='custom';
             referenceImage=''; upload.value=''; edit.value=prompt.slice(0,200);
             conceptPrompt=''; conceptVariant=0; selection=null;
             reference.replaceChildren(); cards.replaceChildren(); showChecks([]); controls(false);
             if (!dialog.open) dialog.showModal();
             dialog.scrollTop=0;
-            const path=pathFor(edit.value.trim());
+            if (kind==='generate' && edit.value.trim()) {
+                sf.setPrompt(edit.value.trim());
+                return previewConcepts(edit.value.trim(),0,'','custom');
+            }
+            const path=kind==='local'?pathFor(edit.value.trim()):'custom';
             if (kind==='local' && path!=='custom' && prompt.trim()) {
-                explain(path==='art'?'photo':'local');
                 sf.setPrompt(edit.value.trim());
                 previewConcepts(edit.value.trim(),0,'',path);
                 return;
             }
             setupChoices(kind==='local'?'unmatched':kind);
-            if (kind==='photo') upload.focus(); else edit.focus();
+            if (kind==='attachment') { attach.focus(); upload.click(); }
+            else if (kind==='photo') attach.focus();
+            else edit.focus();
         }
-        sf.addSource?.({id:'photo-design',icon:'📷',label:'From a photo',hint:'Local mosaic or a 3D AI model',order:8,
+        sf.addSource?.({id:'photo-design',icon:'📷',label:'Photo mosaic',hint:'Turn a photo into brick art on this device',order:8,
             open:()=>start('photo')});
         sf.addSource?.({id:'ai-design',icon:'✨',label:'AI designer',hint:'Custom 3D from text or photo · password',order:9,
             open:()=>start('custom',input.value.trim())});
         function chooseConcepts(prompt, variant) {
             referenceImage = ''; upload.value = ''; edit.value = prompt;
-            explain(pathFor(prompt)==='art'?'photo':'local');
             if (!dialog.open) dialog.showModal();
             if (Design && Art && pathFor(prompt)==='custom') { start('custom',prompt); return; }
             previewConcepts(prompt, variant);
         }
-        previewButton.addEventListener('click', () => {
-            const prompt = input.value.trim(); if (busy) return; if (!prompt) { input.focus(); sf.toast('Describe an idea to preview.'); return; }
-            chooseConcepts(prompt, prompt === sf.state.prompt ? sf.state.variant + 1 : 0);
-        });
         paintGenerate();
         function intercept(e) {
             const prompt = input.value.trim();
+            if (enabled()) {
+                e.stopImmediatePropagation(); e.preventDefault();
+                if (prompt) start('generate',prompt);
+                else start('custom');
+                return;
+            }
             if (!prompt) return;
             if (!enabled() && window.StudForgeArena?.matches(prompt)) {
                 e.stopImmediatePropagation(); e.preventDefault();
@@ -723,7 +779,8 @@
             else if (bp) {
                 take.classList.add('designed');
                 const head = document.createElement('strong'); head.textContent = model.concept?.id === 'ready-o2' ? 'STUDFORGE · READY BUILD' : '✦ CUSTOM 3D · AI';
-                take.appendChild(head); take.appendChild(document.createTextNode(bp.tagline || bp.description || bp.name));
+                take.appendChild(head);
+                if (bp.tagline && !model.description?.includes(bp.tagline)) take.appendChild(document.createTextNode(bp.tagline));
             }
             else if (brief) take.textContent = `✨ OpenAI's take: ${brief.tagline || brief.description || brief.subject}`;
             else if (model && !model.reference) { take.classList.add('local'); take.textContent = 'BUILT ON THIS DEVICE'; }
@@ -732,7 +789,7 @@
         paintTake(sf.model);
 
         sf.ai = {
-            start,
+            start, generate:prompt=>start('generate',prompt),
             get mode() { return mode; }, set mode(m) { setMode(m); },
             get enabled() { return enabled(); }, set enabled(v) { setMode(v ? 'brief' : 'off'); },
             previewLocal(prompt) {

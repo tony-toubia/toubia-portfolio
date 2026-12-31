@@ -23,6 +23,16 @@ class PieceStudio extends StudForgeStudio {
         this.canvas = document.createElement('canvas');
     }
 
+    syncQuality() {
+        if(this.viewer.quality===this.quality) return;
+        this.quality=this.viewer.quality;
+        for(const m of this.brickBuilder.materialsCache.values()) m.dispose();
+        for(const g of this.brickBuilder.geometryCache.values()) g.dispose();
+        this.brickBuilder=new BrickBuilder({quality:this.quality,palette:Object.create(window.LEGO_COLORS)});
+        this.pass?.dispose();
+        this.pass=window.StudForgeContactPass?.create(this.renderer,this.quality);
+    }
+
     mesh({brick, item, entry, verified}) {
         const builder = this.brickBuilder;
         if (!entry) {
@@ -45,7 +55,8 @@ class PieceStudio extends StudForgeStudio {
             }
         }
         if (!builder.palette[color]) return null;
-        const material = builder.bakedMaterial(color, entry.rubber ? 'rubber' : 'plastic');
+        const material = builder.bakedMaterial(color, entry.rubber ? 'rubber' : 'plastic',entry.size?.[0]);
+        if (material.normalMap) window.StudForgeABS.prepare(entry.geometry,{name:entry.name,width:entry.size?.[0],length:entry.size?.[2]});
         const mesh = new THREE.Mesh(entry.geometry, material);
         mesh.castShadow = !material.transparent;
         mesh.receiveShadow = true;
@@ -102,6 +113,7 @@ class PieceStudio extends StudForgeStudio {
     }
 
     capture(request, large) {
+        this.syncQuality();
         const r = this.renderer, mesh = request.model ? new THREE.Group() : this.mesh(request);
         if (request.model) {
             for (const b of request.model.bricks) {
@@ -118,7 +130,7 @@ class PieceStudio extends StudForgeStudio {
             this.scene.environment = this.viewer.environment;
             this.scene.add(mesh);
             const edge = request.model ? 560 : large ? 640 : 256;
-            if (!this.output) this.output = new THREE.WebGLRenderTarget(edge, edge, {encoding: THREE.sRGBEncoding});
+            if (!this.output) this.output = new THREE.WebGLRenderTarget(edge, edge, {colorSpace: THREE.SRGBColorSpace});
             this.output.setSize(edge, edge);
             r.setRenderTarget(this.output);
             r.toneMappingExposure = StudForgeStudio.exposure;

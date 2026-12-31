@@ -394,9 +394,10 @@
         sb.innerHTML = `<div class="${PRE}-browser">
   <button type="button" class="${PRE}-resume" hidden></button>
   <div class="${PRE}-toolbar">
-    <div class="${PRE}-searchwrap"><input type="search" class="${PRE}-search" placeholder="Search existing kits by name, theme or set number" aria-label="Search the kit library" enterkeyhint="search" autocomplete="off" spellcheck="false"></div>
+    <div class="${PRE}-searchwrap"><input type="search" class="${PRE}-search" placeholder="Search kits, themes or set numbers" aria-label="Search the kit library" enterkeyhint="search" autocomplete="off" spellcheck="false"></div>
+    <details class="${PRE}-filter-more"><summary>Filters</summary>
     <div class="${PRE}-chips" role="group" aria-label="Filter library by labels"></div>
-    <details class="${PRE}-filter-more"><summary>Themes & more labels</summary><div class="${PRE}-chips ${PRE}-themes" role="group" aria-label="Filter library by theme"></div></details>
+    <div class="${PRE}-chips ${PRE}-themes" role="group" aria-label="Filter library by theme"></div></details>
   </div>
   <div class="${PRE}-bar"><span class="${PRE}-count" role="status"></span><span class="${PRE}-status" role="status"></span></div>
   <div class="${PRE}-grid"><p class="${PRE}-empty">Loading the library…</p></div>
@@ -428,7 +429,8 @@
             const useful = tag => counts[tag] && !(tag === 'Generated' && counts.Generated === counts['Starter idea']);
             chips.innerHTML = [['All', entries.length], ...LABELS.filter(tag => useful(tag) || selectedTags.includes(tag)).map(tag => [tag, counts[tag]])].map(chip).join('');
             themes.innerHTML = [...new Set([...extra, ...selectedTags.filter(tag => !LABELS.includes(tag))])].map(tag => [tag, entries.filter(e => e.tags.includes(tag)).length]).map(chip).join('');
-            sb.querySelector(`.${PRE}-filter-more summary`).textContent = selectedTags.some(tag => !LABELS.includes(tag)) ? `Themes & more labels · ${selectedTags.filter(tag => !LABELS.includes(tag)).join(', ')}` : 'Themes & more labels';
+            sb.querySelector(`.${PRE}-filter-more summary`).textContent = selectedTags.length
+                ? 'Filters · ' + selectedTags.map(tag=>CHIP_NAMES[tag] || tag).join(', ') : 'Filters';
         }
         function libraryCard(e) {
             const tile = e.ref ? setCard(e) : el('div', `${PRE}-tile`);
@@ -495,7 +497,7 @@
                     act = () => loadSet(id);
                 }
             }
-            resume.hidden = !html;
+            resume.hidden = !html || !!m;
             resume.innerHTML = html;
             resume.onclick = act;
             if (html) previewFallback(resume, m ? m.icon : '🧱');

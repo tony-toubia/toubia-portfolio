@@ -1,8 +1,7 @@
 // Procedural 3D LEGO Brick Geometry & Material Builder for Three.js
 //
-// Every part becomes ONE mesh: the body and its studs are merged into a single
-// geometry that is cached per part, so a 300-piece model is 300 draw calls,
-// not 2,000. Geometry is centred on the part's footprint with its base at y=0:
+// The part body and studs share one cached geometry. The viewer batches repeats
+// and keeps the original meshes for picking. Geometry is centred on the part's footprint with its base at y=0:
 // X runs along the catalog `width`, Z along `length`, Y up along `height`.
 //
 // Orientation conventions for the special parts (modules rotate with `rotY`):
@@ -29,8 +28,8 @@
 //
 // Materials are MeshPhysicalMaterial, one per colour (and per finish: a tyre is rubber, not ABS),
 // cached in `materialsCache` so other modules can clone, tint and restore them. Colour hexes are
-// sRGB, so they are converted to linear for the renderer's sRGB output. `quality` is 'high' or
-// 'lite' (phones): lite drops the clearcoat and the glass transmission and uses coarser studs.
+// sRGB, so they are converted to linear for the renderer's sRGB output. `quality` is 'photoreal' or
+// 'performance' (phones): performance drops the clearcoat and the glass transmission and uses coarser studs.
 class BrickBuilder {
     constructor(options = {}) {
         this.palette = options.palette || window.LEGO_COLORS;
@@ -38,9 +37,21 @@ class BrickBuilder {
         this.geometryCache = new Map();
         this.studRadius = 0.28;
         this.studHeight = 0.18;
-        this.gap = 0.04;       // visible seam between neighbouring parts
-        this.chamfer = 0.03;   // the tiny edge bevel of a moulded part
-        this.quality = options.quality || 'high';
+        this.closeup = !!options.closeup;
+        this.gap = 0.024;       // visible seam between neighbouring parts
+        this.chamfer = 0.016;   // the tiny edge bevel of a moulded part
+        this.quality = ['lite','performance'].includes(options.quality) ? 'performance' : 'photoreal';
+    }
+
+    // Small models and the loose-piece inspector can show each cap at macro scale.
+    // Bound tessellation by total footprint and choose once, avoiding LOD pops on orbit.
+    fitDetail(bricks) {
+        let area=0;
+        this.closeup=this.quality==='photoreal' && bricks.length<=64 && bricks.every(b=>{
+            const part=window.LEGO_PARTS[b.partId];
+            if (part && !b.baked) area+=part.width*part.length;
+            return area<=128;
+        });
     }
 
     /** The cache key of a colour + finish; plain plastic keeps the bare colour key (other modules rely on it). */
@@ -51,14 +62,15 @@ class BrickBuilder {
      * tinted glass (transmission keeps the specular while the body goes see-through), rubber for
      * tyres, a metallic lobe for pearl gold. `material.color`/`emissive` stay plain properties.
      */
-    getMaterial(colorKey, finish = 'plastic') {
-        const key = this.materialKey(colorKey, finish);
+    getMaterial(colorKey, finish = 'plastic', width = 1) {
+        const depth = this.palette[colorKey]?.category==='Transparent' ? Math.min(4,Math.max(.12,width)) : 1;
+        const key = this.materialKey(colorKey, finish) + (depth===1 ? '' : '@'+depth);
         if (this.materialsCache.has(key)) return this.materialsCache.get(key);
         const colorDef = this.palette[colorKey] || window.LEGO_COLORS.RED;
-        const lite = this.quality === 'lite';
+        const lite = this.quality === 'performance';
         const isTrans = colorDef.category === 'Transparent';
         const isMetallic = colorDef.category === 'Metallic';
-        const color = new THREE.Color(colorDef.hex).convertSRGBToLinear();
+        const color = new THREE.Color(colorDef.hex);
         const hint = colorDef.finish || {};
         let params;
         if (finish === 'rubber') {
@@ -66,19 +78,23 @@ class BrickBuilder {
             params = { color: color.multiplyScalar(0.72), roughness: 0.92, metalness: 0, clearcoat: 0, envMapIntensity: 0.35 };
         } else if (isTrans) {
             // Coloured glass: the body is mostly transmitted, the surface keeps a sharp specular.
-            const t = hint.transmission != null ? hint.transmission : (colorKey === 'TRANS_CLEAR' ? 0.92 : 0.68);
             params = lite
-                ? { color, roughness: 0.1, metalness: 0, transparent: true, opacity: colorDef.opacity || 0.65, depthWrite: false, envMapIntensity: 1.3 }
-                : { color, roughness: 0.08, metalness: 0, transmission: t, ior: 1.5, clearcoat: 0.4, clearcoatRoughness: 0.08, transparent: true, opacity: 1, depthWrite: false, envMapIntensity: 1.3 };
+                ? { color, roughness:.16, transparent:true, opacity:colorDef.opacity || .55, depthWrite:false }
+                : { color:color.clone().lerp(new THREE.Color(1,1,1),.65), roughness:.12, transmission:.92,
+                    thickness:.8*depth, ior:1.49, attenuationColor:color, attenuationDistance:2.3,
+                    // The refraction buffer only contains opaque objects. Keep a fraction
+                    // of the previously drawn far glass and depth-test the nearest wall.
+                    clearcoat:1, clearcoatRoughness:.09, transparent:true, opacity:.76, depthWrite:true };
         } else if (isMetallic) {
             params = { color, roughness: hint.roughness != null ? hint.roughness : 0.35, metalness: hint.metalness != null ? hint.metalness : 0.6, clearcoat: lite ? 0 : 0.25, clearcoatRoughness: 0.2, envMapIntensity: 1.25 };
         } else {
             // Injection-moulded ABS: a smooth body under a glossy clearcoat; dark colours read glossier.
             const lum = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
-            const rough = hint.roughness != null ? hint.roughness : (lum < 0.05 ? 0.26 : 0.32);
-            params = { color, roughness: rough, metalness: 0, clearcoat: lite ? 0 : 0.55, clearcoatRoughness: 0.2, envMapIntensity: 0.9 };
+            params = {color, roughness:THREE.MathUtils.clamp(hint.roughness ?? (.15+.055*lum),.12,.22),
+                ior:1.54, clearcoat:lite?0:1, clearcoatRoughness:.085+.055*lum, envMapIntensity:.85};
         }
         const mat = new THREE.MeshPhysicalMaterial(params);
+        if (!lite && finish==='plastic' && !isMetallic && typeof document!=='undefined') window.StudForgeABS?.coat(mat);
         mat.userData.colorKey = colorKey;
         mat.userData.finish = finish;
         mat.userData.transmission = mat.transmission;     // so a night-time glow can dial the glass back
@@ -94,7 +110,8 @@ class BrickBuilder {
         const lying = !!(options.rotX || options.rotZ);
         const colorDef = window.LEGO_COLORS[colorKey];
         const isTrans = !!(colorDef && colorDef.category === 'Transparent');
-        const mesh = new THREE.Mesh(this.getGeometry(part, lying, options.swivel), this.getMaterial(colorKey, part.isTire ? 'rubber' : 'plastic'));
+        const mesh = new THREE.Mesh(this.getGeometry(part, lying, options.swivel), this.getMaterial(colorKey, part.isTire ? 'rubber' : 'plastic',part.width));
+        if(mesh.material.normalMap) window.StudForgeABS.prepare(mesh.geometry,part);
         mesh.castShadow = !isTrans;   // glass throws a faint shadow at most; a solid one looks wrong
         mesh.receiveShadow = true;
         mesh.userData = {
@@ -108,7 +125,7 @@ class BrickBuilder {
 
     /** Merged body + studs, cached per part. `centered` puts the pivot at the body's centre, for parts lying on their side. */
     getGeometry(part, centered, swivel=false) {
-        const key = part.id + (centered ? ':c' : '') + (swivel ? ':edge' : '');
+        const key = part.id + (centered ? ':c' : '') + (swivel ? ':edge' : '') + (this.closeup ? ':macro' : '');
         if (this.geometryCache.has(key)) return this.geometryCache.get(key);
         const pieces = [swivel?this.hingeGeometry(part,true):this.bodyGeometry(part)];
         if (part.hasStuds && !part.isTile) pieces.push(...this.studGeometries(part));
@@ -715,37 +732,33 @@ class BrickBuilder {
         });
     }
 
-    /**
-     * A stud standing on y=0: an open-bottomed cylinder (the base is buried in the body) and a top
-     * with a faint ring at 60% radius, a hair lower with tilted normals, so the top shows the soft
-     * concentric highlight of a moulded stud instead of a flat disc. 12 segments, 60 triangles,
-     * which keeps a 2x4 brick near 520 triangles. Lite quality uses a plain 10-segment stud.
-     */
-    studGeometry(r) {
-        const h = this.studHeight, lite = this.quality === 'lite', seg = lite ? 10 : 12;
+    // Five triangles per segment including a real .016-stud rolled shoulder.
+    studGeometry(r,compact=false) {
+        const h=this.studHeight, fast=!compact && this.quality==='performance', seg=fast || compact ? 10 : this.closeup ? 40 : 12;
         const pos = [], nrm = [];
         const V = (p, n) => { pos.push(...p); nrm.push(...n); };
-        const ring = r * 0.6, dip = 0.012, up = [0, 1, 0];
+        const ring = r-.016, up = [0, 1, 0];
         for (let i = 0; i < seg; i++) {
             const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
             const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
             const n0 = [c0, 0, s0], n1 = [c1, 0, s1];
-            const o0 = [r * c0, h, r * s0], o1 = [r * c1, h, r * s1];
+            const lip=fast ? h : h-.016;
+            const o0 = [r * c0, lip, r * s0], o1 = [r * c1, lip, r * s1];
             // Side wall, smooth radial normals (counter-clockwise seen from outside).
             V([r * c0, 0, r * s0], n0); V(o1, n1); V([r * c1, 0, r * s1], n1);
             V([r * c0, 0, r * s0], n0); V(o0, n0); V(o1, n1);
-            if (lite) { V([0, h, 0], up); V(o1, up); V(o0, up); continue; }
-            // Outer annulus down to the ring, then the inner disc back up to the centre.
-            const t0 = [-c0 * 0.45, 1, -s0 * 0.45], t1 = [-c1 * 0.45, 1, -s1 * 0.45];
-            const i0 = [ring * c0, h - dip, ring * s0], i1 = [ring * c1, h - dip, ring * s1];
-            V(o0, up); V(i1, t1); V(o1, up);
-            V(o0, up); V(i0, t0); V(i1, t1);
-            V([0, h, 0], up); V(i1, t1); V(i0, t0);
+            if(fast) { V([0,h,0],up); V(o1,up); V(o0,up); continue; }
+            const t0=[c0*.96,.28,s0*.96], t1=[c1*.96,.28,s1*.96];
+            const i0=[ring*c0,h,ring*s0], i1=[ring*c1,h,ring*s1];
+            const b0=[c0*.28,.96,s0*.28], b1=[c1*.28,.96,s1*.28];
+            V(o0,t0); V(i1,b1); V(o1,t1);
+            V(o0,t0); V(i0,b0); V(i1,b1);
+            V([0,h,0],up); V(i1,up); V(i0,up);
         }
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
         g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-        return g;
+        return window.StudForgeABS?.stamp(g,r,h) || g;
     }
 
     /** Concatenate geometries (positions + normals) into one non-indexed BufferGeometry. */
@@ -754,12 +767,15 @@ class BrickBuilder {
         let n = 0;
         for (const g of chunks) n += g.attributes.position.count;
         const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3);
+        const caps=chunks.some(g=>g.attributes.sfCap) ? new Float32Array(n*2) : null;
         let o = 0;
         for (const g of chunks) {
+            if(caps && g.attributes.sfCap) caps.set(g.attributes.sfCap.array,o/3*2);
             pos.set(g.attributes.position.array, o); nrm.set(g.attributes.normal.array, o);
             o += g.attributes.position.count * 3;
         }
         const out = new THREE.BufferGeometry();
+        if(caps) out.setAttribute('sfCap',new THREE.BufferAttribute(caps,2));
         out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
         return out;
@@ -783,9 +799,9 @@ class BrickBuilder {
         const colorDef = window.LEGO_COLORS[colorKey];
         const isTrans = !!(colorDef && colorDef.category === 'Transparent');
         // A part over the triangle cap is drawn in full on phones too, while the model's heavy-part budget lasts; past it, a box.
-        const lite = !!(entry && entry.heavy && this.quality === 'lite' && !this.spendHeavy(entry));
-        const geom = entry ? (lite ? this.heavyBox(entry) : this.quality === 'lite' ? entry.liteGeometry : entry.geometry) : plate ? this.baseplateGeometry(options) : this.bakedFallback(options);
-        const mesh = new THREE.Mesh(geom, this.bakedMaterial(colorKey, entry && entry.rubber ? 'rubber' : 'plastic'));
+        const lite = !!(entry && entry.heavy && this.quality === 'performance' && !this.spendHeavy(entry));
+        const geom = entry ? (lite ? this.heavyBox(entry) : this.quality === 'performance' ? entry.liteGeometry : entry.geometry) : plate ? this.baseplateGeometry(options) : this.bakedFallback(options);
+        const mesh = new THREE.Mesh(geom, this.bakedMaterial(colorKey, entry && entry.rubber ? 'rubber' : 'plastic', entry?.size[0]));
         mesh.castShadow = !isTrans;
         mesh.receiveShadow = true;
         mesh.userData = {
@@ -794,15 +810,17 @@ class BrickBuilder {
             layer: options.layer || 0, baked: true,
             originalPosition: options.position ? options.position.clone() : new THREE.Vector3()
         };
+        if(mesh.material.normalMap) window.StudForgeABS.prepare(geom,{...window.LEGO_PARTS[partId],...mesh.userData,name:mesh.userData.partName});
         if (entry && !lite) this.addBakedDetails(mesh, entry);
         else if (!entry && !plate && !BrickBuilder.bakedCache.has(id)) {
             // Not preloaded (a caller skipped BrickBuilder.preload): swap the real geometry in when it lands.
             BrickBuilder.preload([options.geometryId || partId]).then(() => {
                 const e = BrickBuilder.bakedCache.get(id);
                 if (!e || mesh.geometry !== geom) return;
-                const box = e.heavy && this.quality === 'lite' && !this.spendHeavy(e);
-                mesh.geometry = box ? this.heavyBox(e) : this.quality === 'lite' ? e.liteGeometry : e.geometry;
-                if (e.rubber) mesh.material = this.bakedMaterial(colorKey, 'rubber');
+                const box = e.heavy && this.quality === 'performance' && !this.spendHeavy(e);
+                mesh.geometry = box ? this.heavyBox(e) : this.quality === 'performance' ? e.liteGeometry : e.geometry;
+                mesh.material = this.bakedMaterial(colorKey,e.rubber?'rubber':'plastic',e.size[0]);
+                if(mesh.material.normalMap) window.StudForgeABS.prepare(mesh.geometry,{name:e.name,width:e.size[0],length:e.size[2]});
                 Object.assign(mesh.userData, { partName: e.name, width: e.size[0], length: e.size[2], height: e.size[1] });
                 if (!box) this.addBakedDetails(mesh, e);
             });
@@ -871,6 +889,7 @@ class BrickBuilder {
         for (const d of entry.details) {
             const child = new THREE.Mesh(d.geometry, this.bakedMaterial(d.colorKey));
             const c = window.LEGO_COLORS[d.colorKey];
+            if (child.material.normalMap) window.StudForgeABS.prepare(child.geometry);
             child.castShadow = !(c && c.category === 'Transparent');
             child.receiveShadow = true;
             child.userData = { detail: true, colorKey: d.colorKey };
@@ -879,12 +898,14 @@ class BrickBuilder {
     }
 
     /** The double-sided twin of a colour's material (same look, both faces drawn), shared per colour and finish. */
-    bakedMaterial(colorKey, finish = 'plastic') {
-        const key = `${this.materialKey(colorKey, finish)}:2s`;
+    bakedMaterial(colorKey, finish = 'plastic', width = 1) {
+        const base = this.getMaterial(colorKey, finish, width);
+        const key = `double:${base.id}`;
         if (this.materialsCache.has(key)) return this.materialsCache.get(key);
-        const base = this.getMaterial(colorKey, finish);
         const mat = base.clone();
+        if(base.normalMap) window.StudForgeABS.coat(mat);
         mat.side = THREE.DoubleSide;
+        if (mat.transmission>0) mat.forceSinglePass=true;
         mat.userData = Object.assign({}, base.userData);
         this.materialsCache.set(key, mat);
         return mat;
@@ -1044,9 +1065,10 @@ BrickBuilder.bounded = (g) => { g.computeBoundingBox(); g.computeBoundingSphere(
 /** The shared stud shapes and a helper builder (for merge), made once. */
 BrickBuilder.protos = () => {
     if (!BrickBuilder.studProtos) {
-        const h = new BrickBuilder({ quality: 'lite' }), r = 0.3, inner = 0.2;
-        const hollow = h.lathe([[inner, 0], [r, 0], [r, h.studHeight], [inner, h.studHeight]], 10);
-        BrickBuilder.studProtos = { solid: h.studGeometry(r), hollow, helper: h };
+        const h = new BrickBuilder({ quality: 'performance' }), r = 0.3, inner = 0.2;
+        const hollow = h.lathe([[inner, 0], [r, 0], [r,h.studHeight-.014],[r-.014,h.studHeight],[inner+.012,h.studHeight],[inner,h.studHeight-.012]], 10);
+        // A compact shoulder for the shared LDraw library.
+        BrickBuilder.studProtos = { solid: h.studGeometry(r,true), hollow, helper: h };
     }
     return BrickBuilder.studProtos;
 };
@@ -1061,7 +1083,8 @@ BrickBuilder.photoProtos = () => {
             [.284, h], [inner ? .21 : 0, h],
             ...(inner ? [[.202, h-.002], [.2, h-.01], [.2, 0]] : [])
         ].map(([r,y]) => new THREE.Vector2(r,y)), 48);
-        BrickBuilder.photoStuds = {solid: stud(false), hollow: stud(true), helper};
+        const solid=stud(false); window.StudForgeABS?.stamp(solid,.3,h);
+        BrickBuilder.photoStuds = {solid, hollow: stud(true), helper};
     }
     return BrickBuilder.photoStuds;
 };

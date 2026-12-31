@@ -438,21 +438,26 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         const action = (name,title,hint) => `<button class="mk-action mk-${name}" type="button" data-act="mk-${name}">
             <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round">${icons[name]}</svg>
             <span><b>${title}</b><small>${hint}</small></span><span aria-hidden="true">→</span></button>`;
-        return `${pilot()&&owner()?`<div class="stock-actions">${btn('browse','Shop member listings','','stock-primary')}${btn('requests','Bounty board')}${btn('offers','My offers')}${btn('folder','Track fulfillment','fulfillment')}</div>
-            ${alertCount?btn('alerts','You can fill '+fmt(alertCount)+' recent '+(alertCount===1?'bounty':'bounties')+' →','','stock-primary'):''}
-            ${checkout()?panel.notice()+'<div class="stock-actions">'+btn('testOrders',panel.unread()?'Test orders · '+panel.unread()+' unread →':'Test orders →','','stock-primary')+btn('testSales','My test sales')+btn('testOpsHelp','Support')+btn('safety','Safety')+'</div>'+standards():''}
-            <p>US shipping only. Keep contact and payment details private. No real payments or postage.</p>`:
-            `<section class="stock-progress"><h3>Find sets &amp; missing pieces</h3>
-            <p>Prepare a request with a budget or list your spare bricks. Only signed-in members can see listings, post and respond.</p>
-            <div class="stock-actions">${btn('mode','Find a set','kit','stock-primary')}${btn('mode','Find a part','piece')}${button('shortages','My missing pieces')}</div>
-            <p>Guests can review a private draft before signing in.</p>
-            ${pilot()?button('account','Sign in to Marketplace','','stock-primary'):'<p>Member tools are unavailable here. Your drafts stay in this browser.</p>'}</section>`}
-            <div class="mk-intro"><strong>Private drafts</strong> Saved on this device. Review before posting.</div>
-            <div class="mk-options">${action('want','Create bounty','Set your budget for a kit or parts')}${action('sell','Create listing','Sell a set, loose pieces or a bin')}</div>
-            <div class="stock-actions"><h3>My drafts · ${count}</h3>${count ? tabs({all:'All',sell:'Listings',want:'Bounties'},tab,'tab') : ''}</div>
-            ${count ? '<div id="mk-cards"></div>' :
-                `<div class="stock-empty"><h3>Start with your collection</h3><p>Turn a finished count into a listing or choose missing pieces for a bounty. You can also look up a whole kit or part without owning it.</p>
-                ${button('sets','My sets')} ${button('loose','Loose parts')}</div>`}`;
+        const member=pilot() && owner();
+        return `${member ? `<section class="stock-progress">
+            <h3>Find sets and missing pieces</h3>
+            <div class="stock-actions">${btn('browse','Shop member listings','','stock-primary')}${btn('requests','Bounty board')}</div>
+            ${alertCount?btn('alerts','You can fill '+fmt(alertCount)+' recent '+(alertCount===1?'bounty':'bounties')+' →'):''}
+            <p>US shipping only. Keep contact and payment details private. No real payments or postage.</p>
+            </section>
+            <details class="stock-progress"><summary>My offers and orders${checkout()&&panel.unread()?' · '+panel.unread()+' unread':''}</summary>
+            <div class="stock-actions">${btn('offers','My offers')}${btn('folder','Track fulfillment','fulfillment')}</div>
+            ${checkout()?panel.notice()+'<div class="stock-actions">'+btn('testOrders','Test orders')+btn('testSales','My test sales')+btn('testOpsHelp','Support')+btn('safety','Safety')+'</div>'+standards():''}
+            </details>` :
+            `<section class="stock-progress mk-guest">
+                <h3>Find sets and missing pieces</h3>
+                <p>${pilot()?'Sign in to browse listings, post a request or make an offer.':'Member listings are unavailable here.'}</p>
+                ${pilot()?button('account','Sign in to shop','','stock-primary'):''}
+            </section>`}
+            <h3>${count?'My drafts · '+count:'Start a private draft'}</h3>
+            <p>Saved on this device until you choose to post.</p>
+            <div class="mk-options">${action('want','Create a bounty','Request a set or parts')}${action('sell','Sell bricks','List a set, parts or a bin')}</div>
+            ${count ? tabs({all:'All',sell:'Listings',want:'Bounties'},tab,'tab')+'<div id="mk-cards"></div>' : ''}`;
     }
     function cards() {
         const rows = board.stock.filter(d=>tab==='all' || selling(d.source.ref.kind)===(tab==='sell'));
@@ -778,7 +783,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             case 'sell':
             case 'want':
             case 'mode':
-                mode=action==='mode'?key:action==='sell'?'copy':'gaps';
+                mode=action==='mode'?key:action==='sell'?'copy':stock().copies.length?'gaps':'kit';
                 stage='pick'; limit=40; search=''; break;
             case 'choose':
                 start(mode==='gaps'?{kind:mode,ids:[key]}:mode==='piece'?{kind:mode,key}:{kind:mode,id:key});

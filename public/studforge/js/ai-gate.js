@@ -14,18 +14,19 @@
 .sfg-overlay { position: fixed; inset: 0; z-index: 10050; display: flex; align-items: center; justify-content: center; background: rgba(8, 11, 18, 0.72); backdrop-filter: blur(3px); padding: 16px; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; box-sizing: border-box; }
 .sfg-overlay:not([open]) { display: none; }
 .sfg-card { width: min(380px, 100%); background: var(--bg-card, #151a26); border: 1px solid var(--lego-yellow, #ffd500); border-radius: 12px; padding: 18px 18px 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); font-family: var(--font-body, sans-serif); color: var(--text-secondary, #cfd6e4); }
-.sfg-card h3 { margin: 0 0 6px; font-family: var(--font-heading, sans-serif); font-size: 13px; letter-spacing: 1.2px; color: var(--lego-yellow, #ffd500); }
+.sfg-card h3 { margin: 0 0 6px; font-family: var(--font-heading, sans-serif); font-size: 21px; letter-spacing: -0.4px; color: var(--lego-yellow, #ffd500); }
 .sfg-card p { margin: 0 0 12px; font-size: 13px; line-height: 1.45; }
 .sfg-row { display: flex; gap: 8px; }
-.sfg-row input { flex: 1; min-width: 0; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border-main, #2a3244); background: rgba(0, 0, 0, 0.35); color: #fff; font-size: 14px; font-family: var(--font-mono, monospace); }
+.sfg-row input { flex: 1; min-width: 0; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border-main, #2a3244); background: rgba(0, 0, 0, 0.35); color: #fff; font-size: 16px; min-height: 44px; }
 .sfg-row input:focus { outline: none; border-color: var(--lego-yellow, #ffd500); }
-.sfg-btn { padding: 9px 14px; border-radius: 8px; border: 1px solid var(--lego-yellow, #ffd500); background: var(--lego-yellow, #ffd500); color: #111; font-family: var(--font-heading, sans-serif); font-size: 11px; font-weight: 800; letter-spacing: 0.8px; cursor: pointer; white-space: nowrap; }
+.sfg-btn { padding: 9px 14px; border-radius: 8px; border: 1px solid var(--lego-yellow, #ffd500); background: var(--lego-yellow, #ffd500); color: #111; font-family: var(--font-heading, sans-serif); font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .sfg-btn[disabled] { opacity: 0.6; cursor: wait; }
-.sfg-cancel { margin-top: 10px; background: none; border: none; color: var(--text-muted, #7c879c); font-family: var(--font-heading, sans-serif); font-size: 10px; letter-spacing: 0.8px; cursor: pointer; padding: 4px 0; }
+.sfg-cancel { margin-top: 10px; background: none; border: none; color: var(--text-muted, #7c879c); font-family: var(--font-heading, sans-serif); font-size: 14px; min-height: 44px; cursor: pointer; padding: 4px 0; }
 .sfg-msg { min-height: 16px; margin-top: 8px; font-size: 12px; color: #ff6b6b; }
 .sfg-msg.ok { color: #7ee787; }
 .sfg-note { margin-top: 6px; font-size: 11px; color: var(--text-muted, #7c879c); }
 .sfg-shake { animation: sfg-shake 0.35s; }
+@media (prefers-reduced-motion: reduce) { .sfg-shake { animation: none; } }
 @keyframes sfg-shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
 `;
 
@@ -37,13 +38,14 @@
             // Stay visible above an already-open idea preview dialog. A body div
             // is inert underneath the browser's modal top layer regardless of z-index.
             const overlay = document.createElement('dialog'); overlay.className = 'sfg-overlay'; overlay.id = 'sfg-gate';
+            overlay.setAttribute('aria-labelledby','sfg-title');
             overlay.innerHTML = `<form class="sfg-card" autocomplete="off">
-                <h3>Unlock AI design</h3>
-                <p>AI builds use OpenAI credits. Enter the separate designer password. Your collection passkey is for inventory and Marketplace.</p>
-                <div class="sfg-row"><input type="password" name="password" placeholder="password" autocomplete="current-password" aria-label="StudForge password"><button type="submit" class="sfg-btn">UNLOCK</button></div>
+                <h3 id="sfg-title">Unlock the AI designer</h3>
+                <p>Enter your designer password to generate with OpenAI credits. This is separate from your Vault sign-in.</p>
+                <div class="sfg-row"><input type="password" name="password" placeholder="Designer password" autocomplete="current-password" aria-label="Designer password"><button type="submit" class="sfg-btn">Unlock</button></div>
                 <div class="sfg-msg" aria-live="polite"></div>
                 <div class="sfg-note">Remembered on this browser for 30 days.</div>
-                <button type="button" class="sfg-cancel">BACK TO OPTIONS</button>
+                <button type="button" class="sfg-cancel">Cancel</button>
             </form>`;
             const form = overlay.querySelector('form'), input = overlay.querySelector('input'), btn = overlay.querySelector('.sfg-btn'), msg = overlay.querySelector('.sfg-msg');
             const done = (ok) => { overlay.remove(); pending = null; resolve(ok); };

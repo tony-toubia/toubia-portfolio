@@ -1,22 +1,19 @@
 // 3D WebGL Studio Viewer for StudForge: orbit/pan camera, exploded view, build steps.
 //
-// Rendering is set up for plastic: sRGB output with ACES tone mapping, a procedural studio
-// environment map (soft sky + softboxes through PMREMGenerator) for the reflections and
-// highlights, a warm shadow-casting key light with a cool fill, a rim and a hemisphere ambient,
-// plus a soft ground shadow and optional depth-based contact shading. `quality` is 'high' or 'lite' (small or low-core
-// devices): lite uses a 1024 shadow map and simpler brick materials (see BrickBuilder).
+// Canonical modes are performance and photoreal. The high/lite aliases remain valid
+// in old links and local preferences. Lighting moods and part photos use this same rig.
 // Other modules read `keyLight`, `fillLight`, `rimLight`, `hemiLight`, `pedestal`, `grid`,
 // `brickBuilder.materialsCache` and `renderer`; keep those names.
 // The model viewport and individual part photos share one lighting and material recipe.
 class StudForgeStudio {
     // Leave headroom for reflections on light gray and white plastic.
-    static get exposure() { return .76; }
+    static get exposure() { return 1.02; }
 
-    static createRenderer() {
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    static createRenderer(alpha=false) {
+        const renderer = new THREE.WebGLRenderer({ antialias:true, alpha, powerPreference: 'high-performance' });
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = StudForgeStudio.exposure;
         return renderer;
@@ -32,7 +29,7 @@ class StudForgeStudio {
         const colors = [], p = sky.attributes.position;
         // The environment stores linear colors. Preserve dark areas between
         // softboxes so moving highlights define the contours of glossy parts.
-        const linear = hex => new THREE.Color(hex).convertSRGBToLinear();
+        const linear = hex => new THREE.Color(hex);
         const bottom = linear(0x364054), horizon = linear(0x171c27), top = linear(0x99a8c0);
         for (let i = 0; i < p.count; i++) {
             const t = p.getY(i) / 40;   // -1..1
@@ -46,8 +43,8 @@ class StudForgeStudio {
             const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(brightness), side: THREE.DoubleSide }));
             m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
         };
-        box(15, 10, -3, 18, 18, 4.8, 0xffedda);     // warm silk
-        box(21, 2.8, -15, 15, -7, 10, 0xbfdcff);    // cool rear strip
+        box(15, 10, -3, 18, 18, 3.5, 0xffedda);     // warm silk
+        box(21, 1.65, -15, 15, -7, 9, 0xbfdcff);    // cool rear strip
         box(8, 14, 19, 8, -8, 3.2, 0xd8e6ff);       // side window
         box(4, 14, -21, 6, 5, 4, 0xffcda4);         // warm edge
         box(13, 10, 2, 23, 0, 1.4);                 // ceiling bounce
@@ -78,6 +75,13 @@ class StudForgeStudio {
         } else {
             mesh.rotation.set(b.rotX || 0, b.rotY || 0, b.rotZ || 0);
         }
+        // One stud = 8 mm. Preserve the source geometry and the joint origin.
+        // Procedural footprints already have a .024 gap. LDraw faces meet exactly.
+        if (baked) {
+            const {width=1,length=1,height=1}=mesh.userData;
+            const inset=d=>1-Math.min(.012,.019/Math.max(.1,d));
+            mesh.scale.multiply(new THREE.Vector3(inset(width),inset(height),inset(length)));
+        } else mesh.scale.multiplyScalar(.999);
         mesh.position.copy(pos);
         mesh.updateMatrix();
         return mesh;
@@ -94,16 +98,12 @@ class StudForgeStudio {
                 m.color.multiplyScalar(0.9);
                 m.roughness = 0.72;
                 u.envBase = 0.38;
-            } else if (m.transparent) {
-                m.clearcoat = this.quality === 'lite' ? 0 : 0.26;
-            } else if (!m.metalness) {
+            } else if (!m.transparent && !m.metalness) {
                 const c = m.color;
                 if (Math.max(c.r, c.g, c.b) < 0.055) {
                     c.multiplyScalar(0.68);
                     c.setRGB(Math.max(0.008, c.r), Math.max(0.008, c.g), Math.max(0.008, c.b));
                 }
-                m.clearcoat = this.quality === 'lite' ? 0 : 0.20;
-                m.clearcoatRoughness = 0.21;
             }
         }
         this.setEnvIntensity(this.envIntensity ?? 1);
@@ -118,40 +118,67 @@ class StudForgeStudio {
 
     initLighting() {
         // Hemisphere ambient: a cool sky over a warm floor bounce (studio.js treats it as "the ambient").
-        const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x837364, 0.29);
+        const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x837364, 0.08);
         hemi.position.set(0, 30, 0);
         this.scene.add(hemi);
         this.hemiLight = hemi;
 
-        const key = new THREE.DirectionalLight(0xffefda, 1.48);
+        const key = new THREE.DirectionalLight(0xffefda, 1.0);
         key.castShadow = true;
-        key.shadow.mapSize.width = key.shadow.mapSize.height = this.quality === 'lite' ? 1024 : 2048;
+        key.shadow.mapSize.width = key.shadow.mapSize.height = this.quality === 'performance' ? 1024 : 2048;
         key.shadow.camera.near = 5; key.shadow.camera.far = 120;
         key.shadow.bias = -0.00015;
-        key.shadow.normalBias = 0.035;   // lifts the sample off the surface: no acne on the studs, no peter-panning
+        key.shadow.normalBias = .014;   // lifts the sample off the surface: no acne on the studs, no peter-panning
         this.scene.add(key, key.target);
         this.keyLight = key;
         this.fitShadow(14);
 
-        const fill = new THREE.DirectionalLight(0xd6e4ff, 0.40); fill.position.set(19, 7, -2); this.scene.add(fill);
+        const fill = new THREE.DirectionalLight(0xd6e4ff, 0.19); fill.position.set(19, 7, -2); this.scene.add(fill);
         this.fillLight = fill;
-        const rim = new THREE.DirectionalLight(0xc0dbff, 0.72); rim.position.set(-15, 15, -7); this.scene.add(rim);
+        const rim = new THREE.DirectionalLight(0xc0dbff, 0.56); rim.position.set(-15, 15, -7); this.scene.add(rim);
         this.rimLight = rim;
     }
 
     /** The shadow camera covers the model, so big builds keep crisp shadows. */
-    fitShadow(r, direction = [-0.45, 1.9, 1.6]) {
+    fitShadow(r, direction = [-1.15, 1.55, 1.05]) {
         const c = this.keyLight.shadow.camera;
         c.left = -r; c.right = r; c.top = r; c.bottom = -r;
         c.far = Math.max(120, r * 3.5);   // the light sits ~2.5 r away: a big real set must not fall past the far plane
         c.updateProjectionMatrix();
         this.keyLight.target.position.set(0, this.partsTray ? 0 : this.height / 2, 0);
         this.keyLight.position.fromArray(direction).multiplyScalar(r).add(this.keyLight.target.position);
+        this.shadowDirection=direction;
         this.renderer.shadowMap.needsUpdate = true;
     }
 
+    // Fit the caster group in light space, including the floor under overhangs.
+    fitCasterBounds() {
+        if (!this.modelGroup || this.partsTray || !this.brickMeshes.length) return;
+        const bounds=new THREE.Box3(), local=new THREE.Box3();
+        this.modelGroup.updateWorldMatrix(true,false);
+        for(const m of this.brickMeshes) {
+            if(!m.visible) continue;
+            if(!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+            m.updateWorldMatrix(false,false);
+            bounds.union(local.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld));
+        }
+        if(bounds.isEmpty()) return;
+        bounds.min.y=Math.min(bounds.min.y,0);
+        const light=this.keyLight, c=light.shadow.camera;
+        bounds.getCenter(light.target.position);
+        const radius=Math.max(3,bounds.getSize(new THREE.Vector3()).length()*.5);
+        light.position.fromArray(this.shadowDirection).normalize().multiplyScalar(radius*2.5).add(light.target.position);
+        c.position.copy(light.position); c.lookAt(light.target.position); c.updateMatrixWorld();
+        bounds.applyMatrix4(c.matrixWorldInverse);
+        const pad=Math.max(.5,radius*.04);
+        c.left=bounds.min.x-pad; c.right=bounds.max.x+pad;
+        c.bottom=bounds.min.y-pad; c.top=bounds.max.y+pad;
+        c.near=Math.max(.1,-bounds.max.z-pad); c.far=-bounds.min.z+pad;
+        c.updateProjectionMatrix();
+    }
+
     initWorkbenchFloor() {
-        const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(14, 14.5, 0.4, 64), new THREE.MeshStandardMaterial({ color: new THREE.Color(0x161b26).convertSRGBToLinear(), roughness: 0.75, metalness: 0.15, envMapIntensity: 0.6 }));
+        const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(14, 14.5, 0.4, 64), new THREE.MeshStandardMaterial({ color: new THREE.Color(0x161b26), roughness: 0.75, metalness: 0.15, envMapIntensity: 0.6 }));
         pedestal.position.y = -0.21;
         pedestal.receiveShadow = true;
         this.scene.add(pedestal);
@@ -166,7 +193,7 @@ class StudForgeStudio {
 
     initStudioFloor() {
         // A shadow catcher against the seamless Studio backdrop. Other moods use the workbench.
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: 0x0b111e, opacity: 0.16 }));
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: 0x0b111e, opacity: .34, depthWrite:false }));
         // The one shadow-casting light is orthographic. Fade distant casters (e.g.
         // tree branches) and feather their projection without softening brick detail.
         floor.material.onBeforeCompile = shader => {
@@ -256,14 +283,18 @@ class StudForgeViewer extends StudForgeStudio {
         requestAnimationFrame(this.animate);
     }
 
-    /** 'lite' on phones and low-core machines; `?quality=` or localStorage 'studforge.quality' overrides. */
+    static mode(value) {
+        if(value==='high' || value==='photoreal') return 'photoreal';
+        if(value==='lite' || value==='performance') return 'performance';
+        return null;
+    }
     static detectQuality() {
         let forced = null;
         try { forced = new URLSearchParams(location.search).get('quality') || localStorage.getItem('studforge.quality'); } catch (e) { /* no storage */ }
-        if (forced === 'high' || forced === 'lite') return forced;
+        if (this.mode(forced)) return this.mode(forced);
         const cores = navigator.hardwareConcurrency || 8;
         const small = Math.min(window.innerWidth, window.innerHeight) < 700;
-        return (cores <= 4 || small) ? 'lite' : 'high';
+        return (cores <= 4 || small) ? 'performance' : 'photoreal';
     }
 
     initThree() {
@@ -273,14 +304,14 @@ class StudForgeViewer extends StudForgeStudio {
 
         this.scene = new THREE.Scene();
         this.scene.background = new THREE.Color(0x0e121a);   // the clear colour is written as-is, so no conversion
-        this.scene.fog = new THREE.Fog(new THREE.Color(0x0e121a).convertSRGBToLinear(), 60, 140);
+        this.scene.fog = new THREE.Fog(new THREE.Color(0x0e121a), 60, 140);
 
-        this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 500);
+        this.camera = new THREE.PerspectiveCamera(35, w / h, 0.1, 500);
         this.updateCameraPosition();
 
         this.renderer = StudForgeStudio.createRenderer();
         this.renderer.setSize(w, h);
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.small ? 1.5 : 2));
+        this.updateResolution(w,h);
         this.contactPass = window.StudForgeContactPass?.create(this.renderer, this.quality);
         this.container.appendChild(this.renderer.domElement);
         this.renderer.domElement.addEventListener('webglcontextrestored', () => {
@@ -290,6 +321,12 @@ class StudForgeViewer extends StudForgeStudio {
         this.scene.add(this.modelGroup);
     }
 
+    updateResolution(w,h) {
+        const budget=this.quality==='performance'?1150000:2100000;
+        const ratio=Math.min(window.devicePixelRatio||1,this.small?1.5:2,Math.sqrt(budget/Math.max(1,w*h)));
+        if (this.renderer.getPixelRatio()!==ratio) this.renderer.setPixelRatio(ratio);
+    }
+
     loadModel(modelData) {
         const wasArt = this.artwork;
         this.artwork = modelData.blueprint?.ops?.[0]?.op==='art' || modelData.kind==='mosaic';
@@ -297,6 +334,7 @@ class StudForgeViewer extends StudForgeStudio {
             this.spherical.theta = this.home.theta = this.artwork ? 0 : Math.PI/4;
             this.spherical.phi = this.home.phi = this.artwork ? .05 : Math.PI/3;
         }
+        this.brickBuilder.fitDetail(modelData.bricks);
         this.brickBuilder.heavyLeft = window.BrickBuilder.HEAVY_BUDGET;   // each model gets the lite tier's full heavy-part budget
         this.explosionBase = null;
         this.explodeProgress = 0;
@@ -336,6 +374,7 @@ class StudForgeViewer extends StudForgeStudio {
         }
         if (!this.brickMeshes.length) { minX = maxX = minY = maxY = minZ = maxZ = 0; }
         this.finishMaterials();
+        this.batches=new StudForgeBatches(this.modelGroup,this.brickMeshes,this.renderer);
 
         // Centre the model on the pedestal; each brick remembers its offset from the centre for the explode.
         const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2, cy = (minY + maxY) / 2;
@@ -359,8 +398,8 @@ class StudForgeViewer extends StudForgeStudio {
         this.camera.far = Math.max(500, this.home.radius * 4);
         this.camera.updateProjectionMatrix();
         // The studio fog starts at 60; a big real set (a 77-stud ship) is viewed from further than that, so its fog
-        // moves out with the camera. Generator models keep the original fog.
-        const fogNear = bakedBox.isEmpty() && !this.artwork ? 60 : Math.max(60, this.home.radius * 1.3);
+        // moves out with the camera, including for tall procedural models.
+        const fogNear = Math.max(60, this.home.radius * 1.3);
         this.scene.fog.near = fogNear; this.scene.fog.far = fogNear + 80;
         this.updateCameraPosition();
 
@@ -382,24 +421,40 @@ class StudForgeViewer extends StudForgeStudio {
         return mesh;
     }
 
-    /** Switch between 'high' and 'lite' at runtime: materials and the shadow map are rebuilt, the model reloaded. */
-    setQuality(q) {
-        if (q !== 'high' && q !== 'lite' || q === this.quality) return;
-        this.quality = q;
+    // Replace only the drawing resources. Picking, poses, camera, active step and
+    // explosion are all references held by other subsystems and must survive.
+    setQuality(value) {
+        const q=StudForgeViewer.mode(value);
+        if (!q || q===this.quality) return;
+        this.batches?.dispose();
         this.contactPass?.dispose();
-        this.contactPass = window.StudForgeContactPass?.create(this.renderer, q);
-        this.brickBuilder.quality = q;
-        for (const m of this.brickBuilder.materialsCache.values()) m.dispose();
-        this.brickBuilder.materialsCache.clear();
-        this.brickBuilder.geometryCache.clear();
-        const sh = this.keyLight.shadow;
-        sh.mapSize.width = sh.mapSize.height = q === 'lite' ? 1024 : 2048;
-        if (sh.map) { sh.map.dispose(); sh.map = null; }
-        try { localStorage.setItem('studforge.quality', q); } catch (e) { /* private mode */ }
-        if (this.activeModel) this.loadModel(this.activeModel);
+        this.quality=q;
+        this.updateResolution(this.container.clientWidth,this.container.clientHeight);
+        this.contactPass=window.StudForgeContactPass?.create(this.renderer,q);
+        const old=this.brickBuilder;
+        this.brickBuilder=new BrickBuilder({quality:q});
+        this.brickBuilder.fitDetail(this.activeModel?.bricks || []);
+        this.brickBuilder.heavyLeft=BrickBuilder.HEAVY_BUDGET;
+        this.brickMeshes.forEach((mesh,i)=>{
+            const next=this.createPlacement(this.activeModel.bricks[i],mesh.userData.layer);
+            mesh.geometry=next.geometry;
+            mesh.material=next.material;
+            for(const child of [...mesh.children]) if(child.userData.detail) mesh.remove(child);
+            for(const child of [...next.children]) mesh.add(child);
+        });
+        this.finishMaterials();
+        this.batches=new StudForgeBatches(this.modelGroup,this.brickMeshes,this.renderer);
+        for (const m of old.materialsCache.values()) m.dispose();
+        for (const g of old.geometryCache.values()) g.dispose();
+        const sh=this.keyLight.shadow;
+        sh.mapSize.setScalar(q==='performance'?1024:2048);
+        if (sh.map) { sh.map.dispose(); sh.map=null; }
+        this.renderer.shadowMap.needsUpdate=true;
+        try { localStorage.setItem('studforge.quality',q); } catch { /* private mode */ }
     }
 
     clearModel() {
+        this.batches?.dispose(); this.batches=null;
         this.renderer.shadowMap.needsUpdate = true;
         while (this.modelGroup.children.length > 0) this.modelGroup.remove(this.modelGroup.children[0]);
         this.brickMeshes = [];
@@ -539,15 +594,14 @@ class StudForgeViewer extends StudForgeStudio {
                 this.target.z+=offset-(this.partsOffsetZ||0);
                 this.partsOffsetZ=offset;this.partsViewPadding=padding;this.partsRadius=radius;
             } else this.home.radius = radius;
-            if (this.hasBakedModel || this.artwork) {
-                this.scene.fog.near = Math.max(60, radius * (this.partsTray?2:1.3));
-                this.scene.fog.far = this.scene.fog.near + 80;
-            }
+            this.scene.fog.near = Math.max(60, radius * (this.partsTray?2:1.3));
+            this.scene.fog.far = this.scene.fog.near + 80;
             this.updateCameraPosition();
         }
         this.camera.far = Math.max(500, (this.partsRadius || this.home.radius) * 4);
         if (this.appliedShift) this.camera.setViewOffset(w, h, 0, this.appliedShift, w, h);   // the dock shift, at the new size
         this.camera.updateProjectionMatrix();
+        this.updateResolution(w,h);
         this.renderer.setSize(w, h);
         if (this.explodeProgress) this.fitExplosion();
     }
@@ -555,7 +609,7 @@ class StudForgeViewer extends StudForgeStudio {
     framingRadius() {
         // Narrow screens have a smaller horizontal field of view. Preserve the user's zoom ratio on resize.
         const aspect = this.camera.aspect;
-        const fit = Math.max(14, this.extent * 1.55);
+        const fit = Math.max(14, this.extent * 1.55) * Math.tan(21*Math.PI/180)/Math.tan(this.camera.fov*Math.PI/360);
         // Leave vertical clearance for the dock under tall builds on short displays.
         const h = this.container.clientHeight || 1;
         const usable = Math.max(0.55, 1 - ((this.bottomPad || 72) + (this.viewShift ? 0 : 48)) / h);
@@ -630,10 +684,16 @@ class StudForgeViewer extends StudForgeStudio {
         const auto = shadow.autoUpdate;
         shadow.autoUpdate = false;
         try {
-            if (this.contactPass && !this.partsTray && this.activeModel &&
-                this.contactPass.render(this.renderer, this.scene, this.camera)) return;
+            if(shadow.needsUpdate) this.fitCasterBounds();
+            this.batches?.begin();
+            if (this.contactPass && !this.partsTray && this.activeModel) {
+                const macro=!this.isDragging && !this.isStepMode && !this.poseActive && !this.explodeProgress &&
+                    !this.artwork && this.spherical?.radius < (this.home?.radius||0)*.55;
+                if(this.contactPass.render(this.renderer,this.scene,this.camera,macro?this.spherical.radius:0)) return;
+            }
             this.renderer.render(this.scene, this.camera);
         } finally {
+            this.batches?.end();
             shadow.autoUpdate = auto;
         }
     }
@@ -673,4 +733,5 @@ class StudForgeViewer extends StudForgeStudio {
     }
 }
 
+window.StudForgeStudio = StudForgeStudio;
 window.StudForgeViewer = StudForgeViewer;

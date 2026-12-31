@@ -77,6 +77,8 @@ class PieceInspector extends PieceStudio {
     }
 
     open(host, request, label) {
+        this.syncQuality();
+        this.brickBuilder.closeup=this.quality==='photoreal';
         const mesh = this.mesh(request);
         if (!mesh || this.renderer.getContext().isContextLost() || !this.frame(mesh)) return false;
         this.finishMaterials();
@@ -128,7 +130,7 @@ class PieceInspector extends PieceStudio {
     draw() {
         const w = this.surface.clientWidth, h = this.surface.clientHeight;
         if (!this.host || !w || !h || this.renderer.getContext().isContextLost()) return;
-        const scale = Math.min(window.devicePixelRatio || 1, (this.quality === 'lite' ? 720 : 1024) / Math.max(w,h));
+        const scale = Math.min(window.devicePixelRatio || 1, (this.quality === 'performance' ? 720 : 1024) / Math.max(w,h));
         const width = Math.round(w * scale), height = Math.round(h * scale);
         if (this.view.width !== width || this.view.height !== height) this.renderer.setSize(width, height, false);
         const {rotation, pan, zoom} = this.pose;
@@ -139,7 +141,7 @@ class PieceInspector extends PieceStudio {
         this.controls.out.disabled = zoom <= 1;
         this.controls.in.disabled = zoom >= 6;
         this.view.title = zoom > 1 ? 'Drag to rotate · Shift-drag or right-drag to pan' : '';
-        if (!this.pass?.render(this.renderer, this.scene, this.camera)) this.renderer.render(this.scene, this.camera);
+        if (!this.pass?.render(this.renderer, this.scene, this.camera,zoom>1.6?this.camera.position.length():0)) this.renderer.render(this.scene, this.camera);
     }
 
     action(tool) {

@@ -56,7 +56,7 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
             <div class="stock-actions">${btn('camera','Take photo','',true)}${btn('file','Choose photo')}</div>
             <input id="scan-camera" type="file" accept="image/*" capture="environment" hidden>
             <input id="scan-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden>
-            </div><div><h3>Set up your shot</h3>${hint}
+            </div><div><details><summary>Photo tips</summary>${hint}</details>
             <small>Your photo stays on this device. Save destination · ${target}.</small></div></section>`;
     }
     function matches() {
@@ -81,7 +81,7 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
             <select id="scan-scale"><option value="">${anchor==null?'Estimate from tray':anchor===at?'Reset to estimate':'Using piece '+(anchor+1)}</option>
             ${scaleOptions.map((size,i)=>`<option value="${i}" ${anchor===at&&p.size===i?'selected':''}>${size}</option>`).join('')}</select></label>`:'';
         return `<div class="scan-work"><div class="scan-left">
-            <div class="scan-status"><b aria-live="polite">${count} confirmed · ${left} left</b>${btn('retake','Retake')}</div>
+            <div class="scan-status"><b aria-live="polite">${count} confirmed · ${pieces.length-left-count} skipped · ${left} left</b>${btn('retake','Retake')}</div>
             <progress class="scan-progress" aria-label="Pieces reviewed" max="${pieces.length || 1}" value="${pieces.length-left}"></progress>
             <div class="scan-frame ${adding?'marking':''}" style="aspect-ratio:${canvas.width}/${canvas.height};--tray-width:${40*canvas.width/canvas.height}dvh">
                 <canvas id="scan-tray" aria-label="Your photo"></canvas>${pins}</div>
@@ -97,7 +97,7 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
             <div class="scan-crop"><canvas id="scan-detail" width="180" height="180" aria-label="Piece ${at+1} close-up"></canvas>
             ${p.key?`<div><small>CONFIRMED</small>${itemLabel(p.key)}${btn('reset','Change')}</div>`:p.skip?'<b>Skipped</b>':calibration||'<b>Manual match</b>'}</div>
             ${pending(p)?`
-            <label>Find a different piece or color<input id="scan-search" autocomplete="off" type="search" value="${esc(query)}" placeholder="Try 3001 red or plate 1 x 2"></label>
+            <label>Search by part number or color<input id="scan-search" autocomplete="off" type="search" value="${esc(query)}" placeholder="Try 3001 red or plate 1 x 2"></label>
             <div id="scan-results">${matches()}</div>
             <div id="scan-guesses" ${query.trim()?'hidden':''}>
             ${choices.length?`<small>Suggested by shape and color. Check height and details.</small>${choices.map(c=>option(c.key)).join('')}`:
