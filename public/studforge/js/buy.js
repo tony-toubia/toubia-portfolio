@@ -141,7 +141,7 @@
     function rowsOf(model) {
         const map = new Map();
         for (const b of model.bricks) {
-            if (b.segment) continue;   // a real set's hose segments: the hose is one piece, counted elsewhere
+            if (b.segment || b.custom) continue; // Hose segments and bespoke parts have no separate catalog price.
             const k = `${b.partId}_${b.color}`;
             if (!map.has(k)) {
                 // A real set's bricks are LDraw parts: price them by their catalog twin, else by footprint.
@@ -327,6 +327,7 @@
             $('pieces').textContent = String(toBuy);
             $('pieces-l').textContent = est.ownedPieces ? 'PIECES TO BUY' : 'PIECES';
             $('range').textContent = `Likely ${money(est.low)} to ${money(est.high)} · ${est.rows.length} kinds of part`;
+            if (sf.model.bricks.some(b => b.custom)) $('range').textContent += ' · Custom head excluded';
             const note = $('ownnote');
             note.hidden = !est.ownedPieces;
             if (est.ownedPieces) note.textContent = `You own ${est.ownedPieces} of ${est.pieces} pieces (−${money(est.ownedValue)})`;

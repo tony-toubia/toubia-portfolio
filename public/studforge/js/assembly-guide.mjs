@@ -142,7 +142,7 @@ function init() {
         summary(custom&&m.kind!=='mechanism'?m:null);
         panel.section.hidden = !custom && !hasGuide(m?.reference);
         hint.textContent=custom?'Follow a suggested build order in small groups. Check the fit with real pieces. Progress stays on this device.':defaultHint;
-        if(m?.kind==='mechanism')hint.textContent='Build the torso, then fit each leg, arm and helmet separately. Check the fit as you go.';
+        if(m?.kind==='mechanism')hint.textContent='Build the torso and each limb separately. Finish with the '+(m.displayOnly?'custom head.':'helmet.');
         if(isArtwork(m))hint.textContent='Test guide · Use a numbered color chart for each region. Switch to 3D to check the layers.';
         if(m?.fittings)hint.textContent='Test guide · Build the body first. Jump to the connector steps to fit the front details.';
         if(m?.fittings?.drive)hint.textContent='Test guide · Build the hollow frame, align the bearings and slide in the axle. Try the crank in Joints.';
