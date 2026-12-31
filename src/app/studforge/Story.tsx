@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { storyProgress } from './scroll';
 import styles from './story.module.css';
 
 const words = ['race car', 'rocket', 'robot', 'castle', 'plane', 'magic'];
@@ -13,7 +14,7 @@ const chapters = [
   {
     name: '3D explorer',
     title: 'Take it\napart.',
-    text: 'Open a kit, spin it around and pull the pieces apart in 3D. See how every brick fits before you start.',
+    text: 'Drag the car to turn it. Slide to pull the bricks apart, then fit them back together.',
   },
   {
     name: 'My Brick Vault',
@@ -24,14 +25,12 @@ const chapters = [
   {
     name: 'AI designer',
     title: 'Dream it up.',
-    text: 'Describe an idea, add a reference photo and choose a 3D design to build. AI design requires a designer password.',
-    detail: '“A seaside castle with a tall watchtower and blue roofs.”',
+    text: 'Try a new roof color on this seaside castle. Unlock AI design with a designer password to turn your own idea or photo into a build.',
   },
   {
     name: 'Building guide',
     title: 'One brick\nat a time.',
-    text: 'Follow the build in 3D, step by step. Rotate the model or go back a step whenever you need a closer look.',
-    detail: 'Step 12 of 14  ·  Add the roof',
+    text: 'Build the castle from the ground up. Scrub through the layers and rotate it to see where each brick goes.',
   },
   {
     name: 'Marketplace  /  Buy',
@@ -46,24 +45,24 @@ const chapters = [
   {
     name: 'Bounty board',
     title: 'Put a bounty\non it.',
-    text: 'Name a reward for a hard-to-find piece, a set or a custom build. Other builders can offer a match.',
+    text: 'Name a reward for a hard-to-find piece, a set or a custom build. Invite builders to make an offer.',
   },
   {
     name: 'Marketplace  /  Match',
     title: 'Your spare.\nTheir missing\npiece.',
-    text: 'One builder clears space in their bin. Another finally finishes that race car.',
+    text: 'Match a spare brick with a builder who needs it. Help them finish the race car.',
   },
   {
     name: 'Custom 3D printing',
-    title: 'What if it\ndoesn’t exist?',
-    text: 'Design a custom part and request a print quote. This orange mount shows how a tiny action camera could clip onto a 2 × 4 brick.',
+    title: 'Make the\nmissing part.',
+    text: 'Turn a 2 × 4 brick into a camera base. Explore this mount concept at GoPro HERO13 Black scale, then design your own.',
     print: 'camera mount',
   },
   {
     name: 'Custom resin printing',
-    title: 'Meet the\nQuarterquack.',
-    text: 'A mascot for your stadium? We could print this duck in resin, with four sockets on the back of its helmet to snap onto the stands.',
-    print: 'helmeted duck',
+    title: 'Bring game\nday home.',
+    text: 'Give your stadium a hometown hero. Explore this fan concept, then design an original display piece for a resin print quote.',
+    print: 'stadium display',
   },
   {
     name: 'Start building',
@@ -73,6 +72,9 @@ const chapters = [
 ];
 
 const market = '/studforge/app?market=browse';
+const roofs = ['Blue', 'Red', 'Green'] as const;
+const destinations = new Map([['#explore',6], ['#vault',7], ['#design',8], ['#guide',9], ['#camera',14], ['#helmet',15]]);
+type Demo = {frame:number; yaw:number; pitch:number; explode:number; step:number; roof:number};
 const last = chapters.length + words.length - 2;
 const positionOf = (chapter: number) => (chapter === 0 ? 0 : chapter + words.length - 1);
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -156,6 +158,26 @@ export default function Story() {
   const { name, title, text, detail, print } = chapters[chapter];
   const dark = frame >= 5 && frame < last;
 
+  const controls = useRef(new Map<number, Demo>());
+  const activeDemo = useRef<(frame:number)=>void>(()=>{});
+  const drag = useRef<{id:number;x:number;y:number}|null>(null);
+  const [explode,setExplode]=useState(100);
+  const [step,setStep]=useState(14);
+  const [roof,setRoof]=useState(0);
+  const [no3D,setNo3D]=useState(false);
+  const [portrait,setPortrait]=useState(true);
+  const rotatable=[6,8,9,13,14,15,16].includes(frame) && !no3D && !(frame===15&&portrait);
+  function updateDemo(changes:Partial<Omit<Demo,'frame'>>){
+    const previous=controls.current.get(frame)??{frame,yaw:0,pitch:0,explode:1,step:14,roof:0};
+    controls.current.set(frame,{...previous,...changes});
+    activeDemo.current(frame);
+  }
+  function rotate(dx:number,dy:number){
+    const previous=controls.current.get(frame);
+    updateDemo({yaw:((previous?.yaw||0)+dx*.012)%(Math.PI*2),
+      pitch:Math.max(-1.35,Math.min(1.35,(previous?.pitch||0)+dy*.009))});
+  }
+
   useEffect(() => {
     const root = container.current!,
       surface = canvas.current!;
@@ -232,9 +254,28 @@ export default function Story() {
       root.style.setProperty('--meter', ((progress + 1) / (last + 1)) * 100 + '%');
     }
     let scene: ReturnType<typeof import('./scene').createScene> | undefined;
+    // A static story on reduced-motion or software rendering still supports
+    // hands-on inspection. Load the cheaper scene only after direct input.
+    let loading=false;
+    activeDemo.current = (chapterFrame) => {
+      if(!active)return;
+      if(Math.abs(target-chapterFrame)>.001){
+        root.scrollTo({top:chapterFrame*(root.scrollHeight-root.clientHeight)/last,behavior:'instant'});
+        target=progress=chapterFrame;
+      }
+      schedule();
+      if(scene||loading)return;
+      loading=true;
+      void import('./scene').then(({createScene})=>{
+        if(!active||scene)return;
+        scene=createScene(surface,true);
+        scene.resize();
+        schedule();
+      }).catch(()=>{if(active)setNo3D(true);}).finally(()=>{loading=false;});
+    };
     const render = (time: number) => {
       // Keep the same damping on both fast phones and lower frame-rate displays.
-      const amount = 1 - Math.exp(-Math.min(100, time - lastTime) / 62);
+      const amount = 1 - Math.exp(-Math.min(90, time - lastTime) / 44);
       lastTime = time;
       raf = 0;
       const approach = (a: number, b: number) =>
@@ -243,31 +284,51 @@ export default function Story() {
       x = approach(x, mx);
       y = approach(y, my);
       stage(motion.matches ? Math.round(progress) : progress);
-      if (lowPower) flightFrame();
-      else if (scene && !motion.matches) scene.draw(progress, x, y);
+      const still=motion.matches || lowPower;
+      const position=motion.matches?Math.round(progress):progress;
+      const demo=controls.current.get(Math.round(position));
+      if(still && (!scene || !demo || Math.abs(position-demo.frame)>.22)){
+        setReady(false);
+        if(lowPower&&!motion.matches)flightFrame();
+      }else if(scene){
+        strip.hidden=true;
+        scene.draw(position,x,y,demo);
+        setReady(true);
+      }
       if (progress !== target || x !== mx || y !== my) schedule();
     };
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(render);
     };
-    const scroll = () => {
+    let timer:ReturnType<typeof setTimeout> | undefined;
+    let touched=false;
+    const scroll = (settled=false) => {
       const raw = Math.min(
         last,
         Math.max(0, (root.scrollTop * last) / Math.max(1, root.scrollHeight - root.clientHeight)),
       );
-      // A small rest around each build makes it easy to inspect. No timeout
-      // or scroll hijack: stopping anywhere in a flight preserves that pose.
-      const fraction = raw % 1;
-      target = Math.floor(raw) + Math.min(1, Math.max(0, (fraction - 0.055) / 0.89));
+      target=storyProgress(raw,settled);
+      if(!settled){
+        clearTimeout(timer);
+        if(!('onscrollend' in root))timer=setTimeout(()=>{if(!touched)scroll(true);},160);
+      }
       if ((!scene && !lowPower) || Math.abs(target - progress) > 2) progress = target;
       schedule();
+    };
+    const onScroll=()=>scroll(false);
+    const settle=()=>{if(!touched)scroll(true);};
+    const hold=()=>{touched=true;clearTimeout(timer);};
+    const release=()=>{
+      touched=false;
+      clearTimeout(timer);
+      if(!('onscrollend' in root))timer=setTimeout(settle,160);
     };
     const resize = () => {
       scene?.resize();
       scroll();
     };
     const pointer = (event: PointerEvent) => {
-      if (!scene || event.pointerType !== 'mouse' || motion.matches) return;
+      if (!scene || lowPower || drag.current || event.pointerType !== 'mouse' || motion.matches) return;
       mx = (event.clientX / innerWidth) * 2 - 1;
       my = (event.clientY / innerHeight) * 2 - 1;
       schedule();
@@ -354,19 +415,36 @@ export default function Story() {
     observer.observe(surface);
     surface.addEventListener('webglcontextlost', lost);
     surface.addEventListener('webglcontextrestored', restored);
-    root.addEventListener('scroll', scroll, { passive: true });
+    root.addEventListener('scroll',onScroll,{passive:true});
+    root.addEventListener('scrollend',settle);
+    root.addEventListener('touchstart',hold,{passive:true});
+    root.addEventListener('touchend',release);
+    root.addEventListener('touchcancel',release);
     root.addEventListener('pointermove', pointer);
     motion.addEventListener('change', start);
+    const openChapter = () => {
+      const anchor = destinations.get(window.location.hash);
+      if(anchor !== undefined)root.scrollTop=anchor*(root.scrollHeight-root.clientHeight)/last;
+    };
+    window.addEventListener('hashchange',openChapter);
+    openChapter();
     scroll();
     void start();
     return () => {
       active = false;
+      window.removeEventListener('hashchange',openChapter);
       cancelAnimationFrame(raf);
       sheets.clear();
       posters.clear();
       observer.disconnect();
       document.removeEventListener('keydown', keyboard);
-      root.removeEventListener('scroll', scroll);
+      clearTimeout(timer);
+      activeDemo.current=()=>{};
+      root.removeEventListener('scroll',onScroll);
+      root.removeEventListener('scrollend',settle);
+      root.removeEventListener('touchstart',hold);
+      root.removeEventListener('touchend',release);
+      root.removeEventListener('touchcancel',release);
       root.removeEventListener('pointermove', pointer);
       motion.removeEventListener('change', start);
       surface.removeEventListener('webglcontextlost', lost);
@@ -427,6 +505,35 @@ export default function Story() {
             <div hidden aria-hidden="true" className={styles.flight} ref={flight} />
             {frame === 7 && <div className={styles.scanner} />}
             <MarketExample frame={frame} />
+            {rotatable && (
+              <div className={styles.grab} role="group" aria-label="Rotate model with the arrow keys or drag" tabIndex={0}
+                onPointerDown={event=>{
+                  if(event.button!==0||!event.isPrimary)return;
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  drag.current={id:event.pointerId,x:event.clientX,y:event.clientY};
+                }}
+                onPointerMove={event=>{
+                  const last=drag.current;
+                  if(!last||last.id!==event.pointerId||!event.currentTarget.hasPointerCapture(last.id))return;
+                  const dx=event.clientX-last.x,dy=event.clientY-last.y;
+                  if(event.pointerType==='touch'&&Math.abs(dy)>Math.abs(dx))return;
+                  if(!dx&&!dy)return;
+                  rotate(dx,event.pointerType==='touch'?0:dy);
+                  last.x=event.clientX;last.y=event.clientY;
+                }}
+                onLostPointerCapture={()=>{drag.current=null;}}
+                onKeyDown={event=>{
+                  if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;
+                  event.preventDefault();
+                  rotate(event.key==='ArrowLeft'?-24:event.key==='ArrowRight'?24:0,
+                         event.key==='ArrowUp'?-24:event.key==='ArrowDown'?24:0);
+                }}>
+                <span>↔ Drag to rotate</span>
+              </div>
+            )}
+            {frame===15 && portrait && (
+              <div role="img" aria-label="Static concept illustration of Patrick Mahomes in a Chiefs helmet, on a blue brick stand" className={styles.portrait}/>
+            )}
           </div>
           <section className={styles.copy} aria-live="polite" aria-atomic="true">
             {chapter === 0 ? (
@@ -444,13 +551,45 @@ export default function Story() {
                 <h2>{title}</h2>
               </>
             )}
-            <p>{text}</p>
+            <p>{no3D && frame===8?'Unlock AI design with a designer password to turn your own idea or photo into a build.':
+              no3D && (frame===6 || frame===9)?'Explore the parts of a kit and follow its illustrated building guide.':text}</p>
             {detail && (
               <div className={styles.detail}>
                 <small>Example</small>
                 {detail}
               </div>
             )}
+            {frame===7 && <a className={styles.action} href="/studforge/app?inventory=scan">Scan loose pieces <Arrow /></a>}
+            {frame===8 && !no3D && <div className={styles.switcher} role="group" aria-label="Castle roof color">
+              {roofs.map((name,i)=><button key={name} aria-pressed={i===roof}
+                onClick={()=>{setRoof(i);updateDemo({roof:i});}}>{name}</button>)}
+            </div>}
+            {(frame===6||frame===9)&&!no3D&&(
+              <div className={styles.demo}>
+                <label htmlFor="story-range">
+                  {frame===6?'Explode':'Build step'}
+                  <output>{frame===6?explode+'%':step+' / 14'}</output>
+                </label>
+                <input id="story-range" type="range" min={frame===6?0:1} max={frame===6?100:14}
+                  value={frame===6?explode:step}
+                  aria-valuetext={frame===6?explode+'% exploded':'Step '+step+' of 14'}
+                  onChange={event=>{
+                    const value=event.currentTarget.valueAsNumber;
+                    if(frame===6){setExplode(value);updateDemo({explode:value/100});}
+                    else{setStep(value);updateDemo({step:value});}
+                  }}/>
+                <div>
+                  <button onClick={()=>{if(frame===6){setExplode(0);updateDemo({explode:0});}
+                    else{setStep(1);updateDemo({step:1});}}}>{frame===6?'Assemble':'Start'}</button>
+                  <button onClick={()=>{if(frame===6){setExplode(100);updateDemo({explode:1});}
+                    else{setStep(14);updateDemo({step:14});}}}>{frame===6?'Pull apart':'Finish'}</button>
+                </div>
+              </div>
+            )}
+            {frame===15&&<div className={styles.switcher} role="group" aria-label="Resin examples">
+              <button aria-pressed={portrait} onClick={()=>setPortrait(true)}>Mahomes concept</button>
+              <button aria-pressed={!portrait} onClick={()=>setPortrait(false)}>3D helmet</button>
+            </div>}
             {print && (
               <a className={styles.action} href={printInquiry(print)}>
                 Design a part <Arrow />

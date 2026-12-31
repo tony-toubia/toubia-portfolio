@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Matrix4 } from '../../public/studforge/vendor/three.module.js';
+import { storyProgress } from '../../src/app/studforge/scroll.js';
+import { cameraMount } from '../../src/app/studforge/prints.js';
+import { Matrix4, Euler, Vector3, Box3 } from '../../public/studforge/vendor/three.module.js';
 import { createJourney } from '../../src/app/studforge/journey.js';
 import {
   blue,
@@ -50,7 +52,7 @@ test('a rotated brick can transfer, but color, height and smooth tiles are disti
 
 function captureJourney() {
   const draw = createJourney(kits[0], kits[4], []);
-  return (progress) => {
+  return (progress, demo = null) => {
     const poses = new Map();
     draw(
       progress,
@@ -63,6 +65,7 @@ function captureJourney() {
         poses.set(p, m.elements.slice());
       },
       () => {},
+      demo,
     );
     return poses;
   };
@@ -133,4 +136,64 @@ test('both printed adapters line up with the four center studs on the same blue 
       [0.5, 0.5],
     ]);
   }
+});
+
+
+test('the explorer reassembles all the car parts and reveals castle layers in order', () => {
+  const capture = captureJourney();
+  const demo = {frame:6,yaw:0,pitch:0,explode:0};
+  const car = capture(6,demo);
+  assert.equal(car.size,kits[0].length);
+  const rotated = capture(6,{...demo,yaw:1.1});
+  const mid = capture(6,{...demo,explode:.5});
+  const loose = capture(6,{...demo,explode:1});
+  assert.equal(loose.size,capture(6).size);
+  for(const [piece,m] of car){
+    assert.ok(rotated.has(piece) && loose.has(piece));
+    assert.notDeepEqual(rotated.get(piece),m);
+    for(const i of [12,13,14])
+      assert.ok(Math.abs((loose.get(piece)[i]+m[i])/2-mid.get(piece)[i])<1e-6);
+  }
+  assert.deepEqual(capture(7,demo),capture(7));
+  const original = capture(8);
+  const redRoof = capture(8,{...demo,frame:8,roof:1});
+  assert.equal(original.size,redRoof.size);
+  assert.ok([...redRoof.keys()].filter(p=>!original.has(p)&&p.c===0xe92314).length>5);
+  assert.deepEqual(capture(8),original);
+  let seen=new Map();
+  for(let step=1;step<=14;step++){
+    const stage=capture(9,{...demo,frame:9,step});
+    assert.ok(stage.size>seen.size);
+    for(const piece of seen.keys())assert.ok(stage.has(piece));
+    seen=stage;
+  }
+  assert.equal(seen.size,capture(9).size);
+});
+
+test('chapter easing is reversible and only settles near a chapter',()=>{
+  for(const settled of [false,true]){
+    let last=0;
+    for(let i=0;i<=1600;i++){
+      const raw=i/100, value=storyProgress(raw,settled);
+      assert.ok(Number.isFinite(value)&&value>=last&&value-last<.04);
+      assert.ok(Math.abs(16-value-storyProgress(16-raw,settled))<1e-8);
+      last=value;
+    }
+    assert.equal(storyProgress(6.5,settled),6.5);
+  }
+  assert.equal(storyProgress(6.15,true),6);
+  assert.ok(storyProgress(6.15,false)>6);
+  assert.equal(storyProgress(6.39,true),storyProgress(6.39,false));
+});
+
+test('the HERO13 camera envelope uses millimeters at the same pitch as the brick',()=>{
+  const envelope=new Box3();
+  for(const part of cameraMount().filter(p=>p.solid)){
+    const {x,y,z,w,h,d,rot}=part;
+    const transform=new Matrix4().makeRotationFromEuler(new Euler(...rot)).setPosition(x,y,z);
+    const half=new Vector3(w,h,d).multiplyScalar(.5);
+    envelope.union(new Box3(half.clone().negate(),half).applyMatrix4(transform));
+  }
+  const mm=envelope.getSize(new Vector3()).multiplyScalar(8).toArray();
+  assert.deepEqual(mm.map(x=>Number(x.toFixed(1))),[71.8,50.8,33.6]);
 });

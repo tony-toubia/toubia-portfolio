@@ -12,6 +12,26 @@ const graphite = 0x222830,
   orange = 0xff6a10;
 const sides = [-1, 1];
 
+// Low-relief arrowhead and interlocking letters on the curved ear panel.
+function plaque(points) {
+  const outline = new T.Shape(points.map(([x,y]) => new T.Vector2(x,y)));
+  return new T.ExtrudeGeometry(outline,{depth:.035,bevelEnabled:false});
+}
+function emblem(){
+  return plaque([[-1.15,0],[-.55,.29],[-.48,.26],[-.24,.42],[.08,.49],[.17,.46],[.6,.63],
+    [.95,.67],[.86,.42],[.93,.32],[.78,.14],[.93,0],[.78,-.14],[.93,-.32],[.86,-.42],
+    [.95,-.67],[.6,-.63],[.17,-.46],[.08,-.49],[-.24,-.42],[-.48,-.26],[-.55,-.29]]);
+}
+function lettering(){
+  const k=[[-.51,.24],[-.2,.24],[-.2,.18],[-.29,.18],[-.29,.03],[-.04,.18],[-.11,.18],[-.11,.24],[.19,.24],
+    [.19,.18],[.11,.18],[-.14,.025],[.13,-.16],[.2,-.16],[.2,-.22],[-.14,-.22],[-.14,-.16],[-.06,-.16],
+    [-.26,-.045],[-.29,-.065],[-.29,-.16],[-.2,-.16],[-.2,-.22],[-.51,-.22],[-.51,-.16],[-.43,-.16],[-.43,.18],[-.51,.18]];
+  const c=new T.Shape();
+  c.absellipse(.32,-.068,.34,.24,.55,2*Math.PI-.55,false,0);
+  c.absellipse(.32,-.068,.204,.169,2*Math.PI-.5,.5,true,0);c.closePath();
+  return new T.ExtrudeGeometry([new T.Shape(k.map(([x,y])=>new T.Vector2(x,y))),c],{depth:.022,bevelEnabled:false});
+}
+
 export function printGeometries() {
   // A continuous visor opening, with the shell wrapping lower around the ears.
   const shell = new T.SphereGeometry(0.5, 64, 32, 0, 2 * pi, 0, pi / 2);
@@ -39,13 +59,8 @@ export function printGeometries() {
       ],
       0.097,
     ),
-    stripe: rail(
-      Array.from({ length: 29 }, (_, i) => {
-        const a = (i * pi) / 28;
-        return [0, 0.05 + 2.42 * Math.sin(a), 2.48 * Math.cos(a)];
-      }),
-      0.105,
-    ),
+    badge: emblem(),
+    kc: lettering(),
     socket: new T.LatheGeometry(
       [
         [0.32, 0.5],
@@ -91,64 +106,77 @@ export function cameraMount() {
   }
   disc(1.67, 1.79, 0, 0.65, 0.08, silver, side);
   disc(1.73, 1.79, 0, 0.35, 0.06, ink, side);
-  // A little action camera. The front display mirrors the blue sky and peaks.
-  box(0, 4.05, 0, 5.32, 3.34, 2.05, graphite);
-  box(0, 4.05, 0.94, 5.2, 3.19, 0.35, 0x303741);
-  box(1.05, 4.31, 1.13, 2.58, 2.52, 0.55, ink);
-  for (const [z, d, c] of [
-    [1.46, 2.29, graphite],
-    [1.54, 2.07, silver],
-    [1.62, 2.01, ink],
-    [1.7, 1.66, 0x254e75],
-    [1.76, 1.45, 0x082546],
-    [1.82, 0.95, ink],
-  ])
-    disc(1.05, 4.31, z, d, 0.11, c);
-  round(0.68, 4.78, 1.9, 0.46, 0.22, 0.07, 0x83dafa, [0, 0, 0.66]);
-  round(1.37, 3.99, 1.9, 0.18, 0.18, 0.07, white);
-  box(-1.28, 4.05, 1.13, 1.92, 1.72, 0.23, ink);
-  box(-1.28, 4.05, 1.25, 1.64, 1.44, 0.06, 0x52cbec);
-  disc(-1.7, 4.4, 1.3, 0.33, 0.04, yellow);
-  box(-1.29, 3.56, 1.3, 1.64, 0.46, 0.05, 0x056392);
-  for (const [x, y, w, c] of [
-    [-1.53, 3.94, 0.56, 0x0c7799],
-    [-1.02, 4.1, 0.68, white],
-    [-1.02, 3.94, 0.68, 0x17385d],
-  ])
-    box(x, y, 1.34 + (4.12 - y) * 0.33, w, w, 0.045, c, [0, 0, pi / 4]);
-  disc(-2, 5.25, 1.15, 0.21, 0.08, red);
-  disc(-1.5, 5.74, 0, 0.89, 0.2, ink, [0, 0, 0]);
-  disc(-1.5, 5.84, 0, 0.66, 0.06, red, [0, 0, 0]);
-  for (let i = 0; i < 5; i++) box(2.67, 4.01, i * 0.19 - 0.38, 0.06, 0.72, 0.095, ink);
-  for (let i = 0; i < 3; i++) box(1.77 + 0.21 * i, 2.88, 1.14, 0.15, 0.15, 0.04, i === 2 ? white : 0x35bafd);
+  // HERO13 Black outer envelope, 71.8 × 50.8 × 33.6 mm. Model units are
+  // 8 mm studs. Include the lens rim and shutter in the specified envelope.
+  const mm = 1/8, w=71.8*mm, h=50.8*mm, d=33.6*mm;
+  const y0=2.42, bodyH=h-.19, y=y0+bodyH/2, zFront=1.48;
+  const shell=0x23272b;
+  const cameraStart=parts.length;
+  box(0,y,0,w,bodyH,3,shell);
+  box(0,y,1.38,w-.14,bodyH-.16,.3,0x31363c);
+  box(0,y,-1.49,w-.42,bodyH-.42,.2,ink);
+  box(0,y,-1.585,w-.91,bodyH-.91,.03,0x192836);
+  const lensX=2.09,lensY=y+.77;
+  box(lensX,lensY,1.78,4.04,4,.68,ink);
+  box(lensX,lensY,2.04,3.97,3.9,.34,0x31363b);
+  for(const [z,r,c] of [[2.19,3.66,ink],[2.25,3.53,0x59636a],[2.3,3.44,ink],[2.35,3.18,0x1d3046],
+    [2.4,2.95,0x0d1728],[2.45,2.37,0x25456c],[2.5,2.12,0x0d203a],[2.55,1.48,0x060e17]])
+    disc(lensX,lensY,z,r,.1,c);
+  round(1.6,lensY+.74,d-1.63,.76,.28,.05,0x87c6e5,[0,0,.56]);
+  round(2.65,lensY-.57,d-1.63,.22,.2,.05,white);
+  for(let i=0;i<9;i++)for(let j=0;j<3;j++)disc(1.18+i*.245,y-2.19+j*.21,1.55,.114,.065,ink);
+  box(-2.12,y+.15,zFront,3.73,3.86,.28,ink);
+  box(-2.12,y+.15,1.634,3.21,3.23,.045,0x369ad4);
+  disc(-3.04,y+.96,1.68,.54,.055,0xffd560);
+  for(const [x,dy,r,c] of [[-2.69,.01,1.37,0x145585],[-1.67,.35,1.36,white],[-1.67,.12,1.36,0x2d6d9a]])
+    box(x,y+dy,1.69+(1-dy)*.06,r,r,.048,c,[0,0,pi/4]);
+  box(-2.12,y-.975,1.82,3.2,.96,.06,0x103454);
+  box(-3.89,y+2.49,1.55,.45,.14,.08,red);
+  disc(-2.39,y0+bodyH,0,1.56,.21,ink,[0,0,0]);
+  disc(-2.39,y0+h-.088,0,1.18,.14,0x992225,[0,0,0]);
+  disc(-2.39,y0+h-.036,0,.99,.072,graphite,[0,0,0]);
+  for(let i=0;i<4;i++)box(-3.56+i*.49,y-2.35,1.55,.44,.32,.058,[0x009ad6,0x1775b7,0x034778,white][i]);
+  for(const k of sides){
+    box(k*(w/2-.07),y,0,.14,bodyH-1,2.21,graphite);
+    box(k*(w/2-.044),y+.6,0,.08,1.6,1.53,ink);
+  }
+  // Prevent the renderer's tiny construction gaps on the rigid camera.
+  for(const part of parts.slice(cameraStart))part.solid=true;
   return parts;
 }
 
-export function duckHelmet() {
+export function chiefsHelmet() {
   const { parts, add, box, disc, round } = assembly();
-  // A duck in a miniature gridiron helmet. No team marks or team lettering.
-  round(0, -0.49, 0.23, 4.43, 4.21, 4.38, yellow);
-  add('shell', 0, 0.62, 0, 5.06, 4.84, 4.96, red);
-  add('stripe', 0, 0.62, 0, 1, 1, 1, white);
-  for (const k of sides) {
-    round(k * 2.15, -0.12, 0.27, 0.81, 2.83, 2.39, red);
-    disc(k * 2.54, -0.08, 0.25, 0.86, 0.13, white, side);
-    disc(k * 2.62, -0.08, 0.25, 0.62, 0.13, graphite, side);
-    disc(k * 2.7, -0.08, 0.25, 0.35, 0.09, ink, side);
-    round(k * 0.94, -0.18, 2.21, 0.46, 0.68, 0.33, ink);
-    round(k * 0.94 - 0.06, -0.04, 2.375, 0.13, 0.16, 0.06, white);
-    box(k * 2.33, -1.46, 0.67, 0.24, 1.53, 0.34, white, [0.01, 0, 0]);
-    box(k * 2.39, -0.9, 0.73, 0.34, 0.67, 0.54, white, [0.18, 0, 0]);
-    for (let i = 0; i < 3; i++) disc(k * (2.52 - 0.04 * i), 0.57, -0.36 - i * 0.21, 0.12, 0.14, ink, side);
-    disc(k * 2.56, -0.85, 0.73, 0.23, 0.08, silver, side);
-    box(k * 1.8, -1.76, 2.79, 0.17, 0.98, 0.17, white, [-0.14, 0, 0]);
+  const scarlet=0xd31225;
+  add('shell',0,.62,0,5.06,4.84,4.96,scarlet);
+  add('shell',0,.55,0,4.86,4.66,4.76,ink);
+  round(0,.7,-.73,4.1,3.8,3.16,ink);
+  box(0,.66,2.35,2.72,.34,.28,white);
+  for(const k of sides){
+    round(k*2.11,-.18,.08,.82,2.94,2.5,scarlet);
+    round(k*2.18,1,.08,.78,1.81,2.95,scarlet);
+    round(k*1.72,-.49,.14,.66,2.42,2.3,ink);
+    disc(k*2.54,-.41,.23,.66,.1,ink,side);
+    disc(k*2.59,-.41,.23,.42,.1,graphite,side);
+    // The panels face outwards. Letters always read left to right.
+    const rot=[0,k*1.49,0];
+    const badge=(kind,offset,size,color)=>add(kind,k*offset,1.06,.08,size,size,1,color,rot);
+    badge('badge',2.51,1.24,ink);
+    badge('badge',2.56,1.12,white);
+    badge('kc',2.61,1.18,ink);
+    badge('kc',2.64,1.08,scarlet);
+    box(k*2.3,-1.55,.7,.22,1.82,.24,white,[.13,0,0]);
+    box(k*2.31,-.77,.83,.32,.54,.51,white,[.13,0,0]);
+    disc(k*2.5,-.76,.85,.23,.11,silver,side);
+    box(k*1.82,-1.81,2.71,.17,1.08,.17,white,[-.12,0,0]);
+    box(k*.74,-1.94,3.2,.15,1.2,.15,white,[.08,0,k*.12]);
+    box(k*1.87,-1.92,.44,.29,1.45,1.5,graphite,[0,0,-k*.34]);
+    for(let i=0;i<3;i++)disc(k*(2.46-i*.06),.14,-.44-i*.23,.14,.14,ink,side);
   }
-  round(0, -1.07, 2.74, 2.69, 0.45, 1.89, 0xc34300);
-  round(0, -0.91, 2.73, 2.79, 0.54, 1.98, orange);
-  for (const k of sides) round(k * 0.32, -0.65, 2.88, 0.12, 0.052, 0.23, 0x973208);
-  for (const y of [-1.42, -2.15]) add('guard', 0, y, 0, 1, 1, 1, white, [0.05, 0, 0]);
-  box(0, 0, -2.44, 2, 2, 0.42, red);
-  for (const x of sides)
-    for (const y of sides) add('socket', x * 0.5, y * 0.5, -2.8, 1, 0.34, 1, white, front);
+  for(const y of [-1.17,-2.16])add('guard',0,y,0,1,1,1,white,[.05,0,0]);
+  box(0,-2.56,2.94,1.92,.41,.62,white);
+  box(0,-2.34,2.84,1.77,.18,.51,graphite);
+  box(0,0,-2.44,2,2,.42,scarlet);
+  for(const x of sides)for(const y of sides)add('socket',x*.5,y*.5,-2.8,1,.34,1,white,front);
   return parts;
 }

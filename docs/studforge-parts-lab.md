@@ -1,6 +1,10 @@
 # StudForge Parts Lab
 
-The entry point is `/studforge/parts-lab` on the portfolio host. The story links to the lab and the builder has a Parts Lab menu item. Static HTML keeps the dashboard and receipt pages separate from the portfolio analytics tags. The preview uses the existing Three.js module. These four parameterized concepts do not certify fit, structural integrity, or printability.
+The entry point is `/studforge/parts-lab` on the portfolio host. The story links to the lab and the builder has a Parts Lab menu item. Static HTML keeps the dashboard and receipt pages separate from the portfolio analytics tags.
+
+The local interpreter previews arches, brackets, trays, stands and curved connectors in Three.js. Choose Custom for a description-only request. Unrecognized designs without a selected shape also go to manual review. The existing quote JSON carries either kind of brief. Keep reviewer and receipt code in sync with the designer when deploying.
+
+Try `/studforge/parts-lab?shape=Curve` for the neck adapter. Rise is measured between the two collars and excludes projecting tips. A nominal 4.8 mm peg and 5 mm socket illustrate the interface. Check dimensions against the actual torso, head, material and printer, then test fit a sample before fabrication. The concept preview does not certify fit, strength or printability.
 
 ## Operations
 
