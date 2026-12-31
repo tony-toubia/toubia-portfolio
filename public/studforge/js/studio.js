@@ -366,7 +366,7 @@ ${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</butt
             if (!spec || !spec.color) return;
             const g = new THREE.Group(); g.name = 'sfs-baseplate';
             // Hexes are sRGB; the viewer renders with sRGB output, so they go to linear like the brick colours.
-            const mat = (color, extra = {}) => { const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).convertSRGBToLinear(), roughness: spec.rough, metalness: spec.metal || 0.02, transparent: !!spec.trans, opacity: spec.trans ? spec.opacity : 1, envMapIntensity: 0.5, ...extra }); plate.mats.push(m); return m; };
+            const mat = (color, extra = {}) => { const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: spec.rough, metalness: spec.metal || 0.02, transparent: !!spec.trans, opacity: spec.trans ? spec.opacity : 1, envMapIntensity: 0.5, ...extra }); plate.mats.push(m); return m; };
             const base = new THREE.Mesh(new THREE.BoxGeometry(N, 0.32, N), mat(spec.color));
             base.position.y = -0.16; base.receiveShadow = true;
             g.add(base);
@@ -466,7 +466,7 @@ ${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</butt
             grad.addColorStop(0, stops[0]); grad.addColorStop(0.62, stops[1]); grad.addColorStop(1, stops[2]);
             g.fillStyle = grad; g.fillRect(0, 0, 4, 256);
             const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
-            t.encoding = THREE.sRGBEncoding;   // the renderer outputs sRGB, so the gradient's own colours must be declared sRGB to come out unchanged
+            t.colorSpace = THREE.SRGBColorSpace;   // the renderer outputs sRGB, so the gradient's own colours must be declared sRGB to come out unchanged
             return t;
         }
         const underLight = new THREE.PointLight(0xffc27a, 1.3, 30, 2);
@@ -493,7 +493,7 @@ ${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</butt
                 scene.background = bgCache[mood];
             } else scene.background = original.bg;
             if (scene.fog && original.fog) {
-                if (spec.fog) scene.fog.color.set(spec.fog).convertSRGBToLinear();
+                if (spec.fog) scene.fog.color.set(spec.fog);
                 else scene.fog.color.copy(original.fog);
             }
         }
@@ -631,11 +631,27 @@ ${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</butt
         const moodChips = chipRow(MOODS, (k) => applyMood(k), (k, s) => `<span class="sfs-chip-ico">${s.icon || ''}</span>`);
         plateChips.setAttribute('aria-label', 'Baseplate'); moodChips.setAttribute('aria-label', 'Lighting');
 
+        const qualityChips=chipRow({performance:{label:'Performance'},photoreal:{label:'Photoreal'}},q=>{
+            closeCard(); clearHighlight();
+            viewer.setQuality(q);
+            applyMood(mood,false);
+            paintQuality();
+        },()=> '');
+        qualityChips.setAttribute('aria-label','Render quality');
+        function paintQuality() {
+            for(const b of qualityChips.children) {
+                const on=b.dataset.kind===viewer.quality;
+                b.classList.toggle('on',on);
+                b.setAttribute('aria-pressed',String(on));
+            }
+        }
+        paintQuality();
         sf.registerPanel({
             id: 'studio', title: 'SCENE', group: 'style', order: 40,
             render(body) {
                 const group = (title, ...els) => { const g = document.createElement('div'); g.className = 'sfs-group'; const h = document.createElement('div'); h.className = 'sfs-sub'; h.textContent = title; g.appendChild(h); for (const e of els) g.appendChild(e); body.appendChild(g); };
                 const tip = (t) => { const d = document.createElement('p'); d.className = 'sfs-tip'; d.textContent = t; return d; };
+                group('RENDER QUALITY',qualityChips,tip('Photoreal adds reflections, contact shading and macro focus. Use Performance for smoother motion.'));
                 group('BASEPLATE', plateChips);
                 group('LIGHTING', moodChips, tip('Studio uses a light backdrop. Bench shows the dark grid. Night lights up transparent bricks.'));
             },

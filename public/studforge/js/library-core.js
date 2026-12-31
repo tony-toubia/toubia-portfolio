@@ -71,10 +71,42 @@
             || Number(b.tags.includes('Recent')) - Number(a.tags.includes('Recent'))
             || String(a.name || a.prompt).localeCompare(String(b.name || b.prompt)));
     }
+    // Expand only common kit terms. No prompts or library queries leave the device.
+    const related = [
+        ['medieval','castle','knight','fortress','watchtower'],
+        ['airplane','aeroplane','plane','aircraft','jet','airliner'],
+        ['spaceship','spacecraft','starfighter','shuttle'],
+        ['truck','lorry'], ['ship','boat','sailboat'], ['car','automobile','racer'],
+        ['train','railway','railroad','locomotive'], ['robot','mech','android'],
+        ['helicopter','chopper'], ['motorbike','motorcycle'], ['home','house']
+    ];
+    const normalize = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[#]/g,'').trim();
+    const singularize = word => word.replace(/sses$/, 'ss').replace(/([^s])s$/, '$1');
     function searchEntries(entries, query, tags = []) {
-        const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-        return entries.filter(entry => tags.every(tag => entry.tags.includes(tag))
-            && words.every(word => [entry.name, entry.prompt, entry.ref, entry.theme, entry.category, entry.year, entry.subject, ...entry.tags].join(' ').toLowerCase().includes(word)));
+        const q = normalize(query);
+        const words = q.split(/\s+/).filter(Boolean);
+        const meaningful = words.filter(word=>!['a','an','the','of','with','for','show','me','kits','sets'].includes(word));
+        const terms = (meaningful.length ? meaningful : words).map(word=>{
+            const singular = singularize(word);
+            const group = related.find(list=>list.includes(singular));
+            return { word, group };
+        });
+        const matches=[];
+        for (const entry of entries) {
+            if (!tags.every(tag=>entry.tags.includes(tag))) continue;
+            if (!q) { matches.push({entry,rank:0}); continue; }
+            const name = normalize(entry.name || entry.prompt || '');
+            const haystack = normalize([name, entry.prompt, entry.ref, entry.theme, entry.category, entry.year, entry.subject, ...entry.tags].join(' '));
+            const tokens = haystack.split(/[^a-z0-9]+/).map(singularize);
+            let rank = 0;
+            for (const {word,group} of terms) {
+                if (haystack.includes(word)) continue;
+                if (!group || !group.some(term=>tokens.includes(term))) { rank=-1; break; }
+                rank++;
+            }
+            if (rank>=0) matches.push({entry,rank:name===q || entry.ref===q ? -1 : rank});
+        }
+        return matches.sort((a,b)=>a.rank-b.rank).map(match=>match.entry);
     }
     // The library is the home screen: every visit opens on it unless the address names a model to show
     // (a share link: a real set, an idea, a mosaic or a local build). A saved last kit is offered on the

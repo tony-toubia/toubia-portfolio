@@ -539,7 +539,14 @@ test('a photo stays local through selection and mosaic preview, and only goes to
     assert.equal(c.requests.length,0);
     local.listeners.click(); await settle();
     assert.equal(c.requests.length,0);
-    c.dialog.querySelector('.sfconcept-custom').listeners.click(); await settle();
+    const generate=c.dialog.querySelector('.sfconcept-custom');
+    assert.equal(generate.hidden,true);
+    c.sf.ai.start('custom','a brick tower');
+    field.files=[{type:'image/png',size:128}];
+    await field.listeners.change();
+    assert.equal(c.requests.length,0);
+    assert.equal(generate.hidden,false);
+    generate.listeners.click(); await settle();
     assert.equal(c.requests.length,1);
     assert.equal(c.requests[0].mode,'concepts');
     assert.equal(c.requests[0].shaped,true);
@@ -666,6 +673,41 @@ test('a solid venue gets one measured repair before approval, without changing a
     assert.equal(c.requests.length,2);
     assert.equal(c.requests[0].shells,true);
     assert.match(c.requests[1].correction,/Solid interior at y=1\.\.8/);
+    assert.equal(c.dialog.querySelector('.sfconcept-cards').childElementCount,0);
+    assert.equal(c.forged.length,0);
+});
+
+test('AI generation bypasses available local matches and exposes only the current task', async()=>{
+    const c=client('off',[planAnswer,buildAnswer],[],[],true);
+    const find = selector=>c.dialog.querySelector(selector);
+    c.window.StudForgeDesign.canSuggest=()=>true;
+    c.sf.ai.generate('red dragon');
+    assert.equal(c.dialog.attributes['data-stage'],'generating');
+    assert.ok(find('.sfconcept-fields').hidden && find('.sfconcept-actions').hidden);
+    assert.equal(c.requests[0].mode,'concepts');
+    await settle();
+    assert.equal(c.dialog.attributes['data-stage'],'review');
+    assert.ok(find('.sfconcept-build').hidden);
+    assert.ok(find('.sfconcept-instant').hidden && find('.sfconcept-custom').hidden);
+    find('.sfconcept-cards').children[0].listeners.click();
+    assert.equal(find('.sfconcept-build').hidden,false);
+    find('.sfconcept-edit').listeners.click();
+    assert.equal(c.dialog.attributes['data-stage'],'edit');
+    assert.equal(find('textarea').value,'red dragon');
+    assert.ok(find('.sfconcept-build').hidden && find('.sfconcept-instant').hidden);
+    assert.equal(find('.sfconcept-custom').hidden,false);
+    assert.equal(c.requests.length,1);
+    assert.equal(c.forged.length,0);
+});
+
+test('a closed AI request cannot show a stale choice or replace the active model', async()=>{
+    const c=client('design',[planAnswer]);
+    c.sf.ai.generate('a medieval tower');
+    c.dialog.querySelector('.sfconcept-close').listeners.click();
+    c.sf.ai.start('custom','another idea');
+    await settle();
+    assert.equal(c.dialog.attributes['data-stage'],'edit');
+    assert.equal(c.dialog.querySelector('textarea').value,'another idea');
     assert.equal(c.dialog.querySelector('.sfconcept-cards').childElementCount,0);
     assert.equal(c.forged.length,0);
 });

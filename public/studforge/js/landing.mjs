@@ -7,35 +7,48 @@ const prompt = 'red dragon';
 function stage(sf, model) {
     const host = $('dragon'), T = window.THREE;
     const scene = new T.Scene(), camera = new T.OrthographicCamera(-1,1,1,-1,.1,300);
-    const renderer = new T.WebGLRenderer({alpha:true, antialias:true});
-    renderer.outputEncoding = T.sRGBEncoding;
+    const rig = new window.StudForgeStudio();
+    const renderer = window.StudForgeStudio.createRenderer(true);
     renderer.setPixelRatio(Math.min(innerWidth < 768 ? 1.5 : 2, devicePixelRatio));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.PCFSoftShadowMap;
-    const key = new T.DirectionalLight(0xfffaff,1.22);
-    key.position.set(-18,45,22);
-    key.castShadow = true;
-    Object.assign(key.shadow.camera, {left:-40,right:40,top:40,bottom:-40,near:.1,far:140});
-    key.shadow.mapSize.set(1024,1024);
-    key.shadow.bias = -.0003;
-    key.shadow.normalBias = .045;
-    const fill = new T.DirectionalLight(0xe1f2ff,.7);
-    fill.position.set(12,5,-12);
-    scene.add(new T.HemisphereLight(0xffffff,0xadb6bd,.53),key,fill);
-    const builder = new window.BrickBuilder({quality:'lite'});
-    const nodes = model.bricks.map(b => {
-        const mesh = builder.createBrickMesh(b.partId,b.color,b);
-        mesh.rotation.set(b.rotX||0,b.rotY||0,b.rotZ||0);
-        scene.add(mesh);
-        return {mesh,b,box:new T.Box3().setFromObject(mesh),
-            y:b.y+((b.rotX||b.rotZ)?window.LEGO_PARTS[b.partId].width*.48:0)};
-    });
+    const group=new T.Group();
+    scene.add(group);
+    Object.assign(rig,{scene,renderer,quality:sf.viewer.quality,height:10});
+    rig.initEnvironment();
+    rig.initLighting();
+    rig.fitShadow(36);
+    let nodes, batches, lastFraction;
+    function prepare(quality) {
+        batches?.dispose();
+        group.clear();
+        if(rig.brickBuilder) {
+            for(const g of rig.brickBuilder.geometryCache.values()) g.dispose();
+            for(const m of rig.brickBuilder.materialsCache.values()) m.dispose();
+            const shadow=rig.keyLight.shadow;
+            shadow.map?.dispose();
+            shadow.map=null;
+            shadow.mapSize.setScalar(quality==='photoreal'?2048:1024);
+        }
+        rig.quality=quality;
+        rig.brickBuilder=new window.BrickBuilder({quality});
+        nodes=model.bricks.map(b=>{
+            const mesh=rig.brickBuilder.createBrickMesh(b.partId,b.color,b);
+            mesh.rotation.set(b.rotX||0,b.rotY||0,b.rotZ||0);
+            mesh.scale.multiplyScalar(.999);
+            group.add(mesh);
+            return {mesh,b,box:new T.Box3().setFromObject(mesh),
+                y:b.y+((b.rotX||b.rotZ)?window.LEGO_PARTS[b.partId].width*.48:0)};
+        });
+        rig.finishMaterials();
+        batches=new window.StudForgeBatches(group,nodes.map(n=>n.mesh),renderer);
+        lastFraction=undefined;
+    }
     const bounds = new T.Box3(), box = new T.Box3(), matrix = new T.Matrix4();
     const size = new T.Vector3(), center = new T.Vector3();
     function draw() {
         const {angle, fraction} = sf.featured;
         const w = host.clientWidth, h = host.clientHeight;
         if (!sf.isHome || !w || !h) return;
+        if (!nodes || rig.quality!==sf.viewer.quality) prepare(sf.viewer.quality);
         if (renderer.domElement.clientWidth !== w || renderer.domElement.clientHeight !== h) renderer.setSize(w,h);
         camera.position.set(Math.sin(angle)*90,53,Math.cos(angle)*90);
         camera.lookAt(0,0,0);
@@ -52,10 +65,14 @@ function stage(sf, model) {
         const scale = Math.max(size.x/w,size.y/h)*.55;
         Object.assign(camera,{left:center.x-scale*w,right:center.x+scale*w,top:center.y+scale*h,bottom:center.y-scale*h});
         camera.updateProjectionMatrix();
-        renderer.render(scene,camera);
+        renderer.shadowMap.autoUpdate=false;
+        renderer.shadowMap.needsUpdate=fraction!==lastFraction;
+        lastFraction=fraction;
+        try {batches.begin();renderer.render(scene,camera);}
+        finally {batches.end();}
     }
     host.append(renderer.domElement);
-    renderer.domElement.addEventListener('webglcontextrestored',draw);
+    renderer.domElement.addEventListener('webglcontextrestored',()=>{rig.initEnvironment();lastFraction=undefined;draw();});
     new ResizeObserver(draw).observe(host);
     draw();
     host.classList.add('ready');
@@ -124,7 +141,7 @@ function demo(sf) {
         if (progress*.68!==build.fraction) update(progress*.68);
     },{passive:true});
     sf.on('home',visible => {
-        if (visible) init();
+        if (visible) { if (draw) draw(); else init(); }
         else cancelAnimationFrame(frame);
     });
     init();
@@ -138,7 +155,7 @@ function init() {
         $(id).scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});
     };
     $('explore-kits').onclick = $('browse-kits').onclick = () => jump('kit-title');
-    $('create-idea').onclick = $('my-create').onclick = () => jump('design-studio');
+    $('create-idea').onclick = () => { jump('design-studio'); $('home-prompt').focus({preventScroll:true}); };
     $('my-picks').onclick = () => sf.collection.open(null,'builds');
     $('my-gaps').onclick = () => sf.collection.open(null,'shortages');
     $('shop-demo').onclick = () => $('btn-market').click();
@@ -174,7 +191,7 @@ function init() {
             for (const e of entries.slice(0,7)) choice((e.name||e.prompt)+(e.ref?' · #'+e.ref:''),()=>sf.gallery.open(e.savedEntry||e));
             if (entries.some(direct)) parts();
         }
-        for (const [title,id] of [['Explore the library','explore-kits'],['Create a model','create-idea'],['My Brick Vault','btn-collection'],['What can I build?','my-picks'],['Marketplace & bounties','btn-market'],['For businesses','business-link']]) {
+        for (const [title,id] of [['Explore the library','explore-kits'],['Create with AI','create-idea'],['My Brick Vault','btn-collection'],['What can I build?','my-picks'],['Marketplace & bounties','btn-market'],['For businesses','business-link']]) {
             if (title.toLowerCase().includes(text.toLowerCase())) choice(title,()=>$(id).click());
         }
     }

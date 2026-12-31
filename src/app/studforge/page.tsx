@@ -12,7 +12,7 @@ export default async function StudForgePage({
 }) {
   const params = await searchParams;
   const query = new URLSearchParams({ standalone: '1' });
-  for (const key of ['idea', 'o', 'v', 'ref', 'pose', 'replay', 'inventory', 'market']) {
+  for (const key of ['idea', 'o', 'v', 'ref', 'pose', 'replay', 'inventory', 'market', 'quality']) {
     const value = params[key];
     if (typeof value === 'string') query.set(key, value);
   }

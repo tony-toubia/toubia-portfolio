@@ -226,15 +226,16 @@ document.addEventListener('DOMContentLoaded', () => {
         closeMenus();
         if (homeOpen) closeHome();
         if (!currentModel) modelTitle.innerText = 'Make something';
+        createBar.classList.add('tools-open');
         if (isPhone()) { body.classList.add('make-open'); setSheet(sheet); }
         setSource(source || null);
         openCreatePop();
         emit('make', true);
     }
     function closeMake() {
-        const was = body.classList.contains('make-open') || createBar.classList.contains('pop-open');
+        const was = makeIsOpen();
         body.classList.remove('make-open');
-        createBar.classList.remove('pop-open');
+        createBar.classList.remove('pop-open','tools-open');
         if (activeSource) setSource(null);
         if (isPhone()) setSheet(sheet);
         if (was) emit('make', false);
@@ -258,10 +259,17 @@ document.addEventListener('DOMContentLoaded', () => {
     // The built-in source: describing an idea is the bar itself.
     (() => {
         const item = menuItem({ icon: '✏️', label: 'Describe it', hint: 'Type an idea and forge it' }); item.type = 'button';
-        item.addEventListener('click', () => { closeMake(); promptInput.focus(); });
+        item.addEventListener('click', () => { closeCreatePop(); promptInput.focus(); });
         insertOrdered($('source-list'), item, 0);
     })();
     $('btn-source-back').addEventListener('click', (e) => { e.stopPropagation(); setSource(null); });
+    function newDesign() {
+        if (!window.studForge.ai) return openMake();
+        closeMake();
+        window.studForge.ai.start('custom');
+    }
+    $('new-design').addEventListener('click', newDesign);
+    $('close-tools').addEventListener('click', closeMake);
     $('btn-make-close').addEventListener('click', () => closeMake());
     $('btn-library-close').addEventListener('click', () => closeMake());
     // Suggestions open when the prompt is focused and empty or unchanged.
@@ -451,7 +459,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /* ── prompt handlers ──────────────────────────────────────── */
-    const forgeLabel = () => { btnGenerate.innerHTML = promptInput.value.trim() === state.prompt && state.prompt ? `<span>🎲</span> RE-FORGE` : `<span>⚡</span> FORGE`; };
+    const forgeLabel = () => { if (window.studForge?.ai) { btnGenerate.textContent=engine==='design'?'Generate with AI':'QUICK BUILD'; return; } btnGenerate.innerHTML = promptInput.value.trim() === state.prompt && state.prompt ? `<span>🎲</span> RE-FORGE` : `<span>⚡</span> FORGE`; };
     function handleGenerate() {
         const query = promptInput.value.trim();
         if (!query) { promptInput.focus(); return; }
@@ -467,7 +475,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // After any forge from Make, get Make out of the way so the new model shows.
     // (Re-forges from the workbench, like a colour tweak, leave everything where it is.)
-    const makeIsOpen = () => body.classList.contains('make-open') || createBar.classList.contains('pop-open');
+    const makeIsOpen = () => createBar.classList.contains('tools-open');
     on('forging', () => { if (!makeIsOpen() && document.activeElement !== promptInput) return; closeMake(); if (isPhone()) setSheet('peek'); promptInput.blur(); });
     btnGenerate.addEventListener('click', handleGenerate);
     promptInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleGenerate(); if (e.key === 'Escape') { closeMake(); promptInput.blur(); } });
@@ -533,11 +541,17 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('keydown', (e) => {
         const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
         if (document.querySelector('dialog[open]')) return;
-        if (e.key === 'Escape') { closeMenus(); closeMake(); return; }
+        if (e.key === 'Escape') {
+            if ($('view-tools').open && !$('view-menu').classList.contains('open')) {
+                $('view-tools').open=false;
+                if ($('view-tools').contains(document.activeElement)) $('view-tools').querySelector('summary').focus();
+            }
+            closeMenus(); closeMake(); return;
+        }
         if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
         if (homeOpen) { if (e.key === '/') { e.preventDefault(); $('home-library').querySelector('input[type=search]')?.focus(); } return; }
         if (!currentModel) return;
-        if (e.key === '/') { e.preventDefault(); promptInput.focus(); promptInput.select(); }
+        if (e.key === '/') { e.preventDefault(); openMake(); promptInput.focus(); promptInput.select(); }
         else if (e.key === 'ArrowLeft') { e.preventDefault(); stopPlay(); goStep(viewer.currentStep - 1); }
         else if (e.key === 'ArrowRight') { e.preventDefault(); stopPlay(); nextStep(); }
         else if (e.key === 'e' || e.key === 'E') setExplode(parseFloat(explodeSlider.value) > 0 ? 0 : 0.6, { user: true });
@@ -548,8 +562,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('tabbar').addEventListener('click', (e) => {
         const b = e.target.closest('.tb'); if (!b) return;
         const tab = b.dataset.tab;
-        if (tab === 'library') { openHome(); return; }
-        if (tab === 'make') { if (body.classList.contains('make-open')) closeMake(); else openMake(); return; }
+        if (tab === 'make') { if (body.classList.contains('make-open')) closeMake(); else newDesign(); return; }
         // Tapping the open tab again drops the sheet back to peek.
         if (!body.classList.contains('make-open') && sheet !== 'peek' && tab === currentTab) { setSheet('peek'); return; }
         showTab(tab);
@@ -579,7 +592,7 @@ document.addEventListener('DOMContentLoaded', () => {
     })();
     const onLayout = () => {
         closeMenus();
-        if (!isPhone()) { body.classList.remove('make-open'); }
+        body.classList.toggle('make-open',isPhone() && makeIsOpen());
         if (!isDrawer()) setBenchOpen(false);
         placeControls();
         setSheet(sheet);
@@ -615,7 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (cluster.parentElement !== dockTools) dockTools.appendChild(cluster);
             if (resetBtn.parentElement !== $('dock-explode')) $('dock-explode').appendChild(resetBtn);
         } else {
-            if (cluster.parentElement !== vpCard) vpCard.insertBefore(cluster, ctlDock);
+            if (cluster.parentElement !== $('view-tools')) $('view-tools').appendChild(cluster);
             if (resetBtn.parentElement !== cluster) cluster.appendChild(resetBtn);
         }
         requestAnimationFrame(updateDockCover);
@@ -632,7 +645,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const kitPending = () => Date.now() < kitPendingUntil;
     function openHome() {
         closeMenus();
-        if (makeIsOpen()) { body.classList.remove('make-open'); createBar.classList.remove('pop-open'); if (activeSource) setSource(null); emit('make', false); }
+        if (makeIsOpen()) { body.classList.remove('make-open'); createBar.classList.remove('pop-open','tools-open'); if (activeSource) setSource(null); emit('make', false); }
         stopPlay();
         homeOpen = true; home.hidden = false; body.classList.add('home-open');
         homeScroll.scrollTop = homeScrollTop;
@@ -656,22 +669,25 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     $('btn-library').addEventListener('click', () => openHome());
     $('btn-to-kit').addEventListener('click', () => { if (currentModel) closeHome(); });
-    // Home previews never incur a paid design call. The designer opens for explicit review.
+    // Only an explicit Generate action starts a paid design. Opening a photo stays local.
     const homePrompt = $('home-prompt');
-    $('home-make').addEventListener('submit', (e) => {
+    homePrompt.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            $('home-make').requestSubmit();
+        }
+    });
+    $('home-make').addEventListener('submit', e => {
         e.preventDefault();
-        const q = homePrompt.value.trim();
-        if (!q) { homePrompt.focus(); return; }
-        homePrompt.blur();
-        promptInput.value = q;
-        const designer=window.studForge.ai;
-        if (designer) designer.start('local',q);
+        const prompt = homePrompt.value.trim();
+        if (!prompt) { homePrompt.focus(); return; }
+        const designer = window.studForge.ai;
+        if (designer) designer.generate(prompt);
         else toast('The designer is still loading. Try again shortly.');
     });
-    $('home-surprise').addEventListener('click', () => { homePrompt.blur(); btnSurprise.click(); });
-    $('home-more').addEventListener('click', () => { promptInput.value=homePrompt.value.trim(); openMake(); });
-    $('home-photo').addEventListener('click', () => window.studForge.ai?.start('photo',homePrompt.value.trim()));
-    $('home-ai').addEventListener('click', () => window.studForge.ai?.start('custom',homePrompt.value.trim()));
+    $('home-more').addEventListener('click', () => { if (homeOpen) promptInput.value=homePrompt.value.trim(); openMake(); });
+    $('home-photo').addEventListener('click', () => window.studForge.ai?.start('attachment',homePrompt.value.trim()));
+    $('photo-mosaic').addEventListener('click', () => window.studForge.ai?.start('photo'));
 
     /* ── exports ──────────────────────────────────────────────── */
     $('btn-copy-bom').addEventListener('click', () => {
