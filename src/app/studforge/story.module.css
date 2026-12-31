@@ -81,6 +81,18 @@
 .top {
   top: clamp(14px, 4.4vh, 60px);
 }
+.story .partsLab {
+  margin: 0 clamp(12px, 2vw, 32px) 0 auto;
+  font-size: clamp(14px, 1.2vw, 20px);
+  font-weight: 750;
+  padding: 12px 0;
+}
+.story .partsLab:hover { text-decoration: underline; }
+@media (max-width: 380px) {
+  .story .top .open { padding: 10px; }
+  .story .top .open svg { display: none; }
+  .story .top .logo { font-size: 19px; }
+}
 .logo,
 .open,
 .next,

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Parts Lab · StudForge</title>
+<link rel="stylesheet" href="/studforge/parts-lab/lab.css">
+<script type="module" src="/studforge/parts-lab/lab.mjs"></script>
+</head>
+<body>
+<header>
+  <nav><a class="brand" href="/studforge"><span aria-hidden="true"><i></i><i></i><i></i><i></i></span>StudForge</a>
+  <a href="/studforge/parts-lab" class="labLink">Parts Lab</a>
+  <a class="navButton" href="/studforge/app">Open builder <span>↗</span></a></nav>
+</header>
+<main id="app"><p role="status">Opening Parts Lab…</p><noscript>Enable JavaScript to design a part.</noscript></main>
+<template id="stage">
+  <div class="stage">
+    <div class="titlebar"><b class="partName"></b><span class="partSize"></span></div>
+    <canvas aria-label="3D part. Drag or use arrow keys to rotate." tabindex="0"></canvas>
+    <div class="tools">
+      <span><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8q8-9 18 0m0-5v5h-5M21 16q-8 9-18 0m0 5v-5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Drag to rotate</span>
+      <div><button data-zoom=".8" aria-label="Zoom out">−</button><button data-zoom="reset">Reset</button><button data-zoom="1.25" aria-label="Zoom in">+</button></div>
+    </div>
+  </div>
+</template>
+<template id="editor">
+  <div class="intro"><div><div class="eyebrow">Custom 3D printing</div><h1>Parts Lab<span>.</span></h1></div>
+    <p>Start with a shape and adjust the fit. Send us your idea for a custom print quote.</p>
+  </div>
+  <div class="layout">
+    <div class="left">
+      <div id="preview"></div>
+      <div class="under"><b>Concept preview</b><span>We’ll check the fit and details before printing.</span></div>
+    </div>
+    <div class="card controls">
+      <form id="prompt">
+        <label for="description">Describe your part</label>
+        <textarea id="description" rows="3" minlength="10" maxlength="800" required></textarea>
+        <div class="row"><span class="help">Reads shape, color and size</span><button class="outline">Update 3D</button></div>
+        <p class="error" role="alert"></p>
+      </form>
+      <fieldset><legend>Starting shape</legend><div class="shapes" id="shapes"></div></fieldset>
+      <fieldset><legend>Dimensions</legend><div class="sizing" id="sizes"></div></fieldset>
+      <fieldset><legend>Color <span id="shade"></span></legend><div id="colors"></div></fieldset>
+      <button class="primary" id="continue">Request a quote <span>↗</span></button>
+      <p class="footnote">Free to request. No payment or account needed.</p>
+    </div>
+  </div>
+  <dialog id="request" aria-labelledby="requestTitle">
+    <form id="brief">
+      <div class="row"><h2 id="requestTitle">Request a quote</h2><button type="button" id="close" class="round" aria-label="Close">×</button></div>
+      <p id="summary"></p>
+      <label>Main use<select id="use"></select></label>
+      <section class="advice" aria-live="polite"><b id="method"></b><p id="reason"></p></section>
+      <label>Fit, finish or design notes <small>Optional</small><textarea id="notes" rows="3" maxlength="400" placeholder="How should this attach? Which details matter?"></textarea></label>
+      <div class="two"><label>Email for follow-up<input required type="email" autocomplete="email" maxlength="254" id="email"></label>
+      <label>Copies<input type="number" min="1" max="100" required value="1" id="quantity"></label></div>
+      <label class="check"><input type="checkbox" id="rights" required>I have permission to use this original design. It’s for a non-critical application.</label>
+      <small>We save your email and design for quote review. No copies of existing parts, logos, licensed figures or weapons. Save the private link on the next screen. We don’t send automatic email.</small>
+      <p class="error" role="alert"></p>
+      <button class="primary">Submit request</button>
+    </form>
+  </dialog>
+</template>
+<footer><span>StudForge · Independent design studio</span><a href="/studforge/parts-lab/admin">Staff sign-in</a></footer>
+</body>
+</html>
