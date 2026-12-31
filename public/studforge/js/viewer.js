@@ -618,7 +618,7 @@ class StudForgeViewer extends StudForgeStudio {
         // Leave vertical clearance for the dock under tall builds on short displays.
         const h = this.container.clientHeight || 1;
         const usable = Math.max(0.55, 1 - ((this.bottomPad || 72) + (this.viewShift ? 0 : 48)) / h);
-        if(this.figure) return Math.max(this.height*1.14/usable, this.extent*.64/aspect)/(2*Math.tan(this.camera.fov*Math.PI/360));
+        if(this.figure) return Math.max(this.height*1.14/Math.max(.45,usable-(this.viewShift?44/h:0)), this.extent*.64/aspect)/(2*Math.tan(this.camera.fov*Math.PI/360));
         if (this.artwork) return this.extent*1.04/(2*Math.tan(this.camera.fov*Math.PI/360)*Math.min(usable,aspect)) + this.height;
         const vertical = (this.height + this.extent * 0.30) / (2 * Math.tan(this.camera.fov * Math.PI / 360) * usable);
         return Math.max(fit, fit / aspect, vertical);
@@ -710,7 +710,7 @@ class StudForgeViewer extends StudForgeStudio {
         // `viewShift` (px, set by the shell on phones): the control dock covers the bottom of the canvas, so the
         // picture is drawn that much higher to centre the model in what stays visible. Not while the parts tray
         // is out: it frames itself between its own overlays.
-        const shift = this.partsTray ? 0 : (this.viewShift || 0);
+        const shift = this.partsTray ? 0 : (this.viewShift || 0) - (this.figure && this.viewShift ? 22 : 0);
         if (shift !== (this.appliedShift || 0)) {
             this.appliedShift = shift;
             const w = this.container.clientWidth || 1, h = this.container.clientHeight || 1;

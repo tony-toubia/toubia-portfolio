@@ -309,6 +309,7 @@ ${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</butt
         }
 
         function setTray(on) {
+            if(on && sf.model?.displayOnly) return;
             if (on === trayOn) return;
             sf.emit('studio:tray', on);
             closeCard();
@@ -529,7 +530,7 @@ ${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</butt
             viewer.spherical.theta += dt * SPIN_RATE; viewer.updateCameraPosition();
         };
         function setSpin(on) {
-            on = !!on && !trayOn;
+            on = !!on && !trayOn && !sf.model?.displayOnly;
             if (on === spinning) return;
             spinning = on; spinLast = 0;
             if (on) frameTasks.add(spinTask); else frameTasks.delete(spinTask);
@@ -552,6 +553,7 @@ ${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</butt
         }
         const NO_VIDEO = 'Video capture is not available in this browser, so this saved a PNG of the view instead';
         function startTurntable() {
+            if(sf.model?.displayOnly) return;
             if (trayOn) { say('Return to the model before recording a turntable.'); return; }
             if (recording) return;
             let stream = null;
@@ -669,7 +671,7 @@ ${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</butt
         });
         const originalLoad = viewer.loadModel.bind(viewer);
         viewer.loadModel = model => {
-            if (model.blueprint?.ops?.[0]?.op==='art' || model.kind==='mosaic') setSpin(false);
+            if (model.blueprint?.ops?.[0]?.op==='art' || model.kind==='mosaic' || model.id==='gridiron') setSpin(false);
             closeCard();
             if (activeTween) frameTasks.delete(activeTween);activeTween=null;
             if (zoomTask) frameTasks.delete(zoomTask);zoomTask=null;

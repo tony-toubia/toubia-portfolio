@@ -19,7 +19,8 @@ function parts(ids, width, height, depth, bottom = -height, back = -depth / 2) {
 }
 parts('3700 3004 11211', 2, 1.2, 1);
 parts('3701 3010 30414', 4, 1.2, 1);
-parts('3005', 1, 1.2, 1);
+parts('3005 87087', 1, 1.2, 1);
+parts('3622', 3, 1.2, 1);
 parts('3009', 6, 1.2, 1);
 parts('3003', 2, 1.2, 2);
 parts('3002', 3, 1.2, 2);
@@ -235,4 +236,42 @@ test('editable LDraw submodels reproduce the installed bricks, colors and transf
     [b.partId + '.dat', colors[b.color], b.x, b.y, b.z, ...b.matrix].join(),
   );
   assert.deepEqual(actual.sort(), expected.sort());
+});
+
+test('the static display uses one custom head on the same socket and shares the helmet kit body', () => {
+  const alt = StudForgeGridiron.build(true);
+  assert.equal(core.resolve(alt), null);
+  assert.ok(alt.displayOnly && !model.displayOnly);
+  const body = (m) =>
+    m.bricks.slice(0, m.headStart).filter((b) => !(b.z === 2.8 && b.y >= 24.7 && b.y <= 29.7));
+  assert.deepEqual(body(alt), body(model));
+  assert.equal(alt.bricks.length, alt.headStart + 1);
+  const head = alt.bricks.at(-1);
+  const neck = alt.bricks.find((b) => b.partId === '3001' && b.y === 34 && b.x === 0);
+  assert.ok(neck);
+  assert.equal(head.partId, 'sf-kc-resin');
+  assert.equal(head.custom, true);
+  assert.deepEqual([head.x, head.y, head.z], [neck.x, neck.y, neck.z]);
+  assert.equal(model.bricks[model.headStart].y - 0.4, neck.y);
+  const plan = validateGuide(StudForgeGridiron.guide(alt, signature), alt.id, alt.bricks);
+  assert.notEqual(plan.revision, StudForgeGridiron.guide(model, signature).revision);
+  assert.match(plan.steps.at(-1).title, /resin head/);
+  assert.equal(frame(plan, plan.steps.length - 1).visible.length, alt.pieces);
+});
+
+test('thigh pads engage both rows of side studs on the plate grid', () => {
+  for (const side of [-1, 1]) {
+    const x = 3 * side;
+    const plate = model.bricks.find((b) => b.partId === '3031' && b.z === 2.4 && b.x === x);
+    assert.ok(plate);
+    const mounts = model.bricks.filter((b) => b.partId === '30414' && b.x === x && b.z === 1.5 && b.y < 20);
+    assert.equal(mounts.length, 2);
+    for (const mount of mounts) {
+      // The row is 10 LDU below the brick top and the plate is 8 LDU thick.
+      const row = mount.y * 20 - 10;
+      assert.ok([-30, -10, 10, 30].includes(row - plate.y * 20));
+      assert.equal(mount.z * 20 + 10, plate.z * 20 - 8);
+      assert.deepEqual(vector(mount.matrix, [0, 0, 1]), vector(plate.matrix, [0, 1, 0]));
+    }
+  }
 });

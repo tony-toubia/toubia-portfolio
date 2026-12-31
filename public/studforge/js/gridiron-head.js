@@ -1,0 +1,175 @@
+// One custom display part, built once in StudForge coordinates. All of its
+// colored details stay with the same base in the guide, inspector and parts list.
+(() => {
+  const id = 'sf-kc-resin';
+  function register() {
+    if (BrickBuilder.bakedCache.get(id)) return;
+    const seat = BrickBuilder.bakedCache.get('3020');
+    if (!seat?.geometry) throw Error('Missing 2 x 4 base');
+    const T = THREE;
+    const colors = {
+      RESIN: ['Custom resin', '#cf8859'],
+      CURL: ['Chestnut', '#66341b'],
+      SHADE: ['Dark chestnut', '#421e0c'],
+      TIP: ['Chestnut highlight', '#68341a'],
+      LIP: ['Smile', '#57251b'],
+      EAR: ['Inner ear', '#af613e'],
+      INK: ['Iris', '#1d1010'],
+    };
+    for (const [key, [name, hex]] of Object.entries(colors)) {
+      // Keep custom finishes out of standard part recoloring and stock filters.
+      Object.defineProperty(window.LEGO_COLORS, 'SF_' + key, {
+        value: { name, hex, category: 'Custom' },
+        configurable: true,
+      });
+    }
+    const layers = new Map();
+    const add = (color, geo) => {
+      if (!layers.has(color)) layers.set(color, []);
+      layers.get(color).push(geo);
+      return geo;
+    };
+    function oval(color, x, y, z, w, h, d, tilt = 0, k = 18) {
+      return add(
+        color,
+        new T.SphereGeometry(1, k, Math.ceil(k * 0.67)).scale(w, h, d).rotateZ(tilt).translate(x, y, z),
+      );
+    }
+    function line(color, r, points) {
+      const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
+      add(color, new T.TubeGeometry(curve, Math.max(10, points.length * 3), r, 8, false));
+      for (const p of [points[0], points.at(-1)]) oval(color, ...p, r, r, r, 0, 8);
+    }
+    function contour(color, rings) {
+      const shell = new T.LatheGeometry(
+        rings.map(([y, r]) => new T.Vector2(r, y)),
+        56,
+      );
+      return add(color, shell.scale(1, 1, 0.87));
+    }
+    // The same socket as the catalog mounting plate. The head snaps over the
+    // eight exposed studs at y=34, with a solid neck above the top of the plate.
+    add('DARK_RED', seat.geometry.clone().translate(0, 0.4, 0));
+    add('DARK_RED', new T.BoxGeometry(3.98, 0.23, 1.98).translate(0, 0.51, 0));
+    contour('SF_RESIN', [
+      [0.4, 0],
+      [0.4, 1.84],
+      [0.76, 1.83],
+      [1.13, 1.82],
+      [1.4, 2.05],
+      [1.8, 2.56],
+      [2.32, 2.95],
+      [3, 3.14],
+      [3.95, 3.19],
+      [4.95, 3.16],
+      [5.8, 3.05],
+      [6.5, 2.63],
+      [7, 1.91],
+      [7.4, 0],
+    ]);
+    contour('SF_SHADE', [
+      [5.29, 3.14],
+      [5.41, 3.29],
+      [6.17, 3.27],
+      [6.86, 3.12],
+      [7.65, 2.37],
+      [8.12, 0.5],
+      [8.15, 0],
+    ]);
+    for (const s of [-1, 1]) {
+      oval('SF_RESIN', s * 3.13, 3.62, 0, 0.65, 0.83, 0.52, -s * 0.17);
+      oval('SF_EAR', s * 3.38, 3.65, 0.39, 0.29, 0.46, 0.14, -s * 0.21);
+      oval('SF_RESIN', s * 3.22, 3.48, 0.45, 0.18, 0.27, 0.11);
+      oval('SF_SHADE', s * 3.05, 4.72, 0.36, 0.24, 0.72, 0.53, -s * 0.1);
+      oval('SF_INK', s * 1.17, 3.94, 2.56, 0.34, 0.45, 0.15, 0, 28);
+      oval('WHITE', s * 1.17 - 0.078, 4.12, 2.687, 0.087, 0.092, 0.05);
+      line('SF_SHADE', 0.103, [
+        [0.65 * s, 4.76, 2.685],
+        [1.09 * s, 4.87, 2.59],
+        [1.46 * s, 4.86, 2.45],
+        [1.79 * s, 4.68, 2.27],
+      ]);
+    }
+    oval('SF_RESIN', 0, 3.4, 2.74, 0.33, 0.27, 0.31, 0, 24);
+    line('SF_LIP', 0.065, [
+      [-0.88, 2.89, 2.62],
+      [-0.55, 2.65, 2.63],
+      [0, 2.56, 2.65],
+      [0.55, 2.65, 2.63],
+      [0.88, 2.89, 2.62],
+    ]);
+    oval('SF_SHADE', 0, 1.98, 2.26, 0.85, 0.34, 0.26, 0, 28);
+    for (let i = -4; i <= 4; i++) {
+      const x = i * 0.154;
+      oval('SF_CURL', x, 1.94 + 0.24 * x * x, 2.405 - 0.13 * x * x, 0.13, 0.29, 0.118, x * 0.31, 10);
+    }
+    contour('WHITE', [
+      [5.17, 3.12],
+      [5.21, 3.32],
+      [5.27, 3.39],
+      [5.91, 3.4],
+      [6.03, 3.34],
+      [6.07, 3.18],
+    ]);
+    // Overlapping locks in staggered rings. Angles and colors are deterministic
+    // so that the part thumbnail and the full model use precisely the same sculpt.
+    for (const [j, [count, radius, y, r]] of [
+      [17, 3.02, 6.34, 0.83],
+      [15, 2.72, 7.08, 0.88],
+      [11, 2.07, 7.77, 0.83],
+      [6, 1.19, 8.23, 0.76],
+      [1, 0, 8.42, 0.78],
+    ].entries()) {
+      for (let i = 0; i < count; i++) {
+        const a = (i * 2 * Math.PI) / count + j * 0.36,
+          tilt = 0.5 * Math.sin(7 * a + 2 * j);
+        const x = radius * Math.sin(a),
+          z = 0.87 * radius * Math.cos(a),
+          h = y + 0.16 * Math.cos(4 * a + j) + 0.18 * Math.sin(i * 27 + j);
+        const color = ['SF_CURL', 'SF_SHADE', 'SF_CURL', 'SF_TIP', 'SF_CURL'][(i + 2 * j) % 5];
+        oval(
+          color,
+          x,
+          h,
+          z,
+          r * (1 + 0.11 * Math.sin(3 * a)),
+          r * (0.88 + 0.13 * Math.cos(7 * a)),
+          r * 0.94,
+          tilt,
+          18,
+        );
+        oval(
+          color,
+          x + 0.36 * Math.sin(a + 0.61),
+          h + 0.19,
+          z + 0.36 * Math.cos(a + 0.61),
+          r * 0.64,
+          r * 0.73,
+          r * 0.62,
+          -tilt,
+          12,
+        );
+      }
+    }
+    // Scale the sculpt independently of the standard 2 × 4 socket.
+    for (const [color, geos] of layers)
+      if (color !== 'DARK_RED') for (const g of geos) g.scale(1.11, 1.02, 1.11);
+    const merged = (geos) => BrickBuilder.bounded(BrickBuilder.protos().helper.merge(geos));
+    const geometry = merged(layers.get('SF_RESIN'));
+    layers.delete('SF_RESIN');
+    const details = Array.from(layers, ([colorKey, geos]) => ({ colorKey, geometry: merged(geos) }));
+    const bounds = geometry.boundingBox.clone();
+    for (const d of details) bounds.union(d.geometry.boundingBox);
+    geometry.boundingBox.copy(bounds);
+    geometry.boundingSphere = bounds.getBoundingSphere(new T.Sphere());
+    BrickBuilder.bakedCache.set(id, {
+      geometry,
+      liteGeometry: geometry,
+      details,
+      name: 'Mahomes • custom resin head on 2 × 4 mount',
+      size: bounds.getSize(new T.Vector3()).toArray(),
+      bbox: [...bounds.min.toArray(), ...bounds.max.toArray()],
+    });
+  }
+  window.StudForgeResin = { register };
+})();

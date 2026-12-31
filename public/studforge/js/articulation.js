@@ -185,17 +185,12 @@
                     panel.body.querySelector('.sfpose-looks').append(preset);
                 }
                 if (model.id==='gridiron') {
-                    const study=document.createElement('a');
-                    study.href='story/gridiron-study.webp';
-                    study.style.cssText='display:block;padding:12px 0;font-size:14px;color:inherit;text-decoration:underline';
-                    study.target='_blank';study.rel='noopener';
-                    study.textContent='View the Mahomes head concept (still image) ↗';
                     const download=document.createElement('a');
-                    download.href='designs/kc-gridiron.mpd';
+                    download.href='designs/kc-gridiron.mpd?v=2';
                     download.download='KC-Gridiron.mpd';
                     download.className='action-btn secondary';
                     download.textContent='Download editable LDraw model ↓';
-                    panel.body.append(study,download);
+                    panel.body.append(download);
                 }
             }
         }

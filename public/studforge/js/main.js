@@ -323,21 +323,62 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /* ── forging ──────────────────────────────────────────────── */
+    const heads=$('kc-heads');
+    heads.addEventListener('click',async event=>{
+        const choice=event.target.closest('button')?.dataset.head;
+        if(!choice || currentModel?.id!=='gridiron'||heads.getAttribute('aria-busy')==='true')return;
+        const resin=choice==='resin';
+        if(resin===currentModel.displayOnly)return;
+        if(window.studForge.studio?.trayOn||window.studForge.studio?.transitioning){
+            toast('Return to the assembled player first.');return;
+        }
+        heads.setAttribute('aria-busy','true');
+        try { await forge(currentModel.prompt, resin?1:0); }
+        finally { heads.removeAttribute('aria-busy'); }
+    });
+    on('model',m=>{
+        heads.hidden=m.id!=='gridiron';
+        for(const btn of heads.children)btn.setAttribute('aria-pressed',String((btn.dataset.head==='resin')===!!m.displayOnly));
+        $('btn-play-step').hidden=!!m.displayOnly;
+        for (const id of ['share-replay','share-turntable','btn-parts-layout','btn-spin']){
+            const el=$(id);if(el)el.hidden=!!m.displayOnly;
+        }
+    });
+    on('studio:tray',on=>{heads.hidden=on||currentModel?.id!=='gridiron';});
     let pendingEquipment = 0;
     async function loadEquipment(prompt, v, opts, token) {
-        const model = window.StudForgeGridiron.build();
-        const ids = [...new Set(model.bricks.map(b => b.partId))];
+        const model = window.StudForgeGridiron.build(v===1);
+        if(model.displayOnly && window.studForge?.studio?.recording) {
+            toast('Finish the recording before switching heads.');
+            return;
+        }
+        const ids = [...new Set(model.bricks.slice(0,model.displayOnly?model.headStart:undefined).map(b => b.partId))];
+        const swapping = currentModel?.id===model.id && !homeOpen;
+        const orbit=swapping ? {theta:viewer.spherical.theta,phi:viewer.spherical.phi,zoom:viewer.spherical.radius/viewer.home.radius} : null;
         kitPendingUntil = Date.now() + 20000;
         if (!currentModel) modelTitle.innerText = 'Loading KC Gridiron…';
-        else toast('Loading KC Gridiron…');
+        else if(!swapping) toast('Loading KC Gridiron…');
         try {
             for (const id of ids) if (BrickBuilder.bakedCache.get(id) === null) BrickBuilder.bakedCache.delete(id);
             await BrickBuilder.preload(ids);
             if (pendingEquipment !== token) return;
             if (!ids.every(id => BrickBuilder.bakedCache.get(id)?.geometry)) throw Error('Missing part');
+            if(model.displayOnly) {
+                if (window.studForge?.studio?.recording || window.studForge?.studio?.trayOn) {
+                    toast('Close parts layout or finish recording to open the display.');
+                    return;
+                }
+                window.StudForgeResin.register();
+            }
             state.prompt = prompt; state.variant = v; state.opts = opts;
             emit('forging', { prompt, variant:v, opts });
             loadBlueprint(model);
+            if(orbit){
+                viewer.spherical.theta=orbit.theta;
+                viewer.spherical.phi=orbit.phi;
+                viewer.spherical.radius=viewer.home.radius*orbit.zoom;
+                viewer.updateCameraPosition();
+            }
             return model;
         } catch (e) {
             if (pendingEquipment !== token) return;
@@ -433,7 +474,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const key = `${b.partId}_${b.color}`;
             const partInfo = (b.geometryId && window.BrickBuilder.partInfo(b.geometryId)) || window.LEGO_PARTS[b.partId] || window.BrickBuilder.partInfo(b.partId) || { name: b.partName || `Element ${b.partId}`, category: 'Standard' };
             const colorInfo = window.LEGO_COLORS[b.color] || { name: b.color, hex: '#cccccc', blId: 0 };
-            if (!partsMap.has(key)) partsMap.set(key, { partId: b.partId, partName: partInfo.name, category: partInfo.category, colorKey: b.color, colorName: colorInfo.name, colorHex: colorInfo.hex, blColorId: colorInfo.blId, quantity: 0 });
+            if (!partsMap.has(key)) partsMap.set(key, { partId: b.partId, partName: partInfo.name, category: b.custom ? 'Custom' : partInfo.category, colorKey: b.color, colorName: colorInfo.name, colorHex: colorInfo.hex, blColorId: colorInfo.blId, quantity: 0 });
             partsMap.get(key).quantity++;
         });
         bomParts = Array.from(partsMap.values()).sort((a, b) => b.quantity - a.quantity);
@@ -475,6 +516,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const image = tr.querySelector('.piece-image');
             image.setAttribute('aria-label', `Inspect ${p.colorName} ${p.partName}`);
             const swap = tr.querySelector('.part-color');
+            if (p.category === 'Custom') swap.hidden = true;
             swap.title = `Swap ${p.colorName} everywhere`;
             swap.setAttribute('aria-label', swap.title);
             tr.addEventListener('click', e => {
@@ -541,7 +583,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let playTimer = 0;
     function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer = 0; } const b = $('btn-play-step'); if (b) { b.setAttribute('aria-label','Play the build'); b.classList.remove('on'); b.title = 'Play the build'; } }
     $('btn-play-step').addEventListener('click', () => {
-        if (playTimer) { stopPlay(); return; }
+        if (playTimer || currentModel?.displayOnly) { stopPlay(); return; }
         if (viewer.currentStep >= viewer.maxLayer) goStep(0);
         const b = $('btn-play-step'); b.setAttribute('aria-label','Pause'); b.classList.add('on'); b.title = 'Pause';
         playTimer = setInterval(() => { if (viewer.currentStep >= viewer.maxLayer) { stopPlay(); return; } goStep(viewer.currentStep + 1); }, 850);
@@ -734,7 +776,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!currentModel) return;
         if (['reference','mechanism'].includes(currentModel.kind)) {
             const quote = value => `"${String(value).replace(/"/g, '""')}"`;
-            const rows = [['LDraw part ID', 'Part name', 'LDraw color', 'Color name', 'Quantity'],
+            const rows = [[currentModel.displayOnly ? 'LDraw or custom ID' : 'LDraw part ID', 'Part name', 'LDraw color', 'Color name', 'Quantity'],
                 ...bomParts.map(p => [p.partId, p.partName, window.LEGO_COLORS[p.colorKey]?.ldrawCode ?? p.colorKey, p.colorName, p.quantity])];
             const csv = rows.map(row => row.map(quote).join(',')).join('\r\n');
             const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
