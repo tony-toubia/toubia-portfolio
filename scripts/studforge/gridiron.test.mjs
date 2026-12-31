@@ -323,35 +323,82 @@ test('thigh pads engage all four rows of side studs on the plate grid', () => {
   }
 });
 
-test('the interchangeable head and shell stay on the neck through all 11 controls', () => {
-  for (const fitted of [false, true]) {
-    const m = StudForgeGridiron.build(true, fitted),
-      motion = core.resolve(m);
-    assert.deepEqual(
-      motion.controls.map((c) => c.id),
-      rig.controls.map((c) => c.id),
-    );
-    const neck = motion.controls.find((c) => c.id === 'helmet').joints[0];
-    const attached = neck.members.map((i) => m.bricks[i].partId);
-    assert.deepEqual(attached, ['3679', '3022', '3020', 'sf-kc-resin', ...(fitted ? ['sf-kc-shell'] : [])]);
-    assert.deepEqual(
-      m.bricks.filter((b) => b.custom).map((b) => b.partId),
-      attached.slice(3),
-    );
-    assert.equal(neck.pivot[1], 44.4);
-    assert.ok(m.bricks.slice(m.headStart).every((b) => b.x === 0 && b.z === 0 && b.y === 45.2));
-    const plan = validateGuide(StudForgeGridiron.guide(m, signature), m.id, m.bricks);
-    assert.equal(plan.steps.length, fitted ? 68 : 66);
-    assert.deepEqual(
-      plan.steps.flatMap((s) => inventory(plan, s)),
-      m.bricks.map((_, i) => i),
-    );
-    assert.equal(frame(plan, plan.steps.length - 1).visible.length, m.pieces);
-    if (fitted) assert.match(plan.steps.at(-1).help, /square key/);
+test('saved KC player variants change just the head and jersey tiles', () => {
+  const digits = {
+    1: ['.W.', 'WW.', '.W.', '.W.', 'WWW'],
+    5: ['WWWW', 'W...', 'WWWW', '...W', 'WWWW'],
+    8: ['WWW', 'W.W', 'WWW', 'W.W', 'WWW'],
+    7: ['WWWW', '...W', '..W.', '.W..', '.W..'],
+    9: ['WWWW', 'W..W', 'WWWW', '...W', 'WWWW'],
+  };
+  const sizes = { '3070b': 1, '3069b': 2, 63864: 3, 2431: 4 };
+  const inPanel = (b) => b.z === 2.8 && b.y >= 35.9 && b.y <= 40.9;
+  const body = (m) => m.bricks.slice(0, m.headStart).filter((b) => !inPanel(b));
+  const { fromVariant } = StudForgeGridiron;
+  assert.deepEqual(fromVariant(0).bricks, model.bricks);
+  const revisions = new Set();
+  for (const [v, name, number, file] of [
+    [1, 'Mahomes', 15, 'head'],
+    [3, 'Kelce', 87, 'kelce'],
+    [5, 'Walker', 9, 'walker'],
+  ]) {
+    const m = fromVariant(v),
+      fitted = fromVariant(v + 1);
+    assert.equal(m.player.name, name);
+    assert.equal(m.player.number, number);
+    assert.equal(m.player.file, file);
+    assert.ok(m.stages.includes('Tile the jersey number ' + number));
+    assert.deepEqual(body(m), body(model));
+    assert.deepEqual(fitted.bricks.slice(0, -1), m.bricks);
+    assert.equal(fitted.bricks.at(-1).partId, 'sf-kc-shell');
+    for (const design of [m, fitted]) revisions.add(StudForgeGridiron.guide(design, signature).revision);
+    const tiles = m.bricks.filter(inPanel);
+    for (let row = 0; row < 5; row++) {
+      const actual = tiles
+        .filter((b) => b.y === 40.9 - row)
+        .sort((a, b) => a.x - b.x)
+        .map((b) => (b.color === 'WHITE' ? 'W' : '.').repeat(sizes[b.partId]))
+        .join('');
+      const expected = String(number)
+        .split('')
+        .map((d) => digits[d][row])
+        .join('.');
+      assert.equal(actual, expected.padStart((8 + expected.length) / 2, '.').padEnd(8, '.'));
+    }
   }
+  assert.equal(revisions.size, 6);
 });
 
-test('the three printable solids have paired edges, a recessed stud and a matching key', () => {
+test('the interchangeable head and shell stay on the neck through all 11 controls', () => {
+  for (const player of StudForgeGridiron.players)
+    for (const fitted of [false, true]) {
+      const m = StudForgeGridiron.build(player.id, fitted),
+        motion = core.resolve(m);
+      assert.deepEqual(
+        motion.controls.map((c) => c.id),
+        rig.controls.map((c) => c.id),
+      );
+      const neck = motion.controls.find((c) => c.id === 'helmet').joints[0];
+      const attached = neck.members.map((i) => m.bricks[i].partId);
+      assert.deepEqual(attached, ['3679', '3022', '3020', player.part, ...(fitted ? ['sf-kc-shell'] : [])]);
+      assert.deepEqual(
+        m.bricks.filter((b) => b.custom).map((b) => b.partId),
+        attached.slice(3),
+      );
+      assert.equal(neck.pivot[1], 44.4);
+      assert.ok(m.bricks.slice(m.headStart).every((b) => b.x === 0 && b.z === 0 && b.y === 45.2));
+      const plan = validateGuide(StudForgeGridiron.guide(m, signature), m.id, m.bricks);
+      assert.equal(plan.steps.length, fitted ? 68 : 66);
+      assert.deepEqual(
+        plan.steps.flatMap((s) => inventory(plan, s)),
+        m.bricks.map((_, i) => i),
+      );
+      assert.equal(frame(plan, plan.steps.length - 1).visible.length, m.pieces);
+      if (fitted) assert.match(plan.steps.at(-1).help, /square key/);
+    }
+});
+
+test('the printable solids have paired edges, a recessed stud and a matching key', () => {
   function points(file) {
     const data = readFileSync(new URL('../../public/studforge/designs/kc-' + file + '.stl', import.meta.url));
     const n = data.readUInt32LE(80),
@@ -375,16 +422,18 @@ test('the three printable solids have paired edges, a recessed stud and a matchi
     assert.equal(edges.size, 0);
     return vertices;
   }
-  const head = points('head'),
-    shell = points('shell');
+  const shell = points('shell');
   points('fit');
   const matches = (v, x, y, z) =>
     v.some(([a, b, c]) => Math.abs(a - x) < 0.01 && Math.abs(b - y) < 0.01 && Math.abs(c - z) < 0.01);
-  // Millimeters. The cylindrical stud ends 0.96 mm below the square rim.
-  assert.ok(matches(head, 2.4, 0, 8.99 * 8));
-  // A slicer may simplify the segment at the tangent to the corner.
-  const innerWall = head.filter(([x, y, z]) => Math.abs(z - 9.11 * 8) < 0.01 && Math.abs(y) < 3.5 && x > 0);
-  assert.ok(Math.abs(Math.min(...innerWall.map(([x]) => x)) - 4.48) < 0.02);
+  for (const player of StudForgeGridiron.players) {
+    const head = points(player.file);
+    // Millimeters. The cylindrical stud ends 0.96 mm below the square rim.
+    assert.ok(matches(head, 2.4, 0, 8.99 * 8));
+    // A slicer may simplify the segment at the tangent to the corner.
+    const innerWall = head.filter(([x, y, z]) => Math.abs(z - 9.11 * 8) < 0.01 && Math.abs(y) < 3.5 && x > 0);
+    assert.ok(Math.abs(Math.min(...innerWall.map(([x]) => x)) - 4.48) < 0.02);
+  }
   assert.ok(matches(shell, 4.24, 3.28, (8.79 - 0.935) * 8));
   assert.ok(matches(shell, 2.48, 0, (8.79 + 0.24 - 0.935) * 8));
 });

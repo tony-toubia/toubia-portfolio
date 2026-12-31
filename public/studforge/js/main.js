@@ -324,26 +324,54 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* ── forging ──────────────────────────────────────────────── */
     const heads=$('kc-heads');
-    heads.addEventListener('click',async event=>{
-        const choice=event.target.closest('button')?.dataset.head;
-        if(!choice || currentModel?.id!=='gridiron'||heads.getAttribute('aria-busy')==='true')return;
-        const variant = choice==='shell' ? (currentModel.fitted?1:2) : choice==='resin'?1:0;
+    const roster=$('kc-roster'), picker=$('kc-player');
+    const shell=heads.querySelector('[data-head="shell"]');
+    for(const {id, name, number} of [{id:'brick',name:'Brick kit'}, ...(window.StudForgeGridiron?.players || [])]){
+        const button=document.createElement('button');
+        button.type='button';
+        button.dataset.head=id;
+        button.textContent=name;
+        if(number){
+            const badge=document.createElement('span');
+            badge.textContent=number;
+            button.prepend(badge);
+        }
+        roster.append(button);
+        picker.add(new Option(number ? name+' #'+number : 'Pick player', id));
+    }
+    async function changePlayer(choice){
+        const m=currentModel;
+        if(!choice || m?.id!=='gridiron'||heads.getAttribute('aria-busy')==='true')return;
+        const toggle=choice==='shell';
+        const player=toggle ? m.player : window.StudForgeGridiron.players.find(p=>p.id===choice);
+        const variant=player ? player.variant + Number(toggle ? !m.fitted : m.fitted) : 0;
         if(variant===state.variant)return;
         if(window.studForge.studio?.trayOn||window.studForge.studio?.transitioning){
             toast('Return to the assembled player first.');return;
         }
         heads.setAttribute('aria-busy','true');
-        try { await forge(currentModel.prompt, variant); }
-        finally { heads.removeAttribute('aria-busy'); }
+        picker.disabled=true;
+        try { await forge(m.prompt, variant); }
+        finally {
+            heads.removeAttribute('aria-busy');
+            picker.disabled=false;
+        }
+    }
+    heads.addEventListener('click',event=>changePlayer(event.target.closest('button')?.dataset.head));
+    picker.addEventListener('change',async ()=>{
+        await changePlayer(picker.value);
+        picker.value=currentModel?.player?.id || 'brick';
     });
     on('model',m=>{
         heads.hidden=m.id!=='gridiron';
-        heads.querySelector('[data-head="helmet"]').setAttribute('aria-pressed',String(!m.resin));
-        heads.querySelector('[data-head="resin"]').setAttribute('aria-pressed',String(!!m.resin));
-        const shell=heads.querySelector('[data-head="shell"]');
+        picker.value=m.player?.id || 'brick';
+        picker.options[0].text=m.player ? 'Brick kit' : 'Pick player';
+        for(const button of roster.children){
+            button.setAttribute('aria-pressed',String(button.dataset.head===picker.value));
+        }
         shell.hidden=!m.resin;
         shell.setAttribute('aria-pressed',String(!!m.fitted));
-        shell.textContent=m.fitted?'− Shell':'+ Shell';
+        shell.textContent=m.fitted?'− Helmet':'+ Helmet';
         shell.title=m.fitted?'Remove the printed helmet':'Fit a printed helmet over the head';
         shell.setAttribute('aria-label',shell.title);
         // The custom sculpt is manually poseable. Keep playback and video off.
@@ -354,7 +382,7 @@ document.addEventListener('DOMContentLoaded', () => {
     on('studio:tray',on=>{heads.hidden=on||currentModel?.id!=='gridiron';});
     let pendingEquipment = 0;
     async function loadEquipment(prompt, v, opts, token) {
-        const model = window.StudForgeGridiron.build(v===1||v===2, v===2);
+        const model = window.StudForgeGridiron.fromVariant(v);
         if(window.studForge?.studio?.recording) {
             toast('Finish the recording before switching heads.');
             return;
@@ -374,7 +402,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     toast('Close parts layout or finish recording to switch heads.');
                     return;
                 }
-                window.StudForgeResin.register();
+                window.StudForgeResin.register(model.player);
             }
             const orbit=swapping ? {
                 theta:viewer.spherical.theta, phi:viewer.spherical.phi,

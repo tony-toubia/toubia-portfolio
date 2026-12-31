@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="css/bench.css?v=2">
     <link rel="stylesheet" href="css/market.css?v=8">
     <link rel="stylesheet" href="css/redesign.css?v=2">
-    <link rel="stylesheet" href="css/gridiron.css?v=2">
+    <link rel="stylesheet" href="css/gridiron.css?v=3">
 </head>
 <body>
     <script>
@@ -196,10 +196,10 @@
             <div class="viewport-card" id="viewport-card">
                 <button id="check-kit" type="button">Check my bricks</button>
                 <button id="exit-mask" hidden>Show all pieces</button>
-                <div id="kc-heads" role="group" aria-label="Player head" hidden>
-                    <button type="button" data-head="helmet" aria-pressed="true">Helmet</button>
-                    <button type="button" data-head="resin" aria-pressed="false">Mahomes</button>
-                    <button type="button" data-head="shell" aria-pressed="false" hidden>+ Shell</button>
+                <div id="kc-heads" role="group" aria-label="KC lineup" hidden>
+                    <div id="kc-roster"></div>
+                    <select id="kc-player" aria-label="Choose a player"></select>
+                    <button type="button" data-head="shell" aria-pressed="false" hidden>+ Helmet</button>
                 </div>
                 <div id="viewport-3d" class="canvas-3d-box"></div>
 
@@ -354,8 +354,8 @@
     <script src="js/forge-builders-2.js?v=7"></script>
     <script src="js/forge-builders-3.js?v=5"></script>
     <script src="js/models-db.js?v=2"></script>
-    <script src="js/gridiron.js?v=4"></script>
-    <script src="js/gridiron-head.js?v=2"></script>
+    <script src="js/gridiron.js?v=5"></script>
+    <script src="js/gridiron-head.js?v=3"></script>
     <script src="js/knowledge.js?v=2"></script>
     <script src="js/construction.js?v=1"></script>
     <script src="js/generator.js?v=14"></script>
@@ -364,14 +364,14 @@
     <script src="js/viewer.js?v=27"></script>
     <script src="js/piece-images.js?v=11"></script>
     <script src="js/piece-inspector.js?v=3"></script>
-    <script src="js/main.js?v=27"></script>
+    <script src="js/main.js?v=28"></script>
     <!-- Feature modules register themselves with window.studForge; load them after main.js -->
     <div id="feature-scripts">
     <script type="module" src="js/landing.mjs?v=3"></script>
     <script src="js/ai-gate.js?v=5"></script>
     <script src="js/parts-tray-core.js?v=1"></script>
     <script src="js/studio.js?v=15"></script>
-    <script src="js/articulation.js?v=12"></script>
+    <script src="js/articulation.js?v=13"></script>
     <script src="js/buy.js?v=8"></script>
     <script src="js/gallery.js?v=18"></script>
     <script src="js/concept-core.js?v=6"></script>

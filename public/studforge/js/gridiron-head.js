@@ -1,7 +1,6 @@
-// One custom display part, built once in StudForge coordinates. All of its
+// Each player is one custom part, built once in StudForge coordinates. All
 // colored details stay with the same base in the guide, inspector and parts list.
 (() => {
-  const id = 'sf-kc-resin';
   // All head profiles use this same seat plane. Fit the socket to the stud,
   // never to a lock of hair. Dimensions in studs (8 mm).
   const mount = Object.freeze({
@@ -14,7 +13,10 @@
     recess: 0.32,
     gap: 0.03,
   });
-  function register() {
+  function register(player = window.StudForgeGridiron.players[0]) {
+    const id = player.part;
+    const kelce = player.id === 'kelce',
+      walker = player.id === 'walker';
     if (BrickBuilder.bakedCache.get(id)) return;
     const seat = BrickBuilder.bakedCache.get('3020');
     if (!seat?.geometry) throw Error('Missing 2 x 4 base');
@@ -28,9 +30,33 @@
       EAR: ['Inner ear', '#af613e'],
       INK: ['Iris', '#1d1010'],
     };
+    if (kelce)
+      Object.assign(colors, {
+        RESIN: ['Kelce resin', '#edab78'],
+        EAR: ['Inner ear', '#cb7750'],
+        SHADE: ['Walnut', '#462214'],
+        CURL: ['Warm brown', '#64321c'],
+        TIP: ['Sienna', '#763f26'],
+      });
+    if (walker)
+      Object.assign(colors, {
+        RESIN: ['Walker resin', '#a45d39'],
+        EAR: ['Inner ear', '#804129'],
+        SHADE: ['Ebony', '#191314'],
+        CURL: ['Soft black', '#241d1e'],
+        TIP: ['Charcoal', '#30292a'],
+        STUD: ['Silver', '#dedfe9'],
+        LIP: ['Smile', '#492018'],
+      });
+    // The inspector caches parts and materials separately. Keep each finish stable
+    // even when another player is selected or a cached head is opened again.
+    function finish(key) {
+      if (key === 'SF_RESIN') return player.color;
+      return !key.startsWith('SF_') || player.color === 'SF_RESIN' ? key : player.color + '_' + key.slice(3);
+    }
     for (const [key, [name, hex]] of Object.entries(colors)) {
       // Keep custom finishes out of standard part recoloring and stock filters.
-      Object.defineProperty(window.LEGO_COLORS, 'SF_' + key, {
+      Object.defineProperty(window.LEGO_COLORS, finish('SF_' + key), {
         value: { name, hex, category: 'Custom' },
         configurable: true,
       });
@@ -50,7 +76,9 @@
     function line(color, r, points) {
       const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
       add(color, new T.TubeGeometry(curve, Math.max(10, points.length * 3), r, 8, false));
-      for (const p of [points[0], points.at(-1)]) oval(color, ...p, r, r, r, 0, 8);
+      // Slight inset avoids coincident tube edges when fusing the longer locks.
+      const end = player.id === 'mahomes' ? r : r * 0.97;
+      for (const p of [points[0], points.at(-1)]) oval(color, ...p, end, end, end, 0, 8);
     }
     function contour(color, rings) {
       const shell = new T.LatheGeometry(
@@ -79,23 +107,51 @@
       [7, 1.91],
       [7.4, 0],
     ]);
-    contour('SF_SHADE', [
-      [5.29, 3.14],
-      [5.41, 3.29],
-      [6.17, 3.27],
-      [6.86, 3.12],
-      [7.65, 2.37],
-      [8.12, 0.5],
-      [8.15, 0],
-    ]);
+    if (kelce || walker) {
+      contour('SF_SHADE', [
+        [5.78, 3.07],
+        [6.12, 3.1],
+        [6.56, 2.97],
+        [7.15, 2.69],
+        [7.73, 2.12],
+        [8.27, 1.8],
+        [8.62, 1.41],
+        [8.78, 1.16],
+        [8.48, 0.86],
+        [8.35, 0.53],
+        [8.29, 0],
+      ]);
+    } else
+      contour('SF_SHADE', [
+        [5.29, 3.14],
+        [5.41, 3.29],
+        [6.17, 3.27],
+        [6.86, 3.12],
+        [7.65, 2.37],
+        [8.12, 0.5],
+        [8.15, 0],
+      ]);
     for (const s of [-1, 1]) {
       oval('SF_RESIN', s * 3.13, 3.62, 0, 0.65, 0.83, 0.52, -s * 0.17);
       oval('SF_EAR', s * 3.38, 3.65, 0.39, 0.29, 0.46, 0.14, -s * 0.21);
       oval('SF_RESIN', s * 3.22, 3.48, 0.45, 0.18, 0.27, 0.11);
-      oval('SF_SHADE', s * 3.05, 4.72, 0.36, 0.24, 0.72, 0.53, -s * 0.1);
+      oval(
+        'SF_SHADE',
+        s * 3.05,
+        kelce || walker ? 5.06 : 4.72,
+        0.36,
+        0.24,
+        kelce || walker ? 1.12 : 0.72,
+        0.53,
+        -s * 0.1,
+      );
+      if (walker) {
+        oval('SF_STUD', s * 3.4, 3.22, 0.48, 0.225, 0.225, 0.17);
+        oval('WHITE', s * 3.4 - 0.055, 3.295, 0.625, 0.072, 0.072, 0.042);
+      }
       oval('SF_INK', s * 1.17, 3.94, 2.56, 0.34, 0.45, 0.15, 0, 28);
       oval('WHITE', s * 1.17 - 0.078, 4.12, 2.687, 0.087, 0.092, 0.05);
-      line('SF_SHADE', 0.103, [
+      line('SF_SHADE', kelce || walker ? 0.136 : 0.103, [
         [0.65 * s, 4.76, 2.685],
         [1.09 * s, 4.87, 2.59],
         [1.46 * s, 4.86, 2.45],
@@ -110,56 +166,146 @@
       [0.55, 2.65, 2.63],
       [0.88, 2.89, 2.62],
     ]);
-    oval('SF_SHADE', 0, 1.98, 2.26, 0.85, 0.34, 0.26, 0, 28);
-    for (let i = -4; i <= 4; i++) {
-      const x = i * 0.154;
-      oval('SF_CURL', x, 1.94 + 0.24 * x * x, 2.405 - 0.13 * x * x, 0.13, 0.29, 0.118, x * 0.31, 10);
+    if (kelce) {
+      // Rounded beard below the jaw and a pair of continuous cheek lines.
+      contour('SF_SHADE', [
+        [1.05, 1.57],
+        [1.22, 2.11],
+        [1.64, 2.62],
+        [2.04, 2.89],
+        [2.32, 2.94],
+      ]);
+      for (let i = -8; i <= 8; i++) {
+        const a = i * 0.178;
+        oval(
+          i % 3 === 0 ? 'SF_CURL' : 'SF_SHADE',
+          2.64 * Math.sin(a),
+          1.81 + 0.71 * Math.abs(a),
+          2.295 * Math.cos(a),
+          0.36,
+          0.76,
+          0.42,
+          -a * 0.14,
+        );
+      }
+      for (const s of [-1, 1]) {
+        line('SF_CURL', 0.188, [
+          [s * 0.08, 3.025, 2.72],
+          [s * 0.74, 3.05, 2.625],
+          [s * 1.27, 2.94, 2.46],
+          [s * 1.55, 2.44, 2.21],
+          [s * 1.67, 2.07, 1.94],
+        ]);
+        line('SF_SHADE', 0.265, [
+          [s * 1.96, 2.39, 1.94],
+          [s * 2.67, 2.91, 1.37],
+          [s * 2.98, 3.45, 0.84],
+          [s * 3.12, 4.39, 0.43],
+        ]);
+      }
+      // Swept, close-cut ridges, with the front tips tucked into the temples.
+      for (let i = -4; i <= 4; i++) {
+        const t = i / 4,
+          u = Math.abs(t);
+        line(i % 3 === 0 ? 'SF_TIP' : 'SF_CURL', 0.415, [
+          [t * 2.49, 6.04 + 0.2 * u, 2.32 - 1.2 * t * t],
+          [t * 2.55 + 0.12, 6.59 + 0.18 * u, 2.58 - 1.39 * t * t],
+          [t * 2.29 + 0.46, 7.58 - 0.54 * u, 2.17 - 1.0 * t * t],
+          [t * 1.94 + 0.57, 8.21 - 0.81 * u, 1.68 - 0.56 * u],
+          [t * 1.69 + 0.63, 8.43 - 0.72 * u, 1.31 - 0.37 * u],
+        ]);
+      }
+      for (let i = 0; i < 12; i++) {
+        const a = (2 * Math.PI * i) / 12;
+        oval('SF_CURL', 1.39 * Math.sin(a), 8.12, 1.26 * Math.cos(a), 0.65, 0.55, 0.62, -0.5);
+      }
+    } else {
+      oval('SF_SHADE', 0, 1.98, 2.26, 0.85, 0.34, 0.26, 0, 28);
+      for (let i = -4; i <= 4; i++) {
+        const x = i * 0.154;
+        oval('SF_CURL', x, 1.94 + 0.24 * x * x, 2.405 - 0.13 * x * x, 0.13, 0.29, 0.118, x * 0.31, 10);
+      }
     }
-    contour('WHITE', [
-      [5.17, 3.12],
-      [5.21, 3.32],
-      [5.27, 3.39],
-      [5.91, 3.4],
-      [6.03, 3.34],
-      [6.07, 3.18],
-    ]);
-    // Overlapping locks in staggered rings. Angles and colors are deterministic
-    // so that the part thumbnail and the full model use precisely the same sculpt.
-    for (const [j, [count, radius, y, r]] of [
-      [17, 3.02, 6.34, 0.83],
-      [15, 2.72, 7.08, 0.88],
-      [11, 2.07, 7.77, 0.83],
-      [6, 1.41, 8.23, 0.73],
-    ].entries()) {
-      for (let i = 0; i < count; i++) {
-        const a = (i * 2 * Math.PI) / count + j * 0.36,
-          tilt = 0.5 * Math.sin(7 * a + 2 * j);
-        const x = radius * Math.sin(a),
-          z = 0.87 * radius * Math.cos(a),
-          h = y + 0.16 * Math.cos(4 * a + j) + 0.18 * Math.sin(i * 27 + j);
-        const color = ['SF_CURL', 'SF_SHADE', 'SF_CURL', 'SF_TIP', 'SF_CURL'][(i + 2 * j) % 5];
-        oval(
-          color,
-          x,
-          h,
-          z,
-          r * (1 + 0.11 * Math.sin(3 * a)),
-          r * (0.88 + 0.13 * Math.cos(7 * a)),
-          r * 0.94,
-          tilt,
-          18,
-        );
-        oval(
-          color,
-          x + 0.36 * Math.sin(a + 0.61),
-          h + 0.19,
-          z + 0.36 * Math.cos(a + 0.61),
-          r * 0.64,
-          r * 0.73,
-          r * 0.62,
-          -tilt,
-          12,
-        );
+    if (walker) {
+      // Twists sweep away from a center part and hang lower behind the ears.
+      // Keep the tips of the fringe above the brows.
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 13; i++) {
+          const a = ((i + 0.45) * Math.PI) / 13;
+          const y = 5.99 - 1.08 * (1 - Math.cos(a)) + 0.24 * Math.sin(3 * i + s);
+          const strand = (r, h, offset = 0) => [
+            s * r * Math.sin(a + offset),
+            h,
+            0.87 * r * Math.cos(a + offset),
+          ];
+          const end = strand(3.46, y, 0.025);
+          const color = ['SF_CURL', 'SF_TIP', 'SF_CURL', 'SF_SHADE'][i % 4];
+          line(color, 0.333, [
+            strand(1.36, 8.48, 0.13),
+            strand(2.04, 7.98, 0.09),
+            strand(2.83, 7.28, 0.052),
+            strand(3.25, 6.35),
+            strand(3.42, (6.35 + y) * 0.5, -0.016),
+            end,
+          ]);
+          oval(color, ...end, 0.345, 0.39, 0.347, -s * 0.16);
+          const phase = 0.24 * Math.cos(4 * i + s);
+          oval(color, ...strand(2.51 - phase, 7.63 + phase, 0.068), 0.358, 0.4, 0.358, -s * 0.23, 12);
+          oval(color, ...strand(3.15 - 0.37 * phase, 6.79 + phase, 0.012), 0.36, 0.385, 0.36, -s * 0.23, 12);
+          if (i >= 7) {
+            const point = strand(3.13, y - 0.86, 0.068);
+            line('SF_CURL', 0.355, [end, strand(3.37, y - 0.48, 0.045), point]);
+          }
+        }
+      }
+    }
+    if (!walker && !kelce) {
+      contour('WHITE', [
+        [5.17, 3.12],
+        [5.21, 3.32],
+        [5.27, 3.39],
+        [5.91, 3.4],
+        [6.03, 3.34],
+        [6.07, 3.18],
+      ]);
+      // Overlapping locks in staggered rings. Angles and colors are deterministic
+      // so that the part thumbnail and the full model use precisely the same sculpt.
+      for (const [j, [count, radius, y, r]] of [
+        [17, 3.02, 6.34, 0.83],
+        [15, 2.72, 7.08, 0.88],
+        [11, 2.07, 7.77, 0.83],
+        [6, 1.41, 8.23, 0.73],
+      ].entries()) {
+        for (let i = 0; i < count; i++) {
+          const a = (i * 2 * Math.PI) / count + j * 0.36,
+            tilt = 0.5 * Math.sin(7 * a + 2 * j);
+          const x = radius * Math.sin(a),
+            z = 0.87 * radius * Math.cos(a),
+            h = y + 0.16 * Math.cos(4 * a + j) + 0.18 * Math.sin(i * 27 + j);
+          const color = ['SF_CURL', 'SF_SHADE', 'SF_CURL', 'SF_TIP', 'SF_CURL'][(i + 2 * j) % 5];
+          oval(
+            color,
+            x,
+            h,
+            z,
+            r * (1 + 0.11 * Math.sin(3 * a)),
+            r * (0.88 + 0.13 * Math.cos(7 * a)),
+            r * 0.94,
+            tilt,
+            18,
+          );
+          oval(
+            color,
+            x + 0.36 * Math.sin(a + 0.61),
+            h + 0.19,
+            z + 0.36 * Math.cos(a + 0.61),
+            r * 0.64,
+            r * 0.73,
+            r * 0.62,
+            -tilt,
+            12,
+          );
+        }
       }
     }
     // Scale the sculpt independently of the standard 2 × 4 socket.
@@ -212,7 +358,10 @@
     const merged = (geos) => BrickBuilder.bounded(BrickBuilder.protos().helper.merge(geos));
     const geometry = merged(layers.get('SF_RESIN'));
     layers.delete('SF_RESIN');
-    const details = Array.from(layers, ([colorKey, geos]) => ({ colorKey, geometry: merged(geos) }));
+    const details = Array.from(layers, ([colorKey, geos]) => ({
+      colorKey: finish(colorKey),
+      geometry: merged(geos),
+    }));
     const bounds = geometry.boundingBox.clone();
     for (const d of details) bounds.union(d.geometry.boundingBox);
     geometry.boundingBox.copy(bounds);
@@ -221,7 +370,7 @@
       geometry,
       liteGeometry: geometry,
       details,
-      name: 'Mahomes • recessed stud and 2 × 4 base',
+      name: player.name + ' • recessed stud and 2 × 4 base',
       size: bounds.getSize(new T.Vector3()).toArray(),
       bbox: [...bounds.min.toArray(), ...bounds.max.toArray()],
     });

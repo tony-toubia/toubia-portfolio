@@ -192,7 +192,7 @@
                     const prints=document.createElement('details');
                     prints.className='kc-prints';
                     prints.innerHTML='<summary>Print the head &amp; helmet</summary><p>Print the fit test at 100% in millimeters. Separate the tabs and seat the square key over the stud. Check the grip before printing both parts. Colors and decals are for display.</p>';
-                    for(const [file,label] of [['fit','Fit test'],['head','Head'],['shell','Helmet']]){
+                    for(const [file,label] of [['fit','Fit test'],[model.player.file,model.player.name+' head'],['shell','Helmet']]){
                         const link=document.createElement('a');
                         link.href='designs/kc-'+file+'.stl?v=1';
                         link.download='kc-'+file+'.stl';

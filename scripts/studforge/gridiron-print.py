@@ -10,7 +10,10 @@ import numpy as np
 from manifold3d import CrossSection, Manifold as M, OpType
 
 out = Path('public/studforge/designs')
-profile = json.loads(subprocess.check_output(['node', 'scripts/studforge/gridiron-sculpt.mjs']))
+def capture(player):
+    return json.loads(subprocess.check_output(['node', 'scripts/studforge/gridiron-sculpt.mjs', player]))
+
+profile = capture('mahomes')
 seat, peg, height, half, corner, rim, recess, gap = [profile['mount'][k] for k in ('y','radius','height','half','corner','rim','recess','gap')]
 assert height < recess and gap < corner and half-gap > peg
 # Starting dimensions for a slip fit. Printer compensation needs a physical coupon.
@@ -36,7 +39,7 @@ def tube(points,r):
     nodes = [ball(p,r) for p in points]
     return fuse([M.batch_hull([a,b]) for a,b in zip(nodes,nodes[1:])])
 
-def sculpt():
+def sculpt(profile):
     # Fuse the actual rendered ellipsoids and close the open contour ends.
     solids = []
     for g in profile['primitives']:
@@ -139,26 +142,29 @@ def print_stl(name,part,mask_id=None):
         f.write(data.tobytes())
 
 # Nominal envelope of a studded neck. Use the same socket fit on all eight studs.
-skull=sculpt()
 base=box(0,0,.31,3.98,1.98,.62)
 for x in [-1.5,-.5,.5,1.5]:
     for y in [-.5,.5]:
         base -= socket(bore,0).translate((x,y,0))
-head = fuse([base,skull,recess_at(seat,7.85)]).set_tolerance(.0015).simplify(.0015)
-# Fill microscopic enclosed voids between overlapping curls.
-head, *voids = sorted(head.decompose(),key=lambda b:-b.volume())
-assert all(-.001 < b.volume() < 0 for b in voids)
 shell, mask_id=helmet()
 shell=shell.simplify(.0001)
-# Sample the insertion sweep, including mask and ear rims.
-print('hair',skull.bounding_box(),'clearance mm',skull.min_gap(shell,.5)*8,flush=True)
-assert skull.min_gap(shell,.5)>.02
-for lift in [0,.03,.1,.21,.5,1,2,3,4,5,6,7,8]:
-    collision = (head ^ shell.translate((0,0,lift))).volume()
-    assert collision < 1e-7,(lift,collision)
+for player in profile['players']:
+    design = profile if player == 'mahomes' else capture(player)
+    assert design['mount'] == profile['mount']
+    skull = sculpt(design)
+    head = fuse([base,skull,recess_at(seat,7.85)]).set_tolerance(.0015).simplify(.0015)
+    # Fill microscopic enclosed voids between overlapping curls.
+    head, *voids = sorted(head.decompose(),key=lambda b:-b.volume())
+    assert all(-.001 < b.volume() < 0 for b in voids), [(b.volume(),b.bounding_box()) for b in voids][:4]
+    # Sample the insertion sweep, including mask and ear rims.
+    print('hair',skull.bounding_box(),'clearance mm',skull.min_gap(shell,.5)*8,flush=True)
+    assert skull.min_gap(shell,.5)>.02
+    for lift in [0,.03,.1,.21,.5,1,2,3,4,5,6,7,8]:
+        collision = (head ^ shell.translate((0,0,lift))).volume()
+        assert collision < 1e-7,(lift,collision)
+    print_stl(design['file'],head)
 assert abs(shell.bounding_box()[2]-.935) < .00001
 print_stl('shell',shell.translate((0,0,-.935)),mask_id)
-print_stl('head',head)
 # A small breakaway coupon uses the actual engagement depth and profile.
 coupon = recess_at(.28,0).translate((-1,0,0))
 coupon += box(1,0,.14,1.46,1.46,.28)+roof_key(.02,.55).rotate((180,0,0)).translate((1,0,.75))
