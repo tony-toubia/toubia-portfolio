@@ -31,6 +31,7 @@ function fixture(t) {
 
 test('all four local templates produce geometry and socket connections',()=>{
   for(const [shape,prompt] of Object.entries(templates)){
+    if(shape==='Curve')continue;
     const spec=interpret(prompt);
     assert.equal(spec.shape,shape);
     for(const dims of [{}, {width:4,depth:2,height:12}, {width:16,depth:10,height:96}]) {
@@ -42,6 +43,41 @@ test('all four local templates produce geometry and socket connections',()=>{
   }
   assert.deepEqual(interpret('An arch over a white bridge 12x4 72mm'),{shape:'Arch',color:'White',width:12,depth:4,height:72});
   assert.throws(()=>interpret('A red mount 90 x 3'));
+});
+
+test('a winding neck preview, connection edits and custom briefs survive quote review', async t=>{
+  const {call,admin}=fixture(t);
+  const description='A long windy snake like neck that can pop onto a mini fig neck and connect to a mini fig head';
+  const curve=interpret(description);
+  assert.deepEqual(curve,{shape:'Curve',height:64,turns:2,bend:7,thickness:6,color:'Green',bottom:'socket',top:'peg'});
+  const {model,dispose}=piece(curve);
+  assert.ok(model.getObjectByName('bottom') && model.getObjectByName('top'));
+  model.getObjectByName('top').geometry.computeBoundingBox();
+  assert.ok(Math.abs(model.getObjectByName('top').geometry.boundingBox.max.y-4.8)<.001);
+  for(const child of model.children)assert.ok(child.geometry.attributes.position.array.every(Number.isFinite));
+  const xs=model.children[0].geometry.attributes.position;
+  const offsets=Array.from({length:xs.count},(_,i)=>xs.getX(i));
+  assert.ok(Math.min(...offsets)<-9 && Math.max(...offsets)>9);
+  dispose();
+  const edited={...curve,color:'Blue',height:80,turns:3,top:'stud'};
+  assert.deepEqual(interpret('Blue with three grooves',edited),edited);
+  assert.equal(interpret('Twisted body with a ridged edge',interpret(templates.Tray)).shape,'Tray');
+  const custom='A flared yellow bell with scalloped edges';
+  assert.deepEqual(interpret(custom),{shape:'Custom',color:'Yellow'});
+  for(const [text,part] of [[description,edited],[custom,interpret(custom)]]){
+    const ticket=token();
+    const sent=await call({...request,description:text,part,ticket});
+    assert.equal(sent.status,200);
+    const result=(await call({action:'status',ticket})).body;
+    assert.deepEqual(result.brief.part,part);
+    assert.equal(result.brief.description,text);
+    assert.ok((await call({action:'queue'},admin)).body.items.some(i=>i.reference===sent.body.reference));
+  }
+  for(const change of [{top:'toString'},{bottom:'unknown'},{bend:30},{height:15},{turns:2.4},{thickness:-1}]){
+    assert.equal((await call({...request,description,part:{...curve,...change},ticket:token()})).status,422);
+  }
+  assert.throws(()=>interpret('A replica of a minifigure neck'));
+  assert.throws(()=>interpret('An entire minifigure'));
 });
 
 test('validation, duplicate delivery, throttling and data minimization',async t=>{

@@ -148,7 +148,7 @@ function batchWriter(scene) {
     depthWrite: false,
   });
   const rubber = new T.MeshStandardMaterial({ roughness: 0.58, envMapIntensity: 0.21 });
-  const capacity = { stud: 2304, tile: 1280, guard: 2, shell: 1, stripe: 1, socket: 8 };
+  const capacity = { stud: 2304, tile: 1280, guard: 2, shell: 2, badge: 4, kc: 4, socket: 8 };
   for (const [name, geo] of Object.entries(geometries())) {
     const mesh = new T.InstancedMesh(
       geo,
@@ -180,7 +180,8 @@ function batchWriter(scene) {
     },
     piece(matrix, part) {
       const { w, h, d, c, shape, studs } = part;
-      put(shape, matrix, w * 0.985, h * 0.98, d * 0.985, c);
+      if(part.solid)put(shape,matrix,w,h,d,c);
+      else put(shape, matrix, w * 0.985, h * 0.98, d * 0.985, c);
       if (!studs) return;
       const rows = Math.floor(w),
         cols = Math.floor(d);
@@ -259,7 +260,7 @@ const loose = [
   [-2, -3, 3, 0x009560, 1, 1],
 ].map(([x, y, z, c, w, d]) => ({ x, y, z, ...block(c, w, d) }));
 
-export function createScene(canvas) {
+export function createScene(canvas, lightweight = false) {
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: true,
@@ -278,7 +279,7 @@ export function createScene(canvas) {
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.normalBias = 0.035;
   key.shadow.bias = -0.00028;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !lightweight;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const rim = new T.DirectionalLight(0xfff9ef, 1.82);
   rim.position.set(12, 9, -11);
@@ -371,10 +372,11 @@ export function createScene(canvas) {
     transform(group, x, y, 0, rx, ry, 0, scale);
     bin.forEach(solid);
   }
-  function draw(p, mouseX = 0, mouseY = 0) {
+  /** @param {{frame:number, yaw:number, pitch:number, explode:number, step:number, roof:number} | null} demo */
+  function draw(p, mouseX = 0, mouseY = 0, demo = null) {
     batch.begin();
     floor.visible = false;
-    if (p >= 4) journey(p, mouseX, mouseY, batch.piece, drawBin);
+    if (p >= 4) journey(p, mouseX, mouseY, batch.piece, drawBin, demo);
     else {
       drawBin(0, -7.58, 1, 0.329, -0.308 + 0.07 * mouseX);
       const sway = 1 - between(p, 3.65, 4);
@@ -440,7 +442,7 @@ export function createScene(canvas) {
     draw,
     resize() {
       const size = Math.min(
-        1440,
+        lightweight ? 640 : 1440,
         Math.round(canvas.clientWidth * Math.min(2, Math.max(1.33, devicePixelRatio))),
       );
       if (size > 0 && canvas.width !== size) renderer.setSize(size, size, false);

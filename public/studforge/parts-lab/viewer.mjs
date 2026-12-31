@@ -33,6 +33,37 @@ export function piece(part) {
   }
   const extrude=(key,profile,z,length)=>mesh(key,()=>new T.ExtrudeGeometry(profile,
     {depth:length,curveSegments:40,bevelSize:.19,bevelThickness:.19,bevelSegments:3}),0,0,z);
+  if(shape==='Curve'){
+    // Nominal minifigure neck post in LDraw 973s01 is 12 × 12 LDU.
+    // Leave a little clearance in the illustration. Test fit before fabrication.
+    const {thickness,bend,turns,top,bottom}=part;
+    const radius=thickness/2;
+    class Spine extends T.Curve {
+      getPoint(t,v=new T.Vector3()){
+        const u=t*(turns+1),i=Math.min(turns,Math.floor(u));
+        const knot=n=>n===0||n>turns?0:(n%2===1?bend:-bend);
+        const x=T.MathUtils.lerp(knot(i),knot(i+1),.5-.5*Math.cos(Math.PI*(u-i)));
+        return v.set(x,5+(h-10)*t,0);
+      }
+    }
+    mesh('tube',()=>new T.TubeGeometry(new Spine(),160,radius,36,false),0,0,0);
+    for(const [end,sign] of [[bottom,-1],[top,1]]){
+      const collar=Math.max(radius,3.75);
+      const profile=[[radius,-5],[collar,-4.4],[collar,-.4],[collar-.3,0]];
+      if(end==='socket')profile.push([2.7,0],[2.5,-.25],[2.5,-5],[0,-5]);
+      else if(end==='plain')profile.push([0,0]);
+      else{
+        const length=end==='stud'?1.6:4.8;
+        profile.push([2.4,0],[2.4,length-.24],[2.16,length],[0,length]);
+      }
+      const tip=mesh(end,()=>new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),48),
+        0,sign>0?h:0,0);
+      if(sign<0)tip.rotation.x=Math.PI;
+      tip.name=sign>0?'top':'bottom';
+    }
+    model.position.y=-h/2;
+    return {model,dispose(){for(const g of geometry.values())g.dispose();material.dispose();}};
+  }
   if(shape==='Arch'){
     const inner=a-9, spring=(h-6)*.36;
     const arch=new T.Shape();
@@ -117,10 +148,13 @@ export function viewer(root) {
   function reset(){scale=1;group.rotation.set(.38,-.53,0,'XYZ');draw();}
   function zoom(factor){scale=Math.min(4,Math.max(.55,scale*factor));draw();}
   function set(part){
-    if(current){group.remove(current.model);current.dispose();}
+    const changed=part?.shape!==current?.model.name;
+    if(current){group.remove(current.model);current.dispose();current=null;}
+    if(!part){draw();return;}
     current=piece(part);group.add(current.model);
-    span=Math.max(Math.hypot(part.width*8,part.depth*8),part.height+part.depth*3);
-    draw();
+    current.model.name=part.shape;
+    span=part.shape==='Curve'?Math.max(part.height+10,part.bend*2+part.thickness):Math.max(Math.hypot(part.width*8,part.depth*8),part.height+part.depth*3);
+    if(changed)reset();else draw();
   }
   reset();
   const pointers=new Map(),events=new AbortController();

@@ -1,4 +1,4 @@
-import { cameraMount, duckHelmet } from './prints.js';
+import { cameraMount, chiefsHelmet } from './prints.js';
 import * as T from '../../../public/studforge/vendor/three.module.js';
 import { blue, yellow, white, red, random, matchPieces, citadel, town } from './models.js';
 
@@ -82,6 +82,10 @@ export function createJourney(car, plane, loose) {
   model(4, plane, matrix(0, 4.23, 0, 0.4, 0.82, 0.16), 'plane');
   loose.forEach((p, i) => at(4, p, matrix(p.x, p.y, p.z, 0.51 + i, 0.51 + i * 1.36, i * 0.61 + 0.46)));
   const roof = citadel();
+  const colors = [[blue,0x103473],[red,0x941318],[0x008864,0x004b42]];
+  const roofColors = colors.map(([light,dark])=>new Map(roof
+    .filter(p=>p.y>2 && p.shape==='box' && (p.c===blue || p.c===0x103473))
+    .map(p=>[p,{...p,c:p.c===blue?light:dark}])));
   const load = [
     ...plane.filter((p) => p.studs && p.w <= 2),
     ...loose,
@@ -179,15 +183,28 @@ export function createJourney(car, plane, loose) {
 
   // The blue engine cover becomes a camera base, then turns upright to
   // support the rear connector before returning to the car on the bridge.
-  const mountRoot = matrix(0, -7.6, 0, 0.26, -0.56, -0.07, 3.16);
-  const helmetRoot = matrix(-0.87, -0.43, 0, 0.17, -0.97, 0.03, 2.8);
+  const mountRoot = matrix(0, -7.34, 0, 0.22, -0.48, -0.055, 1.94);
+  const helmetRoot = matrix(-0.42, -0.22, 0, 0.18, -0.92, 0.03, 2.78);
   at(14, focus, mountRoot);
   at(15, focus, matrix(0, 0, -3.54, pi / 2).premultiply(helmetRoot));
   const rigid = (parts) => parts.map((piece) => ({ piece, local: placement(piece) }));
   const prints = [
     { frame: 14, parts: rigid(cameraMount()), root: mountRoot },
-    { frame: 15, parts: rigid(duckHelmet()), root: helmetRoot },
+    { frame: 15, parts: rigid(chiefsHelmet()), root: helmetRoot },
   ];
+  // The explorer uses the real car, including the blue cover. Each part
+  // interpolates from its fitted pose to its own endpoint from the storyboard.
+  const built = new Map(), exploded = new Map();
+  const carRoot = carPoses[0][1];
+  for (const p of pieces) built.set(p, pose(p,placement(p).premultiply(carRoot)));
+  built.set(focus,pose(focus,matrix(5.15,1.81,0,0,0,-.32).premultiply(carRoot)));
+  for(const p of frames[2]) exploded.set(p.piece,p);
+  // Reveal successive groups from the lowest undersides upward, including
+  // the base and the last spire even when the model's bounds change.
+  const guide = frames[9 - 4];
+  const underside = ({piece:p}) => (p===focus ? 1.42 : p.y) - p.h/2;
+  const layers = new Map(guide.slice().sort((a,b)=>underside(a)-underside(b))
+    .map(({piece},i)=>[piece,1+Math.floor(14*i/guide.length)]));
   const legs = frames.slice(1).map((frame, i) =>
     connect(frames[i], frame).map((path) => {
       const { a, b } = path,
@@ -205,7 +222,7 @@ export function createJourney(car, plane, loose) {
   const spin = new T.Quaternion(),
     view = new T.Matrix4(),
     local = new T.Matrix4();
-  const rot = new T.Euler();
+  const rot = new T.Euler(), localPos=new T.Vector3(), localQ=new T.Quaternion();
   // Move each printed assembly along its attachment axis. Precompute the
   // local transforms to keep the lens, face mask and fasteners rigid.
   const printView = new T.Matrix4(),
@@ -231,7 +248,7 @@ export function createJourney(car, plane, loose) {
     }
   }
 
-  function draw(progress, mx, my, emit, drawBin) {
+  function draw(progress, mx, my, emit, drawBin, demo = null) {
     const index = Math.min(legs.length - 1, Math.floor(progress) - 4);
     const frame = index + 4;
     const u = progress - frame,
@@ -246,6 +263,8 @@ export function createJourney(car, plane, loose) {
     view.makeRotationFromEuler(
       rot.set(my * 0.074 * sway, mx * 0.13 * sway + 0.16 * curve * (index % 2 ? 1 : -1), 0.033 * curve),
     );
+    const strength = demo ? 1-ease(Math.abs(progress-demo.frame),.02,.42) : 0;
+    if (strength) view.multiply(flight.makeRotationFromEuler(rot.set(demo.pitch*strength,demo.yaw*strength,0)));
     if (progress > 13) drawPrints(progress, emit);
     if (bs > 0.005) drawBin(bx, by, bs, 0.329 + ease(bs, 1, 1.26) * 0.138, -0.308 + 0.07 * mx + 0.22 * curve);
     for (const { a, b, delay, phase, side, depth } of legs[index]) {
@@ -297,7 +316,32 @@ export function createJourney(car, plane, loose) {
         s = pose.scale * mix(Math.min(1, 1.8 / radius) * ease(land, 0, 0.54), 1, ease(land, 0.66, 1));
         q.copy(pose.q).multiply(spin.setFromAxisAngle(axis, (1 - land) * side * 6));
       }
-      if (s > 0.001) emit(local.compose(pos, q, size.setScalar(s)).premultiply(view), pose.piece);
+      if(strength && demo.frame===6) {
+        const anchor=(frame===6?a:b)?.piece;
+        const home=built.get(anchor), apart=exploded.get(anchor);
+        if(home&&apart){
+          const k=demo.explode;
+          pos.lerp(localPos.lerpVectors(home.pos,apart.pos,k),strength);
+          q.slerp(localQ.slerpQuaternions(home.q,apart.q,k),strength);
+          s=mix(s,mix(home.scale,apart.scale,k),strength);
+        } else if(scans.includes(anchor)) {
+          // The four extra pieces belong to the scanner in the next chapter.
+          s*=1-strength*(1-ease(demo.explode,.65,1));
+        }
+      }
+      if(strength && demo.frame===9){
+        const brick=frame===9?a:b;
+        if(brick){
+          const layer=layers.get(brick.piece);
+          if(layer>demo.step)s*=1-strength;
+        }
+      }
+      let display = pose.piece;
+      if (strength && demo.frame===8 && demo.roof) {
+        const brick=(frame===8 ? a : b)?.piece;
+        display=roofColors[demo.roof]?.get(brick) ?? display;
+      }
+      if (s > 0.001) emit(local.compose(pos, q, size.setScalar(s)).premultiply(view), display);
     }
   }
   return draw;

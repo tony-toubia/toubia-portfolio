@@ -7,8 +7,8 @@
 <meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Parts Lab · StudForge</title>
-<link rel="stylesheet" href="/studforge/parts-lab/lab.css">
-<script type="module" src="/studforge/parts-lab/lab.mjs"></script>
+<link rel="stylesheet" href="/studforge/parts-lab/lab.css?v=2">
+<script type="module" src="/studforge/parts-lab/lab.mjs?v=2"></script>
 </head>
 <body>
 <header>
@@ -21,6 +21,7 @@
   <div class="stage">
     <div class="titlebar"><b class="partName"></b><span class="partSize"></span></div>
     <canvas aria-label="3D part. Drag or use arrow keys to rotate." tabindex="0"></canvas>
+    <div class="customBrief" hidden><h2>Custom design</h2><p>Send your description for a design review. Tell us what it connects to, how it moves and how big it should be.</p></div>
     <div class="tools">
       <span><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8q8-9 18 0m0-5v5h-5M21 16q-8 9-18 0m0 5v-5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Drag to rotate</span>
       <div><button data-zoom=".8" aria-label="Zoom out">−</button><button data-zoom="reset">Reset</button><button data-zoom="1.25" aria-label="Zoom in">+</button></div>
@@ -29,7 +30,7 @@
 </template>
 <template id="editor">
   <div class="intro"><div><div class="eyebrow">Custom 3D printing</div><h1>Parts Lab<span>.</span></h1></div>
-    <p>Start with a shape and adjust the fit. Send us your idea for a custom print quote.</p>
+    <p>Describe the part you wish existed. Preview a shape or send your own design for a quote.</p>
   </div>
   <div class="layout">
     <div class="left">
@@ -40,11 +41,17 @@
       <form id="prompt">
         <label for="description">Describe your part</label>
         <textarea id="description" rows="3" minlength="10" maxlength="800" required></textarea>
-        <div class="row"><span class="help">Reads shape, color and size</span><button class="outline">Update 3D</button></div>
+        <div class="row"><span class="help">Shapes are optional</span><button class="outline">Update 3D</button></div>
+        <p id="feedback" role="status"></p>
         <p class="error" role="alert"></p>
       </form>
-      <fieldset><legend>Starting shape</legend><div class="shapes" id="shapes"></div></fieldset>
-      <fieldset><legend>Dimensions</legend><div class="sizing" id="sizes"></div></fieldset>
+      <fieldset><legend>Try a shape</legend><div class="shapes" id="shapes"></div></fieldset>
+      <fieldset><legend>Dimensions</legend><div class="sizing" id="sizes"></div>
+        <small id="bendHint" hidden>Increase the rise or use fewer bends for a wider offset.</small>
+      </fieldset>
+      <fieldset id="ends" hidden><legend>Connections</legend><div class="two"><label>Bottom<select id="bottom"></select></label><label>Top<select id="top"></select></label></div>
+        <small>For a minifigure neck, use a socket on the torso and a peg for the head. Test the fit before use.</small>
+      </fieldset>
       <fieldset><legend>Color <span id="shade"></span></legend><div id="colors"></div></fieldset>
       <button class="primary" id="continue">Request a quote <span>↗</span></button>
       <p class="footnote">Free to request. No payment or account needed.</p>

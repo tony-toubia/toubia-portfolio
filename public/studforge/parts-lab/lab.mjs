@@ -1,5 +1,5 @@
-import {colors,templates,uses,interpret,screen} from './design.mjs';
-import {viewer} from './viewer.mjs';
+import {colors,templates,uses,interpret,screen,tips,bendLimit} from './design.mjs?v=2';
+import {viewer} from './viewer.mjs?v=2';
 
 const base='/studforge/parts-lab';
 const app=document.querySelector('#app');
@@ -8,7 +8,9 @@ const clone=id=>$(id).content.cloneNode(true);
 const date=stamp=>new Date(stamp*1000).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
 const cost=cents=>(cents/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
 const states={requested:'In review',quoted:'Quote ready',accepted:'Accepted',declined:'Declined',withdrawn:'Withdrawn'};
-const desc=p=>p.color+' '+p.shape.toLowerCase()+' · '+p.width+' × '+p.depth+' studs · '+p.height+' mm high';
+const desc=p=>p.shape==='Custom'?'Custom brief · '+p.color:p.shape==='Curve'?
+  p.color+' curve · '+p.height+' mm high · Ø '+p.thickness+' mm · '+p.bend+' mm bend × '+p.turns+
+  ' · '+tips[p.bottom]+' below, '+tips[p.top].toLowerCase()+' above':p.color+' '+p.shape.toLowerCase()+' · '+p.width+' × '+p.depth+' studs · '+p.height+' mm high';
 const linkFor=ticket=>location.origin+base+'/quote#'+ticket;
 const ticketId=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+','-').replaceAll('/','_').slice(0,43);
 async function call(action,data={}) {
@@ -38,8 +40,12 @@ function stage(root){
   root.append(clone('#stage'));
   const view=viewer(root);
   return {...view,update(part){
+    const custom=part.shape==='Custom';
+    root.querySelector('.customBrief').hidden=!custom;
+    root.querySelector('.stage').classList.toggle('briefOnly',custom);
+    if(custom){view.set(null);return;}
     root.querySelector('.partName').textContent=part.shape;
-    root.querySelector('.partSize').textContent=part.width*8+' × '+part.depth*8+' × '+part.height+' mm';
+    root.querySelector('.partSize').textContent=part.shape==='Curve'?part.height+' mm rise · Ø '+part.thickness+' mm':part.width*8+' × '+part.depth*8+' × '+part.height+' mm';
     root.querySelector('canvas')?.setAttribute('aria-label',desc(part)+'. Drag or use arrow keys to rotate.');
     view.set(part);
   }};
@@ -57,6 +63,8 @@ function privateLink(parent,url) {
     catch{input.select();copy.textContent='Select & copy';}});
 }
 const icons={
+  Curve:'M12 2V5C12 7 20 7 20 10S4 12 4 16S12 17 12 20V22M10 2H14M9 22H15',
+  Custom:'M4 12H20M12 4V20',
   Arch:'M3 20V5H21V20H17V16C17 7 7 7 7 16V20Z',
   Bracket:'M4 3H8V16H21V20H4ZM8 6L18 16',
   Tray:'M3 7L12 3L21 7V16L12 21L3 16ZM3 7L12 12L21 7M12 12V21',
@@ -66,16 +74,55 @@ function designer(){
   app.replaceChildren(clone('#editor'));
   const preview=stage($('#preview')),description=$('#description'),dialog=$('#request');
   const shape=new URLSearchParams(location.search).get('shape');
-  description.value=Object.hasOwn(templates,shape)?templates[shape]:templates.Arch;
-  let part=interpret(description.value),suggested=description.value;
+  const named=Object.hasOwn(templates,shape);
+  let part=interpret(named?templates[shape]:templates.Curve);
+  let suggested=named?templates[shape]:'',selected=named,applied=suggested;
+  description.value=suggested;
+  description.placeholder='Try a long, winding neck connecting a minifigure torso to its head.';
   const ticket=ticketId();
-  const dims=[['width',4,16,'studs'],['depth',2,10,'studs'],['height',12,96,'mm']];
+  const error=$('#prompt .error'),feedback=$('#feedback');
+  const sizes=$('#sizes');
+  let lastShape='';
+  let preferredBend=part.bend;
+  function edit(key,value){
+    if(key==='bend')preferredBend=value;
+    part[key]=value;
+    if(key!=='color')selected=true;
+    // Keep example text in sync without ever rewriting a customer's brief.
+    if(part.shape!=='Custom' && description.value===suggested && (suggested || selected)){
+      suggested=part.shape==='Curve'?
+        'A '+part.color.toLowerCase()+' curved connector, '+part.height+' mm tall and '+part.thickness+' mm thick, with '+
+        part.turns+' bend'+(part.turns===1?'':'s')+', a '+tips[part.bottom].toLowerCase()+' below and a '+tips[part.top].toLowerCase()+' above.':
+        'A '+part.color.toLowerCase()+' '+part.shape.toLowerCase()+', '+part.width+' × '+part.depth+' studs, '+part.height+' mm tall.';
+      description.value=applied=suggested;
+    }
+    render();
+  }
+  const standard=[['width',4,16,'studs'],['depth',2,10,'studs'],['height',12,96,'mm']];
+  const curve=[['height',36,120,'mm','Rise'],['thickness',4,10,'mm','Diameter'],['turns',1,4,'','Bends'],['bend',0,30,'mm','Offset']];
   function render() {
-    if(description.value===suggested){
-      const sample=templates[part.shape];
-      suggested=sample.replace(/orange|blue|green/,part.color.toLowerCase())
-        .replace(/\d+ × \d+/,part.width+' × '+part.depth).replace(/\d+ mm/,part.height+' mm');
-      description.value=suggested;
+    const curved=part.shape==='Curve',custom=part.shape==='Custom';
+    const dims=custom?[]:curved?curve:standard;
+    if(lastShape!==part.shape){
+      lastShape=part.shape;
+      sizes.replaceChildren();
+      sizes.parentElement.hidden=custom;
+      $('#bendHint').hidden=true;
+      $('#ends').hidden=!curved;
+      document.querySelector('.under').hidden=custom;
+      for(const [key,min,max,,name] of dims){
+        const label=add(sizes,'label',name||key[0].toUpperCase()+key.slice(1));
+        const slider=add(label,'input','');slider.type='range';slider.min=min;slider.max=max;slider.id=key;
+        const out=add(label,'output','');out.id=key+'-out';out.htmlFor=key;
+        slider.oninput=()=>edit(key,Number(slider.value));
+      }
+    }
+    if(curved){
+      const limit=bendLimit(part);
+      $('#bend').max=limit;
+      part.bend=Math.min(preferredBend??part.bend,limit);
+      $('#bendHint').hidden=part.bend===(preferredBend??part.bend);
+      for(const key of ['bottom','top'])$('#'+key).value=part[key];
     }
     for(const el of document.querySelectorAll('[data-shape]'))el.setAttribute('aria-pressed',el.dataset.shape===part.shape);
     for(const el of document.querySelectorAll('[data-color]'))el.setAttribute('aria-pressed',el.dataset.color===part.color);
@@ -86,33 +133,47 @@ function designer(){
     $('#shade').textContent=part.color;
     preview.update(part);
   }
-  const error=$('#prompt .error');
-  for(const [name,text] of Object.entries(templates)){
+  for(const key of ['top','bottom']){
+    const end=$('#'+key);
+    for(const [id,name] of Object.entries(tips))end.add(new Option(name,id));
+    end.onchange=()=>edit(key,end.value);
+  }
+  for(const [name,text] of Object.entries({...templates,Custom:''})){
     const b=add($('#shapes'),'button',name);
     b.dataset.shape=name;
     b.insertAdjacentHTML('afterbegin','<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[name]+'"/></svg>');
     bind(b,()=>{
-      const isSample=description.value===suggested;
-      part={...part,shape:name};
-      if(isSample)part=interpret(text);
+      if(description.value===suggested||!description.value.trim()){
+        suggested=text;description.value=text;
+      }
+      part=name==='Custom'?{shape:name,color:part.color}:interpret(text);
+      preferredBend=part.bend;
+      selected=true;applied=description.value;feedback.textContent='';
       render();
     },error);
-  }
-  for(const [key,min,max] of dims){
-    const label=add($('#sizes'),'label',key[0].toUpperCase()+key.slice(1));
-    const slider=add(label,'input','');slider.type='range';slider.min=min;slider.max=max;slider.id=key;
-    const out=add(label,'output','');out.id=key+'-out';out.htmlFor=key;
-    slider.oninput=()=>{part[key]=Number(slider.value);render();};
   }
   for(const [name,color] of Object.entries(colors)){
     const b=add($('#colors'),'button','');
     b.dataset.color=name;b.title=name;b.setAttribute('aria-label',name);
     b.style.backgroundColor=color;
-    bind(b,()=>{part.color=name;render();});
+    bind(b,()=>edit('color',name));
+  }
+  description.oninput=()=>{error.textContent='';feedback.textContent='';};
+  function apply(){
+    const text=description.value;
+    screen(text);
+    if(applied!==text){
+      part=selected&&part.shape==='Custom'?part:interpret(text,selected?part:null);
+      preferredBend=part.bend;
+      applied=text;
+    }
+    feedback.textContent=part.shape==='Custom'?'We’ll review this brief by hand. No starter shape needed.':
+      'Preview updated. Your full description goes with the quote.';
+    render();
   }
   $('#prompt').onsubmit=e=>{
     e.preventDefault();
-    try{part=interpret(description.value);error.textContent='';render();}
+    try{error.textContent='';apply();}
     catch(ex){error.textContent=ex.message;}
   };
   uses.forEach(([use],i)=>$('#use').add(new Option(use,i)));
@@ -124,10 +185,10 @@ function designer(){
   bind($('#close'),()=>dialog.close());
   bind($('#continue'),()=>{
     if(!$('#prompt').reportValidity())return;
-    screen(description.value);
+    apply();
     $('#summary').textContent=desc(part);
     $('#brief .error').textContent='';
-    if(!dialog.dataset.opened)$('#use').selectedIndex=part.shape==='Bracket'?1:part.shape==='Stand'?4:0;
+    if(!dialog.dataset.opened)$('#use').selectedIndex=['Bracket','Curve'].includes(part.shape)?1:part.shape==='Stand'?4:0;
     dialog.dataset.opened='1';advice();dialog.showModal();
   },error);
   $('#brief').onsubmit=async e=>{
