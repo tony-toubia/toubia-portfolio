@@ -7,7 +7,8 @@ import {enabled} from '../../public/studforge/js/bench.mjs';
 import {balance,dependencies,runBench,shellTrial} from '../../public/studforge/js/virtual-bench.mjs';
 import {expandBricks} from './build-guides.mjs';
 import {construction,requests,prepare} from '../../public/studforge/js/design-techniques.mjs';
-import {lander,sunset,gearbox} from '../../public/studforge/js/technique-samples.mjs';
+import {solveTrain} from '../../public/studforge/js/gear-mesh.mjs';
+import {lander,sunset,gearbox,gearTrain} from '../../public/studforge/js/technique-samples.mjs';
 import {driveSize,inspectDrive} from '../../public/studforge/js/axle-frame.mjs';
 import {customGuide} from '../../public/studforge/js/custom-guide.mjs';
 import {chartGuide,chartFrame} from '../../public/studforge/js/art-guide.mjs';
@@ -296,6 +297,92 @@ for(const [depth,length,id] of [[4,8,'3707'],[6,10,'3737'],[8,12,'3708']]){
         assert.equal(JSON.stringify(model),before);
     }));
 }
+
+for(const [train,teeth,factors,ratio] of [
+    ['reduction',[8,24],[1,-1/3],'3:1'],['equal',[16,16],[1,-1],'1:1'],
+    ['speedup',[24,8],[1,-3],'1:3'],['idler',[8,24,8],[1,-1/3,1],'1:1'],
+]){
+    test(train+' links only its own gears and keyed riders through a full cycle',()=>withDrive(()=>{
+        const model=buildDrive(gearTrain(train)),before=JSON.stringify(model);
+        const {bricks}=model,{frame,members}=model.fittings.drive;
+        const graph=analyze(bricks),r=runBench(model,c),{shafts}=r.drive;
+        const {joints}=c.StudForgeArticulation.resolve(model).controls[0];
+        assert.equal(graph.groups.length,1);
+        assert.ok(graph.groups[0].grounded);
+        assert.equal(c.StudForgeStructure.inspect(model).checks.length,0);
+        assert.equal(c.StudForgeConcept.quality(model).length,0);
+        assert.equal(r.controls.length,1);
+        assert.deepEqual(joints.map(j=>j.factor),factors);
+        assert.deepEqual(r.drive.train.teeth,teeth);
+        assert.equal(r.drive.train.ratio,ratio);
+        assert.deepEqual(r.controls[0].members,members);
+        assert.equal(new Set(members).size,members.length);
+        for(const [i,s] of shafts.entries()){
+            assert.equal(s.size,i===0?12:10);
+            assert.equal(bricks[s.axle].partId,i===0?'3708':'3737');
+            assert.deepEqual(Array.from(graph.nodes[s.axle].links),frame.slice(1,3));
+            assert.ok(joints[i].members.includes(s.gear));
+            for(const j of joints[i].members.slice(1))assert.deepEqual(Array.from(graph.nodes[j].edges),[s.axle]);
+        }
+        // Transform the actual gear matrices using the viewer's factors.
+        // The teeth must stay phased for negative and positive inputs.
+        for(let deg=-1080;deg<=1080;deg+=5){
+            const pose=shafts.map(({gear},i)=>{
+                const g=bricks[gear],phase=Math.atan2(g.matrix[3],g.matrix[0])+deg*Math.PI/180*joints[i].factor;
+                const cos=Math.cos(phase),sin=Math.sin(phase);
+                return {...g,matrix:[cos,-sin,0,sin,cos,0,0,0,1]};
+            });
+            assert.deepEqual(solveTrain(pose)?.factors,factors);
+        }
+        const guide=customGuide(model,c.StudForgeContacts,c.LEGO_PARTS);
+        complete(guide);
+        const actions=guide.plan.steps.map(s=>s.action);
+        assert.deepEqual(actions.slice(-4-shafts.length),[shafts.length===3?'idlerShafts':'pairShafts',
+            'trainStops','driveGear',...shafts.slice(1).map(()=>'meshGear'),'pointer','crank']);
+        assert.equal(JSON.stringify(model),before);
+    }));
+}
+
+test('bad spacing, phase, gear plane, shaft membership and crank clearance fail closed',()=>withDrive(()=>{
+    const model=buildDrive(gearTrain()),{shafts:[a,b]}=inspectDrive(model).drive;
+    const input=model.bricks[a.gear],output=model.bricks[b.gear];
+    for(const change of [{x:output.x+.01},{x:output.x-.01},{z:output.z+.1},
+        {partId:'4019'},{partId:'unknown'},{matrix:input.matrix},{matrix:[1,0,0,0,0,-1,0,1,0]}]){
+        assert.equal(solveTrain([input,{...output,...change}]),null);
+    }
+    for(const change of [
+        p=>p[b.gear].matrix=input.matrix,p=>p[b.gear].onDriveShaft=1,p=>p[b.arm].z+=2,
+        p=>p[b.axle].x-=.3,p=>p[a.axle].partId='3737',
+    ]){
+        const m=structuredClone(model);
+        change(m.bricks);
+        assert.equal(inspectDrive(m).rig,null);
+        assert.equal(c.StudForgeArticulation.resolve(m),null);
+    }
+    for(const [x,z] of [[7,11],[8,10],[9,1],[6,5]]){
+        const o=gearTrain();
+        o.blueprint.ops.push({op:'box',x0:x,x1:x,z0:z,z1:z,color:'WHITE',y0:1,y1:9});
+        const fallback=buildDrive(o);
+        assert.equal(fallback.fittings,undefined);
+        assert.deepEqual(fallback.bricks,buildDrive({...o,mounts:[]}).bricks);
+    }
+}));
+
+test('train requests constrain the layout and preload only available part geometry',async()=>{
+    const o=gearTrain('idler'),m=o.mounts[0];
+    const read=list=>requests(list,o.blueprint.base,{RED:1});
+    assert.deepEqual(read([{...m,factor:9,gear:'unknown'}]),[m]);
+    for(const bad of [{train:'constructor'},{train:['equal']},{depth:4},{y:4},{x:8},{z:10}]){
+        assert.deepEqual(read([{...m,...bad}]),[]);
+    }
+    assert.deepEqual(read([m,m]),[]);
+    const bakedCache=new Map();
+    const preload=async ids=>ids.filter(id=>id!=='3648b').forEach(id=>bakedCache.set(id,{geometry:true}));
+    assert.equal(await prepare([m],{preload,bakedCache}),false);
+    bakedCache.set('3648b',{geometry:true});
+    assert.equal(await prepare([m],{preload,bakedCache}),true);
+    for(const id of ['3713','3894','3647','3648b','3737','3708','41677','6632'])assert.ok(bakedCache.has(id));
+});
 
 test('a short shaft, missing retainer, keyed bearing or skewed part disables the joint',()=>withDrive(()=>{
     const model=buildDrive(gearbox());

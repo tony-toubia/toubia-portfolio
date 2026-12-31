@@ -50,7 +50,7 @@ function ports(id,add) {
         for(let i=1;i<=long-3;i++) add(i,0,1-long,1);
     } else if(has(bushes,id)) add(0,0,0,2,'bush',bushes[id]);
     else if(['59443','6538a'].includes(id)) add(0,0,0,2,'joiner',2);
-    else if(['3647','4019'].includes(id)) add(0,0,0,2,'gear');
+    else if(['3647','4019','3648b'].includes(id)) add(0,0,0,2,'gear');
 }
 function rigid(b) {
     if(!b.matrix||b.matrix.length!==9||![b.x,b.y,b.z,...b.matrix].every(Number.isFinite)) return false;

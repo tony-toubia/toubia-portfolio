@@ -49,8 +49,28 @@ export function gearbox(depth=6){
         base:{w:12,d:depth+6,color:'DARK_GREY'},ops},concept:{name:'Workshop gearbox',id:'test-gearbox'},
         mounts:[{kind:'crank',x:4,y:7,z,depth,color:'RED'}],fasteners:2,bond:2};
 }
-export async function sample(sf,key,techniques,depth){
-    const opts=key==='gearbox'?gearbox(depth):key==='lander'?lander():key==='sunset'?sunset():null;
+export function gearTrain(train='reduction'){
+    const box=(x0,x1,z0,z1,y0,y1,color)=>({op:'box',x0,x1,z0,z1,y0,y1,color});
+    const ops=[
+        box(0,13,1,12,1,1,'DARK_GREY'),
+        box(2,11,3,8,2,2,'LIGHT_GREY'),
+        box(3,10,3,8,3,5,'BLUE'),
+        box(4,9,3,8,6,6,'LIGHT_GREY'),
+        ...[2,10].flatMap(x=>[
+            box(x,x+1,4,7,6,8,'BLUE'),
+            box(x,x+1,4,7,9,9,'ORANGE'),
+            box(x,x+1,4,7,10,10,'DARK_GREY'),
+        ]),
+        box(3,10,4,7,11,11,'BLUE'),
+        box(4,9,4,7,12,12,'DARK_GREY'),
+        box(5,8,4,7,13,13,'ORANGE'),
+    ];
+    return {blueprint:{name:'Gear workshop',description:'Turn the red crank to drive the yellow pointer through the rear gears.',
+        base:{w:14,d:14,color:'DARK_GREY'},ops},concept:{name:'Gear workshop',id:'test-gears'},
+        mounts:[{kind:'gears',x:4,y:7,z:8,depth:6,color:'RED',train}],fasteners:2,bond:2};
+}
+export async function sample(sf,key,techniques,depth,train){
+    const opts=key==='gears'?gearTrain(train):key==='gearbox'?gearbox(depth):key==='lander'?lander():key==='sunset'?sunset():null;
     if(!opts||sf.model&&!sf.isHome)return;
     const before=sf.model;
     if(opts.mounts&&!await techniques.prepare(opts.mounts))return sf.toast('Could not load the sample connectors.');

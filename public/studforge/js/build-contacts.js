@@ -55,7 +55,7 @@
                 // gear and bushes are attached to that shaft, including
                 // when the guide has reordered the body's occurrences.
                 if(b.onDriveShaft){
-                    const shaft=nodes.find(p=>p.b.driveShaft&&p.b.ghost);
+                    const shaft=nodes.find(p=>p.b.driveShaft===b.onDriveShaft&&p.b.ghost);
                     if(!shaft||shaft===node){node.unresolved=true;continue;}
                     node.host=shaft.i;
                     node.links.add(shaft.i);
