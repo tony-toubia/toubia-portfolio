@@ -479,6 +479,7 @@ export async function POST(req: NextRequest) {
     const shaped = rec(body).shaped === true;
     const mounts = shaped && rec(body).construction === 1 && preview;
     const drives = mounts && rec(body).drives === 1;
+    const gears = drives && rec(body).gears === 1;
     const shells = shaped && vocab.shells;
     const forms = shaped ? ['box','slab','oval','taper'] : ['box','slab'];
     if (shells) forms.push('ovaldeck');
@@ -499,9 +500,14 @@ export async function POST(req: NextRequest) {
             'For a small projecting fin, visor or flap use {kind:"flap",x,y,z,color}. Paint a one-stud-wide 2-deep plate at x, z-1 and z, y>=3, on two studs at the same height. Leave the top and front clear with room inside the base through z+3. The builder seats an end clip on a matching bar at z+1. Do not promise motion.',
             'Use at most four such details, with space between them. Coordinates refer to existing painted cells, not additional ops. Leave these patches clear of modules, overhangs and trim in front. Use mirrored pairs where the subject calls for symmetry.',
             ...(drives ? [
-              'For a hand-operated machine, gear display, or winding mechanism, prefer one working drive in at least one concept. Use mounts=[{kind:"crank",x,y,z,depth,color}] alone. The builder selects a stock axle and supplies a hollow 4-wide frame with two aligned bearings, bushes, a front crank in the chosen color and rear gear. Never claim a second driven mechanism.',
+              'For a simple hand-operated machine or winding mechanism, prefer a single-shaft drive in at least one concept. Use mounts=[{kind:"crank",x,y,z,depth,color}] alone. The builder selects a stock axle and supplies a hollow 4-wide frame with two aligned bearings, bushes, a front crank in the chosen color and rear gear. Never claim a second driven mechanism.',
               'Paint a supported, single-color plate footprint with box x..x+3, z-depth+1..z at y-1. Provide support under all corners. Leave that footprint empty at y..y+3 for the frame. Depth is 4, 6 or 8. The frame inserts at x (left), z (front), y (bearing bottom). Reserve at least 3 studs at either end. Keep a clear opening in front for a full 5-stud crank sweep and behind for a 2.2-stud gear. No other mounts.',
               'Example on a 12x12 base: centered x=4,y=7,z=8,depth=6. Build a plinth x=3..8,z=3..8,y=1..5. Put a single-color box x=4..7,z=3..8,y=6. Leave that volume empty above y=6 through y=10. Build side details outside x=4..7. Keep the base area in front and behind clear of raised details. Adapt this layout to the subject.',
+            ] : []),
+            ...(gears ? [
+              'When the user wants meshing gears, a ratio, a geared crank or linked motion, prioritize a gear train in at least one concept. Use mounts=[{kind:"gears",x,y,z,depth:6,color,train}] alone. This replaces the single-shaft drive. The builder adds two or three supported axles, a front crank in the chosen color, a short yellow output pointer and rear gears. Only those parts move.',
+              'Choose train "reduction" for 3:1 (8 drives 24), "speedup" for 1:3 (24 drives 8), "equal" for reversed 1:1 (16 drives 16) or "idler" for same-direction 1:1 (8 drives 24 drives 8). Other ratios and extra linkages are unavailable. Choose a contrasting crank color like RED.',
+              'Use a 6x6 seat. On a 14x14 base choose x=4,y=7,z=8. Paint a solid plinth x=3..10,z=3..8,y=1..5, then one single-color box x=4..9,z=3..8,y=6. Keep x=4..9,z=3..8 empty y=7..10 for the frame. Leave front and rear approaches clear of any raised details. Add bodywork at the sides or on top from y=11. Keep at least three studs behind and four in front.',
             ] : []),
           ] : []),
           'Oval and taper use box coordinates. oval is a vertical cylinder with elliptical footprint inscribed in x/z. taper is a rectangular stack that narrows linearly to 35% at y1. Use these to shape bodies, turrets, towers, haunches, noses, ears and snouts, with offset stacked sections and a broad foundation. No disconnected parts.',
@@ -511,7 +517,7 @@ export async function POST(req: NextRequest) {
         `Colors: ${vocab.colors.join(', ')}. Return only JSON: {identity, requiresReference:boolean, referenceStatus, message:string, sources:[{title,url}], concepts:[{id:"concept-1",name,description,features:[strings],sketch:{base:{w,d,color},ops:[{op:"${forms.filter(k=>k!=="slab" && k!=="ovaldeck").join('"|"')}",x0,x1,z0,z1,y0,y1,color${shells ? ',hollow (box and oval only)' : ''}}|{op:"slab"${shells ? '|"ovaldeck"' : ''},x0,x1,z0,z1,y,color}]}}]}.`,
       ].join('\n'),
       user: `${blueprintUserMessage(vocab.prompt,vocab.variant,vocab.subject,null)}\n${official ? `Exact official identity: ${official.identity}. Official sources: ${JSON.stringify(official.sources)}.${!supplied ? " The attached image is rasterized from the school's genuine vector logo: white cartoon hawk, black outlines, red shirt with white H, upright striding pose and right-pointing beak. Preserve these cues; do not use another Highlands school or a generic spread-wing eagle." : ' The user supplied a different visual reference; prioritize that actual image and do not claim it is the official logo.'}` : ''}\n${supplied ? 'The attached image is the user-selected real visual reference. Isolate the primary subject from its background. Preserve silhouette, proportions, main color regions and landmarks. Infer plausible sides and back with structural depth. Do not turn the image into a relief, plaque, flat cutout or photo stand. State what you inferred.' : ''}\n${str(rec(body).correction, 1800)}`,
-      image, search: !official && !supplied, schema: conceptSchema(vocab.colors, shaped, shells, mounts, drives), maxTokens: 14000, effort: 'medium', timeoutMs: 110000,
+      image, search: !official && !supplied, schema: conceptSchema(vocab.colors, shaped, shells, mounts, drives, gears), maxTokens: 14000, effort: 'medium', timeoutMs: 110000,
     });
     if (!ans.ok) return local(ans.reason, ans.status);
     if (ans.refused) return local('concept-refused');
@@ -539,7 +545,7 @@ export async function POST(req: NextRequest) {
       const checked = validateBlueprint({ ...normalized, name: r.name, description: r.description }, vocab);
       if (!checked.ok) { rejected.push({ index: i, errors: checked.errors.slice(0, 5).map(error => error.replace(/unknown colour .*/, 'unknown colour').replace(/unknown op .*/, 'unknown op')), opCount: sketch.ops.length }); return []; }
       const concept: Concept = { id: `concept-${i + 1}`, name: checked.bp.name, description: checked.bp.description, features: strList(r.features, 5, 100), sketch: { base: checked.bp.base, ops: checked.bp.ops } };
-      if (mounts) concept.mounts = mountRequests(r.mounts,vocab.colors,concept.sketch.base,drives);
+      if (mounts) concept.mounts = mountRequests(r.mounts,vocab.colors,concept.sketch.base,drives,gears);
       if (shaped && !concept.sketch.ops.some(op => Number(op.y1 ?? op.y) > 1)) {
         rejected.push({ index: i, errors: ['3D designs require raised geometry'], opCount: sketch.ops.length });
         return [];
@@ -587,7 +593,9 @@ export async function POST(req: NextRequest) {
     const reference = supplied || (official ? await schoolReferenceImage(vocab.prompt) : null);
     if (official && !reference) return local('reference-unavailable');
     const system = [blueprintSystemPrompt(vocab, details),
-      ...(preview && selected?.concept.mounts?.length ? [selected.concept.mounts[0].kind==='crank' ?
+      ...(preview && selected?.concept.mounts?.length ? [selected.concept.mounts[0].kind==='gears' ?
+        'Preserve the reserved gear train. Keep the 6x6 frame x..x+5, z-5..z empty at y..y+3. Keep its foundation and the entire front and rear approaches clear for insertion and free rotation. StudForge adds the gears, axles, crank and pointer locally. Detail only the surrounding shell.' :
+        selected.concept.mounts[0].kind==='crank' ?
         'Preserve the reserved crank. Keep x..x+3, z-depth+1..z empty at y..y+3. Preserve its foundation, the entire forward crank sweep and rear gear clearance. StudForge adds all mechanism parts locally. Detail only the surrounding shell.' :
         'The signed concept includes reserved mounts. Preserve those support cells and both studs beneath each, the top of each flap, and the clear +Z insertion path. StudForge installs and checks these details locally. Do not duplicate them with parts, links, paint or modules.'] : []),
       ...(vocab.shells ? [shellLesson, details ?

@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
-import {gearbox} from '../../public/studforge/js/technique-samples.mjs';
+import {gearbox,gearTrain} from '../../public/studforge/js/technique-samples.mjs';
 
 const root = process.cwd(), require = createRequire(import.meta.url);
 const sketch = { base: { w: 10, d: 8, color: 'LIGHT_GREY' }, ops: [
@@ -105,6 +105,37 @@ test('only opted-in previews can sign a drive seat and protect the frame during 
         assert.equal(e.support.mountRequests([{...m,...mutation}],colors,sketch.base,true).length,0);
     }
     assert.equal(e.support.mountRequests([m,m],colors,sketch.base,true).length,0);
+});
+
+test('only opted-in previews accept a known gear train and preserve it during detailing',async()=>{
+    const {blueprint,mounts}=gearTrain('idler');
+    const m=mounts[0],colors=[...vocab.colors,'DARK_GREY','BLUE','ORANGE'];
+    const sketch={base:blueprint.base,ops:blueprint.ops};
+    const answer={concepts:[{...concept,name:blueprint.name,description:blueprint.description,sketch,
+        mounts:[{...m,factors:[999],members:[0,1],axleId:'invalid'}]}]};
+    const request={...vocab,colors,mode:'concepts',prompt:'working idler gear',shaped:true,shells:true,construction:1,drives:1,gears:1};
+    const detail={op:'box',color:'WHITE',x0:5,x1:6,z0:5,z1:6,y0:14,y1:14};
+    const e=endpoint([answer,{name:blueprint.name,description:blueprint.description,ops:[detail]}],'preview');
+    const planned=await e.post(request),selected=planned.data.concepts[0];
+    assert.deepEqual(selected.mounts,mounts);
+    const items=e.calls[0].text.format.schema.properties.concepts.items.properties.mounts.items;
+    assert.deepEqual(items.anyOf[2].properties.train.enum,['reduction','equal','speedup','idler']);
+    assert.equal(items.anyOf[2].additionalProperties,false);
+    assert.match(e.calls[0].instructions,/8 drives 24 drives 8/);
+    const built=await e.post({...request,mode:'blueprint',selection:selected.selection,detailOnly:true});
+    assert.equal(built.data.blueprint.ops.length,sketch.ops.length+1);
+    assert.match(e.calls[1].instructions,/Preserve the reserved gear train/);
+    assert.doesNotMatch(JSON.stringify(e.calls[1]),/axleId/);
+    for(const [env,flags] of [['production',{}],['preview',{gears:0}],['preview',{drives:0}],['preview',{construction:0}]]){
+        const old=endpoint([answer],env);
+        const output=await old.post({...request,...flags});
+        assert.equal(output.data.concepts[0].mounts?.length||0,0);
+        assert.doesNotMatch(JSON.stringify(old.calls[0].text.format.schema),/idler/);
+    }
+    for(const mutation of [{x:8},{y:5},{z:10},{depth:4},{train:'fake'},{color:'UNLISTED'}]){
+        assert.equal(e.support.mountRequests([{...m,...mutation}],colors,sketch.base,true,true).length,0);
+    }
+    assert.equal(e.support.mountRequests([m,m],colors,sketch.base,true,true).length,0);
 });
 
 test('shape-aware custom designs append details to the verified draft without regenerating the structure', async () => {

@@ -140,7 +140,7 @@
         async function call(payload, field) {
             lastReason = '';
             if(payload.mode==='concepts'&&window.StudForgeTechniques)payload.construction=1;
-            if(payload.mode==='concepts'&&window.StudForgeTechniques?.inspectDrive)payload.drives=1;
+            if(payload.mode==='concepts'&&window.StudForgeTechniques?.inspectDrive){payload.drives=1;payload.gears=1;}
             const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 130000);
             try {
                 const res = await fetch(ROUTE, { method: 'POST', signal: controller.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
@@ -328,8 +328,9 @@
             add('strong',concept.name);
             add('p',concept.description);
             if(draft.fittings?.drive){
-                const {size}=window.StudForgeTechniques.inspectDrive(draft).drive;
-                add('small','Test build · '+size+'L axle · Turn the crank in Joints');
+                const {size,train}=window.StudForgeTechniques.inspectDrive(draft).drive;
+                const label=train?train.ratio+' gears · '+train.direction:size+'L axle';
+                add('small','Test build · '+label+' · Turn the crank in Joints');
             } else if(draft.fittings)add('small','Test build · '+draft.fittings.assemblies.map(a=>
                 a.kind==='panel'?'Two-pin tile':'Clip and bar').join(' · '));
             else if(concept.skippedMounts)add('small','Showing the standard draft. Optional connectors could not be fitted.');
@@ -696,7 +697,7 @@
             labelInterior();
             const bp = model && model.blueprint, brief = model && model.brief;
             take.classList.remove('local', 'designed'); take.textContent = '';
-            if(window.StudForgeTechniques&&['test-lander','test-sunset','test-gearbox'].includes(model?.concept?.id)){
+            if(window.StudForgeTechniques&&['test-lander','test-sunset','test-gearbox','test-gears'].includes(model?.concept?.id)){
                 take.classList.add('designed');take.textContent='TEST EXAMPLE · Generated locally';
             }
             else if (bp?.ops?.[0]?.op==='art') { take.classList.add('designed'); take.textContent='BRICK ART · '+(model.concept?.identity || 'Your reference'); }

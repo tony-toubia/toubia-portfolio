@@ -1,4 +1,4 @@
-import {comparison,roleName,axleFit,joinedFit} from './technic-bench.mjs';
+import {comparison,roleName,axleFit,joinedFit} from './technic-bench.mjs?v=3';
 import {canPlan} from './custom-guide.mjs?v=3';
 
 export async function enabled(host,request) {
@@ -71,6 +71,7 @@ function mount(sf) {
             query.has('ref')?query.get('ref')===m.reference?.setId:
             query.get('example')==='lander'&&m.concept?.id==='test-lander'||
             query.get('example')==='gearbox'&&m.concept?.id==='test-gearbox'||
+            query.get('example')==='gears'&&m.concept?.id==='test-gears'||
             query.has('idea')&&!m.reference&&query.get('idea')===sf.state.prompt)){
             initialTab=requested.toLowerCase();
             requested=null;
@@ -138,12 +139,18 @@ function mount(sf) {
             const basis=new THREE.Matrix4().makeBasis(x,y,z);
             group.quaternion.setFromRotationMatrix(basis).invert();
         }
+        if(view.rear)group.rotation.y=Math.PI;
         const bounds=new THREE.Box3().setFromObject(group),size=bounds.getSize(new THREE.Vector3());
         const scale=6/Math.max(.01,size.x,size.y,size.z);
         group.scale.setScalar(scale);
         bounds.getCenter(group.position).multiplyScalar(-scale);
         view.center=group.position.clone();
         studio.present(stage,group,description);
+        if(view.rear){
+            const distance=studio.camera.position.length();
+            studio.camera.position.set(.16,.18,1).setLength(distance);
+            studio.camera.lookAt(0,0,0);
+        }
         if(view.underside)studio.action('flip');
         view.pose?.();
         strip.replaceChildren();
@@ -155,7 +162,7 @@ function mount(sf) {
     }
     const show=(description,ids=[],opts={})=>{
         view={description,ids:[...new Set(ids.filter(Number.isInteger))],context:opts.context||model.bricks.map((_,i)=>i),
-            isolated:!!opts.isolated,offsets:opts.offsets,pinIds:opts.pinIds,changes:opts.changes,underside:opts.underside,pose:opts.pose};
+            isolated:!!opts.isolated,offsets:opts.offsets,pinIds:opts.pinIds,changes:opts.changes,underside:opts.underside,pose:opts.pose,rear:opts.rear};
         draw();
     };
     function tabs(items) {
@@ -187,7 +194,7 @@ function mount(sf) {
             stage.textContent='Large build';sizing();return;
         }
         try {
-            worker=new Worker(new URL('./bench-worker.mjs?v=3',import.meta.url),{type:'module'});
+            worker=new Worker(new URL('./bench-worker.mjs?v=4',import.meta.url),{type:'module'});
             timer=setTimeout(()=>error('This build took too long to check.'),60000);
             worker.onerror=()=>{if(token===attempt)error('Unable to start the test. Try reloading StudForge.');};
             worker.onmessage=({data})=>{
@@ -234,12 +241,84 @@ function mount(sf) {
             const deg=value*joint.factor;
             const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...joint.axis).normalize(),deg*Math.PI/180);
             for(const i of joint.members){
-                const mesh=meshes.get(model.bricks[i]),home=mesh.userData.benchRest;
+                const mesh=meshes.get(model.bricks[i]);
+                if(!mesh||mesh.parent!==view.group)continue;
+                const home=mesh.userData.benchRest;
                 mesh.position.fromArray(StudForgeArticulation.rotatePoint(home.position,joint.pivot,joint.axis,deg));
                 mesh.quaternion.copy(home.quaternion).premultiply(q);mesh.updateMatrix();
             }
         }
         studio.invalidate();
+    }
+    function inspectGears(d,control){
+        const {train,shafts}=d;
+        const card=section(train.ratio+' · '+train.direction);
+        const modes=add(card,'div',undefined,'vt-modes');
+        const slider=add(card,'input');slider.type='range';slider.min=control.min;slider.max=control.max;slider.value=0;
+        slider.setAttribute('aria-label','Crank angle');
+        const actions=add(card,'div',undefined,'vt-modes');
+        const roles=shafts.map((_,i)=>!i?'Input':i===shafts.length-1?'Output':'Idler');
+        const readouts=shafts.map((s,i)=>add(add(card,'div',roles[i]+' · '+train.teeth[i]+' teeth','vt-measure'),'b'));
+        let angle=0,tick;
+        function pose(){
+            slider.value=Math.round(angle);
+            readouts.forEach((out,i)=>out.textContent=Math.round(angle*train.factors[i])+'°');
+            rotate(control,angle);
+        }
+        function pause(){
+            cancelAnimationFrame(tick);tick=null;
+            play.textContent='Play';
+        }
+        const play=button(actions,'Play',()=>{
+            if(tick!=null)return pause();
+            play.textContent='Pause';
+            let last=performance.now();
+            function advance(time){
+                if(!modal.open||!play.isConnected)return pause();
+                angle+=Math.max(0,Math.min(80,time-last))*.09;
+                last=time;
+                // Three input turns return every supported gear to rest.
+                if(angle>control.max)angle-=control.max;
+                pose();
+                tick=requestAnimationFrame(advance);
+            }
+            tick=requestAnimationFrame(advance);
+        });
+        button(actions,'Reset angle',()=>{pause();angle=0;pose();});
+        slider.oninput=()=>{pause();angle=Number(slider.value);pose();};
+        const views=[
+            ['Teeth',shafts.map(s=>s.gear),true,'Rear view · '+[...train.teeth].reverse().join(' ← ')+' teeth'],
+            ['Linkage',d.members,false,'Crank and pointer · frame hidden'],
+            ['Full build',undefined,false,'Turn the crank to move the pointer'],
+        ];
+        for(const [name,context,rear,title] of views){
+            const mode=button(modes,name,()=>{
+                for(const b of modes.children)b.setAttribute('aria-pressed',String(b===mode));
+                show(title,[],{context,pose,rear});
+            });
+        }
+        modes.firstChild.click();
+        const factor=train.factors.at(-1),turns=Math.abs(factor);
+        small(card,'One crank turn moves the pointer '+(turns===1?'one turn':turns<1?'a third of a turn':'three turns')+
+            (factor>0?' in the same direction.':' in the opposite direction.'));
+        if(shafts.length===3)small(card,'The idler adds a second reversal without changing the final speed.');
+        if(model.concept?.id==='test-gears'){
+            const samples=section('Compare gear trains');
+            for(const row of [[['reduction','3:1 · Slower'],['speedup','1:3 · Faster']],[['equal','1:1 · Direct'],['idler','1:1 · Idler']]]){
+                const links=add(samples,'div',undefined,'vt-modes');
+                for(const [key,text] of row){
+                    const active=key===model.fittings.drive.seat.train;
+                    const link=button(links,text,()=>{
+                        if(!active)location.assign(location.pathname+'?example=gears&bench=gears&train='+key);
+                    });
+                    link.setAttribute('aria-pressed',String(active));
+                }
+            }
+        }
+        const fit=section('Shafts and bearings');
+        for(const [i,s] of shafts.entries())
+            add(add(fit,'div',roles[i]+' · #'+s.id,'vt-measure'),'b',s.size+'L · '+s.spare.toFixed(1)+' spare');
+        small(fit,'Two round bearings per axle. Adjacent centers are '+train.meshes[0].distance+' studs apart. Check friction and play by hand.');
     }
     function inspectFrame(d,control){
         const card=section('Hand-cranked drive');
@@ -417,7 +496,8 @@ function mount(sf) {
             small(result,'Extra length extends under the body. Check the appearance, reach and fit. This preview does not change your build or parts list.');
         }]);
         if(r.mounts)options.unshift(['Mounts',()=>inspectMounts(r.mounts)]);
-        if(r.drive)options.unshift(['Drive',()=>inspectFrame(r.drive,r.controls[0])]);
+        if(r.drive?.train)options.unshift(['Gears',()=>inspectGears(r.drive,r.controls[0])]);
+        else if(r.drive)options.unshift(['Drive',()=>inspectFrame(r.drive,r.controls[0])]);
         options.push(['Axle sizing',()=>{show('Finished build');sizing(r.drive);}]);
         tabs(options);
     }
@@ -430,8 +510,8 @@ function mount(sf) {
             field.min='0';field.max=max;field.step=step;field.value=value;
             return field;
         }
-        if(drive)small(card,'Loaded from this drive. Each full bush counts as two half bushes. Edits are estimates only.');
-        const stack=number('Combined part widths',drive?3.5:2,64,.5),gap=number('Gaps and clearance',drive?drive.depth-2+drive.play:0,64,.1),bushes=number('Half bushes',drive?4:2,20,1);
+        if(drive)small(card,'Loaded from the input shaft. Each full bush counts as two half bushes. Edits are estimates only.');
+        const stack=number('Combined part widths',drive?.stack??2,64,.5),gap=number('Gaps and clearance',drive?drive.depth-2+drive.play:0,64,.1),bushes=number('Half bushes',drive?.bushes??2,20,1);
         const result=add(card,'strong');result.setAttribute('aria-live','polite');
         card.oninput=()=>{
             const inputs=[stack,gap,bushes];
@@ -597,7 +677,7 @@ function mount(sf) {
 if(typeof window!=='undefined') {
     window.StudForgeTechniquesReady=enabled(location.hostname,fetch).then(async on=>{
         if(!on)return null;
-        const {construction}=await import('./design-techniques.mjs?v=2');
+        const {construction}=await import('./design-techniques.mjs?v=3');
         return window.StudForgeTechniques=construction(window);
     }).catch(()=>null);
     window.StudForgeTechniquesReady.then(pilot=>{
@@ -609,10 +689,12 @@ if(typeof window!=='undefined') {
                 document.dispatchEvent(new Event('studforge:techniques'));
                 const params=new URLSearchParams(location.search);
                 const key=params.get('example');
-                if(['lander','sunset','gearbox'].includes(key)&&!['idea','ref','build','preview','mosaic'].some(k=>params.has(k))){
-                    const {sample}=await import('./technique-samples.mjs?v=2');
+                if(['lander','sunset','gearbox','gears'].includes(key)&&!['idea','ref','build','preview','mosaic'].some(k=>params.has(k))){
+                    const {sample}=await import('./technique-samples.mjs?v=3');
                     const depth=Number(params.get('depth'));
-                    await sample(sf,key,pilot,[4,6,8].includes(depth)?depth:6);
+                    const train=params.get('train');
+                    await sample(sf,key,pilot,[4,6,8].includes(depth)?depth:6,
+                        ['reduction','equal','speedup','idler'].includes(train)?train:undefined);
                 }
             }
             example().catch(()=>sf.toast('Construction examples are unavailable.'));

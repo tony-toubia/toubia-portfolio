@@ -1,8 +1,9 @@
 // The designer names a location, never an arbitrary LDraw transform or link.
 // Reserve existing cells before tiling. Accept the new model only after the
 // same fitted-geometry check used for imported kits succeeds for every mount.
-import {connections} from './technic-bench.mjs';
-import {driveRequest,driveParts,reserveDrive,fitDrive,inspectDrive} from './axle-frame.mjs';
+import {connections} from './technic-bench.mjs?v=3';
+import {driveRequest,driveParts,reserveDrive,fitDrive,inspectDrive} from './axle-frame.mjs?v=2';
+const isDrive=m=>m?.kind==='gears'||m?.kind==='crank';
 
 const I=[1,0,0,0,1,0,0,0,1],front=[0,0,-1,0,1,0,1,0,0],back=[0,0,1,0,1,0,-1,0,0];
 const outward=[1,0,0,0,0,-1,0,1,0];
@@ -10,7 +11,7 @@ const geometry={panel:['32000','4274','3069b'],flap:['60478','63868']};
 
 export function requests(list,base,colors) {
     if(!Array.isArray(list)||!base)return [];
-    const crank=list.find(m=>m?.kind==='crank');
+    const crank=list.find(isDrive);
     if(crank){
         if(list.length!==1||typeof crank.color!=='string'||!Object.hasOwn(colors,crank.color)||
             ![crank.x,crank.y,crank.z].every(Number.isInteger))return [];
@@ -26,7 +27,7 @@ export function requests(list,base,colors) {
 }
 
 export async function prepare(list,builder) {
-    const ids=[...new Set(list.flatMap(m=>m.kind==='crank'?driveParts(m):geometry[m.kind]))];
+    const ids=[...new Set(list.flatMap(m=>isDrive(m)?driveParts(m):geometry[m.kind]))];
     if(!ids.length)return true;
     try {
         await builder.preload(ids);
@@ -35,7 +36,7 @@ export async function prepare(list,builder) {
 }
 
 function reserve(grid,plan) {
-    if(plan[0]?.kind==='crank')return reserveDrive(grid,plan[0]);
+    if(isDrive(plan[0]))return reserveDrive(grid,plan[0]);
     const taken=new Set();
     const bounds=grid.bounds();
     for(const m of plan) {
@@ -73,7 +74,7 @@ function fit(model,plan,api) {
     const graph=api.StudForgeContacts.analyze(bricks,api.LEGO_PARTS);
     // Retiling must leave one connected body, even at ground level.
     if(graph.groups.length!==1||!graph.groups[0].grounded)return false;
-    if(plan[0]?.kind==='crank'){
+    if(isDrive(plan[0])){
         if(!fitDrive(model,plan[0],graph))return false;
     }else if(!fitTrim(model,plan,graph))return false;
     if(api.StudForgeConcept.quality(model,model.concept?.identity).length)return false;

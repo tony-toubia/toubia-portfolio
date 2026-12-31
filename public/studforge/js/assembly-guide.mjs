@@ -11,16 +11,23 @@ const target = query.has('idea') && !query.has('build') && !query.has('ref') &&
 const isArtwork=m=>!!window.StudForgeTechniques&&m?.blueprint?.ops?.[0]?.op==='art';
 const driveTitles={
     foundation:'Start the drive frame',bearings:'Align the bearings',rails:'Brace the sides',cap:'Tie the frame together',
+    pairShafts:'Fit the two axles',idlerShafts:'Fit the three axles',trainStops:'Space the axles',
+    meshGear:'Mesh the next gear',pointer:'Fit the output pointer',
     shaft:'Slide in the axle',bushes:'Fit both bushes',driveGear:'Fit the rear gear',crank:'Attach and test the crank',
 };
 const instructions={
     foundation:'Seat the bottom plate on all four corners. Both bearing bricks will stand on this plate.',
-    bearings:'Place a Technic brick across each end. Look through the middle holes to check they line up.',
+    bearings:'Place a Technic brick across each end. Look through the rows of holes to check they line up.',
     rails:'Fit a rail along each long edge. Leave the center hollow for the axle.',
-    cap:'Press the top plate across both bearings and the side rails. Check the middle holes are still clear.',
+    cap:'Press the top plate across both bearings and the side rails. Check the bearing holes are still clear.',
     shaft:'Slide the shaft through both center holes. Leave half a stud more axle at the rear for the thicker gear.',
     bushes:'Slide one bush on from each end. Leave a little play beside each bearing so the shaft turns freely.',
-    driveGear:'Rear view. Push the gear onto the longer end behind the rear bush.',
+    pairShafts:'Count from the left at the front. Slide the 12L axle through hole 2 and the 10L through hole 4. Leave about 2¼ studs behind each.',
+    idlerShafts:'From the front, fit the 12L axle in the left hole and 10L axles in the center and right end holes. Leave 2½ studs behind the center and 2¼ behind the others.',
+    trainStops:'Fit one bush behind each bearing and one in front. Add two more at the front of the 12L input. Leave slight play at the bearings.',
+    driveGear:'Rear view. Press the gear onto the input axle behind its rear bush.',
+    meshGear:'Rear view. Turn the free axle until a tooth enters a gap in the previous gear. Slide the gear flush with its neighbor and check both spin freely.',
+    pointer:'Front view. Fit the short pointer on the rightmost axle. Spin it before attaching the longer crank.',
     crank:'Press the end cross hole onto the front of the axle. Turn the crank through a full circle and check for rubbing.',
     pins:'Insert the two half pins from the front into separate round holes. Leave both hollow studs facing you.',
     face:'Line up the underside of the tile with both exposed studs. Press straight in from the front.',
@@ -138,6 +145,7 @@ function init() {
         if(isArtwork(m))hint.textContent='Test guide · Use a numbered color chart for each region. Switch to 3D to check the layers.';
         if(m?.fittings)hint.textContent='Test guide · Build the body first. Jump to the connector steps to fit the front details.';
         if(m?.fittings?.drive)hint.textContent='Test guide · Build the hollow frame, align the bearings and slide in the axle. Try the crank in Joints.';
+        if(m?.fittings?.drive?.seat.kind==='gears')hint.textContent='Test guide · Fit the axles, mesh the rear gears and test the crank. Compare the input and output in the Virtual Test Bench.';
         if(demoChart&&isArtwork(m)&&m.concept?.id==='test-sunset'){
             requestAnimationFrame(()=>{if(demoChart&&model===m&&!document.querySelector('dialog[open]'))launch.click();});
         }
@@ -209,7 +217,7 @@ function init() {
                 obj.material = cache.get(real);
             });
         }
-        if(step.action==='driveGear')group.rotation.y=Math.PI;
+        if(step.action==='driveGear'||step.action==='meshGear')group.rotation.y=Math.PI;
         const bounds = new THREE.Box3().setFromObject(group);
         const size = bounds.getSize(new THREE.Vector3());
         const scale = 6 / Math.max(size.x,size.y,size.z,.01);
