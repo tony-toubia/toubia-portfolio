@@ -32,7 +32,29 @@ export type ConceptSelection = { prompt: string; concept: Concept; sources: Refe
 export const isFlatMosaic = (concept: Concept) => concept.sketch.ops.length > 0 && concept.sketch.ops.every(op => op.op === 'box' && !op.hollow && op.y0 === 1 && op.y1 === 1);
 
 /** Closed objects and required properties for strict Responses API output. */
-export function conceptSchema(colors: string[], shaped = false, shells = false, mounts = false, drives = false, gears = false) {
+// Anchor at the lowest X/Z corner of the rotated footprint, in whole studs.
+// The concept pass only accepts ordinary stud-mounted parts, never arbitrary
+// transforms, links, host inserts, or one half of a hinge.
+export const draftParts: Record<string,[string,number,number,number]> = {
+  '3659':['arch',1,4,3], '3455':['arch',1,6,3], '3308':['arch',1,8,6],
+  '3040':['slope',1,2,3], '3039':['slope',2,2,3], '3037':['slope',4,2,3],
+  '54200':['cheese slope',1,1,2], '15068':['curved slope',2,2,2], '11477':['curved slope',1,2,2],
+  '3062':['round brick',1,1,3], '3941':['round brick',2,2,3],
+  '59900':['cone',1,1,3], '3942':['cone',2,2,6], '553':['dome',2,2,3],
+  '4073':['round plate',1,1,1], '98138':['round tile',1,1,1], '2412':['grille tile',1,2,1],
+};
+export function draftPart(raw:Record<string,unknown>,base:Record<string,unknown>) {
+  const {id,x,y,z,rotY,color}=raw;
+  if(typeof id!=='string'||!Object.hasOwn(draftParts,id)||typeof color!=='string'||
+      ![x,y,z,rotY,base.w,base.d].every(Number.isInteger))return null;
+  const [,w,d,h]=draftParts[id];
+  const q=Number(rotY);
+  if(q<0||q>3||Number(y)<1||Number(y)+h-1>48||Number(x)<0||Number(z)<0||
+      Number(x)+(q%2?d:w)>Number(base.w)||Number(z)+(q%2?w:d)>Number(base.d))return null;
+  return {op:'part',id,color,x,y,z,rotY};
+}
+
+export function conceptSchema(colors: string[], shaped = false, shells = false, mounts = false, drives = false, gears = false, pieces = false) {
   const object = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
   const string = { type: 'string' }, coord = { type: 'integer', description: 'Integer grid coordinate; x/z within base, y 1–48 plates.' }, color = { type: 'string', enum: [...new Set(colors)] };
   const base = object({ w: { type: 'integer', description: '6–32 studs wide' }, d: { type: 'integer', description: '6–32 studs deep' }, color });
@@ -48,6 +70,8 @@ export function conceptSchema(colors: string[], shaped = false, shells = false, 
   const forms = [form('box'), floor('slab')];
   if (shaped) forms.push(form('oval'), form('taper'));
   if (shells) forms.push(floor('ovaldeck'));
+  if (pieces) forms.push(object({op:{type:'string',const:'part'},id:{type:'string',enum:Object.keys(draftParts)},
+    color,x:coord,y:coord,z:coord,rotY:{type:'integer',enum:[0,1,2,3]}}));
   return object({
     identity: string, requiresReference: { type: 'boolean' }, referenceStatus: { type: 'string', enum: ['image', 'sources', 'imagined', 'unresolved'] }, message: string,
     sources: { type: 'array', items: object({ title: string, url: string }) },

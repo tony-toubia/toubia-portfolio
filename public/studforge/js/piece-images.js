@@ -72,6 +72,8 @@ class PieceStudio extends StudForgeStudio {
         const target = new THREE.Vector3(0, this.height / 2, 0);
         const art = model?.blueprint?.ops?.[0];
         const eye = model?.cutaway ? new THREE.Vector3(.08,1,.36).normalize() :
+            model?.reverseStudy ? new THREE.Vector3(-.46,.54,-1).normalize() :
+            art?.op==='fort-v1' ? new THREE.Vector3(.36,.4,1).normalize() :
             art?.op==='art' ? new THREE.Vector3(0,1,art.finish==='relief' ? .36 : .02).normalize() :
             new THREE.Vector3(.6, .76, 1).normalize();
         const right = new THREE.Vector3().crossVectors(this.camera.up, eye).normalize();

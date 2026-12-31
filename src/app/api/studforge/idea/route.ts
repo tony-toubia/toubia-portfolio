@@ -2,8 +2,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import fs from 'node:fs';
 import path from 'node:path';
 import { AI_COOKIE, tokenValid } from '@/lib/studforge/gate';
+import { fields as fortFields, matches as matchesFort, clean as cleanFort } from '../../../../../public/studforge/js/fortress-plan.mjs';
 import { blueprintUserMessage, exampleFor, withCredit, type DesignSubject } from '@/lib/studforge/omr-examples';
-import { schoolReference, schoolReferenceImage, safeSource, imageInput, digestImage, signSelection, readSelection, followsSelection, isFlatMosaic, conceptSchema, mountRequests, type Concept, type ReferenceSource } from '@/lib/studforge/concepts';
+import { schoolReference, schoolReferenceImage, safeSource, imageInput, digestImage, signSelection, readSelection, followsSelection, isFlatMosaic, conceptSchema, mountRequests, draftParts, draftPart, type Concept, type ReferenceSource } from '@/lib/studforge/concepts';
 
 /**
  * POST /api/studforge/idea
@@ -477,12 +478,37 @@ export async function POST(req: NextRequest) {
     const official = schoolReference(vocab.prompt), supplied = imageInput(rec(body).referenceImage);
     if (rec(body).referenceImage && !supplied) return bad('reference image must be PNG, JPEG or WebP under 800 KB');
     const shaped = rec(body).shaped === true;
+    if (preview && shaped && rec(body).fortress === 1 && !supplied && !official && matchesFort(vocab.prompt)) {
+      // One bounded planning pass. The client compiles the complete model and rejects
+      // unsupported plans before selection. No approval token or paid second pass.
+      const choices = Object.fromEntries(Object.entries(fortFields).map(([k,values])=>[k,{type:'string',enum:values}]));
+      const answer = await askOpenAI(key, {
+        system: [
+          'Choose two distinct construction plans for a medieval watchtower scene. The tower is on the left, with a knight, a bowman and a dragon perched on the raised wall to its right.',
+          'Use gable for a pitched timber lookout, battlements for an open crown. Gate has arrow slits and an open crossing. Gallery adds arched openings and vault ribs.',
+          'Soaring spreads the wings, mantled folds them closer. Both keep all four feet on the walkway. Banner sets the roof and livery. Scales sets the dragon color.',
+          'Respect explicit choices in both options. Vary the silhouette with the other options. Avoid color-only alternatives. Return only supported choices.',
+        ].join(' '),
+        user: vocab.prompt+'\nVariation '+vocab.variant,
+        schema: closedObject({plans:{type:'array',minItems:2,maxItems:2,items:closedObject(choices)}}),
+        maxTokens: 2000, effort:'low', timeoutMs:45000,
+      });
+      if (!answer.ok) return local(answer.reason,answer.status);
+      if (answer.refused) return local('concept-refused');
+      if (answer.stopReason!=='completed') return local('concept-truncated');
+      const raw = rec(parseJson(answer.text)).plans;
+      const plans = Array.isArray(raw) ? raw.slice(0,2).map(cleanFort).filter(Boolean) : [];
+      if (!plans.length) return local('concept-invalid');
+      return NextResponse.json({source:'openai',concepts:[],plans}, {headers:NO_STORE});
+    }
     const mounts = shaped && rec(body).construction === 1 && preview;
     const drives = mounts && rec(body).drives === 1;
     const gears = drives && rec(body).gears === 1;
     const shells = shaped && vocab.shells;
     const forms = shaped ? ['box','slab','oval','taper'] : ['box','slab'];
     if (shells) forms.push('ovaldeck');
+    const pieces = preview && shaped && rec(body).catalogDraft===1;
+    if (pieces) forms.push('part');
     const image = supplied || (official ? await schoolReferenceImage(vocab.prompt) : null);
     if (official && !image) return local('reference-unavailable');
     const ans = await askOpenAI(key, {
@@ -494,6 +520,12 @@ export async function POST(req: NextRequest) {
         'Sketch coordinates: x left/right, z back/front, studs; y upward in plates (3 plates=one brick; 2.5 plates=one stud). Inclusive ranges. Base 6–32 studs wide/deep, max y 48. Use only ' + forms.join(', ') + ' ops, 12–32 ops per sketch. Slab is two cross-bonded plate layers, y and y+1. Begin at y=1 above the base. Pieces connect ONLY vertically through overlapping footprints directly above/below. Touching side faces, a vertical backing wall, or a painted outline does NOT connect them. Every part must connect to the base through overlapping studs. A bonded deck or slab can bridge gaps between supports: audit the FINAL union after every overwrite, not just op order. For figures, use a slab spanning both feet before the torso, a slab under the entire head/beak span on the neck, and cross-bonded slabs where wings or limbs widen. Never overwrite the only supporting cells with air or produce decorative islands in front of a wall.',
         ...(shaped ? [
           ...(shells ? [shellLesson, architecturalBrief] : []),
+          ...(pieces ? [
+            'Divide the idea into its subjects and their exact relationship. Plan a load-bearing interface for each. Reserve space for every requested subject. Do not claim features you have left out.',
+            'Include silhouette-defining catalog parts now. Shape the wings, face, roof and openings with real contours before approval. Use repeated structural bays, varied depths, negative space and a consistent scale. Avoid stepped pyramids when a real slope fits.',
+            'Use {op:"part",id,color,x,y,z,rotY} for visible specialty pieces. Position at the lowest X/Z corner of their rotated footprint, y in plates, fully inside the base. rotY is 0,1,2,3 quarter turns, swapping width and depth on odd turns. Do not overwrite structural parts or slab cells. Leave the space below an arch empty between two supported ends. For an arch along X use rotY 1. A slope at 0 faces +Z with high studs at -Z. Never stack on a tile, cheese or curved slope. Include only pieces with a secure attachment.',
+            'Catalog by ID, name, width and depth in studs, height in plates: '+JSON.stringify(draftParts),
+          ] : []),
           ...(mounts ? [
             'Also return a mounts array per concept. Plan each module from its internal supports outward. Keep the original grid fully supported. Use [] when a detail would not help. Only request a connection for a visible feature and never rely on it to hold up a wall, wing or roof.',
             'For a trim stripe, grille, badge or headlight use {kind:"panel",x,y,z,color}. Paint a solid 2-wide front wall patch from x to x+1, z fixed, y through y+2 (same color, directly on two studs). Leave z+1 and the entire front approach empty there. The builder substitutes a two-hole brick and seats two half pins before pressing a 1x2 tile of the requested color onto their exposed studs.',
@@ -514,10 +546,10 @@ export async function POST(req: NextRequest) {
           'Design two strong options. Each must be a real three-dimensional object with depth. Preserve the exact subject and requested features in each, but choose distinct poses, silhouettes, construction or compositions. A color swap or different name is insufficient. Use the first third of ops on silhouette and proportion, middle on recognizable forms and negative space, final third on distinctive details. Describe only what is built. Budget 20–29 ops per option, up to 32 for intricate structures. No flat mosaics, pixel art, signage, placeholder blocks or boxy generic substitutes.',
           'Use a tight base, leave gaps around legs, wheels and windows, and face key details toward +Z. Keep slab layers clear of painted detail. Make the same object recognizable in grayscale. Use a restrained palette and preserve the part each color was requested for. For mascots make a dimensional bust and a character sculpture inspired by the attached pose. A separate renderer handles the exact flat artwork.',
         ] : ['For a logo or mascot, use only the actual subject and its visual identifiers. For a horizontal plaque, x and z correspond to image columns and rows.']),
-        `Colors: ${vocab.colors.join(', ')}. Return only JSON: {identity, requiresReference:boolean, referenceStatus, message:string, sources:[{title,url}], concepts:[{id:"concept-1",name,description,features:[strings],sketch:{base:{w,d,color},ops:[{op:"${forms.filter(k=>k!=="slab" && k!=="ovaldeck").join('"|"')}",x0,x1,z0,z1,y0,y1,color${shells ? ',hollow (box and oval only)' : ''}}|{op:"slab"${shells ? '|"ovaldeck"' : ''},x0,x1,z0,z1,y,color}]}}]}.`,
+        `Colors: ${vocab.colors.join(', ')}. Return only JSON: {identity, requiresReference:boolean, referenceStatus, message:string, sources:[{title,url}], concepts:[{id:"concept-1",name,description,features:[strings],sketch:{base:{w,d,color},ops:[{op:"${forms.filter(k=>k!=="slab" && k!=="ovaldeck" && k!=="part").join('"|"')}",x0,x1,z0,z1,y0,y1,color${shells ? ',hollow (box and oval only)' : ''}}|{op:"slab"${shells ? '|"ovaldeck"' : ''},x0,x1,z0,z1,y,color}${pieces ? '|{op:"part",id,x,y,z,rotY,color}' : ''}]}}]}.`,
       ].join('\n'),
       user: `${blueprintUserMessage(vocab.prompt,vocab.variant,vocab.subject,null)}\n${official ? `Exact official identity: ${official.identity}. Official sources: ${JSON.stringify(official.sources)}.${!supplied ? " The attached image is rasterized from the school's genuine vector logo: white cartoon hawk, black outlines, red shirt with white H, upright striding pose and right-pointing beak. Preserve these cues; do not use another Highlands school or a generic spread-wing eagle." : ' The user supplied a different visual reference; prioritize that actual image and do not claim it is the official logo.'}` : ''}\n${supplied ? 'The attached image is the user-selected real visual reference. Isolate the primary subject from its background. Preserve silhouette, proportions, main color regions and landmarks. Infer plausible sides and back with structural depth. Do not turn the image into a relief, plaque, flat cutout or photo stand. State what you inferred.' : ''}\n${str(rec(body).correction, 1800)}`,
-      image, search: !official && !supplied, schema: conceptSchema(vocab.colors, shaped, shells, mounts, drives, gears), maxTokens: 14000, effort: 'medium', timeoutMs: 110000,
+      image, search: !official && !supplied, schema: conceptSchema(vocab.colors, shaped, shells, mounts, drives, gears,pieces), maxTokens: 14000, effort: 'medium', timeoutMs: 110000,
     });
     if (!ans.ok) return local(ans.reason, ans.status);
     if (ans.refused) return local('concept-refused');
@@ -542,7 +574,11 @@ export async function POST(req: NextRequest) {
       // Match validated catalog color IDs regardless of capitalization.
       const color = (value: unknown) => typeof value === 'string' ? vocab.colors.find(c => c.toLowerCase() === value.toLowerCase()) || value : value;
       const normalized = { ...sketch, base: { ...rec(sketch.base), color: color(rec(sketch.base).color) }, ops: sketch.ops.map(o => ({ ...rec(o), op: String(rec(o).op).toLowerCase(), color: color(rec(o).color) })) };
-      const checked = validateBlueprint({ ...normalized, name: r.name, description: r.description }, vocab);
+      if(pieces && normalized.ops.some(op=>op.op==='part')){
+        normalized.ops=normalized.ops.map(op=>op.op==='part' ? draftPart(op,normalized.base) ?? {op:'invalid',color:''} : op);
+      }
+      const checked = validateBlueprint({ ...normalized, name: r.name, description: r.description },
+        pieces ? {...vocab,parts:Object.entries(draftParts).map(([id,[name,w,l,hp]])=>({id,name,w,l,hp}))} : vocab);
       if (!checked.ok) { rejected.push({ index: i, errors: checked.errors.slice(0, 5).map(error => error.replace(/unknown colour .*/, 'unknown colour').replace(/unknown op .*/, 'unknown op')), opCount: sketch.ops.length }); return []; }
       const concept: Concept = { id: `concept-${i + 1}`, name: checked.bp.name, description: checked.bp.description, features: strList(r.features, 5, 100), sketch: { base: checked.bp.base, ops: checked.bp.ops } };
       if (mounts) concept.mounts = mountRequests(r.mounts,vocab.colors,concept.sketch.base,drives,gears);

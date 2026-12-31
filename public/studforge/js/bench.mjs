@@ -678,6 +678,8 @@ if(typeof window!=='undefined') {
     window.StudForgeTechniquesReady=enabled(location.hostname,fetch).then(async on=>{
         if(!on)return null;
         const {construction}=await import('./design-techniques.mjs?v=3');
+        const fort=await import('./fortress.mjs?v=1').catch(()=>null);
+        if(fort)window.StudForgeFort=fort.install(window);
         return window.StudForgeTechniques=construction(window);
     }).catch(()=>null);
     window.StudForgeTechniquesReady.then(pilot=>{
@@ -689,6 +691,16 @@ if(typeof window!=='undefined') {
                 document.dispatchEvent(new Event('studforge:techniques'));
                 const params=new URLSearchParams(location.search);
                 const key=params.get('example');
+                if(key==='garrison' && window.StudForgeFort && (!sf.model||sf.isHome)
+                    && !['idea','ref','build','preview','mosaic','inventory'].some(k=>params.has(k))){
+                    const {examplePrompt,options}=window.StudForgeFort;
+                    const pick=params.get('design');
+                    if(!['gable','battlements'].includes(pick))return sf.ai?.previewLocal(examplePrompt);
+                    const selected=options(sf.generator,examplePrompt).find(i=>i.opts.blueprint.ops[0].params.roof===pick);
+                    if(!selected)return sf.toast('Could not verify the watchtower study.');
+                    sf.setPrompt(examplePrompt);
+                    return sf.forge(examplePrompt,selected.seed,selected.opts);
+                }
                 if(['lander','sunset','gearbox','gears'].includes(key)&&!['idea','ref','build','preview','mosaic'].some(k=>params.has(k))){
                     const {sample}=await import('./technique-samples.mjs?v=3');
                     const depth=Number(params.get('depth'));
