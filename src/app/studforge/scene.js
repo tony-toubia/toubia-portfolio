@@ -1,7 +1,7 @@
 import { paintDecal } from './decal.js';
 import { printGeometries } from './prints.js';
 import { hinges } from './hinges.js';
-import { createJourney, drawLineupStand } from './journey.js';
+import { createJourney } from './journey.js';
 import * as T from '../../../public/studforge/vendor/three.module.js';
 import {
   matchPieces,
@@ -175,7 +175,7 @@ function shadow() {
   return new T.CanvasTexture(canvas);
 }
 
-function batchWriter(scene) {
+export function batchWriter(scene, decal = paintDecal) {
   const meshes = {},
     paint = new T.Color(),
     m = new T.Matrix4(),
@@ -191,7 +191,7 @@ function batchWriter(scene) {
   const enamel = new T.MeshStandardMaterial({ roughness: 0.155, metalness: 0.12, envMapIntensity: 0.58 });
   const decals = {};
   for (const side of ['left', 'right']) {
-    const map = new T.CanvasTexture(paintDecal(side === 'right'));
+    const map = new T.CanvasTexture(decal(side === 'right'));
     map.colorSpace = T.SRGBColorSpace;
     map.anisotropy = 4;
     decals[side + 'Crest'] = new T.MeshStandardMaterial({
@@ -222,6 +222,7 @@ function batchWriter(scene) {
         (name === 'shell' ? enamel : name === 'missing' ? ghost : name === 'tire' ? rubber : plastic),
       capacity[name] ?? 512,
     );
+    mesh.name = name;
     mesh.frustumCulled = false;
     mesh.receiveShadow = name !== 'missing';
     mesh.castShadow = mesh.receiveShadow && !['tube', 'post', 'wall'].includes(name);
@@ -230,8 +231,9 @@ function batchWriter(scene) {
     scene.add(mesh);
   }
   function put(shape, matrix, w, h, d, c) {
-    const mesh = meshes[shape],
-      idx = mesh.count++;
+    const mesh = meshes[shape];
+    if (!mesh) throw new Error('Unknown story geometry: ' + shape);
+    const idx = mesh.count++;
     m.copy(matrix);
     const e = m.elements;
     for (let j = 0; j < 3; j++) {
@@ -289,6 +291,13 @@ function batchWriter(scene) {
           c,
         );
   }
+  // The rocket has a round 2 × 2 tile. Its rim and center tube leave
+  // room for all four side studs and stay with the tile as it lifts.
+  function porthole(matrix, color) {
+    put('disc', offset(matrix, 0, 0.1, 0), 1.98, 0.2, 1.98, color);
+    put('ring', offset(matrix, 0, 0.201, 0), 1.77, 1.8, 1.77, 0x9ad9f3);
+    put('tube', offset(matrix, 0, -0.1, 0), 1, 0.2, 1, color);
+  }
   function prop(matrix, c) {
     for (const k of [-1, 1]) put('lip', offset(matrix, 1.93 * k, 0, 0), 2.62, 0.32, 0.81, c);
     put('socket', offset(matrix, 0, -0.1, 0), 1, 0.2, 1, c);
@@ -304,6 +313,7 @@ function batchWriter(scene) {
       if (shape === 'singleFinger' || shape === 'dualFinger') return put(shape, matrix, 1, 1, 1, c);
       if (shape === 'tire') return wheel(matrix, w, h, c);
       if (shape === 'prop') return prop(matrix, c);
+      if (shape === 'porthole') return porthole(matrix, c);
       if (part.host?.fit === 'side') {
         put(shape, offset(matrix, 0, 0.1, 0), 0.985, 0.2, 0.985, c);
         put('socket', offset(matrix, 0, -0.1, 0), 1, 0.2, 1, c);
@@ -311,7 +321,12 @@ function batchWriter(scene) {
       }
       if (part.fit === 'side') {
         const [x, , z] = part.out;
-        put('stud', offset(matrix, x * 0.6, 0.1, z * 0.6, (-x * pi) / 2, (z * pi) / 2), 0.6, 0.2, 0.6, c);
+        if (w === 2) {
+          for (const dx of [-0.5, 0.5])
+            for (const dy of [-0.5, 0.5])
+              put('stud', offset(matrix, dx, dy, z * 0.6, 0, (z * pi) / 2), 0.6, 0.2, 0.6, c);
+        } else
+          put('stud', offset(matrix, x * 0.6, 0.1, z * 0.6, (-x * pi) / 2, (z * pi) / 2), 0.6, 0.2, 0.6, c);
       }
       if (part.fit === 'axle') put('disc', offset(matrix, 0, 0, 0, 0, pi / 2), 0.38, d + 1.6, 0.38, c);
       if (shape === 'box' && part.open) hollow(matrix, w, h, d, c);
@@ -529,7 +544,7 @@ export function createScene(canvas, lightweight = false) {
     transform(group, x, y, 0, rx, ry, 0, scale);
     bin.forEach(solid);
   }
-  /** @param {{frame:number, yaw:number, pitch:number, explode:number, step:number, roof:number} | null} demo */
+  /** @param {{frame:number, yaw:number, pitch:number, explode:number, step:number, roof:number, hinge?:number, fullStand?:boolean} | null} demo */
   function draw(p, mouseX = 0, mouseY = 0, demo = null) {
     batch.begin();
     floor.visible = false;
@@ -594,13 +609,6 @@ export function createScene(canvas, lightweight = false) {
   }
   return {
     draw,
-    renderStand() {
-      batch.begin();
-      floor.visible = false;
-      drawLineupStand(batch.piece);
-      batch.end();
-      renderer.render(scene, camera);
-    },
     resize() {
       const size = Math.min(
         lightweight ? 640 : 1440,

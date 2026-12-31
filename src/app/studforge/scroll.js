@@ -12,3 +12,9 @@ export function storyProgress(raw, settled=false) {
   const u=settled ? Math.max(0,Math.min(1,(distance-.16)/.20)) : 1;
   return chapter+Math.sign(delta)*.5*ramp*u*u*(3-2*u);
 }
+
+// Each transition samples 16 steps. Align the live stand and its overlay
+// for the same half-step on either side of the completed poster.
+export function atLineup(progress) {
+  return Math.abs(progress - 15) <= 1 / 32;
+}

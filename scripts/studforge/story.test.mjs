@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { storyProgress } from '../../src/app/studforge/scroll.js';
+import { batchWriter } from '../../src/app/studforge/scene.js';
 import { cameraMount } from '../../src/app/studforge/prints.js';
-import { Matrix4, Euler, Vector3, Box3 } from '../../public/studforge/vendor/three.module.js';
+import { Matrix4, Euler, Vector3, Box3, Scene } from '../../public/studforge/vendor/three.module.js';
 import { createJourney } from '../../src/app/studforge/journey.js';
 import {
   blue,
@@ -72,6 +73,58 @@ function captureJourney() {
     return poses;
   };
 }
+
+test('every opening model reaches the actual instanced renderer, including both rocket windows', () => {
+  // Only the decal painter needs a DOM. Exercise the same geometry dispatch
+  // as WebGL without starting a browser or needing a graphics context.
+  const scene = new Scene();
+  const batch = batchWriter(scene, () => null);
+  const matrix = new Matrix4();
+  try {
+    for (const kit of kits) {
+      batch.begin();
+      for (const piece of kit) batch.piece(matrix, piece);
+      batch.end();
+      assert.ok(scene.children.some((mesh) => mesh.visible));
+      for (const mesh of scene.children) assert.ok(mesh.count <= mesh.instanceMatrix.count);
+    }
+    const windows = kits[1].filter((p) => p.shape === 'porthole');
+    assert.equal(windows.length, 2);
+    for (const tile of windows) {
+      batch.begin();
+      batch.piece(matrix, tile.host);
+      // Four side studs in addition to the two on the top.
+      assert.equal(scene.getObjectByName('stud').count, 6);
+      batch.piece(matrix, tile);
+      for (const name of ['disc', 'ring', 'tube']) assert.equal(scene.getObjectByName(name).count, 1);
+    }
+  } finally {
+    batch.dispose();
+  }
+});
+
+test('the scroll path seats all three towers, then the helmet, before the lineup appears', () => {
+  const capture = captureJourney();
+  const settled = capture(15);
+  const pieces = [...settled.keys()];
+  const caps = pieces.filter((p) => p.cap);
+  assert.equal(caps.length, 3);
+  const shell = pieces.find((p) => p.shape === 'shell');
+  assert.ok(shell);
+  const seated = (poses, piece) =>
+    poses.has(piece) && poses.get(piece).every((n, i) => Math.abs(n - settled.get(piece)[i]) < 1e-6);
+  const middle = capture(14.5);
+  assert.ok(caps.some((p) => !seated(middle, p)));
+  assert.ok(!middle.has(shell));
+  const mounting = capture(14.875);
+  assert.ok(caps.every((p) => seated(mounting, p)));
+  assert.ok(mounting.has(shell) && !seated(mounting, shell));
+  for (const delta of [-1 / 32, 1 / 32]) {
+    const complete = capture(15 + delta);
+    assert.equal(complete.size, settled.size);
+    for (const piece of pieces) assert.ok(seated(complete, piece), piece.shape);
+  }
+});
 
 test('the featured blue brick follows a continuous, reversible path from the bin through the entire story', () => {
   const capture = captureJourney();

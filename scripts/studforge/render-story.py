@@ -20,6 +20,7 @@ MODULES = {
     '/src/app/studforge/decal.js',
     '/src/app/studforge/hinges.js',
     '/src/app/studforge/journey.js',
+    '/src/app/studforge/scroll.js',
     '/public/studforge/vendor/three.module.js',
 }
 
@@ -56,18 +57,10 @@ def render():
           art.resize();
         }""")
         frames = list(map(int, sys.argv[1:])) or range(18)
-        if 15 in frames:
-            save('stand', page.evaluate("""() => {
-              canvas.style.width = '1084px';
-              art.resize();
-              art.renderStand();
-              const data = canvas.toDataURL('image/webp', .91);
-              canvas.style.width = '850px';
-              art.resize();
-              return data;
-            }"""))
         for frame in frames:
             save(frame, page.evaluate("""frame => {
+              canvas.style.width = frame === 15 ? '1084px' : '850px';
+              art.resize();
               art.draw(frame);
               return canvas.toDataURL('image/webp', .91);
             }""", frame))
