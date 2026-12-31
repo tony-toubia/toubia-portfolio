@@ -143,7 +143,10 @@
         /** The route's answer, or null for "forge locally"; marks the session offline when the route cannot help at all. */
         async function call(payload, field) {
             lastReason = '';
-            if(payload.mode==='concepts'&&window.StudForgeTechniques){payload.construction=1;payload.catalogDraft=1;payload.plan=1;}
+            if(payload.mode==='concepts'){
+                payload.catalogDraft=1;payload.plan=1;
+                if(window.StudForgeTechniques)payload.construction=1;
+            }
             if(payload.mode==='concepts'&&!payload.referenceImage&&window.StudForgeFort?.matches(payload.prompt))payload.fortress=1;
             if(payload.mode==='concepts'&&window.StudForgeTechniques?.inspectDrive){payload.drives=1;payload.gears=1;}
             const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 130000);
@@ -423,7 +426,7 @@
             picked=null;inspect.disabled=false;
             study.hidden=true;
             views.replaceChildren();changes.replaceChildren();planList.replaceChildren();critique.textContent='';
-            if(!choice?.image||!window.StudForgeTechniques||(!choice.approved.sections&&!choice.fort))return;
+            if(!choice?.image||(!choice.approved.sections&&!choice.fort))return;
             picked=choice;
             study.hidden=false;
             const {approved,draft,fort}=choice;
@@ -557,7 +560,7 @@
                 card.innerHTML=window.StudForgeConcept.diagram(concept,window.LEGO_COLORS || {});
             } else return false;
             const add=(tag,text)=>{ const el=document.createElement(tag); el.textContent=text; card.appendChild(el); };
-            const label=comparison?.study ? (approved.opts.concept.id==='planned-fort-v1'?'AI plan · test':'Local study') :
+            const label=comparison?.study ? (approved.opts.concept.id==='planned-fort-v1'?'AI plan':'Local study') :
                 approved.direct ? 'Ready to build' : '3D draft';
             add('small',label+'  ·  '+draft.bricks.length+' pcs'+
                 (draft.dims ? '  ·  '+draft.dims.w+' × '+draft.dims.d+' studs' : ''));
@@ -638,7 +641,7 @@
                 optionCard(item,item.model,{name:item.name,direct:true,opts:item.opts,seed:item.seed},item);
             }
             status.textContent=cards.childElementCount ?
-                items[0]?.study ? 'Compare both sides. These test builds still need physical checks.' :
+                items[0]?.study ? 'Compare both sides. These designs still need physical checks.' :
                 (currentPath==='art' ? 'Choose a finish. Each design uses the pictured reference.' : 'Choose a design to build.') :
                 'No ready build passed the checks. Try Custom 3D for a new design.';
         }
@@ -668,7 +671,7 @@
                     const label=document.getElementById('home-ai-status'); if (label) label.textContent='Your prompt goes to OpenAI and uses credits.';
                 }
                 status.textContent=!referenceImage&&window.StudForgeFort?.matches(prompt)?
-                    'Choosing an AI layout from the test castle assemblies…':'Creating 3D drafts and checking how the bricks fit…';
+                    'Choosing an AI layout from the castle assemblies…':'Creating 3D drafts and checking how the bricks fit…';
                 const B = window.FORGE && window.FORGE.blueprint;
                 const data = await call({ mode:'concepts', shaped:true, shells:true, prompt, variant, subject:subjectFor(prompt), colors:draftColors(), referenceImage:referenceImage || undefined, correction }, 'concepts');
                 if (mine !== revision || !dialog.open) return;
@@ -692,7 +695,7 @@
                     const draft = sf.generator.generateFromPrompt(prompt, variant, { fasteners:2, bond:2, mounts, blueprint: checked.bp, concept: { id: concept.id, name: concept.name }, previewConcept: true });
                     const faults = window.StudForgeConcept.quality(draft, data.identity || prompt);
                     if (draft?.dims) {
-                        if(pilot&&checked.bp.ops.some(op=>op.op==='part')){
+                        if(checked.bp.ops.some(op=>op.op==='part')){
                             const support=window.StudForgeStructure?.inspect(draft);
                             if(support&&support.groups>1)faults.push('Connect every section of the foundation with overlapping plates.');
                         }
@@ -945,7 +948,7 @@
                     sf.viewer.updateCameraPosition();
                 }
                 take.classList.add('designed');
-                take.textContent=model.concept?.id==='planned-fort-v1'?'TEST BUILD · AI plan, local assemblies':'TEST BUILD · Local castle study';
+                take.textContent=model.concept?.id==='planned-fort-v1'?'PROTOTYPE · AI plan, local assemblies':'PROTOTYPE · Local castle study';
             }
             else if(window.StudForgeTechniques&&['test-lander','test-sunset','test-gearbox','test-gears'].includes(model?.concept?.id)){
                 take.classList.add('designed');take.textContent='TEST EXAMPLE · Generated locally';

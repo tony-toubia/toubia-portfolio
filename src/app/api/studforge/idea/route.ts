@@ -542,11 +542,11 @@ export async function POST(req: NextRequest) {
     if (!vocab || !vocab.colors.length) return bad('prompt and colors required');
     if (!key) return local('no-key');
     if (limited(ip)) return local('rate-limited', 429);
-    if(rec(body).review===1)return preview?reviewDesign(rec(body),vocab,key):bad('Preview only',403);
+    if(rec(body).review===1)return reviewDesign(rec(body),vocab,key);
     const official = schoolReference(vocab.prompt), supplied = imageInput(rec(body).referenceImage);
     if (rec(body).referenceImage && !supplied) return bad('reference image must be PNG, JPEG or WebP under 800 KB');
     const shaped = rec(body).shaped === true;
-    if (preview && shaped && rec(body).fortress === 1 && !supplied && !official && matchesFort(vocab.prompt)) {
+    if (shaped && rec(body).fortress === 1 && !supplied && !official && matchesFort(vocab.prompt)) {
       // One bounded planning pass. The client compiles the complete model and rejects
       // unsupported plans before selection. No approval token or paid second pass.
       const choices = Object.fromEntries(Object.entries(fortFields).map(([k,values])=>[k,{type:'string',enum:values}]));
@@ -575,7 +575,7 @@ export async function POST(req: NextRequest) {
     const shells = shaped && vocab.shells;
     const forms = shaped ? ['box','slab','oval','taper'] : ['box','slab'];
     if (shells) forms.push('ovaldeck');
-    const pieces = preview && shaped && rec(body).catalogDraft===1;
+    const pieces = shaped && rec(body).catalogDraft===1;
     if (pieces) forms.push('part');
     const planned=pieces && shells && rec(body).plan===1;
     if(planned)forms.push('pattern');

@@ -1,18 +1,18 @@
-# Loose parts photo pilot
+# Loose parts photo scanning
 
-Open **My Brick Vault → Loose parts → Scan pieces** on the protected test preview. The shortcut is `/studforge/index.html?inventory=scan`. The collection server must report a passkey test checkout mode, or device-only storage must be active on a verified test host with no account service configured. A query string alone cannot enable scanning. Guests use the preview's device storage and signed-in testers use their preview collection. Use disposable inventory.
+Open **My Brick Vault → Loose parts → Scan pieces** or `/studforge/index.html?inventory=scan` on HTTPS. The scanner works independently of checkout. Guests use device storage and signed-in users save to their collection. Only save the batch after checking each suggestion.
 
 ## Test a tray
 
 1. Place 5–15 plain bricks, plates or tiles on a flat matte sheet. Use a dark sheet for light parts. Keep a clean border and avoid overlaps. Pieces can touch. Leave a gap between similar colors when practical. Face the studs up and include a familiar part to calibrate size.
-2. Use bright indirect light, avoid flash and frame the sheet from directly above. Take a photo or choose a saved image. Use a JPG or PNG if your browser cannot decode a phone photo. The pilot accepts images up to 25 MB and 52 megapixels.
+2. Use bright indirect light, avoid flash and frame the sheet from directly above. Take a photo or choose a saved image. Use a JPG or PNG if your browser cannot decode a phone photo. The scanner accepts images up to 25 MB and 52 megapixels.
 3. Compare the rotated outlines with the tray. Tap a piece, set its known size if possible and compare the crop to the catalog. Confirm a suggestion or search by part ID, name and color. Height is hard to see from above. Inspect the side or underside yourself for look-alike parts.
 4. Skip shadows and false detections. For a merged pair, choose **Split pair** and tap the two centers. Use **Undo split** before confirming. Mark missed centers by hand. Retake the photo if more than 60 pieces are present. Check for missed pieces before saving. You can go back from the summary.
 5. Review counts, choose a bin and condition, then add the entire batch. No new stock is marked for sale. Use **Undo** before the next edit to reverse the batch. Repeat imports from identical decoded pixels are blocked for this collection while the page remains open. A retake or reload can bypass that check.
 
 ## Check a physical kit
 
-On a test checklist, **Scan into kit** limits suggestions and searches to individual parts still needed by that copy and inventory version. Start with uncounted pieces. Count figures manually. Extra items can be skipped. Each confirmation reduces the remaining matches. Check the destination and summary before saving. The edit only increases confirmed counts for this copy. It never declares unseen parts missing, changes loose stock or updates a reserved or listed copy. Undo is available until the next edit.
+On a kit checklist, **Scan into kit** limits suggestions and searches to individual parts still needed by that copy and inventory version. Start with uncounted pieces. Count figures manually. Extra items can be skipped. Each confirmation reduces the remaining matches. Check the destination and summary before saving. The edit only increases confirmed counts for this copy. It never declares unseen parts missing, changes loose stock or updates a reserved or listed copy. Undo is available until the next edit.
 
 ## Scope and validation
 

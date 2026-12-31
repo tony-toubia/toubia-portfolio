@@ -1,6 +1,6 @@
 import {inventory} from './assembly-core.mjs?v=3';
 import {customGuide} from './custom-guide.mjs?v=3';
-import {results} from './design-ranking.mjs?v=4';
+import {results} from './design-ranking.mjs?v=5';
 
 export function coverage(bricks,guide) {
     if(!guide?.plan||bricks.length!==guide.bricks.length)return false;

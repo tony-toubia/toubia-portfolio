@@ -88,7 +88,7 @@ if(typeof window!=='undefined') {
     window.StudForgeRanking={
         async compare(items) {
             await Promise.race([loaded,new Promise(resolve=>setTimeout(resolve,350))]);
-            return rank(items,window.StudForgeTechniques?profile:{...profile,pairing:null},read);
+            return rank(items,profile,read);
         },
     };
 }

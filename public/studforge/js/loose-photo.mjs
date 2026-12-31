@@ -50,7 +50,7 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
     }
     function capture() {
         return `<section class="scan-start">
-            <div><small>PHOTO PILOT · ${kit?'KIT CHECK':'LOOSE PARTS'}</small><h3>${kit?'Scan uncounted parts':'Scan your pieces'}</h3>
+            <div><small>PHOTO SCAN · ${kit?'KIT CHECK':'LOOSE PARTS'}</small><h3>${kit?'Scan uncounted parts':'Scan your pieces'}</h3>
             ${kit?'<p>'+esc(kit.title)+'. Only use pieces you haven’t counted yet. Check figures separately.</p>':''}
             <p>Use a plain sheet in soft light. Pieces can touch, but keep them in one layer. Take a photo from above, then check each suggested match.</p>
             <div class="scan-guide" aria-hidden="true">${[8,2,4,2,6].map((n,i)=>`<span class="piece-${i}">${'<i></i>'.repeat(n)}</span>`).join('')}</div>

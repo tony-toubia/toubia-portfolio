@@ -56,7 +56,7 @@ function endpoint(answers, deployment = 'test') {
 }
 const vocab = { colors: ['LIGHT_GREY', 'RED', 'WHITE'], modules: [{ id: 'example', params: [] }], parts: [{ id: '3001', name: 'Brick', w: 2, l: 4, hp: 3 }] };
 
-test('only opted-in watchtower previews get a bounded castle plan',async()=>{
+test('watchtower plans require a matching prompt and client support on production and preview',async()=>{
     const request={mode:'concepts',...vocab,prompt:fort.examplePrompt,shaped:true,fortress:1};
     const plans=fort.studies(request.prompt);
     const e=endpoint([{plans:[{...plans[0],extra:'ignored'},plans[1]]},{plans:[{...plans[0],roof:'invalid'}]}],'preview');
@@ -65,7 +65,9 @@ test('only opted-in watchtower previews get a bounded castle plan',async()=>{
     assert.equal(e.calls.length,1);
     assert.deepEqual(e.calls[0].text.format.schema.properties.plans.items.properties.roof.enum,fort.fields.roof);
     assert.equal((await e.post(request)).data.reason,'concept-invalid');
-    for(const [env,change] of [['production',{}],['preview',{fortress:0}],['preview',{prompt:'watchtower without a dragon'}],
+    const live=endpoint([{plans}],'production');
+    assert.deepEqual((await live.post(request)).data.plans,plans);
+    for(const [env,change] of [['production',{fortress:0}],['preview',{fortress:0}],['preview',{prompt:'watchtower without a dragon'}],
         ['preview',{prompt:'a dragon flying above a castle wall and a guard'}]]){
         const regular=endpoint([{concepts:[concept]}],env);
         const normal=await regular.post({...request,...change});
@@ -120,7 +122,14 @@ test('preview review sees three rendered views and can revise only one signed as
     for(const patch of [{views:views.slice(1)},{views:views.map(()=>views[0])},{views:[...views.slice(0,2),'https://example.org']},{prompt:'new prompt'},{selection:'bad'}])
         assert.equal((await e.post({...review,...patch})).status,400);
     assert.equal(e.calls.length,1);
-    assert.equal((await endpoint([],'production').post(review)).status,403);
+    const live=endpoint([{concepts:[planFixture]},change],'production');
+    const planned=await live.post({...plannedRequest,construction:1,drives:1,gears:1});
+    assert.equal(live.calls[0].text.format.schema.properties.concepts.items.properties.mounts,undefined);
+    const selected=planned.data.concepts[0].selection;
+    assert.equal((await live.post({...review,selection:selected},'')).status,401);
+    assert.equal((await live.post({...review,selection:'bad'})).status,400);
+    assert.equal(live.calls.length,1);
+    assert.equal((await live.post({...review,selection:selected})).data.section,'Entry');
     const {data}=await e.post(review);
     assert.equal(data.section,'Entry');
     assert.equal(e.calls[1].store,false);
@@ -136,7 +145,7 @@ test('the three-view review needs a click and keeps the first option selected',a
     const original={...planFixture,selection:'fixture-original'};
     const c=client('design',[{...planAnswer,concepts:[original]},
         {source:'openai',critique:'The roof needs depth.',section:'Entry',concept:{...original,selection:'second'}}],[],[],true);
-    c.window.StudForgeTechniques={requests:()=>[]};
+    // Public clients have the designer but no mechanical pilot.
     c.window.StudForgeStructure={inspect:()=>({groups:1})};
     c.sf.pieceImages={preview:m=>m.reverseStudy?'rear':m.cutaway?'top':'front'};
     let seed=0;
@@ -152,6 +161,8 @@ test('the three-view review needs a click and keeps the first option selected',a
     assert.equal(c.requests.length,1);
     await study.querySelector('button').listeners.click();
     assert.deepEqual(c.requests[1].views,['front','rear','top']);
+    assert.equal(c.requests[0].construction,undefined);
+    assert.equal(c.requests[0].plan,1);
     assert.equal(cards.children.length,2);
     assert.equal(cards.children[0].attributes['aria-pressed'],'true');
     assert.equal(c.forged.length,0);
@@ -173,9 +184,10 @@ test('specialty parts appear in signed previews, stay in the detail pass and use
         const invalid=endpoint([response({...part,...bad})],'preview');
         assert.equal((await invalid.post(request)).data.reason,'concept-invalid');
     }
-    const prod=endpoint([response(part)],'production');
-    assert.equal((await prod.post(request)).data.reason,'concept-invalid');
-    assert.doesNotMatch(JSON.stringify(prod.calls[0].text.format.schema),/3659/);
+    const prod=endpoint([response(part),response(part)],'production');
+    assert.deepEqual((await prod.post(request)).data.concepts[0].sketch.ops.at(-1),part);
+    assert.equal((await prod.post({...request,catalogDraft:0})).data.reason,'concept-invalid');
+    assert.doesNotMatch(JSON.stringify(prod.calls[1].text.format.schema),/3659/);
 });
 
 test('the castle study compiles distinct connected models with clear openings and anchored feet',()=>{
