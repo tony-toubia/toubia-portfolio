@@ -185,3 +185,54 @@ test('separate limbs clear the torso, each other, and the ball through the pose 
     for (const i of samples) assert.deepEqual(conflicts({ [c.id]: i }), [], c.label + ' ' + i);
   }
 });
+
+test('editable LDraw submodels reproduce the installed bricks, colors and transforms', () => {
+  const source = readFileSync(
+    new URL('../../public/studforge/designs/KC-Gridiron.mpd', import.meta.url),
+    'utf8',
+  );
+  const files = new Map();
+  let file;
+  for (const line of source.split(/\r?\n/)) {
+    if (line.startsWith('0 FILE ')) {
+      file = line.slice(7);
+      files.set(file, []);
+    }
+    if (line.startsWith('1 ')) files.get(file).push(line.split(' '));
+  }
+  const colors = {
+    RED: 4,
+    YELLOW: 14,
+    BLACK: 0,
+    WHITE: 15,
+    BROWN: 70,
+    DARK_GREY: 72,
+    DARK_RED: 320,
+    TRANS_BLUE: 43,
+  };
+  const actual = [],
+    visited = new Set();
+  function visit(id, offset) {
+    assert.ok(!visited.has(id));
+    visited.add(id);
+    for (const row of files.get(id)) {
+      assert.equal(row.length, 15);
+      const [x, y, z] = row.slice(2, 5).map((v, i) => Number(v) + offset[i]);
+      const rotation = row.slice(5, 14).map(Number);
+      if (row[14].endsWith('.ldr')) {
+        assert.deepEqual(rotation, [1, 0, 0, 0, 1, 0, 0, 0, 1]);
+        visit(row[14], [x, y, z]);
+      } else {
+        // Same basis change as scripts/ldraw/omr-convert.mjs.
+        const matrix = rotation.map((v, i) => ([1, 2, 3, 6].includes(i) ? -v : v));
+        actual.push([row[14], row[1], x / 20, -y / 20, -z / 20, ...matrix].join());
+      }
+    }
+  }
+  visit('KC-Gridiron.ldr', [0, 0, 0]);
+  assert.equal(visited.size, rig.controls.length + 2);
+  const expected = model.bricks.map((b) =>
+    [b.partId + '.dat', colors[b.color], b.x, b.y, b.z, ...b.matrix].join(),
+  );
+  assert.deepEqual(actual.sort(), expected.sort());
+});
