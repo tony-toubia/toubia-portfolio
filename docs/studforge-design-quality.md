@@ -16,13 +16,24 @@ The local study has two rooflines, two wall treatments and two wing poses. Both 
 
 ## Design phases
 
-1. The construction library in `src/lib/studforge/design-plan.ts` contains eight original patterns with bounded dimensions, orientations, load points and space requirements. Tests place each in four orientations on a reinforced deck. Pair and bridge observations come from the importer’s eligible engineering profile. See `public/studforge/data/omr/index.json` for the community credits. Clearances are design guidance. The compiler checks geometry and connections but cannot prove physical fit.
+1. The construction library in `src/lib/studforge/design-plan.ts` contains ten original patterns with bounded dimensions, orientations, load points and space requirements. Tests place each in four orientations on a reinforced deck. Pair and bridge observations come from the importer’s eligible engineering profile. See `public/studforge/data/omr/index.json` for the community credits. Clearances are design guidance. The compiler checks geometry and connections but cannot prove physical fit.
 2. Planned previews describe two to six assemblies with targets, attachments and clearances. The planner partitions up to 32 operations into sections. The server validates and expands them into no more than 48 ordinary operations. Twelve or more remain available in the existing 60-operation detail pass. The client checks the resulting model before showing it. Piece budgets guide the designer and can differ from actual counts. The dedicated castle recipe follows its own fixed plan.
 3. For an AI sketch with a signed plan, expand the inspection section and choose **Review with AI**. A configured API key and designer login are required. One paid request sends front, back and overhead renders and the signed plan with its brief. An attached design reference travels to the service for verification. The vision request sees the three renders. The reviewer can leave the draft unchanged or replace one named section. The server preserves all other operations, and the browser discards unsupported, identical or higher-warning revisions. The original stays selected. A whole-model rebuild can change individual brick choices where sections meet. The castle variations run locally without a paid visual review.
 4. Guide imports regenerate a small local model of likely upper elements given a lower part. On 32 held-out kits its top four covered 2,071 of 5,118 measured contacts, compared with 1,930 for four globally popular parts. It has a small influence on draft ranking. This measures part co-occurrence only. A specialized generative model still needs rights-cleared examples and independent evaluation.
 5. Build review traces individual occurrences through the guide, lists unresolved catalog combinations and estimated cost for known combinations, flags incomplete coverage, and includes physical step reports stored on this device. Download the review as JSON. A catalog match is historical evidence, with no guarantee of live availability or price. The report stays at **Prototype** until a separate physical review process exists.
 
 Automated tests use simulated provider responses. No live comparison, certification or physical trials were performed.
+
+## Athlete display studies
+
+The [two 43015 reference editions](studforge-reference-books.json) informed two original lower-body patterns for full-body sports designs. Try “a soccer player sprinting with one leg up” and “a quarterback standing with feet apart” in Custom 3D. The designer can choose either construction or lay out a different stance. A venue or a logo alone does not need a leg assembly.
+
+- `plantedStance` places two boots on a bonded deck and ties the legs together at the hips. It occupies 6 × 4 studs and 16 plate layers.
+- `runningStance` uses one planted boot, overlapping courses at the knee and a second leg connected from above. It occupies 6 × 6 studs and 16 plate layers. The upper body needs a separate balance check.
+
+Both expose a 6 × 2 interface one layer above the last hip plate for the torso. At rotation zero, start the torso at the pattern origin plus 16 plates, over local rows 1–2. The visual review checks the pose, joins and clearance. The detail pass preserves the approved structure and adds surface details. Check for a continuous path to the deck, a visible stride gap, and independently attached scenery. The vertical sketch grid approximates a lean with offsets. It does not simulate the books’ angled beam, concealed pin insertion or friction.
+
+See [reviewed pages and assembly order](studforge-virtual-bench.md#athlete-display-study). The reference PDFs remain in the local cache. Only original patterns and guidance reach the designer. The library statistics continue to come from eligible imported kits.
 
 ## How to measure a release candidate
 

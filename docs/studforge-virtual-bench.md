@@ -39,11 +39,24 @@ The importer rebuilds [the comparison data](../public/studforge/data/technic.jso
 
 ## Flat artwork and relief plan
 
-The [reference index](studforge-reference-books.json) records official editions and selected PDF pages for study. The two Falcons and four art books stay outside the ten indexed kit guides, importer measurements and AI prompts. No manuals are shipped. Run `node scripts/studforge/manual-restore.mjs --restore --reference` to fetch the six specific editions locally or `--verify --reference` to check cached copies offline. The default commands still operate only on kit guides.
+The [reference index](studforge-reference-books.json) records official editions and selected PDF pages for study. The two Falcons, four art books and two athlete booklets stay outside the ten indexed kit guides, importer measurements and AI prompts. No manuals are shipped. Run `node scripts/studforge/manual-restore.mjs --restore --reference` to fetch the eight specific editions locally or `--verify --reference` to check cached copies offline. The default commands still operate only on kit guides.
 
 1. **Chart the visible surface.** Use [Disney's Mickey Mouse p. 23](https://assets.prod.dbix.i.lego.com/pdf/31202/6352027.pdf#page=23) and [World Map p. 23](https://assets.prod.dbix.i.lego.com/pdf/31203/6372756.pdf#page=23) as examples for a single numbered palette, a marked top edge, and 16×16 regions with a locator. Show the outline of each actual multi-stud tile. A chart cell represents a location, so counting colored cells as pieces would inflate the shopping list.
 2. **Separate chart sections from physical panels.** The current `brick-art.js` builds a continuous bonded backing and batches by height. Keep each tile in one step even across chart boundaries. If future panels are independently buildable, check for a clear pin approach, turn them over as needed and show the reverse joins before closing the frame. Compare [The Beatles p. 22](https://assets.prod.dbix.i.lego.com/pdf/31198/6350377.pdf#page=22) and [p. 127](https://assets.prod.dbix.i.lego.com/pdf/31198/6350377.pdf#page=127).
 3. **Use separate relief steps.** [The Great Wave p. 17](https://assets.prod.dbix.i.lego.com/pdf/31208/6480160.pdf#page=17), [p. 130](https://assets.prod.dbix.i.lego.com/pdf/31208/6480160.pdf#page=130) and [p. 182](https://assets.prod.dbix.i.lego.com/pdf/31208/6480160.pdf#page=182) illustrate the flat field, raised details and frame. Check each overlay for support before covering its attachment. Verify the finished color map, seam continuity, orientation and exact parts count at both 32×32 and 48×48. Keep wall mounting outside the tabletop stability test.
+
+## Athlete display study
+
+[LEGO 43015](https://www.lego.com/en-us/service/building-instructions/43015) has two alternate builds, each with its own 148-page booklet. Treat each as an independent sequence. The following are observations for new designs. They do not describe a freely articulated mechanism.
+
+| Design decision | Upright pose | Running pose |
+| --- | --- | --- |
+| Start with the load path | [p. 9](https://assets.prod.dbix.i.lego.com/pdf/43015/6644675.pdf#page=9) and [p. 13](https://assets.prod.dbix.i.lego.com/pdf/43015/6644675.pdf#page=13) anchor an upright beam inside the leg. | [p. 8](https://assets.prod.dbix.i.lego.com/pdf/43015/6644676.pdf#page=8) and [p. 12](https://assets.prod.dbix.i.lego.com/pdf/43015/6644676.pdf#page=12) change the beam angle at the foundation. |
+| Leave room for the free leg | [p. 55](https://assets.prod.dbix.i.lego.com/pdf/43015/6644675.pdf#page=55) brings the second leg in from the side. | [p. 54](https://assets.prod.dbix.i.lego.com/pdf/43015/6644676.pdf#page=54) attaches the lifted leg to the hip before the torso. |
+| Dress the frame in modules | [p. 67](https://assets.prod.dbix.i.lego.com/pdf/43015/6644675.pdf#page=67) mounts the jersey. The arms and head follow. | [p. 65](https://assets.prod.dbix.i.lego.com/pdf/43015/6644676.pdf#page=65) sets the torso lean before two asymmetric arm assemblies. |
+| Attach scenery independently | [p. 113](https://assets.prod.dbix.i.lego.com/pdf/43015/6644675.pdf#page=113) locates the rear display mounts. | [p. 140](https://assets.prod.dbix.i.lego.com/pdf/43015/6644676.pdf#page=140) fits the backdrop behind the runner. |
+
+For future movable players, preserve joint travel through the full sweep and test torsion at the foundation. Check the fit of any removable display before seating the face panels. The [sketch patterns](studforge-design-quality.md#athlete-display-studies) use stock stud connections and require separate physical evaluation.
 
 ## Generated designs
 

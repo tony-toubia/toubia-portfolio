@@ -178,5 +178,120 @@
       }
     ],
     "topic": "mounts"
+  },
+  {
+    "id": 43015,
+    "page": "https://www.lego.com/en-us/service/building-instructions/43015",
+    "files": [
+      {
+        "title": "Lionel Messi – Soccer Legend (1/2)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/43015/6644675.pdf",
+        "bytes": 73466821,
+        "sha256": "b480368d4d9a9184444fa92215c6c1ff247dfb9dd522edf0ffa10b7d62d31274",
+        "pages": 148,
+        "pose": "upright",
+        "examples": [
+          {
+            "page": 9,
+            "note": "Pin the upright beam to a compact foundation before building the surface around it."
+          },
+          {
+            "page": 13,
+            "note": "Lock the beam into the center section of the pitch before dressing the foot."
+          },
+          {
+            "page": 20,
+            "note": "Build the boot around the support and leave the beam accessible above it."
+          },
+          {
+            "page": 27,
+            "note": "Wrap the exposed shaft with the sock facing after the knee details are in place."
+          },
+          {
+            "page": 55,
+            "note": "Bring the free leg to the hip from the side and align both connectors."
+          },
+          {
+            "page": 67,
+            "note": "Fit the jersey as a separate torso above the hips before installing arms."
+          },
+          {
+            "page": 73,
+            "note": "Seat the first bent arm at the shoulder with the hand clear of the head."
+          },
+          {
+            "page": 86,
+            "note": "Add the completed head after both raised arms are in place."
+          },
+          {
+            "page": 97,
+            "note": "Extend the pitch beside the completed figure."
+          },
+          {
+            "page": 113,
+            "note": "Reserve two mounts at the rear for the separate number display."
+          },
+          {
+            "page": 146,
+            "note": "Seat the number panel on the rear mounts after checking arm clearance."
+          }
+        ]
+      },
+      {
+        "title": "Lionel Messi – Soccer Legend (2/2)",
+        "url": "https://assets.prod.dbix.i.lego.com/pdf/43015/6644676.pdf",
+        "bytes": 71939439,
+        "sha256": "26e8b9359162af43485cd3c97757a3f9cae4c2b2c02993d5800daf6e51566129",
+        "pages": 148,
+        "pose": "running",
+        "examples": [
+          {
+            "page": 8,
+            "note": "Set up the long beam and its base connection before tilting the assembly upright."
+          },
+          {
+            "page": 12,
+            "note": "Capture the inclined support in the pitch before adding surface trim."
+          },
+          {
+            "page": 24,
+            "note": "Add the shin facing along the angled beam and keep its upper connection open."
+          },
+          {
+            "page": 33,
+            "note": "Follow the bent knee with a separate contoured panel."
+          },
+          {
+            "page": 54,
+            "note": "Join the trailing leg to the hip from the side with the foot off the ground."
+          },
+          {
+            "page": 65,
+            "note": "Angle the torso over the supporting leg and keep the shoulder openings clear."
+          },
+          {
+            "page": 70,
+            "note": "Fit the forward arm as a unit after forming its hand and sleeve."
+          },
+          {
+            "page": 76,
+            "note": "Fit the opposite arm at a different angle to complete the stride."
+          },
+          {
+            "page": 82,
+            "note": "Set the head on the leaning torso after fitting both arms."
+          },
+          {
+            "page": 103,
+            "note": "Extend the playing surface toward the planted foot after completing the pose."
+          },
+          {
+            "page": 140,
+            "note": "Mount the backdrop from behind and clear of the trailing leg."
+          }
+        ]
+      }
+    ],
+    "topic": "athlete"
   }
 ]
