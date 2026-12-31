@@ -481,7 +481,7 @@
     if (style === 'last' || style.endsWith('Right')) ctx.translate(-canvas.width, 0);
     if (style.startsWith('lower')) ctx.translate(0, -canvas.height);
     ctx.fillStyle = style === 'gold' || style === 'city' ? '#ffcf56' : '#fffdf6';
-    ctx.font = '900 ' + Math.floor(height * (split ? 0.7 : 0.98)) + 'px Arial, sans-serif';
+    ctx.font = '900 ' + Math.floor(height * (split ? (b.color === 'BLACK' ? 0.85 : 0.7) : 0.98)) + 'px Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const span = width * (split ? 0.96 : 0.83);
@@ -502,10 +502,11 @@
       const { canvas, w, h } = artwork(b);
       const map = new THREE.CanvasTexture(canvas);
       map.colorSpace = THREE.SRGBColorSpace;
+      // Separate the lettering from its tile by more than a depth step at phone zoom.
       const face = new THREE.PlaneGeometry(w - 0.025, h - 0.025)
         .rotateZ((b.ink.turn * Math.PI) / 2)
         .rotateX(-Math.PI / 2)
-        .translate(0, 0.012, 0);
+        .translate(0, 0.036, 0);
       BrickBuilder.bakedCache.set(b.geometryId, {
         ...tile,
         details: [...tile.details, { geometry: BrickBuilder.bounded(face), colorKey: 'WHITE', map }],
