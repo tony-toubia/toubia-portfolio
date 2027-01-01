@@ -1,3 +1,4 @@
+import { players, clubFrame } from './gridiron-story.js';
 import { atLineup } from './scroll.js';
 import { cameraMount, chiefsHelmet } from './prints.js';
 import * as T from '../../../public/studforge/vendor/three.module.js';
@@ -81,6 +82,7 @@ const bins = [
   [8, -9, 0],
   [8, -9, 0],
   [8, -9, 0],
+  ...players.map(() => [8, -9, 0]),
 ];
 
 // In both 44301b and 44302b the pin is 30 LDU from the plate
@@ -218,14 +220,14 @@ export function createJourney(car, plane, loose) {
     [12, matrix(-7, -3.5, -5, 0.35, 0.57, 0.06, 0.38)],
     [13, matrix(-4.34, 2.3, 0, 0.37, 0.63, 0.12, 0.67)],
     [
-      17,
+      clubFrame + 1,
       matrix(-0.4, -3.4 + 0.24 * 2.76, 4, 0, 0, 0, 0.24).premultiply(
         matrix(0, -1.47, 0, 0.26, -0.33, 0, 0.714),
       ),
     ],
   ];
   for (const [n, root] of carPoses) {
-    pieces.forEach((p, i) => {
+    pieces.forEach((p) => {
       const m = placement(p);
       if (n === 6) m.setPosition(p.x * 1.18, p.y * 3.1, p.z * (p.host ? 2.35 : 1.35));
       if (p.wing && n >= 10 && n < 13) {
@@ -246,10 +248,10 @@ export function createJourney(car, plane, loose) {
   for (const k of [-1, 1])
     at(11, brick(k < 0 ? red : yellow, 2, 2), matrix(1 + 6 * k, 5.43, 3, 0.57, 0.58, -k * 0.25, 1.29));
   const school = matrix(0, 0, 0, 0.24, -0.45, 0, 1.03);
-  for (const p of schoolhouse()) at(16, p.slot ? focus : p, placement(p).premultiply(school), 'school');
+  for (const p of schoolhouse()) at(clubFrame, p.slot ? focus : p, placement(p).premultiply(school), 'school');
   const city = matrix(0, -1.47, 0, 0.26, -0.33, 0, 0.714);
-  model(17, town(), city, 'city');
-  model(17, plane, matrix(5.28, 8.09, 2, 0.37, 0.68, -0.15, 0.51), 'plane');
+  model(clubFrame + 1, town(), city, 'city');
+  model(clubFrame + 1, plane, matrix(5.28, 8.09, 2, 0.37, 0.68, -0.15, 0.51), 'plane');
 
   // The same blue engine cover forms the base of the camera, then
   // sits on the track below the helmet before going to school.
@@ -264,6 +266,11 @@ export function createJourney(car, plane, loose) {
     helmet = helmetRig(stand);
   const standRoot = matrix(0.28, -2.36, 0, 0.145, 0, 0, 0.93);
   for (const p of stand) at(15, p.slot ? focus : p, placement(p).premultiply(standRoot), 'stand');
+  // The blue brick travels beside the three static displays. The actual
+  // field and kit inventories stay unchanged, including the number boards.
+  players.forEach(({ frame }, i) => {
+    at(frame, focus, matrix(-9.25, [3, 5, 2][i], 2, 0.48, 0.56, -0.2, 0.82), 'sideline');
+  });
   // The explorer uses the real car, including the blue cover. Each part
   // interpolates from its fitted pose to its own endpoint from the storyboard.
   const built = new Map(),
@@ -340,6 +347,11 @@ export function createJourney(car, plane, loose) {
     // Hold the terminal pose for the same half-step as the mobile poster.
     // The stand stays level while the print seats on its studs.
     if (atLineup(progress)) progress = 15;
+    // Clear the stand before the first field arrives and let the final
+    // field clear before the school starts to build.
+    if (progress > 15 && progress < 16) progress = 15 + Math.min(1, (progress - 15 - 1 / 32) * 32 / 15);
+    if (progress > clubFrame - 1 && progress < clubFrame)
+      progress = clubFrame - 1 + Math.max(0, (progress - clubFrame + 0.5) * 2);
     const lineupMotion = ease(Math.abs(progress - 15), 0.14, 0.5);
     const index = Math.min(legs.length - 1, Math.floor(progress) - 4);
     const frame = index + 4;
@@ -394,17 +406,21 @@ export function createJourney(car, plane, loose) {
       if (a && b) {
         const key = a.piece === focus;
         const together = a.family !== 'stock' && a.family === b.family;
+        const sideline = a.family === 'sideline' || b.family === 'sideline';
         // Set the base down before the adapter lands. Allow the adapter
         // to lift off before turning the studs toward the helmet.
         let t = together ? f : ease(u, 0.13 + delay * 0.24, 0.78 + (b.piece.order ?? 0.55) * 0.1);
         if (key && frame === 13) t = ease(u, 0.14, 0.7);
         if (key && frame === 14) t = ease(u, 0.17, 0.64);
-        if (key && frame === 15) t = ease(u, 0.3, 0.86);
+        if (sideline) t = f;
         const arc = Math.sin(pi * t);
         pos.lerpVectors(a.pos, b.pos, t);
         q.slerpQuaternions(a.q, b.q, t);
         s = mix(a.scale, b.scale, t);
-        if (key && frame === 14) {
+        if (sideline) {
+          pos.y += arc * 1.6;
+          q.multiply(spin.setFromAxisAngle(axis, arc * 0.75));
+        } else if (key && frame === 14) {
           pos.x += arc * 1.32;
           pos.z += arc * 3;
         } else if (key && !together) {

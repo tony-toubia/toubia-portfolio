@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { atLineup, storyProgress, nextPose } from './scroll';
+import { players, clubFrame, chapterStart, gridironFrame, kitArt } from './gridiron-story';
 import styles from './story.module.css';
 
 const words = ['race car', 'rocket', 'robot', 'castle', 'plane', 'magic'];
@@ -64,6 +65,13 @@ const chapters = [
     text: 'Snap custom bricks onto your build. Each resin figure has a 2 × 4 base. The 3D-printed helmet fits a hinged 2 × 2 platform.',
     print: 'stadium display',
   },
+  ...players.map((p) => ({
+    name: 'KC Gridiron / ' + p.name,
+    title: p.first + '\n' + p.name,
+    text: p.text,
+    detail: undefined,
+    print: undefined,
+  })),
   {
     name: 'Schools & nonprofit clubs',
     title: 'One bin.\nA whole club.',
@@ -86,8 +94,10 @@ const destinations = new Map([
   ['#guide', 9],
   ['#camera', 14],
   ['#helmet', 15],
-  ['#clubs', 16],
-  ['#business', 17],
+  ['#gridiron', players[0].frame],
+  ...players.map((p): [string, number] => ['#' + p.id, p.frame]),
+  ['#clubs', clubFrame],
+  ['#business', clubFrame + 1],
 ]);
 type Demo = {
   frame: number;
@@ -101,6 +111,9 @@ type Demo = {
 };
 const last = chapters.length + words.length - 2;
 const positionOf = (chapter: number) => (chapter === 0 ? 0 : chapter + words.length - 1);
+const storyImage = (index: number, sheet = false) =>
+  '/studforge/story/' + (sheet ? 'journey-' : '') + index + '.webp' + (index >= 15 ? '?v=2' : '');
+const sheetPosition = (tile: number) => (tile % 5) * 25 + '% ' + Math.floor(tile / 5) * 50 + '%';
 const pad = (n: number) => String(n).padStart(2, '0');
 
 function printInquiry(example: string) {
@@ -218,12 +231,14 @@ function DisplayStudy() {
 export default function Story() {
   const container = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const kitLayer = useRef<HTMLDivElement>(null);
   const flight = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDialogElement>(null);
   const [frame, setFrame] = useState(0);
   const [ready, setReady] = useState(false);
   const chapter = Math.max(0, frame - words.length + 1);
   const { name, title, text, detail, print } = chapters[chapter];
+  const player = players.find((p) => p.frame === frame);
   const dark = frame >= 5 && frame < last;
 
   const controls = useRef(new Map<number, Demo>());
@@ -236,7 +251,7 @@ export default function Story() {
   const [display, setDisplay] = useState('Lineup');
   const [raised, setRaised] = useState(false);
   const inspecting = display !== 'Lineup' && !no3D;
-  const rotatable = [6, 8, 9, 13, 14, 15, 16, 17].includes(frame) && !no3D && (frame !== 15 || inspecting);
+  const rotatable = [6, 8, 9, 13, 14, 15, clubFrame, last].includes(frame) && !no3D && (frame !== 15 || inspecting);
   function updateDemo(changes: Partial<Omit<Demo, 'frame'>>) {
     const previous = controls.current.get(frame) ?? {
       frame,
@@ -274,14 +289,50 @@ export default function Story() {
     const strip = flight.current!;
     const sheets = new Map<number, HTMLImageElement>();
     const posters = new Map<number, HTMLImageElement>();
-    function load(cache: Map<number, HTMLImageElement>, index: number) {
-      if (cache.has(index)) return;
+    const kits = new Map<string, HTMLImageElement>();
+    const layer = kitLayer.current!;
+    function fetchImage(src: string) {
       const image = new Image();
-      cache.set(index, image);
       image.onerror = image.onload = () => {
         if (active) schedule();
       };
-      image.src = '/studforge/story/' + (cache === sheets ? 'journey-' : '') + index + '.webp';
+      image.src = src;
+      return image;
+    }
+    function load(cache: Map<number, HTMLImageElement>, index: number) {
+      if (!cache.has(index)) cache.set(index, fetchImage(storyImage(index, cache === sheets)));
+    }
+    // Stage only the nearby kits. Loading the full builder is deferred to the link.
+    function prepareKit(position: number) {
+      if (position < players[0].frame - 1.2 || position > clubFrame + 0.2) {
+        kits.clear();
+        if (layer.hidden) layer.style.backgroundImage = '';
+        return true;
+      }
+      for (const p of players) {
+        if (Math.abs(position - p.frame) > 1.2) continue;
+        for (const sheet of motion.matches ? [false] : [false, true]) {
+          const url = kitArt(p.id, sheet);
+          if (!kits.has(url)) kits.set(url, fetchImage(url));
+        }
+      }
+      const kit = gridironFrame(position);
+      return !kit || kits.get(kitArt(kit.player.id, kit.tile < 15))?.complete;
+    }
+    function showKit(position: number) {
+      const kit = gridironFrame(position);
+      layer.hidden = !kit;
+      if (!kit) return;
+      const { id } = kit.player;
+      const atlas = kits.get(kitArt(id, true));
+      if (kit.tile < 15 && !atlas?.complete) {
+        layer.hidden = true;
+        return;
+      }
+      const sheet = kit.tile < 15 && atlas?.naturalWidth;
+      layer.style.backgroundImage = 'url(' + kitArt(id, !!sheet) + ')';
+      layer.style.backgroundSize = sheet ? '500% 300%' : '100% 100%';
+      layer.style.backgroundPosition = sheet ? sheetPosition(kit.tile) : 'center';
     }
     function lightweight() {
       lowPower = true;
@@ -314,7 +365,7 @@ export default function Story() {
       const atlas = sheets.get(row);
       if (column >= 0 && column < 15 && atlas?.naturalWidth) {
         strip.style.backgroundImage = 'url(' + atlas.src + ')';
-        strip.style.backgroundPosition = (column % 5) * 25 + '% ' + Math.floor(column / 5) * 50 + '%';
+        strip.style.backgroundPosition = sheetPosition(column);
         strip.hidden = false;
       } else strip.hidden = true;
     }
@@ -385,13 +436,16 @@ export default function Story() {
       const approach = (a: number, b: number) =>
         motion.matches || Math.abs(b - a) < 0.002 ? b : a + (b - a) * amount;
       const next = motion.matches ? target : nextPose(progress, target, amount);
-      const waiting = !motion.matches && (lowPower || !scene) && !prepareFrame(next);
+      const kitReady = prepareKit(motion.matches ? Math.round(next) : next);
+      const sceneReady = motion.matches || (!lowPower && scene) || prepareFrame(next);
+      const waiting = !motion.matches && (!sceneReady || !kitReady);
       if (!waiting) progress = next;
       x = approach(x, mx);
       y = approach(y, my);
       stage(motion.matches ? Math.round(progress) : progress);
       const still = motion.matches || lowPower;
       const position = motion.matches ? Math.round(progress) : progress;
+      showKit(position);
       const demo = controls.current.get(Math.round(position));
       const desired = demo?.hinge ?? 0;
       tilt = demo?.frame === 15 ? approach(tilt, desired) : 0;
@@ -437,7 +491,7 @@ export default function Story() {
           }, 160);
       }
       if (jumpRequested) {
-        progress = target;
+        progress = chapterStart(target, motion.matches);
         jumpRequested = false;
       }
       schedule();
@@ -579,6 +633,7 @@ export default function Story() {
       cancelAnimationFrame(raf);
       sheets.clear();
       posters.clear();
+      kits.clear();
       observer.disconnect();
       document.removeEventListener('keydown', keyboard);
       clearTimeout(timer);
@@ -617,7 +672,7 @@ export default function Story() {
         </style>
       </noscript>
       <div className={styles.track} style={{ height: 100 + last * 72 + '%' }}>
-        <div className={styles.stage} data-dark={dark} data-scene={frame}>
+        <div className={styles.stage} data-dark={dark} data-scene={frame} data-kit={player?.id}>
           <header className={styles.top}>
             <button className={styles.logo} onClick={() => jump(0)} aria-label="StudForge, back to start">
               <span aria-hidden="true">
@@ -645,7 +700,7 @@ export default function Story() {
             {!ready && (
               <div
                 className={styles.poster}
-                style={{ backgroundImage: 'url(/studforge/story/' + frame + '.webp)' }}
+                style={{ backgroundImage: 'url(' + storyImage(frame) + ')' }}
               />
             )}
             <div hidden aria-hidden="true" className={styles.flight} ref={flight} />
@@ -704,6 +759,14 @@ export default function Story() {
               </div>
             )}
             {frame === 15 && !inspecting && <DisplayStudy />}
+            <div hidden aria-hidden="true" ref={kitLayer} className={styles.kitArt} />
+            {player && (
+              <a
+                className={styles.openKit}
+                href={player.href}
+                aria-label={`Open ${player.first} ${player.name} in the 3D builder`}
+              />
+            )}
           </div>
           <section className={styles.copy} aria-live="polite" aria-atomic="true">
             {chapter === 0 ? (
@@ -716,7 +779,8 @@ export default function Story() {
             ) : (
               <>
                 <div className={styles.kicker}>
-                  {pad(chapter + 1)} &nbsp; / &nbsp; {name}
+                  {pad(chapter + 1)} &nbsp; / &nbsp;{' '}
+                  {player ? `KC Gridiron / #${player.number} · ${player.pose}` : name}
                 </div>
                 <h2>{title}</h2>
               </>
@@ -743,7 +807,24 @@ export default function Story() {
                 Scan loose pieces <Arrow />
               </a>
             )}
-            {frame === 16 && (
+            {player && (
+              <>
+                <div className={styles.switcher} role="group" aria-label="Choose a player">
+                  {players.map((p) => (
+                    <button key={p.id} aria-pressed={p.id === player.id} onClick={() => jump(p.frame)}>
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+                <div className={styles.finish}>
+                  <a className={styles.open} href={player.href}>
+                    Open 3D build <Arrow />
+                  </a>
+                  <span className={styles.stats}>{player.count} pieces · 12 joints</span>
+                </div>
+              </>
+            )}
+            {frame === clubFrame && (
               <div className={styles.finish}>
                 <a className={styles.open} href="/studforge/clubs">
                   Open Brick Club <Arrow />
@@ -875,7 +956,15 @@ export default function Story() {
                 <span>
                   <Arrow down />
                 </span>{' '}
-                {chapter === 0 ? 'Scroll to build' : 'Next chapter'}
+                {chapter === 0
+                  ? 'Scroll to build'
+                  : frame === 15
+                    ? 'Meet the players'
+                    : player && frame + 1 < clubFrame
+                      ? 'Next player'
+                      : frame + 1 === clubFrame
+                        ? 'Brick Club'
+                        : 'Next chapter'}
               </button>
             )}
             <button

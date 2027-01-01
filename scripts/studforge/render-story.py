@@ -1,6 +1,7 @@
 """Regenerate StudForge story WebPs from the live geometry, with Playwright and Chromium.
 
 Run from the repository root after editing the models, camera or lighting.
+For the separate KC Gridiron artwork run node scripts/studforge/render-gridiron-story.mjs.
 Each sheet contains the 15 intermediate poses leading to the next chapter.
 Optionally pass individual frame numbers to regenerate just those posters and outgoing sheets.
 """
@@ -21,6 +22,7 @@ MODULES = {
     '/src/app/studforge/hinges.js',
     '/src/app/studforge/journey.js',
     '/src/app/studforge/scroll.js',
+    '/src/app/studforge/gridiron-story.js',
     '/public/studforge/vendor/three.module.js',
 }
 
@@ -56,7 +58,7 @@ def render():
           window.art = createScene(canvas);
           art.resize();
         }""")
-        frames = list(map(int, sys.argv[1:])) or range(18)
+        frames = list(map(int, sys.argv[1:])) or range(21)
         for frame in frames:
             save(frame, page.evaluate("""frame => {
               canvas.style.width = frame === 15 ? '1084px' : '850px';
@@ -72,7 +74,7 @@ def render():
           strip.height = 360 * 3;
         }""")
         for row in frames:
-            if row == 17:
+            if row == 20:
                 continue
             save(f'journey-{row}', page.evaluate("""row => {
               const ctx = strip.getContext('2d');
