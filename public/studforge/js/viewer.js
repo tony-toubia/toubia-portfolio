@@ -336,7 +336,7 @@ class StudForgeViewer extends StudForgeStudio {
             this.spherical.phi = this.home.phi = this.artwork ? .05 : Math.PI/3;
         }
         if (this.figure) {
-            this.spherical.theta = this.home.theta = modelData.id==='gridiron' ? -.19 : -.39;
+            this.spherical.theta = this.home.theta = modelData.id==='gridiron' ? (modelData.player?.viewAngle ?? -.19) : -.39;
             this.spherical.phi = this.home.phi = modelData.id==='gridiron' ? 1.455 : 1.39;
         }
         this.brickBuilder.fitDetail(modelData.bricks);
@@ -710,7 +710,12 @@ class StudForgeViewer extends StudForgeStudio {
         // Leave vertical clearance for the dock under tall builds on short displays.
         const h = this.container.clientHeight || 1;
         const usable = Math.max(0.55, 1 - ((this.bottomPad || 72) + (this.viewShift ? 0 : 48)) / h);
-        if(this.figure) return Math.max(this.height*1.14/Math.max(.45,usable-(this.viewShift?44/h:0)), this.extent*(this.activeModel?.id === 'gridiron' ? .71 : .64)/aspect)/(2*Math.tan(this.camera.fov*Math.PI/360));
+        if (this.figure) {
+            const margin = this.activeModel?.motion?.openingPose === 'Throw' ? 1.07 : 1;
+            const width = this.extent * (this.activeModel?.id === 'gridiron' ? .71 : .64);
+            const height = this.height * 1.14 / Math.max(.45, usable - (this.viewShift ? 44/h : 0));
+            return margin * Math.max(height, width/aspect) / (2*Math.tan(this.camera.fov*Math.PI/360));
+        }
         if (this.artwork) return this.extent*1.04/(2*Math.tan(this.camera.fov*Math.PI/360)*Math.min(usable,aspect)) + this.height;
         const vertical = (this.height + this.extent * 0.30) / (2 * Math.tan(this.camera.fov * Math.PI / 360) * usable);
         return Math.max(fit, fit / aspect, vertical);

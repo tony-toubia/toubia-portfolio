@@ -51,6 +51,7 @@ parts('2486', 7.4, 2.4, 0.8);
 parts('4176', 6, 2.4, 2, -2.4, -0.5);
 parts('3029', 12, 0.4, 4);
 parts('3033', 10, 0.4, 6);
+parts('3403', 4, 1.2, 4);
 parts('3680', 2, 0.4, 2);
 parts('3665', 1, 1.2, 2, -1.2, -0.5);
 parts('93273', 1, 0.8, 4, 0);
@@ -72,7 +73,7 @@ function vector(Matrix, v) {
 }
 function volume(b, i, control = owner.get(i)) {
   // Pins and turntable disks occupy matching sockets checked separately.
-  if (['2780', '3679'].includes(b.partId)) return null;
+  if (['2780', '3679', '3404'].includes(b.partId)) return null;
   const [l, bottom, back, r, h, d] = envelopes[b.partId];
   const ext = vector(b.matrix, [(r - l) / 2, (h - bottom) / 2, (d - back) / 2]).map(Math.abs);
   const center = vector(b.matrix, [(l + r) / 2, (bottom + h) / 2, (back + d) / 2]).map(
@@ -176,11 +177,11 @@ test('each flexion joint has a friction pin with one socket on each side', () =>
     );
     const sockets = pin.hits.map((h) => owner.get(h.i)?.id || null);
     assert.ok(sockets.includes(c.id) && sockets.includes(c.parent));
-    if (c.parent) {
+    assert.equal(owner.get(pin.i)?.id ?? null, c.parent);
+    if (c.id.endsWith('Knee') || c.id.endsWith('Elbow')) {
       const [a, b] = pin.hits.map((h) => model.bricks[h.i].layer).sort((x, y) => x - y);
       const inserted = model.bricks[pin.i].layer;
       assert.ok(a < inserted && inserted < b);
-      assert.equal(owner.get(pin.i).id, c.parent);
     }
   }
 });
@@ -188,21 +189,21 @@ test('each swivel has one fixed frame and an independently rotating disk at its 
   const turns = rig.controls.filter((c) => c.joints[0].axis[1] === 1);
   assert.deepEqual(
     turns.map((c) => c.id),
-    ['helmet', 'rightTwist', 'leftTwist'],
+    ['waist', 'helmet', 'rightTwist', 'leftTwist'],
   );
   assert.equal(rig.controls.length, StudForgeGridiron.template.motionCount);
   for (const c of turns) {
     const j = c.joints[0];
-    for (const id of ['3679', '3680']) {
+    const [disk, frame] = c.id === 'waist' ? ['3404', '3403'] : ['3679', '3680'];
+    for (const id of [disk, frame]) {
       const index = model.bricks.findIndex(
         (b) => b.partId === id && [b.x, b.y, b.z].every((v, k) => v === j.pivot[k]),
       );
       assert.ok(index >= 0);
-      // At the neck the lower frame is fixed. In the arms the disk turns
-      // with the shoulder while the lower frame carries the elbow.
-      const upper = c.id === 'helmet' ? c.id : c.parent;
-      const lower = c.id === 'helmet' ? null : c.id;
-      assert.equal(owner.get(index)?.id ?? null, id === '3679' ? upper : lower);
+      // Shoulder disks turn with the upper arm. Waist and neck disks
+      // drive the stack above them on a base carried by the parent.
+      const inverted = c.id.endsWith('Twist');
+      assert.equal(owner.get(index)?.id ?? null, (id === disk) !== inverted ? c.id : c.parent);
     }
   }
 });
@@ -213,6 +214,7 @@ test('elbows and knees follow their parent, including the drag pivot', () => {
     const global = core.globalJoint(rig, c, joint, { [c.parent]: 40, [c.id]: 10 });
     assert.deepEqual(global.pivot, core.rotatePoint(joint.pivot, p.pivot, p.axis, 40 * p.factor));
     if (c.id.endsWith('Elbow')) assert.notDeepEqual(global.axis, joint.axis);
+    else if (c.id === 'helmet') assert.deepEqual(global.axis, joint.axis);
     else assert.notDeepEqual(global.pivot, joint.pivot);
   }
   const bad = structuredClone(model);
@@ -223,6 +225,61 @@ test('elbows and knees follow their parent, including the drag pivot', () => {
   bad.motion.controls[0].parent = 'unknown';
   assert.equal(core.resolve(bad), null);
 });
+test('join the legs before the waist and keep the field fixed under the upper body', () => {
+  const plan = StudForgeGridiron.guide(model, signature);
+  const bearing = model.bricks.findIndex((b) => b.partId === '3403');
+  const seat = plan.steps.findIndex((s) => s.add?.includes(bearing));
+  assert.equal(plan.steps[seat].at, 0);
+  const placed = new Set(frame(plan, seat - 1).visible);
+  for (const m of plan.modules.slice(1, 3)) {
+    assert.match(m.name, / leg$/);
+    for (let i = m.start; i < m.end; i++) assert.ok(placed.has(i));
+  }
+  assert.ok(model.bricks.slice(0, model.bodyStart).every((_, i) => !owner.has(i)));
+  assert.equal(owner.has(bearing), false);
+  for (const side of ['right', 'left']) {
+    const path = (id) => core.ancestors(rig, rig.controls.find((c) => c.id === id)).map((c) => c.id);
+    assert.deepEqual(path(side + 'Knee'), [side + 'Hip']);
+    assert.deepEqual(path(side + 'Elbow'), [side + 'Twist', side + 'Shoulder', 'waist']);
+    assert.deepEqual(path('helmet'), ['waist']);
+  }
+});
+
+test('each opening stance places the cleats and ball with the same rig under either head option', () => {
+  assert.equal(rig.openingPose, 'Ready');
+  assert.deepEqual(Object.keys(rig.poses), ['Ready', 'Throw', 'Catch', 'Run', 'Celebrate']);
+  for (const [v, name] of [[1, 'Throw'], [3, 'Catch'], [5, 'Run']]) {
+    for (const id of [v, v + 1]) {
+      const m = StudForgeGridiron.fromVariant(id), profile = core.resolve(m);
+      assert.equal(profile.openingPose, name);
+      assert.deepEqual(profile.poses, rig.poses);
+      const pose = profile.poses[name];
+      const boxes = (joint, part) => profile.controls.find((c) => c.id === joint).joints[0].members
+        .filter((i) => m.bricks[i].partId === part)
+        .map((i) => advance(volume(m.bricks[i], i, rig.controls.find((c) => c.id === joint)), pose));
+      const sole = (side) => {
+        const cleats = boxes(side + 'Knee', '3024');
+        assert.equal(cleats.length, 4);
+        return Math.min(...cleats.map((v) => v.center[1] - v.half[1]));
+      };
+      assert.ok(sole('right') > -1 && sole('right') < 0);
+      assert.ok(name === 'Run' ? sole('left') > 4 : Math.abs(sole('left')) < 1);
+      const [ball] = boxes('rightElbow', 'sf-kc-football');
+      const [glove] = boxes('leftElbow', 'sf-kc-glove-left');
+      const [x, y, z] = ball.center;
+      if (name === 'Throw') assert.ok(y > 51 && x < -10 && glove.center[2] > z + 12);
+      if (name === 'Catch') {
+        assert.ok(Math.abs(x) < 2 && y > 39 && z > 11);
+        assert.ok(Math.hypot(...glove.center.map((v, i) => v - ball.center[i])) < 5.5);
+        assert.ok(!intersects(glove, ball));
+      }
+      if (name === 'Run') assert.ok(x < -6 && y < 37 && glove.center[2] < 0);
+      const guide = StudForgeGridiron.guide(m, signature);
+      assert.ok(guide.steps.at(-1).help.includes(m.player.stance));
+    }
+  }
+});
+
 test('separate limbs clear the torso, each other, and the ball through the pose ranges', () => {
   assert.deepEqual(conflicts({}), []);
   for (const [name, pose] of Object.entries(rig.poses)) {
@@ -405,7 +462,7 @@ test('saved KC player variants preserve the rig and carry matching uniform and d
   assert.equal(revisions.size, 6);
 });
 
-test('the interchangeable head and shell stay on the neck through all 11 controls', () => {
+test('the interchangeable head and shell stay on the neck through all 12 controls', () => {
   for (const player of StudForgeGridiron.players)
     for (const fitted of [false, true]) {
       const m = StudForgeGridiron.build(player.id, fitted),
@@ -477,7 +534,7 @@ test('the printable solids have paired edges, a recessed stud and a matching key
   assert.ok(matches(shell, 2.48, 0, (8.79 + 0.24 - 0.935) * 8));
 });
 
-test('printed gloves and ball clear the wrist, field and other limbs in the four display poses', () => {
+test('printed gloves and ball clear the wrist, field and other limbs in all display poses', () => {
   const m = StudForgeGridiron.fromVariant(2);
   const volumes = [],
     moving = new Map();

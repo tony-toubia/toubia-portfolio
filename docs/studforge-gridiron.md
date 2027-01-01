@@ -1,14 +1,14 @@
 # KC Gridiron display and printable equipment
 
-Choose **Brick kit** for the all-brick helmet and KC badge (`v=0`). On a phone or tablet, tap the yellow selector to choose a player. On a wider screen, use the player buttons. Changing players keeps the pose and helmet choice. All variants share the 11 joints and four presets. The chest, back, sleeve numbers, display board, nameplate, parts list and guide follow the selected player. Only catalog parts contribute to the buying estimate. Verify colors and availability before ordering.
+Choose **Brick kit** for the all-brick helmet and KC badge (`v=0`). On a phone or tablet, tap the yellow selector to choose a player. On a wider screen, use the player buttons. Each player opens in a different stance and keeps the helmet choice. While browsing the lineup, StudForge remembers each player's adjustments separately. All variants share 12 joints and five presets. The chest, back, sleeve numbers, display board, nameplate, parts list and guide follow the selected player. Only catalog parts contribute to the buying estimate. Verify colors and availability before ordering.
 
-The brick kit uses 1,099 catalog pieces including the field and support. The editable `kc-gridiron.mpd` has a separate field submodel and a helmet built from stock parts. Its 98 stages plus five module joins make 103 guide steps. The player versions substitute a sculpted head, two printed gloves and the laced football. A fifth custom part is the optional helmet. There are 97 guide steps with the bare head and 99 with the helmet. Piece counts include the complete stand.
+The brick kit uses 1,100 catalog pieces including the field and support. The editable `kc-gridiron.mpd` has a separate field submodel and a helmet built from stock parts. Its 99 stages plus five module joins make 104 guide steps. The player versions substitute a sculpted head, two printed gloves and the laced football. A fifth custom part is the optional helmet. There are 98 guide steps with the bare head and 100 with the helmet. Piece counts include the complete stand.
 
 | Version | Without helmet | With helmet |
 | --- | ---: | ---: |
-| Mahomes | 979 | 980 |
-| Kelce | 981 | 982 |
-| Walker | 967 | 968 |
+| Mahomes | 980 | 981 |
+| Kelce | 982 | 983 |
+| Walker | 968 | 969 |
 
 | Player | Jersey | Bare head | With helmet | Head print |
 | --- | --- | --- | --- | --- |
@@ -17,6 +17,18 @@ The brick kit uses 1,099 catalog pieces including the field and support. The edi
 | Kenneth Walker III | 9 | `v=5` | `v=6` | `kc-walker.stl` |
 
 All three use `kc-shell.stl` and `kc-fit.stl`. Keep the variant numbers stable for shared links. Jersey numbers follow the [Chiefs roster](https://www.chiefs.com/team/players-roster/).
+
+## Posing the lineup
+
+| Player | Opening pose | What to look for |
+| --- | --- | --- |
+| Mahomes | Throw | Staggered feet, turned shoulders and the ball above the right shoulder |
+| Kelce | Catch | Bent knees and two gloves closing around the ball in front of the chest |
+| Walker | Run | Right foot low, left knee up, trailing left arm and the ball at the right side |
+
+Drag the jersey to turn the waist. Select **Joints** to change the stance, adjust one angle at a time or reset to the opening pose. **Ready** and **Celebrate** work on all variants. Changing the helmet preserves the angles. The camera follows each player's opening view until you orbit it yourself. The step view, guide and editable CAD use the straight assembly. Attach the ball only to the right glove. The left glove stays free during the catch.
+
+The [43015 studies](studforge-virtual-bench.md) informed the assembly sequence. Build the supported hip fork first. Fit each leg sideways, check the knee and cleats, then add the torso and arms. A 4 × 4 turntable above the fixed belt carries the jersey, shoulders, arms and head. Seat base 3403 on the belt and top 3404 inside the base. Keep the trim smooth so the plates over the disk can turn. The scoreboard stays clear of the trailing leg.
 
 ## Display and uniform
 
@@ -53,4 +65,4 @@ The printed parts target a slip fit. Retention, neck clutch, tolerance and balan
 
 Use Node, Python, NumPy and manifold3d 3.3.2. From the repository root run `node scripts/studforge/gridiron-export.mjs`, `python scripts/studforge/gridiron-print.py`, then `node --test scripts/studforge/gridiron.test.mjs scripts/studforge/viewer-render.test.mjs`. The Python generator reads the actual sculpt primitives from Three.js, closes and fuses them, cuts the sockets, tests sample heights along the insertion path, checks a misaligned key and verifies paired edges after STL conversion. The viewer loads the actual shell, gloves and ball from their STLs. Their headers record how many final triangles belong to the faceguard, cuff or laces. Preserve the header and ordering when replacing a file. The generator checks the two-stud interface with the ball seated and offset. The joint tests use nominal bounds to check the field, limbs and equipment in sampled positions. These checks do not simulate friction, flex, mass or print tolerances. Bump the asset query versions on changes.
 
-For new players, add a pair of variant numbers, a unique head part, finish, file and jersey pattern to `gridiron.js`. Keep the neck origin and crown interface in `gridiron-head.js`. Leave space for the key through all hair layers. Run the generator for all players and check the fit physically before promising retention. The homepage still uses its original artwork.
+For new players, add a pair of variant numbers, an opening pose, viewing angle, stance instructions, unique head part, finish, file and jersey pattern to `gridiron.js`. Keep the neck origin and crown interface in `gridiron-head.js`. Leave space for the key through all hair layers. Run the generator for all players and check the fit physically before promising retention. The homepage still uses its original artwork.
