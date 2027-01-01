@@ -381,6 +381,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     on('studio:tray',on=>{heads.hidden=on||currentModel?.id!=='gridiron';});
     let pendingEquipment = 0;
+    // Keep manual changes local to each player while browsing this lineup.
+    const playerPoses = new Map();
     async function loadEquipment(prompt, v, opts, token) {
         const model = window.StudForgeGridiron.fromVariant(v);
         if(window.studForge?.studio?.recording) {
@@ -405,10 +407,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.StudForgeResin.register(model.player);
             }
             window.StudForgeResin.dress(model);
+            if (!swapping) playerPoses.clear();
+            else {
+                const stance = window.studForge.articulation?.snapshot();
+                if (stance || viewer.currentStep === viewer.maxLayer && !viewer.explodeProgress)
+                    playerPoses.set(currentModel.player?.id, stance);
+            }
             const orbit=swapping ? {
+                // Leave a hand-rotated view alone. Follow the new player's
+                // intended viewing angle only when still at the default.
+                atHome:Math.abs(viewer.spherical.theta-viewer.home.theta)<1e-5 && Math.abs(viewer.spherical.phi-viewer.home.phi)<1e-5,
                 theta:viewer.spherical.theta, phi:viewer.spherical.phi,
                 zoom:viewer.explosionBase?.zoom ?? viewer.spherical.radius/viewer.home.radius,
-                spread:viewer.explodeProgress, pose:window.studForge.articulation?.snapshot(),
+                spread:viewer.explodeProgress, pose:playerPoses.get(model.player?.id),
                 step:viewer.currentStep < viewer.maxLayer ? viewer.currentStep : null
             } : null;
             state.prompt = prompt; state.variant = v; state.opts = opts;
@@ -416,10 +427,12 @@ document.addEventListener('DOMContentLoaded', () => {
             loadBlueprint(model);
             if(orbit){
                 if (orbit.pose) window.studForge.articulation.restore(orbit.pose);
-                else window.studForge.articulation?.setActive(false);
+                else if (orbit.pose === null) window.studForge.articulation?.setActive(false);
                 if (orbit.step!==null) goStep(orbit.step);
-                viewer.spherical.theta=orbit.theta;
-                viewer.spherical.phi=orbit.phi;
+                if (!orbit.atHome) {
+                    viewer.spherical.theta=orbit.theta;
+                    viewer.spherical.phi=orbit.phi;
+                }
                 viewer.spherical.radius=viewer.home.radius*orbit.zoom;
                 if (orbit.spread) setExplode(orbit.spread);
                 viewer.updateCameraPosition();

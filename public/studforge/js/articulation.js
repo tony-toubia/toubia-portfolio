@@ -179,7 +179,15 @@
                 + '</div><button type="button" class="action-btn tertiary" data-reset>RESET POSE</button><p class="sfpose-tip">' + (rig.generated ? 'Estimated clearance for one joint at a time. Switching joints resets the previous pose.' : 'Demonstration poses. Building steps and parts lists use the original assembly.') + '</p>';
             if(rig.poses) {
                 panel.body.querySelector('.sfpose-tip').textContent='Try a pose or drag a limb. Use the sliders to fine-tune each joint.';
-                for(const name of Object.keys(rig.poses)){
+                if (model.player && rig.openingPose) {
+                    panel.body.querySelector('.sfpose-tip').textContent = model.player.name + ' starts in ' + rig.openingPose + '. Drag the jersey to turn the waist, or grab a limb to adjust it.';
+                }
+                const looks = Object.keys(rig.poses);
+                if (looks.includes(rig.openingPose)) {
+                    looks.unshift(...looks.splice(looks.indexOf(rig.openingPose), 1));
+                    panel.body.querySelector('[data-reset]').textContent = 'Reset to ' + rig.openingPose;
+                }
+                for(const name of looks){
                     const preset=document.createElement('button');
                     preset.type='button';preset.className='tool-chip';
                     preset.textContent=name;preset.dataset.look=name;
@@ -211,7 +219,7 @@
                 }
                 if (model.id==='gridiron' && !model.resin) {
                     const download=document.createElement('a');
-                    download.href='designs/kc-gridiron.mpd?v=4';
+                    download.href='designs/kc-gridiron.mpd?v=5';
                     download.download='KC-Gridiron.mpd';
                     download.className='action-btn secondary';
                     download.textContent='Download editable LDraw model ↓';
@@ -235,7 +243,12 @@
             const choice = rig?.controls.find(c => c.id === e.target.closest('[data-select]')?.dataset.select);
             if (choice) { selected = choice.id; setActive(true); if (active) { showHighlights(); updateControls(); } }
             if (e.target.closest('[data-toggle]')) setActive(!active);
-            if (e.target.closest('[data-reset]')) { endDrag(); values = Object.fromEntries(rig.controls.map(c => [c.id, 0])); apply(); updateControls(); }
+            if (e.target.closest('[data-reset]')) {
+                endDrag();
+                if (rig.openingPose) return applyPreset(rig.openingPose);
+                values = Object.fromEntries(rig.controls.map(c => [c.id, 0]));
+                apply(); updateControls();
+            }
         });
         panel.body.addEventListener('input', e => {
             const control = rig?.controls.find(c => c.id === e.target.dataset.angle);

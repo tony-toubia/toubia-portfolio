@@ -5,11 +5,11 @@
     id: 'gridiron',
     name: 'KC Gridiron',
     category: 'Chiefs football',
-    pieces: 1099,
+    pieces: 1100,
     icon: '🏈',
     prompt: 'KC Gridiron',
     thumb: 'story/gridiron.png?v=5',
-    motionCount: 11,
+    motionCount: 12,
   };
   const I = [1, 0, 0, 0, 1, 0, 0, 0, 1],
     side = [0, 0, 1, 0, 1, 0, -1, 0, 0],
@@ -30,6 +30,9 @@
     {
       id: 'mahomes',
       name: 'Mahomes',
+      openingPose: 'Throw',
+      stance: 'Step the left foot forward, turn the chest to the right and raise the ball above the right shoulder.',
+      viewAngle: -0.62,
       number: 15,
       variant: 1,
       part: 'sf-kc-resin',
@@ -39,6 +42,9 @@
     {
       id: 'kelce',
       name: 'Kelce',
+      openingPose: 'Catch',
+      stance: 'Bend both knees and bring the left glove toward the tip of the ball at chest height.',
+      viewAngle: -0.49,
       number: 87,
       variant: 3,
       part: 'sf-kc-kelce',
@@ -48,6 +54,9 @@
     {
       id: 'walker',
       name: 'Walker',
+      openingPose: 'Run',
+      stance: 'Lift the left knee, fold the lower leg back and carry the ball at the right side.',
+      viewAngle: -0.66,
       number: 9,
       variant: 5,
       part: 'sf-kc-walker',
@@ -267,132 +276,10 @@
       panel('3070b', white, 1.5 * s, 29.9, 2.8);
       panel(63864, black, 2.5 * s, 30.9, 2.8);
     }
-    // The lumbar core carries four separate skins. Keep the sides inside
-    // the six-stud shoulder line, including the curve of each slope.
-    stage('Build the core above the belt');
-    for (const h of [81, 86]) {
-      for (const s of sides) {
-        put(30414, wine, 2.5 * s, h, 0, s > 0 ? side : left);
-        put(30414, s > 0 ? red : wine, 0, h, 1.5 * s, s > 0 ? I : back);
-      }
-      put(3001, red, 0, h, 0);
-      put(3032, red, 0, h + 1, 0);
-      put(3032, h === 81 ? wine : red, 0, h + 2, 0);
-    }
     const rear = [1, 0, 0, 0, 0, 1, 0, -1, 0];
     const rearDown = [-1, 0, 0, 0, 0, -1, 0, -1, 0];
     // Panels on a side wall have local Z pointing along the length of a limb.
     const vertical = (s) => [0, s, 0, 0, 0, 1, s, 0, 0];
-    stage('Wrap the ribs and taper the flanks');
-    for (const s of sides) {
-      add(3031, wine, s * 3.4, 32.4, 0, vertical(s));
-      for (const i of [-1.5, -0.5, 0.5, 1.5]) add(93273, red, s * 3.4, 32.4, i, vertical(s));
-    }
-    for (const [d, face] of [
-      [1, front],
-      [-1, rear],
-    ]) {
-      add(3032, red, 0, 33.4, 2.4 * d, face);
-      for (const s of sides) {
-        add(93273, wine, 2.5 * s, 33.4, 2.4 * d, face);
-        add(15068, red, s, 32.4, 2.4 * d, face);
-        add(15068, red, s, 34.4, 2.4 * d, d > 0 ? frontUp : rearDown);
-      }
-    }
-    stage('Raise the chest and back mounts');
-    const mounts = (level) => {
-      for (const s of sides) {
-        put(30414, red, 2 * s, level, 1.5);
-        put(30414, wine, 2 * s, level, -1.5, back);
-      }
-      put(3007, red, 0, level, 0);
-    };
-    mounts(91);
-    put(3035, red, 0, 92, 0);
-    for (const s of sides) put(3010, wine, 3.5 * s, 95, 0, side);
-    for (const z of [-1, 1]) put(2456, red, 0, 95, z);
-    for (const h of [96, 97, 98]) put(3035, red, 0, h, 0);
-    stage('Close the rib cage and bridge the shoulders');
-    mounts(101);
-    put(3030, red, 0, 102, 0);
-    for (const z of [-1, 1]) put(3007, red, 0, 105, z);
-    for (const s of sides)
-      for (const z of [-1.5, -0.5, 0.5, 1.5]) put(3665, red, s * 4.5, 105, z, s > 0 ? side : left);
-    stage('Box in the shoulder bearings');
-    for (const s of sides) {
-      put(3701, red, s * 5.5, 108, 0, side);
-      put(30414, red, 2 * s, 108, 1.5);
-      put(30414, wine, 2 * s, 108, -1.5, back);
-    }
-    put(3007, red, 0, 108, 0);
-    for (const s of sides) put(3010, red, s * 4.5, 108, 0, side);
-    put(3029, red, 0, 109, 0);
-    stage('Fit the collar and sloped shoulder seams');
-    for (const s of sides) {
-      for (const d of sides) {
-        put(15068, red, s * 3, 109, d, d > 0 ? I : back);
-        put(3022, red, s * 5, 110, d);
-        put(15068, red, s * 5, 110, d, d > 0 ? I : back);
-      }
-      put('3069b', gold, s, 110, 1.5);
-      put('3069b', red, s, 110, -1.5);
-    }
-
-    for (const s of sides) put('3069b', red, 1.5 * s, 110, 0, side);
-    stage('Seat the neck and fit its 2 × 4 adapter');
-    put(3680, red, 0, 110, 0);
-    // The disk and frame occupy the same course, per LDraw 3680c01.
-    group = swivel('helmet', resin ? 'Head turn' : 'Helmet turn', null, 0, 110, 40, 1);
-    put(3679, grey, 0, 110, 0);
-    tips[stages.length - 1] =
-      'Press the turntable disk into its frame. Check that the neck adapter turns freely.';
-    put(3022, red, 0, 111, 0);
-    put(3020, red, 0, 112, 0);
-    group = null;
-    stage('Add the name bar and back number');
-    add(3036, red, 0, 38.4, -2.4, rear);
-    for (const s of sides) {
-      add(87079, red, s * 2, 40.4, -2.8, rear);
-      print(legend, s === 1 ? 'first' : 'last', 2);
-      add(87079, red, s * 2, 38.4, -2.8, rear);
-      print(number, s === 1 ? 'upperLeft' : 'upperRight', 2);
-      add(87079, red, s * 2, 36.4, -2.8, rear);
-      print(number, s === 1 ? 'lowerLeft' : 'lowerRight', 2);
-    }
-    add(3034, red, 0, 43.2, -2.4, rear);
-    for (const x of [-3, -1, 1, 3]) add(15068, red, x, 43.2, -2.4, rear);
-    stage('Contour the chest and add the V collar');
-    panel(3033, red, 0, 38.4, 2.4);
-    for (const s of sides) {
-      add(11477, red, s * 4.5, 36.4, 2.4, front);
-      add(93273, red, s * 4.5, 39.4, 2.4, frontUp);
-    }
-    panel(3034, red, 0, 43.2, 2.4);
-    for (const s of sides) {
-      panel(15068, red, 3 * s, 43.2, 2.4);
-      panel('3070b', gold, s * 1.5, 43.7, 2.8);
-      panel('3070b', red, s * 1.5, 42.7, 2.8);
-    }
-    panel('3069b', gold, 0, 42.7, 2.8);
-    panel('3069b', wine, 0, 43.7, 2.8);
-    print('KC', 'city');
-    const badge = [...jerseys[player?.number ?? 'kc'], '..YYYY..'];
-    for (const [row, str] of badge.entries()) {
-      if (row === 0) stage(resin ? `Tile the jersey number ${player.number}` : 'Tile the KC monogram');
-      if (row === 3) stage('Finish the jersey and gold trim');
-      for (let i = 0; i < 8; ) {
-        let run = 1;
-        while (run < 4 && str[i + run] === str[i]) run++;
-        panel(
-          ['', '3070b', '3069b', '63864', '2431'][run],
-          { W: white, Y: gold, '.': red }[str[i]],
-          i + run / 2 - 4,
-          40.9 - row,
-          2.8,
-        );
-        i += run;
-      }
-    }
     // The outside cheeks on the thighs and the inner cheeks on the shins
     // pass each other in separate planes. No leg pieces cross the centre.
     for (const s of sides) {
@@ -406,6 +293,9 @@
       stage(name + ' cleat • stack the sole and toe');
       put(3032, black, x, 1, 1, side);
       put(3032, white, x, 2, 1, side);
+      // Inset the toe pair to leave clearance as the knee folds forward.
+      for (const dx of [-1.5, 1.5])
+        for (const z of [-1.5, 2.5]) put(3024, black, x + dx, 0, z);
       put(3031, red, x, 3, 0);
       for (const i of [-1, 1]) put(15068, red, x + i, 2, 3);
       for (const d of sides) {
@@ -539,12 +429,144 @@
       group = null;
       pin(s, 68);
     }
+    // Join both independent leg modules before loading the waist.
+    sections[stages.length] = null;
+    // Seat the 4 × 4 turntable on the fixed belt. Both halves have the
+    // same CAD origin. Only the disk and its upper stack follow the waist.
+    stage('Seat the waist turntable above the belt');
+    put(3403, black, 0, 81, 0);
+    for (const s of sides) {
+      for (const h of [79, 80]) put(3710, wine, 2.5 * s, h, 0, side);
+      put(2431, wine, 2.5 * s, 81, 0, side);
+    }
+    const waist = swivel('waist', 'Waist turn', null, 0, 81, 32, 1);
+    group = waist;
+    put(3404, red, 0, 81, 0);
+    put(3032, red, 0, 82, 0);
+    put(3032, wine, 0, 83, 0);
+    tips[stages.length - 1] =
+      'Center the base on the belt. Seat the disk, then bridge it with the two plates. Check that the belt stays still when you turn the plates.';
+    stage('Build the core above the turntable');
+    for (const s of sides) {
+      put(30414, wine, 2.5 * s, 86, 0, s > 0 ? side : left);
+      put(30414, s > 0 ? red : wine, 0, 86, 1.5 * s, s > 0 ? I : back);
+    }
+    put(3001, red, 0, 86, 0);
+    put(3032, red, 0, 87, 0);
+    put(3032, red, 0, 88, 0);
+    stage('Wrap the ribs and taper the flanks');
+    for (const s of sides) {
+      add(3020, wine, s * 3.4, 33.4, 0, vertical(s));
+      for (const i of sides) add(15068, red, s * 3.4, 33.4, i, vertical(s));
+    }
+    for (const [d, face] of [
+      [1, front],
+      [-1, rear],
+    ]) {
+      add(3795, red, 0, 34.4, 2.4 * d, face);
+      for (const x of [-2, 0, 2]) add(15068, x ? wine : red, x, 34.4, 2.4 * d, face);
+    }
+    stage('Raise the chest and back mounts');
+    const mounts = (level) => {
+      for (const s of sides) {
+        put(30414, red, 2 * s, level, 1.5);
+        put(30414, wine, 2 * s, level, -1.5, back);
+      }
+      put(3007, red, 0, level, 0);
+    };
+    mounts(91);
+    put(3035, red, 0, 92, 0);
+    for (const s of sides) put(3010, wine, 3.5 * s, 95, 0, side);
+    for (const z of [-1, 1]) put(2456, red, 0, 95, z);
+    for (const h of [96, 97, 98]) put(3035, red, 0, h, 0);
+    stage('Close the rib cage and bridge the shoulders');
+    mounts(101);
+    put(3030, red, 0, 102, 0);
+    for (const z of [-1, 1]) put(3007, red, 0, 105, z);
+    for (const s of sides)
+      for (const z of [-1.5, -0.5, 0.5, 1.5]) put(3665, red, s * 4.5, 105, z, s > 0 ? side : left);
+    stage('Box in the shoulder bearings');
+    for (const s of sides) {
+      put(3701, red, s * 5.5, 108, 0, side);
+      put(30414, red, 2 * s, 108, 1.5);
+      put(30414, wine, 2 * s, 108, -1.5, back);
+    }
+    put(3007, red, 0, 108, 0);
+    for (const s of sides) put(3010, red, s * 4.5, 108, 0, side);
+    put(3029, red, 0, 109, 0);
+    stage('Fit the collar and sloped shoulder seams');
+    for (const s of sides) {
+      for (const d of sides) {
+        put(15068, red, s * 3, 109, d, d > 0 ? I : back);
+        put(3022, red, s * 5, 110, d);
+        put(15068, red, s * 5, 110, d, d > 0 ? I : back);
+      }
+      put('3069b', gold, s, 110, 1.5);
+      put('3069b', red, s, 110, -1.5);
+    }
+
+    for (const s of sides) put('3069b', red, 1.5 * s, 110, 0, side);
+    stage('Seat the neck and fit its 2 × 4 adapter');
+    put(3680, red, 0, 110, 0);
+    // The disk and frame occupy the same course, per LDraw 3680c01.
+    group = swivel('helmet', resin ? 'Head turn' : 'Helmet turn', waist.id, 0, 110, 40, 1);
+    put(3679, grey, 0, 110, 0);
+    tips[stages.length - 1] =
+      'Press the turntable disk into its frame. Check that the neck adapter turns freely.';
+    put(3022, red, 0, 111, 0);
+    put(3020, red, 0, 112, 0);
+    group = waist;
+    stage('Add the name bar and back number');
+    add(3036, red, 0, 38.4, -2.4, rear);
+    for (const s of sides) {
+      add(87079, red, s * 2, 40.4, -2.8, rear);
+      print(legend, s === 1 ? 'first' : 'last', 2);
+      add(87079, red, s * 2, 38.4, -2.8, rear);
+      print(number, s === 1 ? 'upperLeft' : 'upperRight', 2);
+      add(87079, red, s * 2, 36.4, -2.8, rear);
+      print(number, s === 1 ? 'lowerLeft' : 'lowerRight', 2);
+    }
+    add(3034, red, 0, 43.2, -2.4, rear);
+    for (const x of [-3, -1, 1, 3]) add(15068, red, x, 43.2, -2.4, rear);
+    stage('Contour the chest and add the V collar');
+    panel(3033, red, 0, 38.4, 2.4);
+    for (const s of sides) {
+      add(11477, red, s * 4.5, 36.4, 2.4, front);
+      add(93273, red, s * 4.5, 39.4, 2.4, frontUp);
+    }
+    panel(3034, red, 0, 43.2, 2.4);
+    for (const s of sides) {
+      panel(15068, red, 3 * s, 43.2, 2.4);
+      panel('3070b', gold, s * 1.5, 43.7, 2.8);
+      panel('3070b', red, s * 1.5, 42.7, 2.8);
+    }
+    panel('3069b', gold, 0, 42.7, 2.8);
+    panel('3069b', wine, 0, 43.7, 2.8);
+    print('KC', 'city');
+    const badge = [...jerseys[player?.number ?? 'kc'], '..YYYY..'];
+    for (const [row, str] of badge.entries()) {
+      if (row === 0) stage(resin ? `Tile the jersey number ${player.number}` : 'Tile the KC monogram');
+      if (row === 3) stage('Finish the jersey and gold trim');
+      for (let i = 0; i < 8; ) {
+        let run = 1;
+        while (run < 4 && str[i + run] === str[i]) run++;
+        panel(
+          ['', '3070b', '3069b', '63864', '2431'][run],
+          { W: white, Y: gold, '.': red }[str[i]],
+          i + run / 2 - 4,
+          40.9 - row,
+          2.8,
+        );
+        i += run;
+      }
+    }
+    group = null;
 
     for (const s of sides) {
       const name = s === 1 ? 'Left' : 'Right',
         tag = name.toLowerCase(),
         x = 8 * s;
-      const shoulder = joint(tag + 'Shoulder', name + ' shoulder', null, s * 6, 108, -60, 120, -1);
+      const shoulder = joint(tag + 'Shoulder', name + ' shoulder', waist.id, s * 6, 108, -60, 120, -1);
       const twist = swivel(tag + 'Twist', name + ' bicep turn', shoulder.id, x, 97, 64, -s);
       const elbow = joint(tag + 'Elbow', name + ' elbow', twist.id, x, 83, 0, 82, -1);
       group = twist;
@@ -602,7 +624,7 @@
       print(number, 'number', s > 0 ? 2 : 0);
       put(3031, red, x, 109, 0);
       for (const dz of [-1.5, -0.5, 0.5, 1.5]) put(61678, red, x, 112, dz, s > 0 ? side : left);
-      group = null;
+      group = waist;
       pin(s * 6, 108);
       stage(name + ' elbow • insert the friction pin');
       tips[stages.length - 1] =
@@ -788,31 +810,47 @@
         leftHip: 13,
         leftKnee: 13,
       },
-      Run: {
-        helmet: -12,
-        rightTwist: 0,
-        leftTwist: 18,
-        leftShoulder: 54,
-        leftElbow: 52,
-        rightShoulder: -22,
-        rightElbow: 63,
-        leftHip: -14,
-        leftKnee: 45,
-        rightHip: 38,
-        rightKnee: 20,
-      },
-      Catch: {
-        helmet: 12,
-        leftTwist: 21,
-        rightTwist: 18,
-        leftShoulder: 68,
-        leftElbow: 27,
-        rightShoulder: 68,
-        rightElbow: 27,
-        leftHip: 14,
-        leftKnee: 18,
+      Throw: {
+        helmet: 24,
+        rightShoulder: 115,
+        rightTwist: -26,
+        rightElbow: 82,
+        leftShoulder: 72,
+        leftTwist: -48,
+        leftElbow: 26,
         rightHip: -10,
         rightKnee: 6,
+        leftHip: 17,
+        leftKnee: 24,
+        waist: -22,
+      },
+      Catch: {
+        helmet: 1,
+        rightShoulder: 60,
+        rightTwist: 62,
+        rightElbow: 80,
+        leftShoulder: 74,
+        leftTwist: 55,
+        leftElbow: 47,
+        rightHip: -7,
+        rightKnee: 14,
+        leftHip: 16,
+        leftKnee: 26,
+        waist: 8,
+      },
+      Run: {
+        helmet: 11,
+        rightShoulder: 9,
+        rightTwist: 16,
+        rightElbow: 82,
+        leftShoulder: -52,
+        leftTwist: -32,
+        leftElbow: 46,
+        rightHip: -7,
+        rightKnee: 14,
+        leftHip: 50,
+        leftKnee: 68,
+        waist: -17,
       },
       Celebrate: {
         rightShoulder: 96,
@@ -825,7 +863,7 @@
     };
     const motion = {
       controls,
-      openingPose: 'Ready',
+      openingPose: player?.openingPose ?? 'Ready',
       poses,
       // The waist is supported, even when neither boot touches the turf.
       lift: 0,
@@ -839,11 +877,11 @@
       player,
       resin,
       fitted,
-      description: resin
-        ? fitted
-          ? 'The square key seats over the center stud. Turn the head or remove the shell to inspect the fit.'
-          : 'Drag the head or limbs to pose the player. Choose + Helmet to fit the printed helmet into the recessed stud mount.'
-        : 'Drag the helmet to turn it or grab a limb to change the stance. Pick a player to swap the head and jersey number. Check fit and balance before ordering bricks.',
+      description: player
+        ? player.stance + (fitted
+            ? ' Remove the helmet to inspect the stud mount.'
+            : ' Tap + Helmet to fit the printed shell.')
+        : 'Drag the jersey to turn the waist or grab a limb to change the stance. Pick a player for a throwing, catching or running pose. Check fit and balance before ordering bricks.',
       difficulty: 'Advanced',
       estTime: '180 mins',
       dims: { w: 36, d: 25, h: 48 },
@@ -867,22 +905,27 @@
       const name = model.sections[i];
       if (name) at = modules.push({ name, parent: 0, start: add[0] }) - 1;
       steps.push({ title, at, add, help: model.tips[i] });
-      if (at && (model.sections[i + 1] || i === stages.length - 1)) {
+      if (at && (Object.hasOwn(model.sections, i + 1) || i === stages.length - 1)) {
         const m = modules[at];
         m.end = add.at(-1) + 1;
-        const helmet = add.at(-1) >= model.headStart;
+        let help = 'Align the black friction pin with the open hole on the torso. Press the pieces together from the side and check that the joint turns.';
+        if (m.name.endsWith(' leg'))
+          help = 'Support the belt and press the hip pin into the side of the fork. Bend the knee and check that the cleats clear the field.';
+        if (m.start === model.headStart)
+          help = model.resin
+            ? 'Align the custom socket with all eight neck studs. Face the eyes toward the jersey number.'
+            : 'Press the helmet onto the dark red 2 × 4 neck. The face mask should point toward the KC panel.';
+        if (m.start > model.headStart)
+          help = 'Point the mask forward. Lower the square key into the recess, line up the stud and socket, then press gently.';
+        if (model.player && i === stages.length - 1)
+          help += ' Support the waist. ' + model.player.stance;
         steps.push({
           title: 'Attach the ' + m.name.toLowerCase(),
           at: 0,
           join: [at],
-          help: helmet
-            ? m.start > model.headStart
-              ? 'Point the mask forward. Lower the square key into the recess, line up the stud and socket, then press gently.'
-              : model.resin
-                ? 'Align the custom socket with all eight neck studs. Face the eyes toward the jersey number.'
-                : 'Press the helmet onto the dark red 2 × 4 neck. The face mask should point toward the KC panel.'
-            : 'Align the black friction pin with the open hole on the torso. Press the pieces together from the side and check that the joint turns.',
+          help,
         });
+        at = 0;
       }
     }
     return {
