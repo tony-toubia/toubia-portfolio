@@ -17,7 +17,7 @@
 (() => {
     const PRE = 'sfr';
     const CSS = `
-.${PRE}-kicker { font-family: var(--font-heading); font-size: 9px; font-weight: 700; letter-spacing: 1.4px; color: var(--text-muted); margin: 0 0 4px; }
+.${PRE}-kicker { font-family: var(--font-heading); font-size: 12px; font-weight: 700; letter-spacing: 1.4px; color: var(--text-muted); margin: 0 0 4px; }
 .${PRE}-subject { display: flex; align-items: center; gap: 8px; font-family: var(--font-heading); font-size: 16px; font-weight: 800; letter-spacing: 0.6px; color: #fff; margin: 0 0 8px; line-height: 1.25; }
 .${PRE}-subject .ico { font-size: 22px; line-height: 1; }
 .${PRE}-lead { font-size: 14px; color: #e2e8f0; line-height: 1.45; margin: 0 0 12px; }
@@ -25,10 +25,10 @@
 .${PRE}-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .${PRE}-fact { background: var(--bg-main); border: 1px solid var(--border-main); border-radius: 8px; padding: 8px 9px; min-width: 0; }
 .${PRE}-fact b { display: block; font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: var(--lego-yellow); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.${PRE}-fact span { display: block; font-size: 11px; color: var(--text-muted); line-height: 1.25; margin-top: 2px; }
+.${PRE}-fact span { display: block; font-size: 12px; color: var(--text-muted); line-height: 1.25; margin-top: 2px; }
 .${PRE}-hint { font-size: 13px; color: var(--text-secondary); line-height: 1.45; margin: 0 0 8px; }
 .${PRE}-hint b { color: #e2e8f0; }
-.${PRE}-meta { font-family: var(--font-heading); font-size: 8px; letter-spacing: 0.8px; color: var(--text-muted); text-transform: uppercase; margin: 8px 0 0; line-height: 1.5; }
+.${PRE}-meta { font-family: var(--font-heading); font-size: 12px; letter-spacing: 0.8px; color: var(--text-muted); text-transform: uppercase; margin: 8px 0 0; line-height: 1.5; }
 .${PRE}-strip { display: flex; height: 26px; border-radius: 7px; overflow: hidden; border: 1px solid var(--border-main); }
 .${PRE}-strip span { display: block; min-width: 3px; }
 .${PRE}-strip span.trans { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.18) 0 3px, transparent 3px 6px); }
@@ -36,12 +36,12 @@
 .${PRE}-sw { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-secondary); }
 .${PRE}-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3); box-shadow: inset 0 -2px 0 rgba(0,0,0,0.18); flex-shrink: 0; }
 .${PRE}-dot.trans { border-style: dashed; }
-.${PRE}-sw i { font-style: normal; font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); }
+.${PRE}-sw i { font-style: normal; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
 .${PRE}-bar { position: relative; height: 14px; margin: 10px 0 4px; border-radius: 7px; background: rgba(255,255,255,0.06); border: 1px solid var(--border-main); }
 .${PRE}-band { position: absolute; top: 0; bottom: 0; background: rgba(242, 205, 55, 0.22); border-left: 1px solid rgba(242, 205, 55, 0.5); border-right: 1px solid rgba(242, 205, 55, 0.5); }
 .${PRE}-median { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--lego-yellow); }
 .${PRE}-you { position: absolute; top: -5px; width: 10px; height: 22px; margin-left: -5px; border-radius: 5px; background: #fff; border: 2px solid var(--bg-card); box-shadow: 0 0 0 1px rgba(255,255,255,0.4); }
-.${PRE}-axis { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 9px; color: var(--text-muted); }
+.${PRE}-axis { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
 .${PRE}-verdict { font-size: 13px; color: #e2e8f0; margin: 8px 0 0; line-height: 1.45; }
 .${PRE}-verdict b { color: var(--lego-yellow); }
 .${PRE}-parts { list-style: none; margin: 0; padding: 0; }
@@ -53,9 +53,9 @@
 .${PRE}-part.missing .${PRE}-mark { color: #f87171; }
 .${PRE}-pname { color: #e2e8f0; line-height: 1.25; overflow-wrap: anywhere; }
 .${PRE}-part.missing .${PRE}-pname { color: var(--text-secondary); }
-.${PRE}-pname small { display: block; font-family: var(--font-mono); font-size: 9px; color: var(--text-muted); }
-.${PRE}-share { font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary); white-space: nowrap; }
-.${PRE}-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--text-muted); margin-top: 8px; }
+.${PRE}-pname small { display: block; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
+.${PRE}-share { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+.${PRE}-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text-muted); margin-top: 8px; }
 .${PRE}-legend b { font-family: var(--font-mono); font-weight: 600; }
 .${PRE}-legend .u { color: #4ade80; } .${PRE}-legend .m { color: #f87171; }
 .${PRE}-try { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
@@ -132,8 +132,8 @@
                     ? '<p class="sfr-hint">Loading what real sets are made of…</p>'
                     : `<p class="sfr-hint">We have no real-set data for ${model && model.name ? `<b>${esc(model.name)}</b>` : 'this idea'} yet. Learn works for subjects real LEGO sets cover: their colours, size, parts and how they are put together.</p>`;
             return `<div class="${PRE}-empty"><p class="${PRE}-kicker">HOW LEGO BUILDS IT</p>${what}`
-                + `<p class="${PRE}-kicker" style="margin-top:12px">TRY ONE OF THESE</p><div class="${PRE}-try">${TRY.map(([w, i]) => `<button type="button" class="tool-chip" data-try="${esc(w)}">${i} ${esc(w)}</button>`).join('')}</div>`
-                + `<button type="button" class="action-btn secondary" data-browse>🧱 BROWSE LIBRARY</button></div>`;
+                + `<p class="${PRE}-kicker" style="margin-top:12px">TRY ONE OF THESE</p><div class="${PRE}-try">${TRY.map(([w, i]) => `<button type="button" class="tool-chip" data-try="${esc(w)}">${esc(w)}</button>`).join('')}</div>`
+                + `<button type="button" class="action-btn secondary" data-browse>Browse kits</button></div>`;
         }
 
         function renderOwn(model) {
@@ -154,7 +154,7 @@
             /* the subject and the key facts */
             const title = theme ? `${label.replace(/-theme$/, '')} sets` : label.charAt(0).toUpperCase() + label.slice(1);
             const article = theme ? '' : /^[aeiou]/i.test(label) ? 'AN ' : 'A ';
-            let html = `<p class="${PRE}-kicker">HOW LEGO BUILDS ${article}</p><h3 class="${PRE}-subject"><span class="ico">${subjectIcon(k.subject)}</span>${esc(title)}</h3>`
+            let html = `<p class="${PRE}-kicker">HOW LEGO BUILDS ${article}</p><h3 class="${PRE}-subject">${esc(title)}</h3>`
                 + `<p class="${PRE}-lead">From <b>${k.n}</b> real ${esc(label)} sets${entry.years ? ` (${entry.years[0]}–${entry.years[1]})` : ''}${entry.themes && entry.themes.length ? `, mostly ${esc(entry.themes.slice(0, 2).join(' and '))}` : ''}: what they have in common, and how ${ref ? 'this set' : 'this model'} compares.</p>`;
             const facts = [[k.n, 'real sets studied']];
             if (pieces) facts.push([`${pieces.p25}–${pieces.p75}`, 'pieces in most sets']);

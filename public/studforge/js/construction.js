@@ -421,8 +421,8 @@
         const s = document.createElement('style'); s.id = 'sfc-style';
         s.textContent = `.sfc-sec { margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); }
 .sfc-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 10px; margin-top: 8px; font-size: 12px; align-items: baseline; }
-.sfc-grid .h { font-family: var(--font-heading); font-size: 8px; letter-spacing: 0.8px; color: var(--text-muted); text-transform: uppercase; }
-.sfc-grid .k { color: var(--text-secondary); } .sfc-grid .v { font-family: var(--font-mono); font-size: 11px; color: #e2e8f0; text-align: right; white-space: nowrap; }
+.sfc-grid .h { font-family: var(--font-heading); font-size: 12px; letter-spacing: 0.8px; color: var(--text-muted); text-transform: uppercase; }
+.sfc-grid .k { color: var(--text-secondary); } .sfc-grid .v { font-family: var(--font-mono); font-size: 12px; color: #e2e8f0; text-align: right; white-space: nowrap; }
 .sfc-grid .v.off { color: #fbbf24; }
 .sfc-note { font-size: 12px; color: #e2e8f0; line-height: 1.45; margin: 8px 0 0; }
 .sfc-note b { color: var(--lego-yellow); }`;
@@ -448,7 +448,7 @@
             ['Brackets / hinges', `${pct(t.snot)} / ${pct(t.hinge)}`, mine ? `${pct(mine.techniques.snot)} / ${pct(mine.techniques.hinge)}` : '–', ''],
             ['Pieces per step', bo.perStep != null ? `${bo.perStep}` : '–', mine ? `${mine.buildOrder.perStep}` : '–', ''],
         ];
-        let html = `<div class="sfr-sec sfc-sec"><h4>🔧 HOW REAL SETS ARE BUILT</h4>`;
+        let html = `<div class="sfr-sec sfc-sec"><h4>How real sets are built</h4>`;
         html += `<p class="sfr-hint">${real ? `From <b>${prof.n}</b> real set${prof.n === 1 ? '' : 's'} rebuilt part by part in LDraw${prof.examples && prof.examples.length ? ` (${esc(prof.examples.slice(0, 3).join(', '))})` : ''}.${prof.lowConfidence ? ' <b>Low confidence:</b> fewer than 3 sets, so treat these numbers as hints.' : ''}` : 'Profile from our own forges (real reconstructions not analysed yet).'}</p>`;
         const sizeOff = mp && (off(p.wid, mp.wid) || off(p.len, mp.len) || off(p.hb, mp.hb));
         html += `<p class="sfc-note">Typical size: <b>${esc(size)}</b> tall${p.base ? `, ${p.base === 'plate' ? 'on a base plate' : p.base === 'wheels' ? 'standing on its wheels' : 'standing on its own'}` : ''}. This model: ${mp ? `${mp.wid} × ${mp.len} studs, ${one(mp.hb)} bricks${sizeOff ? ' <b>(off)</b>' : ''}` : '–'}.</p>`;

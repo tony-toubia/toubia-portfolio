@@ -126,6 +126,8 @@ export function terms(source, input, amounts, today) {
     text('notes',500);
     check(!/(?:\b(?:venmo|zelle|paypal|cash\s*app|meet[\s-]?up|local pickup|cash only)\b|https?:\/\/|[^\s@]+@[^\s@]+\.[^\s@]+|(?:\d[\s.()-]*){10})/i.test(data.notes),
         'Keep contact, pickup and payment details out of marketplace notes.');
+    // Absent means members only, which is how every earlier post was published.
+    if (input.audience==='public') data.audience='public';
     if (kind === 'copy') ['box','manual','stickers'].forEach(choice);
     if (kind === 'lot' || kind === 'piece') number('quantity',kind==='lot' ? source.units : 1000000);
     if (!selling(kind)) {

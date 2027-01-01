@@ -136,7 +136,7 @@
 .sfg-toast { position: fixed; left: 50%; bottom: 24px; z-index: 10061; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 16px; border-radius: 999px; background: #1b2231; border: 1px solid var(--border-active); color: #fff; font-family: var(--font-body); font-size: 14px; font-weight: 600; transition: opacity .2s, transform .2s; max-width: calc(100vw - 32px); }
 .sfg-toast span { min-width: 0; overflow-wrap: anywhere; }
 .sfg-toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-.sfg-toast-btn { background: var(--lego-yellow); color: #0c0f17; border: none; border-radius: 999px; min-height: 28px; padding: 0 12px; font-family: var(--font-heading); font-size: 9px; font-weight: 800; letter-spacing: .8px; cursor: pointer; }
+.sfg-toast-btn { background: var(--lego-yellow); color: #0c0f17; border: none; border-radius: 999px; min-height: 28px; padding: 0 12px; font-family: var(--font-heading); font-size: 12px; font-weight: 800; letter-spacing: .8px; cursor: pointer; }
 #sfg-save .nb-ico { font-size: 14px; line-height: 1; }
 #sfg-save.on { border-color: rgba(242,205,55,.55); color: var(--lego-yellow); }
 #sfg-save.on .nb-ico { color: var(--lego-yellow); }
@@ -216,7 +216,7 @@
         const lx = 56, lw = 520;
         ctx.textBaseline = 'alphabetic';
         ctx.font = `700 16px ${HEAD}`; ctx.fillStyle = '#f2cd37';
-        ctx.fillText(`${model.icon || '🧱'}  ${String(model.category || 'BUILD').toUpperCase()}`, lx, 86);
+        ctx.fillText(`${String(model.category || 'Build')}`, lx, 86);
         let size = 56, lines;
         do { ctx.font = `900 ${size}px ${HEAD}`; lines = wrapText(ctx, model.name, lw, 2); size -= 4; } while (size > 30 && lines.some((l) => l.endsWith('…')));
         ctx.fillStyle = '#ffffff'; ctx.shadowColor = 'rgba(0,229,255,0.35)'; ctx.shadowBlur = 24;
@@ -335,9 +335,9 @@
             finally { rendering = false; }
         };
         if (sf.shareItem) {
-            sf.shareItem({ id: 'copy-link', icon: '🔗', label: 'Copy link', hint: 'Share this angle and explosion', order: 10, onClick: copyLink });
-            sf.shareItem({ id: 'replay', icon: '↻', label: 'Share assembly replay', hint: 'Watch the pieces snap together', order: 15, onClick: () => copyLink(true) });
-            sf.shareItem({ id: 'card', icon: '🖼️', label: 'Download card', hint: 'A PNG to post', order: 20, onClick: downloadCard });
+            sf.shareItem({ id: 'copy-link', label: 'Copy link', hint: 'Share this angle and explosion', order: 10, onClick: copyLink });
+            sf.shareItem({ id: 'replay', label: 'Share assembly replay', hint: 'Watch the pieces snap together', order: 15, onClick: () => copyLink(true) });
+            sf.shareItem({ id: 'card', label: 'Download card', hint: 'A PNG to post', order: 20, onClick: downloadCard });
         }
 
         // ── gallery data
@@ -377,12 +377,12 @@
         };
 
         // ── ♡ SAVE in the header
-        const saveBtn = el('button', '', '<span class="nb-ico">♡</span><span class="nb-label">SAVE</span>');
+        const saveBtn = el('button', '', '<span class="nb-label">Save</span>');
         saveBtn.id = 'sfg-save'; saveBtn.type = 'button';
         const paintSave = () => {
             const on = savedIndex() >= 0;
             saveBtn.classList.toggle('on', on);
-            saveBtn.innerHTML = `<span class="nb-ico">${on ? '♥' : '♡'}</span><span class="nb-label">${on ? 'SAVED' : 'SAVE'}</span>`;
+            saveBtn.innerHTML = `<span class="nb-label">${on ? 'Saved' : 'Save'}</span>`;
             saveBtn.title = !canStore ? 'Saving needs local storage, which this browser has switched off' : on ? 'Saved in your library on this device' : 'Save to your library on this device (Ctrl+S)';
             saveBtn.setAttribute('aria-pressed', String(on));
         };

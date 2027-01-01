@@ -1,12 +1,13 @@
+import {readBoard,coverNeeds,fillBounties,gapLine} from './public-board.mjs?v=1';
 import { matchBuild, vaultPalette } from './vault-match.mjs';
 import { membership } from './test-members.mjs?v=1';
 import { addCopy, addLot, addLots, checkCollection, countItem, copyNeeds, discover, exportCSV, importCSV,
     inventoryCatalog, loosePool, needs, physicalSet, release, reviewCount, shortageCSV, transfer,
     addPartial, compareVersions, fillSelected, moveBin, returnToBin, shoppingCSV, shoppingList } from './collection-core.mjs?v=3';
 import { accounts, conflict, deviceStorage, openCollection } from './collection-store.mjs?v=8';
-import { marketplace } from './market.mjs?v=19';
-import { forPlanning } from './bounty-match.mjs?v=2';
-import { listable } from './market-core.mjs?v=5';
+import { marketplace } from './market.mjs?v=20';
+import { forPlanning } from './bounty-match.mjs?v=3';
+import { listable } from './market-core.mjs?v=6';
 import { imageLookup, inventoryColors } from './collection-images.mjs?v=1';
 
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -66,8 +67,12 @@ function init() {
         <label title="Allow photos from Rebrickable. Studio renders work with this off."><input id="stock-photos" type="checkbox"> Catalog photos</label></footer>
         <dialog id="stock-inspect" aria-labelledby="stock-photo-name"></dialog>`;
     document.body.append(modal);
+    // /studforge/vault shows the Vault as a page of its own, not a window over the kits.
+    const wholePage = new URLSearchParams(location.search).get('page')==='vault';
+    modal.classList.toggle('whole-page',wholePage);
+    if (wholePage) modal.querySelector('[data-act=close]').setAttribute('aria-label','Close Vault and see kits');
     const view = modal.querySelector('#stock-view'), nav = modal.querySelector('nav'), msg = modal.querySelector('#stock-msg');
-    const panel = sf.registerPanel({id:'collection', title:'PHYSICAL COLLECTION', group:'parts', order:10});
+    const panel = sf.registerPanel({id:'collection', title:'Your bricks', group:'parts', order:10});
     const compactTabs = {overview:'Vault', sets:'Sets', loose:'Parts', market:'Market', builds:'Builds', backup:'Files'};
     const tabs = { overview:'Vault', sets:'My sets', loose:'Loose parts', market:'Marketplace', builds:'What can I build?', backup:'Import & export' };
     const api = accounts(), login = modal.querySelector('#stock-login');
@@ -355,7 +360,7 @@ function init() {
                 fmt(openShortages().length)+' sets with verified gaps' : 'Find nearly complete sets';
         }
     }
-    const design = () => sf.isHome ? sf.featured?.model : sf.model;
+    const design = () => sf.isHome ? null : sf.model;
     let restoredPool;
     const pool = () => db ? loosePool(available()) : restoredPool;
     const compare = model => (db || restoredPool) && model && model.kind!=='reference'
@@ -363,7 +368,7 @@ function init() {
     const useVault = document.getElementById('use-vault');
     function preferVault(enabled) {
         useVault.setAttribute('aria-pressed',String(enabled));
-        useVault.textContent = enabled ? '✓ Prefer my bricks' : 'Use my bricks';
+        useVault.textContent = enabled ? 'Using my bricks' : 'Use my bricks';
         sf.preferVault = enabled;
     }
     useVault.onclick = () => {
@@ -375,71 +380,120 @@ function init() {
         const plan = compare(sf.model);
         panel.body.innerHTML = `<p class="sfref-hint">${id ? 'Count the physical set separately from this 3D model. Inventories can differ.' :
             plan ? fmt(plan.have)+' of '+fmt(plan.count)+' matched to available loose bricks.' : 'Compare this design with your available loose bricks.'}</p>
-            <button type="button" class="action-btn secondary">${!id ? 'Check my bricks' : owned.has(physicalSet(id)) ? 'Check my set' : 'Add to Vault'}</button>`;
+            <button type="button" class="action-btn secondary">Do I have this?</button>`;
         const check = document.getElementById('check-kit');
         check.onclick = panel.body.querySelector('button').onclick = () => open(id,id?false:'match');
-        check.textContent = id ? 'Check set inventory' : plan && plan.have ?
-            fmt(plan.have)+' / '+fmt(plan.count)+' in Vault →' : 'Check my bricks';
+        const mine = id ? owned.has(physicalSet(id)) : plan?.have>0;
+        check.classList.toggle('owned',!!mine);
+        check.textContent = !mine ? 'Do I have this?' : id ? 'In your Vault' :
+            plan.have===plan.count ? 'You have it all' : 'You own '+Math.min(99,Math.max(1,Math.round(100*plan.have/plan.count)))+'%';
     }
+    const dollars = cents => '$'+(cents/100).toFixed(cents%100?2:0);
+    const shadeOf = key => { const {part,shade}=catalog.item(key); return {part,shade}; };
+    const looseTotal = () => [...loosePool(available()).values()].reduce((a,b)=>a+b,0);
+    /** Kits closest to finished from loose bricks. `release` also counts one set as if it were taken apart. */
+    function closest(count,release) {
+        const source = release ? {...available(),lots:[...available().lots,...Object.entries(release.requirements)
+            .map(([key,qty])=>({key,qty,sale:0,condition:'used',bin:''}))]} : available();
+        return discover(source,catalog).filter(r=>r.v.number!==release?.number && r.v.units>=20 && r.have<r.v.units && r.score>=.1)
+            .sort((a,b)=>previews.has(b.v.number)-previews.has(a.v.number) || b.score-a.score).slice(0,count);
+    }
+    const closeCards = rows => `<div class="stock-grid close-kits">${rows.map(({v,have})=>`<button type="button" class="stock-tile" data-act="add" data-arg="${escape(v.id)}">
+        ${photo(v.number,false)}<strong>${escape(v.name)}</strong>${meter(have,v.units)}<span>${fmt(v.units-have)} of ${fmt(v.units)} pieces to go</span></button>`).join('')}</div>`;
     function overview() {
-        const free = [...loosePool(available()).values()].reduce((a,b)=>a+b,0);
-        const copies=stock().copies.length;
-        const model = design();
-        const gaps=openShortages().length;
-        const add = canScan ? button('scanNow','Scan bricks') : button('pick','Add loose bricks');
-        return `<section class="stock-progress vault-start">
-            <h3>${free ? fmt(free)+' loose bricks available' : copies ? fmt(copies)+' sets in your Vault' : 'Add your first bricks'}</h3>
-            <p>${free ? 'Find builds that fit the pieces you have.' : 'Add a set by number or count loose bricks to see what you can build.'}</p>
-            <div class="stock-actions">
-            ${free ? button('builds','Find matching builds','','stock-primary') : ''}
-            ${button('find','Add a set','',free?'':'stock-primary')}${add}
-            </div>
-        </section>
-        ${model || free || copies ? `<div class="stock-actions">
-            ${model ? button('match','Check '+escape(model.name)) : ''}
-            ${gaps || free ? button('shortages',gaps ? fmt(gaps)+' sets with missing pieces' : 'Nearly complete builds') : ''}
-        </div>` : ''}
+        const free = looseTotal(), copies = stock().copies.length, model = design(), gaps = openShortages().length;
+        const add = canScan ? button('scanNow','Scan loose bricks') : button('pick','Add loose bricks');
+        if (!free && !copies) return `<section class="stock-progress vault-start vault-empty">
+            <h3>Name one set you own.</h3>
+            <p>Start with the one you know best. We fill in every piece for you.</p>
+            <div class="stock-actions">${button('find','Find my set','','stock-primary')}${add}</div>
+            ${model ? `<div class="stock-actions">${button('match','Check '+escape(model.name))}</div>` : ''}
+        </section>`;
+        const pieces = free+stock().copies.reduce((n,c)=>n+copyTotal(c),0);
+        const near = free ? closest(3) : [];
+        return `<div class="vault-bento">
+            <section class="tile total"><b>${fmt(pieces)}</b><span>pieces in your Vault</span>
+                <small>${fmt(free)} loose and ready to use</small>${add}</section>
+            <section class="tile"><b>${fmt(copies)}</b><span>${copies===1?'set':'sets'} you own</span>${button('find','Add a set','','stock-primary')}</section>
+            ${gaps ? `<section class="tile"><b>${fmt(gaps)}</b><span>${gaps===1?'set':'sets'} missing pieces</span>${button('shortages','See what’s missing')}</section>` : ''}
+            <section class="tile near"><h3>${near.length ? 'You’re closest to these.' : 'See what your bricks can build.'}</h3>
+                ${near.length ? closeCards(near)+button('builds','See every match') :
+                '<p>Only loose bricks count toward another build. Scan some, or take a set apart and move its pieces to a bin.</p>'}</section>
+            <section class="tile wanted" id="vault-wanted" hidden></section>
+            ${model && !model.reference?.setId ? `<section class="tile"><h3>${escape(model.name)}</h3>${button('match','Do I have this?')}</section>` : ''}
+        </div>
         <details><summary>How matching works</summary>
             <p>Only loose bricks count toward another build. Move pieces from a set back to a bin to reuse them. Sale stock and holds stay separate.</p>
         </details>`;
     }
+    /** Open bounties these loose bricks could fill. */
+    async function paintWanted() {
+        const spot = view.querySelector('#vault-wanted');
+        if (!spot || !looseTotal()) return;
+        const board = await readBoard();
+        if (!spot.isConnected) return;
+        const found = fillBounties(board.bounties,[...loosePool(available())].map(([key,qty])=>({...shadeOf(key),qty})));
+        if (!found.pieces) return;
+        spot.hidden = false;
+        spot.innerHTML = `<h3>You have ${found.pieces===1?'a piece':fmt(found.pieces)+' pieces'} someone wants.</h3>
+            <p>Open bounties offer ${dollars(found.cents)} for ${found.pieces===1?'it':'them'}. Shipping is quoted separately.</p>
+            ${found.bounties.slice(0,3).map(b=>`<a class="wanted-row" href="/studforge/marketplace/bounty/${encodeURIComponent(b.id)}" target="_top">${escape(b.source.item.shade+' '+b.source.item.name)}<b>${dollars(b.cents)}</b></a>`).join('')}`;
+    }
+    /** After a set goes in: what it added, and what it gets you closer to. */
+    function reward() {
+        const v = catalog.manifest(selected), near = closest(3,v);
+        return `<section class="stock-progress vault-reward"><strong aria-hidden="true">+${fmt(v.units)}</strong>
+            <h3>You added ${fmt(v.units)} pieces.</h3>
+            <p>${near.length ? 'Take '+escape(v.name)+' apart one day and you’re closest to these three.' : escape(v.name)+' is in your Vault.'}</p></section>
+            ${near.length ? closeCards(near) : ''}
+            <div class="stock-actions">${button('find','Add another set','','stock-primary')}${button('overview','See my Vault')}</div>`;
+    }
+    const canTrade = () => !cloud || provider==='passkey';
     function matchScreen() {
         const model = design();
+        if (model?.reference?.setId) return overview();
         const result = compare(model);
         if (!result) return overview();
         const {have,count,missing,unknown,rows,estimate} = result;
-        const percent = count ? Math.min(have===count ? 100 : 99, Math.round(100*have/count)) : 0;
+        const percent = count ? Math.min(have===count ? 100 : 99, Math.max(1,Math.round(100*have/count))) : 0;
         const missingRows = rows.filter(row=>row.key && row.qty>row.have);
         const unresolved = rows.filter(row=>!row.key);
-        const canTrade = !cloud || provider==='passkey';
         const countFirst = !stock().lots.length && missing.size > 0;
-        const add = button(canScan?'scanNow':'pick', canScan?'Scan bricks':'Add loose bricks', '', countFirst?'stock-primary':'');
-        const label = missing.size ? fmt(missing.size)+' unmatched' : unknown?'Check the remaining pieces':'Ready to build';
+        const near = have && percent<70 ? closest(3) : [];
+        sf.track?.('gap_viewed',{owned:have?percent:0});
         return `<section class="vault-meter">
-            <strong style="--percent:${percent}%">${percent}%</strong>
-            <div><small>${escape(model.name)}</small><h3>${label}</h3>
-            <p>${fmt(have)} of ${fmt(count)} in your loose stock${unknown?' · '+fmt(unknown)+' to verify':''}</p></div>
+            ${have ? `<strong style="--percent:${percent}%">${percent}%</strong>` : ''}
+            <div><small>${escape(model.name)}</small><h3>${gapLine(have,count,unknown?0:estimate)}</h3>
+            <p>${have ? fmt(have)+' of '+fmt(count)+' pieces are in your loose bricks.' : fmt(count)+' pieces. Add what you own first, so you only buy what’s missing.'}${unknown?' '+fmt(unknown)+' need a check by hand.':''}</p></div>
         </section>
-        <p>${countFirst?'Count loose bricks first to avoid buying pieces you own.':'Only exact matches count. Sets, holds and sale stock stay separate.'}</p>
-        <div class="stock-actions">${add}${missing.size ? button('showGaps','See gaps in 3D') : ''}</div>
-        ${unknown?`<details class="stock-progress"><summary>${fmt(unknown)} pieces need verification</summary>
-            <p>Excluded from requests and pricing. Verify the mold and color separately.</p>
+        <div class="stock-actions">${countFirst ? button('find','Add a set I own','','stock-primary') : ''}${button(canScan?'scanNow':'pick',canScan?'Scan bricks':'Add loose bricks')}
+            ${missing.size && have ? button('showGaps','Show what’s missing in 3D') : !missing.size ? button('showGaps','Build it','','stock-primary') : ''}</div>
+        ${unknown?`<details class="stock-progress"><summary>${fmt(unknown)} pieces to check by hand</summary>
+            <p>These are left out of requests and prices. Check the mold and color yourself.</p>
             ${unresolved.map(r=>`<p>#${escape(r.part)} · ${escape(r.color)} × ${fmt(r.qty)}</p>`).join('')}</details>`:''}
-        ${missingRows.length?`<details class="stock-progress"><summary>Review ${fmt(missingRows.length)} part and color combinations</summary>
+        ${missingRows.length?`<section class="get-pieces"><h3>Get the ${have?'other ':''}${fmt(missing.size)} ${missing.size===1?'piece':'pieces'}</h3>
+            <div id="board-match" class="board-match" hidden></div>
+            <div class="stock-progress"><h4>BrickLink</h4><p>About $${estimate.toFixed(2)} for the pieces. That’s an estimate. Sellers add shipping.</p>
+                <div class="stock-actions">${button('brickLink','Buy these on BrickLink','',countFirst?'':'stock-primary')}${button('exportBuild','Download list')}</div></div>
+            ${canTrade()?`<div class="stock-progress"><h4>Ask other builders</h4><p>Post one request for everything you’re missing. You set the price.</p>
+                <div class="stock-actions">${button('wantBuild','Start a bounty')}${cloud && provider==='passkey'?button('shopBuild','Check member listings'):''}</div></div>`:''}
+            <details class="stock-progress"><summary>See all ${fmt(missingRows.length)} missing ${missingRows.length===1?'part':'parts'}</summary>
             ${list(missingRows,r=>`<div class="stock-row">${itemLabel(r.key)}
-                <span class="stock-meta">${fmt(r.have)} / ${fmt(r.qty)}</span>
-                ${canTrade?button('requestLine','Find '+fmt(r.qty-r.have),r.key):''}</div>`,
-                '')}
-            </details>
-            <div class="vault-checkout">
-                <b>≈ $${estimate.toFixed(2)} for ${fmt(missing.size)} pieces</b>
-                <p>Parts estimate only. US shipping and fees are extra.</p>
-                <div class="stock-actions">
-                    ${cloud && provider==='passkey'?button('shopBuild','Compare member lots','',countFirst?'':'stock-primary'):''}
-                    ${canTrade?button('wantBuild','Review bounty','',countFirst || (cloud && provider==='passkey')?'':'stock-primary'):''}
-                    ${button('exportBuild','Download list')}
-                </div>
-            </div>` : button('showGaps','Open build','','stock-primary')}`;
+                <span class="stock-meta">${fmt(r.have)} of ${fmt(r.qty)}</span>
+                ${canTrade()?button('requestLine','Find '+fmt(r.qty-r.have),r.key):''}</div>`,'')}</details></section>`:''}
+        ${near.length?`<section class="get-pieces"><h3>You’re closer to these three.</h3>${closeCards(near)}</section>`:''}`;
+    }
+    async function paintBoardMatch() {
+        const spot = view.querySelector('#board-match'), result = spot && compare(design());
+        if (!result) return;
+        const board = await readBoard();
+        if (!spot.isConnected) return;
+        const found = coverNeeds(board.listings,result.requirements.map(r=>({...shadeOf(r.key),qty:r.qty})));
+        if (!found.pieces) return;
+        spot.hidden = false;
+        spot.innerHTML = `<h4>On StudForge now</h4><p>${found.listings.length===1?'One listing has':found.listings.length+' listings cover'} ${fmt(found.pieces)} of your ${fmt(result.missing.size)} pieces.
+            ${dollars(found.cents)} before shipping.</p>
+            ${found.listings.slice(0,4).map(l=>`<a class="wanted-row" href="/studforge/marketplace/listing/${encodeURIComponent(l.id)}" target="_top">${fmt(l.quantity||1)} × ${escape(l.source.item.shade+' '+l.source.item.name)}<b>${dollars(l.cents)}</b></a>`).join('')}`;
     }
     function chooseScreen() {
         const free=[...loosePool(available()).values()].reduce((n,v)=>n+v,0);
@@ -493,6 +547,17 @@ function init() {
         }).catch(err => { loader = null; throw err; });
         return loader;
     }
+    /** Addresses the public pages link to, such as ?market=browse&listing=ID. */
+    async function visit(to) {
+        if (!to.market) return go(to.page);
+        if (cloud && provider!=='passkey') return enterMarket();
+        if (to.market==='want' && to.want) { go('pick','',to.want); say('Choose the part, then “Find more” to start a bounty.'); return; }
+        await enterMarket();
+        if (['sell','want'].includes(to.market)) return market.act(to.market,'');
+        if (!cloud) { say('Sign in to reply to a post or hold an item.'); return; }
+        await market.act(to.market==='browse'?'browse':'requests','');
+        if (to.id && !await market.find(to.market==='browse'?'detail':'request',to.id)) say('That post is no longer open.');
+    }
     async function open(id, toMarket = false) {
         if (modal.open || busy) return;
         modal.showModal();
@@ -511,7 +576,8 @@ function init() {
             const number = physicalSet(id);
             const copies = stock().copies.filter(c => c.number === number);
             if (!modal.open) return;
-            if (toMarket==='match') go('match');
+            if (toMarket?.page || toMarket?.market) await visit(toMarket);
+            else if (toMarket==='match') go('match');
             else if (toMarket==='choose') go('choose');
             else if (toMarket==='builds') go('builds');
             else if (toMarket==='shortages') go(openShortages().length?'shopping':'builds','almost');
@@ -646,10 +712,11 @@ function init() {
             ${gaps.available ? `<div class="stock-progress"><h3>${fmt(gaps.available)} available loose · ${fmt(gaps.short)} still needed</h3>
             <p>Move these items out of your loose stock into a new used copy. Anything left can be counted later.</p>
             ${button('assemble',gaps.short ? 'Start with loose pieces' : 'Build from loose pieces','','stock-primary')}</div>` : ''}
-            <form id="stock-add"><h3>Record a separate physical copy</h3><div class="stock-fields">${binFields()}</div>
-            ${already ? `<p>You have ${already} of this set. This creates a separate physical copy.</p>` : ''}
-            <div class="stock-actions"><button class="stock-primary" value="count">Start counting</button><button value="partial">List missing items</button>
-            <button value="full">I own all ${fmt(v.units)} items</button></div></form>
+            <form id="stock-add"><h3>${already ? 'Do you own another one?' : 'Do you own this one?'}</h3>
+            ${already ? `<p>You already have ${already}. This adds a separate copy.</p>` : ''}
+            <div class="stock-actions"><button class="stock-primary" value="full">Yes, it’s complete</button><button value="partial">Some pieces are missing</button>
+            <button value="count">I’ll count it</button></div>
+            <details><summary>Bin and condition</summary><div class="stock-fields">${binFields()}</div></details></form>
             <h3>Required items</h3>
             ${toolbar('Search items', {all:'All items',short:'Still needed',covered:'Available loose',figures:'Minifigures'},v)}`;
     }
@@ -777,7 +844,7 @@ function init() {
     async function startScan() {
         if(!canScan || !['loose','check'].includes(page)) return;
         const origin=page;
-        const {loosePhoto,kitScan,countScan}=await import('./loose-photo.mjs?v=6');
+        const {loosePhoto,kitScan,countScan}=await import('./loose-photo.mjs?v=7');
         if (!modal.open || page!==origin) return;
         const kit=origin==='check'?kitScan(catalog,current()):null;
         if(kit && held(kit.id)) throw Error('This set is reserved.');
@@ -960,8 +1027,8 @@ function init() {
         modal.querySelector('#stock-source').textContent = db.label;
         undo.hidden = !db.canUndo || page === 'scan' || page === 'partial' || page === 'market';
         modal.dataset.page=page;
-        modal.querySelector('#stock-title').textContent = page === 'market' ? 'Marketplace' : 'My Brick Vault';
-        const active = {scan:'loose',check:'sets', add:'sets', partial:'sets', shopping:'sets',returnItem:'sets',editCopy:'sets', find:'sets', editLot:'loose', newLot:'loose', pick:'loose'}[page] || page;
+        modal.querySelector('#stock-title').textContent = page === 'market' ? 'Marketplace' : page === 'match' ? 'Do I have this?' : 'My Vault';
+        const active = {scan:'loose',reward:'overview',check:'sets', add:'sets', partial:'sets', shopping:'sets',returnItem:'sets',editCopy:'sets', find:'sets', editLot:'loose', newLot:'loose', pick:'loose'}[page] || page;
         nav.innerHTML = Object.entries(tabs).filter(([k])=>k!=='market'||!cloud||provider==='passkey').map(([k,label]) =>
             button(k,`<span class="full-tab">${label}</span><span class="short-tab">${compactTabs[k]}</span>`,'',active===k?'active':'')).join('');
         for (const tab of nav.querySelectorAll('button')) {
@@ -974,7 +1041,7 @@ function init() {
         }
         if (page === 'market') return market.render();
         delete view.dataset.stage;
-        const screens = { overview, match:matchScreen, choose:chooseScreen, sets, loose, scan:()=>scanner.render(), backup, account, shopping, partial:partialView, editCopy:() => editCopy(current()), editLot, newLot:editLot,
+        const screens = { overview, reward, match:matchScreen, choose:chooseScreen, sets, loose, scan:()=>scanner.render(), backup, account, shopping, partial:partialView, editCopy:() => editCopy(current()), editLot, newLot:editLot,
             returnItem:() => button('check','← Checklist',selected) + headline(vOf(current())) + itemLabel(returnKey) + moveForm(current().have[returnKey],current().bin),
             find:() => button('sets','← My sets') + '<h3>Add a set</h3>' + toolbar('Set number or name'),
             pick:() => button('loose','← Loose parts') + '<h3>Find a part or figure</h3>' + toolbar('Rebrickable ID, part name or color'),
@@ -985,6 +1052,9 @@ function init() {
         view.innerHTML = screens[page]();
         showPhotos(view);
         paintList();
+        if (page==='scan') scanner.mounted();
+        if (page==='match') paintBoardMatch();
+        if (page==='overview') paintWanted();
         if (page === 'pick' || page === 'find') view.querySelector('#stock-search').focus();
     }
     function repaint() {
@@ -1054,7 +1124,6 @@ function init() {
             }
             case 'showGaps': {
                 modal.close();
-                if (sf.isHome) sf.featured.open();
                 const result=compare(sf.model);
                 if (!result) return;
                 if (sf.viewer.partsTray) sf.studio?.setTray(false);
@@ -1067,7 +1136,22 @@ function init() {
                 }
                 return;
             }
+            case 'brickLink': {
+                sf.track?.('get_pieces_clicked',{to:'bricklink'});
+                const xml=sf.wantedList(compare(design()).missing);
+                // Open the page inside the click. Browsers block it after a wait.
+                window.open('https://www.bricklink.com/v2/wanted/upload.page','_blank','noopener');
+                try {
+                    await navigator.clipboard.writeText(xml);
+                    say('List copied. On BrickLink, choose “Upload BrickLink XML format” and paste it.');
+                } catch {
+                    download('studforge-bricklink.xml',xml);
+                    say('List downloaded. Open it and paste the text into BrickLink’s XML upload box.');
+                }
+                return;
+            }
             case 'exportBuild': {
+                sf.track?.('get_pieces_clicked',{to:'list'});
                 const rows=compare(design()).requirements;
                 const lines=rows.map(r=>[...r.key.split(':').slice(1),r.qty].join(','));
                 return download('studforge-needed.csv',['Part,Color,Quantity',...lines].join('\r\n'));
@@ -1081,6 +1165,7 @@ function init() {
             case 'wantBuild': {
                 const {requirements}=compare(design());
                 if (!requirements.length) throw conflict();
+                sf.track?.('get_pieces_clicked',{to:action==='shopBuild'?'listings':'bounty'});
                 if (action==='shopBuild') {
                     await enterMarket();
                     return market.shop(requirements);
@@ -1242,7 +1327,7 @@ function init() {
             if (!busy) openInspection(target.dataset.arg, !!target.closest('#stock-list'));
         } else if (target) guarded(() => act(target.dataset.act,target.dataset.arg));
     });
-    modal.addEventListener('close', () => { scanner?.clear(); membershipPanel.reset(); if(page==='account' || page==='market' || page==='scan') view.replaceChildren(); pending = email = partial = chosen = plan = null; market.clear(); });
+    modal.addEventListener('close', () => { if (wholePage) { window.top.location.href='/studforge/app'; return; } scanner?.clear(); membershipPanel.reset(); if(page==='account' || page==='market' || page==='scan') view.replaceChildren(); pending = email = partial = chosen = plan = null; market.clear(); });
     view.addEventListener('input', e => {
         if(page==='scan') return scanner.input(e.target);
         if (e.target.id === 'stock-search') { query = e.target.value; limit = 60; paintList(); }
@@ -1333,8 +1418,10 @@ function init() {
                     go('partial',selected);
                     return;
                 }
+                const full = e.submitter?.value === 'full';
                 let id;
-                await save(d => { id = addCopy(d, catalog.manifest(selected), e.submitter?.value === 'full', bin, condition).id; },'check',() => id);
+                await save(d => { id = addCopy(d, catalog.manifest(selected), full, bin, condition).id; },full?'reward':'check',() => full?selected:id);
+                sf.track?.('set_claimed',{complete:full});
             }
             if (form.id === 'stock-move') {
                 if (!bin) throw new Error('Choose a destination bin.');
@@ -1366,8 +1453,11 @@ function init() {
     paintPanel();
     // Restore the library badges without downloading the catalog on initial load.
     device = deviceStorage();
-    if (new URLSearchParams(location.search).get('inventory')==='scan') open(undefined,'scan');
-    else if (['test', 'browse'].includes(new URLSearchParams(location.search).get('market'))) open(undefined,true);
+    const address = new URLSearchParams(location.search), wanted = address.get('inventory'), side = address.get('market');
+    if (wanted==='scan') open(undefined,'scan');
+    else if (wanted) open(undefined,{page:wanted==='find'?'find':wanted==='builds'?'builds':'overview'});
+    else if (side) open(undefined,['sell','want'].includes(side) ? {market:side,want:(address.get('want')||'').slice(0,100)} :
+        address.has('listing') ? {market:'browse',id:address.get('listing')} : address.has('bounty') ? {market:'board',id:address.get('bounty')} : true);
     api.status().then(session => {
         if (!db) accessLabel(session);
         return session.owner ? api.storage(session.owner).read() : device.read();

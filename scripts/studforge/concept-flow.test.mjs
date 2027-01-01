@@ -4,10 +4,13 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { DatabaseSync } from 'node:sqlite';
 import ts from 'typescript';
 import {install} from '../../public/studforge/js/fortress.mjs';
 import * as fort from '../../public/studforge/js/fortress-plan.mjs';
 import {gearbox,gearTrain} from '../../public/studforge/js/technique-samples.mjs';
+import * as allowance from '../../src/lib/studforge/allowance.mjs';
+import * as partsLab from '../../src/lib/studforge/parts-lab.mjs';
 
 const root = process.cwd(), require = createRequire(import.meta.url);
 const { NextRequest } = require('next/server');
@@ -20,14 +23,16 @@ const sketch = { base: { w: 10, d: 8, color: 'LIGHT_GREY' }, ops: [
 const concept = { id: 'concept-1', name: 'Hawks display', description: 'White hawk in its red H shirt.', features: ['White head', 'Red H shirt', 'Left-facing beak'], sketch };
 const prompt = 'Highlands Hawks mascot for Highlands Elementary in Fairway KS';
 
-function moduleFrom(file, fetcher, modules = {}, deployment = 'test') {
+function moduleFrom(file, fetcher, modules = {}, deployment = 'test', env = { STUDFORGE_OPENAI_API_KEY: 'fixture-secret', STUDFORGE_AI_PASSWORD: testPassword, NODE_ENV: 'test' }) {
     const source = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
     const module = { exports: {} };
-    vm.runInNewContext(source, { module, exports: module.exports, require: id => modules[id] || require(id), process: { cwd: () => root, env: { STUDFORGE_OPENAI_API_KEY: 'fixture-secret', STUDFORGE_AI_PASSWORD: testPassword, NODE_ENV: 'test', VERCEL_ENV: deployment } }, fetch: fetcher, Buffer, URL, AbortSignal, AbortController, setTimeout, clearTimeout, console });
+    vm.runInNewContext(source, { module, exports: module.exports, require: id => modules[id] || require(id), process: { cwd: () => root, env: { ...env, VERCEL_ENV: deployment } }, fetch: fetcher, Buffer, URL, AbortSignal, AbortController, setTimeout, clearTimeout, console });
     return module.exports;
 }
 const gate = moduleFrom('src/lib/studforge/gate.ts');
-function endpoint(answers, deployment = 'test') {
+// The free design needs D1, so these tests run without it.
+const offline = { '@/lib/studforge/gate': gate, '@/lib/studforge/allowance.mjs': allowance, '@/lib/studforge/parts-lab.mjs': partsLab, '@/lib/studforge/site': { database: () => null } };
+function endpoint(answers, deployment = 'test', modules = offline, env) {
     const calls = [];
     const fetcher = async (url, options) => {
         if (url.includes('resources.finalsite.net')) return new Response('<svg xmlns="http://www.w3.org/2000/svg" width="226" height="50"><rect x="10" y="5" width="24" height="40" fill="red"/></svg>');
@@ -44,7 +49,7 @@ function endpoint(answers, deployment = 'test') {
     const support = moduleFrom('src/lib/studforge/concepts.ts', fetcher);
     const planner = moduleFrom('src/lib/studforge/design-plan.ts', fetcher, {'./concepts':support,
         '../../../public/studforge/data/engineering.json':require(path.join(root,'public/studforge/data/engineering.json'))});
-    const route = moduleFrom('src/app/api/studforge/idea/route.ts', fetcher, { '@/lib/studforge/design-plan':planner, '../../../../../public/studforge/js/fortress-plan.mjs':fort,'@/lib/studforge/concepts': support, '@/lib/studforge/gate': gate, '@/lib/studforge/omr-examples': { exampleFor: () => null, blueprintUserMessage: p => p, withCredit: p => p } }, deployment);
+    const route = moduleFrom('src/app/api/studforge/idea/route.ts', fetcher, { '@/lib/studforge/design-plan':planner, '../../../../../public/studforge/js/fortress-plan.mjs':fort,'@/lib/studforge/concepts': support, ...modules, '@/lib/studforge/omr-examples': { exampleFor: () => null, blueprintUserMessage: p => p, withCredit: p => p } }, deployment, env);
     const post = async (body, cookie = gate.AI_COOKIE + '=' + gate.issueToken()) => {
         const req = new NextRequest('https://example.test/api/studforge/idea', {
             method: 'POST', headers: { cookie }, body: JSON.stringify(body),
@@ -290,7 +295,7 @@ test('the castle study compiles distinct connected models with clear openings an
 });
 
 test('designer login unlocks concept and detail requests with a scoped cookie', async () => {
-    const auth = moduleFrom('src/app/api/studforge/auth/route.ts', undefined, { '@/lib/studforge/gate': gate });
+    const auth = moduleFrom('src/app/api/studforge/auth/route.ts', undefined, offline);
     const url = 'https://example.test/api/studforge/auth';
     const login = password => auth.POST(new NextRequest(url, {
         method: 'POST', body: JSON.stringify({ password }),
@@ -318,6 +323,32 @@ test('designer login unlocks concept and detail requests with a scoped cookie', 
     assert.equal(logout.cookies.get(gate.AI_COOKIE).maxAge, 0);
     assert.equal((await e.post(detail, '')).status, 401);
     assert.equal(e.calls.length, 2);
+});
+
+test('a free design is capped on the server and needs the flag, the table and the same origin', async () => {
+    const env = { STUDFORGE_OPENAI_API_KEY: 'fixture-secret', STUDFORGE_AI_PASSWORD: testPassword, STUDFORGE_AI_FREE_DAILY: '5', NODE_ENV: 'test' };
+    const db = new DatabaseSync(':memory:');
+    const q = async (sql, ...params) => db.prepare(sql).all(...params.map(String));
+    const origin = 'https://example.test';
+    const modules = { ...offline, '@/lib/studforge/site': { database: () => ({ q, origin, token: 'fixture' }) } };
+    const url = origin + '/api/studforge/auth';
+    const ask = (from, flags = env) => moduleFrom('src/app/api/studforge/auth/route.ts', undefined, modules, 'test', flags)
+        .POST(new NextRequest(url, { method: 'POST', headers: { origin: from, 'x-forwarded-for': '192.0.2.1' }, body: '{"free":true}' }));
+    assert.equal((await ask(origin)).status, 503); // no migration
+    db.exec(fs.readFileSync(path.join(root, 'db/studforge/d1/0017_site.sql'), 'utf8'));
+    assert.equal((await ask(origin, { ...env, STUDFORGE_AI_FREE_DAILY: undefined })).status, 403);
+    assert.equal((await ask('https://elsewhere.test')).status, 403);
+    const granted = await ask(origin);
+    assert.equal(granted.status, 200);
+    const pass = granted.cookies.get(gate.FREE_COOKIE);
+    assert.ok(pass.httpOnly && pass.secure);
+    assert.equal(gate.tokenValid(pass.value), false);
+    assert.equal((await ask(origin)).status, 429);
+    const e = endpoint([], 'test', modules, env), cookie = pass.name + '=' + pass.value;
+    // An invalid body still spends one request, so a pass can never cost more than its limit.
+    for (let i = 0; i < allowance.callsPerDesign; i++) assert.equal((await e.post({}, cookie)).status, 400);
+    assert.equal((await e.post({}, cookie)).status, 401);
+    db.close();
 });
 
 test('only opted-in preview concepts request fittings and reserve their positions in the detail pass',async()=>{
@@ -624,7 +655,8 @@ function client(mode, answers, faults = [], draftFaults = [], photo = false) {
     vm.runInContext(fs.readFileSync(path.join(root, 'public/studforge/js/idea-ai.js'), 'utf8'), context);
     return { dialog: body.children[0], requests, forged, events, input, sf, button: btn, window:context.window };
 }
-const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)); };
+// Each progress stage waits 20ms so it can paint, and one pass has up to two of them.
+const settle = async () => { for (let n = 0; n < 5; n++) { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)); await new Promise(resolve => setTimeout(resolve, 25)); } };
 function clickGenerate(c) { let stopped = false; c.events.click({ target: { closest: () => true }, stopImmediatePropagation() { stopped = true; }, preventDefault() {} }); return stopped; }
 const planAnswer = { source: 'openai', identity: 'Highlands Hawks', referenceStatus: 'image', concepts: [{ ...concept, selection: 'signed-fixture' }], sources: [] };
 const buildAnswer = { source: 'openai', blueprint: { name: concept.name, ...sketch } };

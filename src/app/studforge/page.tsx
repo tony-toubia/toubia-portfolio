@@ -2,10 +2,12 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { appQuery } from './links';
 import Story from './Story';
+import Showcase from './Showcase';
+import { heroStats } from './hero';
 
-const title = 'StudForge | What’s in your brick bin?';
+const title = 'StudForge | There’s a race car in your brick bin';
 const description =
-  'Explore 3D kits, scan your bricks, design with AI and trade missing pieces with other builders.';
+  'Pull any kit apart in 3D, see which bricks you already own, and get the ones you don’t. Free, no sign-in.';
 export const metadata: Metadata = {
   title,
   description,
@@ -20,5 +22,9 @@ export default async function StudForgePage({
 }) {
   const query = appQuery(await searchParams);
   if (query.size) redirect('/studforge/app?' + query);
-  return <Story />;
+  return (
+    <Story stats={heroStats()}>
+      <Showcase />
+    </Story>
+  );
 }

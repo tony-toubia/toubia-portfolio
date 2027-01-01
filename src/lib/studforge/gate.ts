@@ -66,6 +66,9 @@ export function tokenValid(token: string | null | undefined, now = Date.now()): 
   return same(sig, sign(exp));
 }
 
+/** Holds one visitor's free design. See allowance.mjs. */
+export const FREE_COOKIE = 'sf_free';
+
 /** Cookie attributes for the token: HttpOnly, scoped to the StudForge API, Secure wherever the page is https. */
 export function cookieAttributes(secure: boolean) {
   return { httpOnly: true, sameSite: 'lax' as const, secure, path: '/api/studforge', maxAge: AI_MAX_AGE };

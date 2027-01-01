@@ -8,8 +8,8 @@
 //     starter idea and local build, searchable, filtered by labels and kind (vehicles, space, buildings...), as
 //     cards (name, set number, year, theme, pieces, steps), with "continue" / "resume your last kit" on top.
 //     Picking one loads it and leaves the home screen.
-//   - in the LEARN tab: the real-set card while one is shown (set, attribution, ⚒️ FORGE ONE LIKE THIS,
-//     ⏮ STEP 1), and BUILD A REAL ONE: the converted sets of the current model's subject
+//   - in the LEARN tab: the real-set card while one is shown (set, attribution, Design one like this,
+//     First step), and BUILD A REAL ONE: the converted sets of the current model's subject
 //   - on the BUILD tab: a REFERENCE badge and the attribution line under #model-desc, and the step hint names
 //     the sub-assembly a step builds
 // Loading a set preloads its baked part geometry (BrickBuilder.preload) and then hands the model
@@ -36,12 +36,12 @@
 .${PRE}-search:focus { border-color: var(--border-active); box-shadow: 0 0 0 3px rgba(242, 205, 55, 0.1); }
 .${PRE}-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .${PRE}-chips .tool-chip { min-height: 34px; padding: 4px 12px; font-size: 14px; white-space: nowrap; border-radius: 999px; }
-.${PRE}-chips .tool-chip i { font-style: normal; font-family: var(--font-mono); font-size: 10px; font-weight: 500; color: var(--text-muted); }
+.${PRE}-chips .tool-chip i { font-style: normal; font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--text-muted); }
 .${PRE}-chips .tool-chip.on { background: rgba(242, 205, 55, 0.12); color: var(--lego-yellow); border-color: var(--lego-yellow); }
 .${PRE}-chips .tool-chip.on i { color: rgba(242, 205, 55, 0.7); }
 .${PRE}-bar { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 14px; }
-.${PRE}-count { font-family: var(--font-heading); font-size: 9px; font-weight: 700; letter-spacing: 1.2px; color: var(--text-muted); }
-.${PRE}-status { font-family: var(--font-heading); font-size: 9px; font-weight: 700; letter-spacing: 0.8px; color: var(--lego-yellow); text-align: right; }
+.${PRE}-count { font-family: var(--font-heading); font-size: 12px; font-weight: 700; letter-spacing: 1.2px; color: var(--text-muted); }
+.${PRE}-status { font-family: var(--font-heading); font-size: 12px; font-weight: 700; letter-spacing: 0.8px; color: var(--lego-yellow); text-align: right; }
 .${PRE}-status.err { color: #f87171; }
 .${PRE}-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr)); gap: 8px; }
 .sf-home .${PRE}-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
@@ -58,25 +58,25 @@
 .${PRE}-favorite { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; background: rgba(9, 12, 19, 0.7); color: var(--lego-yellow); cursor: pointer; font-size: 17px; line-height: 1; backdrop-filter: blur(4px); }
 .${PRE}-favorite[aria-pressed="false"] { color: var(--text-secondary); }
 .${PRE}-favorite:hover { border-color: var(--lego-yellow); color: var(--lego-yellow); }
-.${PRE}-top { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px; color: var(--lego-yellow); letter-spacing: 0.3px; }
+.${PRE}-top { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12px; color: var(--lego-yellow); letter-spacing: 0.3px; }
 .${PRE}-top .ico { font-size: 14px; line-height: 1; }
 .${PRE}-top .yr { color: var(--text-muted); margin-left: auto; }
 .${PRE}-name { font-family: var(--font-body); font-size: 16px; font-weight: 700; color: #fff; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .${PRE}-theme { font-size: 13px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.${PRE}-meta { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); letter-spacing: 0.3px; margin-top: auto; padding-top: 3px; }
+.${PRE}-meta { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); letter-spacing: 0.3px; margin-top: auto; padding-top: 3px; }
 .${PRE}-labels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .${PRE}-labels:empty { display: none; }
-.${PRE}-labels > span { font-size: 11px; font-weight: 700; border-radius: 4px; background: rgba(242,205,55,.1); color: var(--lego-yellow); padding: 1px 6px; }
+.${PRE}-labels > span { font-size: 12px; font-weight: 700; border-radius: 4px; background: rgba(242,205,55,.1); color: var(--lego-yellow); padding: 1px 6px; }
 .${PRE}-labels > span.alt { background: rgba(255,255,255,.06); color: var(--text-secondary); }
 .${PRE}-resume { display: grid; grid-template-columns: 76px 1fr auto; align-items: center; gap: 14px; padding: 10px 12px 10px 10px; border: 1px solid rgba(242, 205, 55, 0.45); border-radius: 12px; background: linear-gradient(90deg, rgba(242, 205, 55, 0.1), rgba(242, 205, 55, 0.02) 70%); cursor: pointer; color: inherit; font: inherit; text-align: left; width: 100%; }
 .${PRE}-resume[hidden] { display: none; }
 .${PRE}-resume:hover { border-color: var(--lego-yellow); }
 .${PRE}-resume .rs-thumb { width: 76px; height: 57px; border-radius: 8px; object-fit: contain; background: radial-gradient(ellipse at 50% 62%, #222b3b 0%, #141a25 70%); display: grid; place-items: center; font-size: 30px; }
 .${PRE}-resume .rs-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.${PRE}-resume .rs-kicker { font-family: var(--font-heading); font-size: 9px; font-weight: 800; letter-spacing: 1.3px; color: var(--lego-yellow); }
+.${PRE}-resume .rs-kicker { font-family: var(--font-heading); font-size: 12px; font-weight: 800; letter-spacing: 1.3px; color: var(--lego-yellow); }
 .${PRE}-resume .rs-name { font-size: 17px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.${PRE}-resume .rs-meta { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.${PRE}-resume .rs-go { font-family: var(--font-heading); font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #0c0f17; background: var(--lego-yellow); border-radius: 8px; padding: 10px 14px; white-space: nowrap; }
+.${PRE}-resume .rs-meta { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.${PRE}-resume .rs-go { font-family: var(--font-heading); font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #0c0f17; background: var(--lego-yellow); border-radius: 8px; padding: 10px 14px; white-space: nowrap; }
 .${PRE}-filter-more > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-secondary); padding: 2px 0; width: max-content; }
 .${PRE}-filter-more > summary:hover { color: #fff; }
 .${PRE}-filter-more .${PRE}-chips { margin-top: 7px; }
@@ -86,20 +86,20 @@
 .${PRE}-tile:has(.${PRE}-saved-actions) .${PRE}-card { height: calc(100% - 44px); }
 .${PRE}-empty .tool-chip { margin-left: 8px; }
 .${PRE}-empty { grid-column: 1 / -1; font-size: 14px; color: var(--text-muted); padding: 14px 0; text-align: center; }
-.${PRE}-foot { margin: 2px 0 0; font-size: 11px; color: var(--text-muted); line-height: 1.4; }
+.${PRE}-foot { margin: 2px 0 0; font-size: 12px; color: var(--text-muted); line-height: 1.4; }
 .${PRE}-hint { font-size: 13px; color: var(--text-secondary); line-height: 1.45; margin: 0 0 10px; }
 .${PRE}-more { margin-top: 10px; }
 .${PRE}-now { border: 1px solid rgba(242, 205, 55, 0.45); border-radius: 10px; padding: 12px; background: rgba(242, 205, 55, 0.06); }
-.${PRE}-badge { display: inline-block; font-family: var(--font-heading); font-size: 8px; font-weight: 800; letter-spacing: 1px; color: #0c0f17; background: var(--lego-yellow); border-radius: 4px; padding: 2px 6px; margin-bottom: 6px; }
+.${PRE}-badge { display: inline-block; font-family: var(--font-heading); font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #0c0f17; background: var(--lego-yellow); border-radius: 4px; padding: 2px 6px; margin-bottom: 6px; }
 .${PRE}-now h5 { margin: 0 0 4px; font-family: var(--font-heading); font-size: 13px; color: #fff; letter-spacing: 0.4px; line-height: 1.3; }
 .${PRE}-now p { margin: 0 0 6px; font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
 .${PRE}-now p b { color: #e2e8f0; }
-.${PRE}-attr { font-size: 11px !important; color: var(--text-muted) !important; line-height: 1.4; }
+.${PRE}-attr { font-size: 12px !important; color: var(--text-muted) !important; line-height: 1.4; }
 .${PRE}-attr a { color: var(--text-secondary); }
 .${PRE}-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 10px; }
 .${PRE}-row .action-btn { margin: 0; min-height: 36px; padding: 9px 12px; }
 .${PRE}-vbadge { background: var(--lego-yellow) !important; color: #0c0f17 !important; border-color: var(--lego-yellow) !important; }
-.${PRE}-vattr { margin: 4px 0 0; font-size: 11px; color: var(--text-muted); line-height: 1.35; }
+.${PRE}-vattr { margin: 4px 0 0; font-size: 12px; color: var(--text-muted); line-height: 1.35; }
 .${PRE}-vattr[hidden] { display: none; }
 @media (max-width: 767px) {
   .${PRE}-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -12px; padding: 0 12px 2px; scrollbar-width: none; }
@@ -268,7 +268,7 @@
             } catch (e) {
                 if (my !== token) return;
                 console.warn('StudForge real set', id, e);
-                loading = null; status = '✗ COULD NOT LOAD THAT SET'; statusErr = true; refresh();
+                loading = null; status = 'That set didn’t load. Try again.'; statusErr = true; refresh();
                 if (sf.toast) sf.toast('Could not load that real set');
                 if (!sf.model && sf.openHome && !sf.isHome) sf.openHome();   // a broken share link lands on the library
             }
@@ -312,7 +312,7 @@
         const attribution = (m) => `Rebuilt from the LDraw OMR file by ${esc(authorsText(m.reference.authors))} · ${esc(m.reference.licence || 'CC BY')} · LDraw.org`;
         function paintViewer() {
             const m = sf.model, ref = isRef(m);
-            if (badge) { badge.classList.toggle(`${PRE}-vbadge`, ref); if (ref) badge.innerText = `🏷️ REFERENCE · ${m.reference.setId}`; }
+            if (badge) { badge.classList.toggle(`${PRE}-vbadge`, ref); if (ref) badge.innerText = `Set ${m.reference.setId}`; }
             vattr.hidden = !ref;
             vattr.innerHTML = ref ? attribution(m) : '';
             document.body.classList.toggle(`${PRE}-on`, ref);
@@ -320,7 +320,7 @@
         function paintStep(step) {
             if (!stepHint || !isRef() || !current || sf.model !== current.model) return;
             const subs = current.stepSubs[step];
-            if (subs && subs.length) stepHint.innerText = `${stepHint.innerText} · ⚙️ ${prettySub(subs[0]).toUpperCase()}`;
+            if (subs && subs.length) stepHint.innerText = `${stepHint.innerText} · ${prettySub(subs[0])}`;
         }
 
         /* ── cards, shared by the browser and BUILD A REAL ONE ─── */
@@ -334,7 +334,7 @@
         function previewFallback(button, icon) {
             const image = button.querySelector('img');
             image?.addEventListener('error', () => {
-                const fallback = el('span', `${PRE}-idea-icon`, esc(icon || '🧱'));
+                const fallback = el('span', `${PRE}-idea-icon`, 'Picture unavailable');
                 fallback.setAttribute('role', 'img'); fallback.setAttribute('aria-label', 'Preview unavailable');
                 image.replaceWith(fallback);
             }, { once: true });
@@ -345,13 +345,13 @@
             const tile = el('div', `${PRE}-tile`);
             const b = el('button', `${PRE}-card${e.id === shownId() ? ' on' : ''}${loading === e.id ? ' busy' : ''}`); b.disabled = loading === e.id;
             b.type = 'button'; b.dataset.set = e.id; b.title = `Build ${e.name} (${e.id}) step by step`;
-            b.innerHTML = (e.thumbnail ? `<img class="${PRE}-thumb" src="${esc(previewURL(e.thumbnail))}" alt="" loading="lazy">` : '') + `<span class="${PRE}-top"><span class="ico" aria-hidden="true">${iconOf(e.subject)}</span>#${esc(e.id)}${e.year ? `<span class="yr">${esc(e.year)}</span>` : ''}</span>`
+            b.innerHTML = (e.thumbnail ? `<img class="${PRE}-thumb" src="${esc(previewURL(e.thumbnail))}" alt="" loading="lazy">` : '') + `<span class="${PRE}-top">Set ${esc(String(e.id).replace(/-1$/, ''))}${e.year ? `<span class="yr">${esc(e.year)}</span>` : ''}</span>`
                 + `<span class="${PRE}-name">${esc(e.name)}</span>`
                 + (e.theme ? `<span class="${PRE}-theme">${esc(themeText(e.theme))}</span>` : '')
-                + `<span class="${PRE}-meta">${esc(e.pieces || '?')} PCS${e.steps ? ` · ${esc(e.steps)} ${e.stepKind === 'layers' ? 'LAYERS' : 'STEPS'}` : ''}</span>`;
+                + `<span class="${PRE}-meta">${esc(e.pieces || '?')} pcs${e.steps ? ` · ${esc(e.steps)} ${e.stepKind === 'layers' ? 'layers' : 'steps'}` : ''}</span>`;
             if (e.missing && e.missing.length) b.title += `. The community file omits ${e.missing.join(', ').toLowerCase()}.`;
             b.addEventListener('click', () => loadSet(e.id));
-            previewFallback(b, iconOf(e.subject));
+            previewFallback(b);
             const favorite = el('button', `${PRE}-favorite`); favorite.type = 'button';
             const paintFavorite = () => {
                 const on = library.favorites.includes(e.id) || library.favorites.includes(`set-${e.id}`);
@@ -388,7 +388,7 @@
         const core = window.StudForgeLibrary;
         let query = '', selectedTags = [], entries = [];
         // The library is the home screen (main.js shows #home-library); Make's "Browse library" tile opens it.
-        const src = sf.addSource({ id: SOURCE, icon: '🧱', label: 'Browse library', hint: 'Sets, starter ideas and your builds', order: 5, open: () => sf.openHome && sf.openHome() });
+        const src = sf.addSource({ id: SOURCE, label: 'Browse library', hint: 'Sets, starter ideas and your builds', order: 5, open: () => sf.openHome && sf.openHome() });
         const homeMount = document.getElementById('home-library');
         const sb = homeMount || src.body;
         sb.innerHTML = `<div class="${PRE}-browser">
@@ -437,9 +437,9 @@
             if (!e.ref) {
                 const button = el('button', `${PRE}-card`); button.type = 'button'; button.dataset.build = e.key;
                 button.title = `Open ${e.name || e.prompt}`;
-                button.innerHTML = (e.thumb ? `<img class="${PRE}-thumb" alt="" src="${esc(previewURL(e.thumb))}" loading="lazy">` : `<span class="${PRE}-idea-icon" aria-hidden="true">${esc(e.icon || '🧱')}</span>`)
-                    + `<span class="${PRE}-top"><span class="ico" aria-hidden="true">${esc(e.icon || '✨')}</span>${esc(String(e.category || 'Idea').toUpperCase())}</span>`
-                    + `<span class="${PRE}-name">${esc(e.name || e.prompt)}</span><span class="${PRE}-meta">${e.pieces ? `${esc(e.pieces)} PCS · ` : ''}FORGED IN SECONDS</span>`;
+                button.innerHTML = (e.thumb ? `<img class="${PRE}-thumb" alt="" src="${esc(previewURL(e.thumb))}" loading="lazy">` : `<span class="${PRE}-idea-icon" aria-hidden="true">${esc(e.name || e.prompt)}</span>`)
+                    + `<span class="${PRE}-top">${esc(String(e.category || 'Idea'))}</span>`
+                    + `<span class="${PRE}-name">${esc(e.name || e.prompt)}</span><span class="${PRE}-meta">${e.pieces ? `${esc(e.pieces)} pieces · ` : ''}Starter idea</span>`;
                 button.addEventListener('click', () => sf.gallery.open(e.savedEntry || e)); previewFallback(button, e.icon); tile.appendChild(button);
                 const favorite = el('button', `${PRE}-favorite`); favorite.type = 'button';
                 const state = window.StudForgeLibraryState;
@@ -453,8 +453,8 @@
             button.insertAdjacentHTML('beforeend', `<span class="${PRE}-labels">${e.tags.filter(tag => shown.includes(tag) && !(tag === 'Generated' && e.tags.includes('Starter idea'))).map(tag => `<span${['Saved', 'Recent'].includes(tag) ? ' class="alt"' : ''}>${esc(tag)}</span>`).join('')}</span>`);
             if (e.savedEntry) {
                 const actions = el('div', `${PRE}-saved-actions`);
-                const copy = el('button', '', '🔗'); copy.type = 'button'; copy.setAttribute('aria-label', `Copy link to ${e.name || e.prompt}`); copy.addEventListener('click', () => sf.gallery.copy(e.savedEntry));
-                const remove = el('button', '', '✕'); remove.type = 'button'; remove.setAttribute('aria-label', `Remove saved ${e.name || e.prompt}`); remove.addEventListener('click', () => sf.gallery.remove(e.savedEntry));
+                const copy = el('button', '', 'Link'); copy.type = 'button'; copy.setAttribute('aria-label', `Copy link to ${e.name || e.prompt}`); copy.addEventListener('click', () => sf.gallery.copy(e.savedEntry));
+                const remove = el('button', '', '×'); remove.type = 'button'; remove.setAttribute('aria-label', `Remove saved ${e.name || e.prompt}`); remove.addEventListener('click', () => sf.gallery.remove(e.savedEntry));
                 actions.append(copy, remove); tile.appendChild(actions);
             }
             return tile;
@@ -483,7 +483,7 @@
             let html = '', act = null;
             if (m) {
                 const e = isRef(m) ? entryOf(m.reference.setId) : null;
-                const thumb = e && e.thumbnail ? `<img class="rs-thumb" src="${esc(previewURL(e.thumbnail))}" alt="">` : `<span class="rs-thumb" aria-hidden="true">${esc(m.icon || '🧱')}</span>`;
+                const thumb = e && e.thumbnail ? `<img class="rs-thumb" src="${esc(previewURL(e.thumbnail))}" alt="">` : `<span class="rs-thumb" aria-hidden="true"></span>`;
                 const noun = m.stepKind === 'layers' ? 'Layer' : 'Step';
                 html = `${thumb}<span class="rs-text"><span class="rs-kicker">CONTINUE BUILDING</span><span class="rs-name">${esc(m.name)}</span><span class="rs-meta">${noun} ${sf.viewer.currentStep + 1} of ${sf.viewer.maxLayer + 1} · ${pieces(m)} pcs</span></span><span class="rs-go">BACK TO KIT →</span>`;
                 act = () => sf.closeHome();
@@ -492,7 +492,7 @@
                 if (e) {
                     const saved = state.progress[id] || state.progress[`set-${id}`];
                     const step = saved && Number.isInteger(saved.step) ? saved.step + 1 : null;
-                    const thumb = e.thumbnail ? `<img class="rs-thumb" src="${esc(previewURL(e.thumbnail))}" alt="">` : `<span class="rs-thumb" aria-hidden="true">${iconOf(e.subject)}</span>`;
+                    const thumb = e.thumbnail ? `<img class="rs-thumb" src="${esc(previewURL(e.thumbnail))}" alt="">` : `<span class="rs-thumb" aria-hidden="true"></span>`;
                     html = `${thumb}<span class="rs-text"><span class="rs-kicker">RESUME YOUR LAST KIT</span><span class="rs-name">${esc(e.name)}</span><span class="rs-meta">#${esc(e.id)}${step ? ` · ${e.stepKind === 'layers' ? 'layer' : 'step'} ${step}${e.steps ? ` of ${esc(e.steps)}` : ''}` : ''} · saved on this device</span></span><span class="rs-go">RESUME →</span>`;
                     act = () => loadSet(id);
                 }
@@ -530,15 +530,15 @@
             if (!isRef(model)) return;
             const r = model.reference, steps = sf.viewer.maxLayer + 1;
             const now = el('div', `${PRE}-now`);
-            now.innerHTML = `<span class="${PRE}-badge">🏷️ REAL SET</span><h5>${esc(model.name)}</h5>`
+            now.innerHTML = `<span class="${PRE}-badge">Real set</span><h5>${esc(model.name)}</h5>`
                 + `<p>Set <b>#${esc(r.setId)}</b>${r.year ? ` · ${esc(r.year)}` : ''}${r.theme ? ` · ${esc(themeText(r.theme))}` : ''} · <b>${pieces(model)}</b> pieces · <b>${steps}</b> ${model.stepKind === 'layers' ? 'inspection layers. Use the original instructions for assembly.' : 'community model steps.'}</p>`
                 + `<p class="${PRE}-attr">${attribution(model)}${r.url && /^https:\/\//.test(r.url) ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">source</a>` : ''}</p>`;
             if (r.missing && r.missing.length) now.appendChild(el('p', `${PRE}-hint`, `The community author reports omitted ${esc(r.missing.join(', ').toLowerCase())}. Counts and inventories describe this recreation.`));
             const row = el('div', `${PRE}-row`);
-            const forgeBtn = el('button', 'action-btn primary', '⚒️ FORGE ONE LIKE THIS'); forgeBtn.type = 'button'; forgeBtn.id = `${PRE}-forge`;
+            const forgeBtn = el('button', 'action-btn primary', 'Design one like this'); forgeBtn.type = 'button'; forgeBtn.id = `${PRE}-forge`;
             forgeBtn.title = `Forge a ${subjectOf(model) ? subjectWords(subjectOf(model)) : 'model'} of your own with the generator`;
             forgeBtn.addEventListener('click', forgeLikeThis);
-            const restart = el('button', 'action-btn secondary', '⏮ STEP 1'); restart.type = 'button'; restart.title = 'Back to the first step';
+            const restart = el('button', 'action-btn secondary', 'First step'); restart.type = 'button'; restart.title = 'Back to the first step';
             restart.addEventListener('click', () => sf.goStep(0));
             row.append(forgeBtn, restart); now.appendChild(row);
             nowP.body.appendChild(now);
@@ -564,7 +564,7 @@
                     const st = el('div', `${PRE}-status`); st.setAttribute('role', 'status'); st.style.marginTop = '8px'; st.style.textAlign = 'left';
                     body.appendChild(st);
                 }
-                const more = el('button', `action-btn tertiary ${PRE}-more`, `🧱 BROWSE LIBRARY`); more.type = 'button';
+                const more = el('button', `action-btn tertiary ${PRE}-more`, `Browse kits`); more.type = 'button';
                 more.addEventListener('click', () => sf.showSource(SOURCE));
                 body.appendChild(more);
                 refresh();

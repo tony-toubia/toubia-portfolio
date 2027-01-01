@@ -2,14 +2,14 @@
 // platform feature modules plug into.
 //
 // The shell has a home screen, two places, and the canvas:
-//   HOME       the kit library, full screen. Every visit without a share link opens on it; picking a kit (or forging
-//              an idea from its "make your own" card) opens the kit view. ← LIBRARY in the header and the phone tab
-//              bar's LIBRARY tab come back to it. Nothing is forged behind it: the viewer sleeps while it shows.
+//   HOME       the kit library, full screen. Every visit without a share link opens on it; picking a kit (or describing
+//              one) opens the workshop. ← Kits in the header comes back to it. The viewer sleeps while it shows.
 //   MAKE       the create bar (desktop) / the Make sheet (phones): the prompt, the engine picker, suggestions,
 //              and the "start from" sources (the library and mosaics) features add.
-//   WORKBENCH  four tabs about the current model: build, parts, style, learn. Features add sections to them.
-//   CANVAS     view tools (views, reset, plus features' widgets) and the control dock: the step scrubber and the
-//              explode slider, always in view. On phones the view tools join the dock as a labelled row.
+//   CANVAS     the model, view tools, and one dock: Build it or the step controls, the explode slider, Parts and
+//              "Do I have this?".
+//   WORKBENCH  a drawer (a bottom sheet on phones) with two tabs, build and parts. The style, learn and checks
+//              groups are folded at the foot of the build tab.
 //
 // Features (instructions, tweaks, gallery, studio, buying help, the AI idea service...) live in their own
 // files, loaded after this one. They use:
@@ -54,12 +54,13 @@ document.addEventListener('DOMContentLoaded', () => {
         viewer = new window.StudForgeViewer('viewport-3d');
     } catch (error) {
         document.body.classList.add('home-open','booting','no-renderer');
-        document.getElementById('demo-count').textContent='3D unavailable';
-        const message = document.querySelector('.pitch p:not(.eyebrow)');
-        message.textContent='The 3D workshop could not start. Enable WebGL or try another browser.';
-        const retry = document.getElementById('explode-demo');
-        retry.textContent='Try again';
-        retry.onclick=()=>location.reload();
+        const message = document.getElementById('boot-error');
+        message.hidden = false;
+        message.textContent = 'The 3D workshop could not start. Turn on WebGL or try another browser. ';
+        const retry = document.createElement('button');
+        retry.textContent = 'Try again';
+        retry.onclick = () => location.reload();
+        message.append(retry);
         console.error('StudForge viewer', error);
         return;
     }
@@ -90,7 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const SURPRISES = ['haunted lighthouse', 'giant purple octopus', 'cozy bakery with a garden', 'steampunk airship', 'neon cyberpunk arcade cabinet', 'red fire truck', 'medieval watchtower', 'tropical island with a hut', 'green t-rex', 'white space shuttle', 'pink cupcake', 'a knight with a shield', 'winter cabin in the snow', 'yellow school bus', 'blue whale', 'royal throne', 'pirate galleon', 'desert pyramid', 'moon lander', 'orange tractor', 'christmas tree', 'black police car', 'a cat', 'volcano', 'retro flying saucer', 'golden trophy', 'bonsai tree', 'tie fighter', 'a cheeseburger', 'pagoda shrine'];
 
     const phoneMQ = window.matchMedia('(max-width: 767px)');
-    const drawerMQ = window.matchMedia('(min-width: 768px) and (max-width: 1100px)');
+    const drawerMQ = window.matchMedia('(min-width: 768px)');
     const isPhone = () => phoneMQ.matches;
     const isDrawer = () => drawerMQ.matches;
 
@@ -124,13 +125,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     document.addEventListener('click', (e) => { if (!e.target.closest('.sf-menu')) closeMenus(); });
 
-    const menuItem = ({ icon, label, hint }) => el('button', 'sf-menu-item', `<span class="mi-ico">${icon || ''}</span><span class="mi-text">${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</span>`);
+    const menuItem = ({ label, hint }) => el('button', 'sf-menu-item', `<span class="mi-text">${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</span>`);
 
     /* ── workbench tabs and sections ──────────────────────────── */
-    const TABS = ['build', 'parts', 'style', 'learn'];
+    const TABS = ['build', 'parts'];
+    // Secondary groups live folded at the foot of the Build tab.
+    const FOLDED = ['style', 'learn', 'checks'];
+    const QUIET = new Set(['build-notes', 'virtual-test-bench']);
     const tabs = $('side-tabs'), panels = $('side-panels'), bench = $('bom-card');
     let currentTab = TABS.includes(store.get('studforge.tab')) ? store.get('studforge.tab') : 'build';
-    const tabScroll = (tab) => $(`tab-${tab}`).querySelector('.tab-scroll');
+    const tabScroll = (tab) => $(`tab-${FOLDED.includes(tab) ? 'build' : tab}`).querySelector('.tab-scroll');
+    const groupRoot = (group) => FOLDED.includes(group) ? $(`group-${group}`) : tabScroll(group);
     const sectionTab = {};   // section id → tab
 
     // Phones: the workbench is a bottom sheet with three heights. Tablets: a drawer over the canvas.
@@ -138,12 +143,28 @@ document.addEventListener('DOMContentLoaded', () => {
     let homeOpen = false;
     const setSheet = (s) => {
         sheet = s; body.dataset.sheet = s;
-        for (const b of document.querySelectorAll('#tabbar .tb')) b.classList.toggle('on', b.dataset.tab === (homeOpen ? 'library' : body.classList.contains('make-open') ? 'make' : s === 'peek' ? '' : currentTab));
+        paintDockButtons();
         requestAnimationFrame(updateDockCover);
     };
-    const setBenchOpen = (open) => { body.classList.toggle('bench-open', open); };
+    const benchShowing = () => isPhone() ? sheet !== 'peek' : body.classList.contains('bench-open');
+    function paintDockButtons() {
+        const showing = !homeOpen && benchShowing();
+        $('dock-parts').setAttribute('aria-expanded', String(showing && currentTab === 'parts'));
+        $('val-step').setAttribute('aria-expanded', String(showing && currentTab === 'build'));
+    }
+    const setBenchOpen = (open) => {
+        body.classList.toggle('bench-open', open);
+        paintDockButtons();
+        requestAnimationFrame(updateDockCover);
+    };
+    /** Open a tab from the dock, or put it away when it is already the one showing. */
+    const toggleTab = (tab) => {
+        if (benchShowing() && currentTab === tab) { if (isPhone()) setSheet('peek'); else setBenchOpen(false); }
+        else showTab(tab);
+    };
 
     const showTab = (tab, { reveal = true } = {}) => {
+        if (FOLDED.includes(tab)) { $(`group-${tab}`).open = true; tab = 'build'; }
         if (!TABS.includes(tab)) return;
         currentTab = tab; store.set('studforge.tab', tab);
         for (const t of tabs.querySelectorAll('.side-tab')) { const onT = t.dataset.tab === tab; t.classList.toggle('on', onT); t.setAttribute('aria-selected', String(onT)); }
@@ -157,21 +178,25 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     tabs.addEventListener('click', (e) => {
         const t = e.target.closest('.side-tab'); if (!t) return;
-        // On a tablet, tapping the open tab closes the drawer.
-        if (isDrawer() && body.classList.contains('bench-open') && t.dataset.tab === currentTab) { setBenchOpen(false); return; }
         showTab(t.dataset.tab);
     });
-    $('btn-bench-close').addEventListener('click', () => { if (isPhone()) setSheet('peek'); else setBenchOpen(false); });
+    $('btn-bench-close').addEventListener('click', () => {
+        const back = currentTab === 'parts' ? $('dock-parts') : $('val-step');
+        if (isPhone()) setSheet('peek'); else setBenchOpen(false);
+        if (back.offsetParent) back.focus();
+    });
+    $('dock-parts').addEventListener('click', () => toggleTab('parts'));
+    $('val-step').addEventListener('click', () => toggleTab('build'));
 
     // Legacy panels (registered without a group) land where the new layout puts them.
     const LEGACY_GROUP = { steps: 'build', instructions: 'build', buy: 'parts', parts: 'parts', tweaks: 'style', studio: 'style', realsets: 'learn', gallery: 'make', mosaic: 'make' };
     const registerPanel = ({ id, title, group, order, render }) => {
-        group = group || LEGACY_GROUP[id] || 'learn';
+        group = QUIET.has(id) ? 'checks' : group || LEGACY_GROUP[id] || 'learn';
         if (group === 'make') { const src = addSource({ id, label: String(title || id).replace(/^\S+\s/, ''), icon: String(title || '').split(' ')[0], render }); return { body: src.body, section: src.body, show: src.show }; }
         const sec = el('section', 'bench-sec'); sec.id = `panel-${id}`;
         if (title) sec.appendChild(el('h4', 'bench-h', esc(title)));
         const b = el('div', 'panel-body'); sec.appendChild(b);
-        insertOrdered(tabScroll(group), sec, order == null ? 100 : order);
+        insertOrdered(groupRoot(group), sec, order == null ? 100 : order);
         sectionTab[id] = group;
         if (render) render(b);
         return { body: b, section: sec, show: () => showPanel(id) };
@@ -182,7 +207,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function showPanel(id) {
         if (id === 'make') { openMake(); return; }
         if (sources[id]) { showSource(id); return; }
-        if (TABS.includes(id)) { showTab(id); return; }
+        if (TABS.includes(id) || FOLDED.includes(id)) { showTab(id); return; }
         const tab = sectionTab[id]; if (!tab) return;
         showTab(tab);
         const sec = $(`panel-${id}`);
@@ -218,7 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
         activeSource = id && sources[id] ? id : null;
         $('cp-home').hidden = !!activeSource; $('cp-source').hidden = !activeSource;
         for (const s of Object.values(sources)) s.body.hidden = s.id !== activeSource;
-        if (activeSource) { const s = sources[activeSource]; $('cp-source-title').textContent = `${s.icon || ''} ${s.label}`; }
+        if (activeSource) { const s = sources[activeSource]; $('cp-source-title').textContent = s.label; }
         createBar.classList.toggle('has-source', !!activeSource);
         emit('source', activeSource);
     };
@@ -246,7 +271,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const addSource = ({ id, icon = '•', label, hint = '', order = 100, render, open }) => {
         const b = el('div', 'source-body'); b.dataset.source = id; b.hidden = true;
         $('cp-source-body').appendChild(b);
-        const tile = el('button', 'start-tile', `<span class="st-ico">${icon}</span><span class="st-label">${esc(label)}</span>${hint ? `<small>${esc(hint)}</small>` : ''}`); tile.type = 'button';
+        const tile = el('button', 'start-tile', `<span class="st-label">${esc(label)}</span>${hint ? `<small>${esc(hint)}</small>` : ''}`); tile.type = 'button';
         tile.addEventListener('click', (e) => { e.stopPropagation(); showSource(id); });
         insertOrdered($('start-tiles'), tile, order);
         const item = menuItem({ icon, label, hint }); item.type = 'button';
@@ -258,7 +283,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     // The built-in source: describing an idea is the bar itself.
     (() => {
-        const item = menuItem({ icon: '✏️', label: 'Describe it', hint: 'Type an idea and forge it' }); item.type = 'button';
+        const item = menuItem({ label: 'Describe it', hint: 'Type an idea and build it' }); item.type = 'button';
         item.addEventListener('click', () => { closeCreatePop(); promptInput.focus(); });
         insertOrdered($('source-list'), item, 0);
     })();
@@ -282,13 +307,13 @@ document.addEventListener('DOMContentLoaded', () => {
     let engine = store.get('studforge.engine') || 'quick';
     const paintEngine = () => {
         const e = engines[engine] || engines.quick;
-        $('btn-engine').innerHTML = `<span class="en-ico">${e.icon}</span><span class="cs-label">${esc(e.short || e.label)}</span>${e.locked ? '<span class="lock">🔒</span>' : ''}<span class="car">▾</span>`;
+        $('btn-engine').innerHTML = `<span class="cs-label">${esc(e.short || e.label)}${e.locked ? ' · Locked' : ''}</span><span class="car">▾</span>`;
         for (const it of $('engine-list').children) it.classList.toggle('on', it.dataset.engine === engine);
         createBar.dataset.engine = engine;
     };
     const registerEngine = ({ id, icon, label, short, hint, tiny, order = 100 }) => {
         // `tiny` is the hint on the phone's three-way switch, where there is room for two or three words.
-        const it = el('button', 'sf-menu-item engine-item', `<span class="mi-ico">${icon}</span><span class="mi-text"><span class="en-name">${esc(short || label)}<span class="lock">🔒</span></span><span class="en-long">${esc(label)}<span class="lock">🔒</span></span>${hint ? `<small class="en-hint">${esc(hint)}</small>` : ''}${tiny ? `<small class="en-tiny">${esc(tiny)}</small>` : ''}</span>`);
+        const it = el('button', 'sf-menu-item engine-item', `<span class="mi-text"><span class="en-name">${esc(short || label)}</span><span class="en-long">${esc(label)}</span>${hint ? `<small class="en-hint">${esc(hint)}</small>` : ''}${tiny ? `<small class="en-tiny">${esc(tiny)}</small>` : ''}</span>`);
         it.type = 'button'; it.dataset.engine = id;
         it.addEventListener('click', () => setEngine(id));
         insertOrdered($('engine-list'), it, order);
@@ -302,7 +327,7 @@ document.addEventListener('DOMContentLoaded', () => {
         engine = id; store.set('studforge.engine', id); paintEngine();
         if (changed || id !== 'quick') emit('engine', id);
     }
-    registerEngine({ id: 'quick', icon: '⚡', label: 'Quick', hint: 'Use a built-in design on this device', tiny: 'Local · instant', order: 0 });
+    registerEngine({ id: 'quick', label: 'Quick', hint: 'Use a built-in design on this device', tiny: 'Local · instant', order: 0 });
     if (!engines[engine]) engine = 'quick';
 
     /* ── suggestions (the inspiration models) ─────────────────── */
@@ -317,7 +342,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             inspoContainer.appendChild(pill);
         });
-        const surprise = el('button', 'inspo-pill surprise-pill', '<span>🎲</span> <span>Surprise me</span>'); surprise.type = 'button';
+        const surprise = el('button', 'inspo-pill surprise-pill', '<span>Surprise me</span>'); surprise.type = 'button';
         surprise.addEventListener('click', () => btnSurprise.click());
         inspoContainer.appendChild(surprise);
     }
@@ -487,15 +512,16 @@ document.addEventListener('DOMContentLoaded', () => {
         viewer.loadModel(model);
         modelTitle.innerText = model.name;
         modelDesc.innerText = model.description;
-        modelBadge.innerText = `${model.icon} ${model.category.toUpperCase()}`;
+        modelBadge.innerText = model.category;
         modelPieceCount.innerText = `${pieceCount(model)} pcs`;
         modelStepCount.innerText = `${viewer.maxLayer + 1} ${model.stepKind === 'layers' ? 'layers' : 'steps'}`;
-        $('btn-export-xml').textContent = ['reference','mechanism'].includes(model.kind) ? '↓ EXPORT PARTS CSV' : '↓ BRICKLINK XML';
+        $('btn-export-xml').textContent = ['reference','mechanism'].includes(model.kind) ? 'Download parts list' : 'BrickLink list';
         $('btn-export-xml').title = ['reference','mechanism'].includes(model.kind) ? 'Download this model’s parts using LDraw identifiers' : 'Download a BrickLink Wanted List to buy the bricks';
-        modelEstTime.innerText = `⏱️ ${model.estTime}`;
-        if (modelDims) modelDims.innerText = model.dims ? `${model.dims.w}×${model.dims.d}×${model.dims.h} · ${model.difficulty.toUpperCase()}` : model.difficulty.toUpperCase();
+        modelEstTime.innerText = model.estTime;
+        if (modelDims) modelDims.innerText = model.dims ? `${model.dims.w}×${model.dims.d}×${model.dims.h} · ${model.difficulty}` : model.difficulty;
         document.title = `${model.name} | StudForge`;
         setExplode(0);
+        setBuilding(false);
         stepSlider.max = viewer.maxLayer; stepSlider.value = viewer.maxLayer;
         showStep(viewer.maxLayer);
         computeBOM(model);
@@ -504,8 +530,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function showStep(step) {
-        stepVal.innerText = `${currentModel.stepKind === 'layers' ? 'LAYER' : 'STEP'} ${step + 1} / ${viewer.maxLayer + 1}`;
-        if (stepHint) stepHint.innerText = `+${viewer.stepCount(step)} pcs`;
+        stepVal.innerText = `${currentModel.stepKind === 'layers' ? 'Layer' : 'Step'} ${step + 1} of ${viewer.maxLayer + 1}`;
+        if (stepHint) stepHint.innerText = `+${viewer.stepCount(step)}`;
         if (stepHint && currentModel.stages) stepHint.innerText += ' · ' + currentModel.stages[step];
         const pct = viewer.maxLayer ? (step / viewer.maxLayer) * 100 : 100;
         stepSlider.style.setProperty('--fill', `${pct}%`);
@@ -515,10 +541,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const peekers = [];
     function paintPeek() {
         const p = $('sheet-peek'); if (!currentModel) return;
-        const names = { build: '🔨', parts: '🧱', style: '🎨', learn: '📚' };
         let custom = null;
         for (const fn of peekers) { try { custom = fn(currentTab); } catch { custom = null; } if (custom) break; }
-        p.innerHTML = custom || `<span>${names[currentTab] || '🔨'}</span><span class="pk-main">${currentModel.stepKind === 'layers' ? 'Layer' : 'Step'} ${viewer.currentStep + 1} of ${viewer.maxLayer + 1}</span><span class="pk-sub">+${viewer.stepCount(viewer.currentStep)} pieces · ${pieceCount(currentModel)} in all</span>`;
+        p.innerHTML = custom || `<span class="pk-main">${currentModel.stepKind === 'layers' ? 'Layer' : 'Step'} ${viewer.currentStep + 1} of ${viewer.maxLayer + 1}</span><span class="pk-sub">+${viewer.stepCount(viewer.currentStep)} pieces · ${pieceCount(currentModel)} in all</span>`;
     }
 
     /* ── bill of materials ────────────────────────────────────── */
@@ -588,7 +613,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /* ── prompt handlers ──────────────────────────────────────── */
-    const forgeLabel = () => { if (window.studForge?.ai) { btnGenerate.textContent=engine==='design'?'Generate with AI':'QUICK BUILD'; return; } btnGenerate.innerHTML = promptInput.value.trim() === state.prompt && state.prompt ? `<span>🎲</span> RE-FORGE` : `<span>⚡</span> FORGE`; };
+    const forgeLabel = () => { if (window.studForge?.ai) { btnGenerate.textContent=engine==='design'?'Design it':'Quick build'; return; } btnGenerate.innerHTML = promptInput.value.trim() === state.prompt && state.prompt ? 'Try another' : 'Build it'; };
     function handleGenerate() {
         const query = promptInput.value.trim();
         if (!query) { promptInput.focus(); return; }
@@ -596,7 +621,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const same = query === state.prompt;
         const v = same ? state.variant + 1 : 0;
         btnGenerate.disabled = true;
-        btnGenerate.innerHTML = `<span class="spin-icon">⚙️</span> FORGING…`;
+        btnGenerate.innerHTML = 'Building…';
         setTimeout(() => {
             try { forge(query, v, same ? state.opts : {}); }
             finally { btnGenerate.disabled = false; forgeLabel(); }
@@ -624,12 +649,69 @@ document.addEventListener('DOMContentLoaded', () => {
         explodeSlider.style.setProperty('--fill', `${val * 100}%`);
         $('dock-explode').classList.toggle('on', val > 0);
         viewer.setExplode(val);
-        if (user) { window.studForgeAudio.playRatchetClick(); emit('explode', val); }
+        // The slider has three stops you can feel: together, half apart and fully apart.
+        const stop = DETENTS.includes(val) ? val : null;
+        if (user) {
+            if (stop === null ? !(Math.round(val * 50) % 5) : stop !== lastStop) window.studForgeAudio.playRatchetClick();
+            if (stop !== null && stop !== lastStop) navigator.vibrate?.(8);
+            emit('explode', val);
+        }
+        lastStop = stop;
     }
-    explodeSlider.addEventListener('input', (e) => setExplode(parseFloat(e.target.value), { user: true }));
+    const DETENTS = [0, .5, 1];
+    let lastStop = 0, sliding = false, explodeFrame = 0;
+    // Arrow keys keep every 2% step. Only a drag is pulled into a stop.
+    explodeSlider.addEventListener('pointerdown', () => { sliding = true; cancelAnimationFrame(explodeFrame); });
+    for (const name of ['pointerup', 'pointercancel', 'blur']) explodeSlider.addEventListener(name, () => { sliding = false; });
+    explodeSlider.addEventListener('input', (e) => {
+        const raw = parseFloat(e.target.value), near = sliding && DETENTS.find((d) => Math.abs(d - raw) <= .035);
+        setExplode(near === false || near === undefined ? raw : near, { user: true });
+    });
+    /** Open or close the model over 700ms. A new press, drag or step takes over from where it is. */
+    function animateExplode(target, { user = false, duration = 700 } = {}) {
+        cancelAnimationFrame(explodeFrame);
+        const from = viewer.explodeProgress || 0;
+        if (reducedMotion.matches || document.hidden) { setExplode(target, { user }); return; }
+        const start = performance.now();
+        const tick = (now) => {
+            const k = Math.min(1, Math.max(0, now - start) / duration);
+            const done = k >= 1;
+            setExplode(done ? target : from + (target - from) * (1 - (1 - k) ** 4), { user: user && done });
+            if (!done) explodeFrame = requestAnimationFrame(tick);
+            else if (!target) window.studForgeAudio.playBrickSnap();
+        };
+        explodeFrame = requestAnimationFrame(tick);
+    }
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+    // A kit opens finished. "Build it" swaps the dock over to its steps, and Done brings the finished model back.
+    let building = false;
+    function setBuilding(on) {
+        building = on;
+        body.classList.toggle('building', on);
+        $('build-it').hidden = on;
+        $('step-scrub').hidden = !on;
+        requestAnimationFrame(updateDockCover);
+    }
+    $('build-it').addEventListener('click', () => {
+        stopPlay();
+        cancelAnimationFrame(explodeFrame);
+        if (viewer.explodeProgress) setExplode(0);
+        goStep(0);
+        $('btn-next-step').focus({ preventScroll: true });
+    });
+    $('build-done').addEventListener('click', () => {
+        stopPlay();
+        const finished = viewer.currentStep >= viewer.maxLayer;
+        goStep(viewer.maxLayer);
+        setBuilding(false);
+        $('build-it').focus({ preventScroll: true });
+        if (finished) emit('built', currentModel);
+    });
     const goStep = (step) => {
-        step = Math.max(0, Math.min(viewer.maxLayer, step)); stepSlider.value = step; showStep(step); viewer.setStep(step);
+        step = Math.max(0, Math.min(viewer.maxLayer, step));
+        if (step < viewer.maxLayer && !building) setBuilding(true); stepSlider.value = step; showStep(step); viewer.setStep(step);
+        $('build-done').classList.toggle('dock-primary', step >= viewer.maxLayer);
         emit('step', step); paintPeek();
     };
     stepSlider.addEventListener('input', (e) => { stopPlay(); goStep(parseInt(e.target.value, 10)); });
@@ -657,14 +739,14 @@ document.addEventListener('DOMContentLoaded', () => {
     viewer.renderer.domElement.addEventListener('pointerdown', () => { for (const x of $('view-seg').children) x.classList.remove('on'); });
     $('btn-cam-reset').addEventListener('click', () => viewer.resetView());
     window.studForgeAudio.isMuted = store.get('studforge.audio') !== 'on';
-    const paintAudio = (muted) => { $('btn-audio').innerHTML = `<span class="mi-ico">${muted ? '🔇' : '🔊'}</span><span class="mi-text">${muted ? 'Sound off' : 'Sound on'}<small>${muted ? 'Click to turn on' : 'Click to mute'}</small></span>`; };
+    const paintAudio = (muted) => { $('btn-audio').innerHTML = `<span class="mi-text">${muted ? 'Turn sound on' : 'Turn sound off'}</span>`; };
     paintAudio(window.studForgeAudio.isMuted);
     $('btn-audio').addEventListener('click', () => {
         const muted = window.studForgeAudio.toggleMute();
         store.set('studforge.audio',muted?'off':'on');
         paintAudio(muted);
     });
-    $('btn-keys').addEventListener('click', () => toast('/ prompt · ← → steps · E explode · R reset · Esc close', 4200));
+    $('btn-keys').addEventListener('click', () => toast('← → steps · E explode · R reset · / new idea · Esc close', 4200));
 
     /* ── keyboard ─────────────────────────────────────────────── */
     document.addEventListener('keydown', (e) => {
@@ -683,19 +765,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.key === '/') { e.preventDefault(); openMake(); promptInput.focus(); promptInput.select(); }
         else if (e.key === 'ArrowLeft') { e.preventDefault(); stopPlay(); goStep(viewer.currentStep - 1); }
         else if (e.key === 'ArrowRight') { e.preventDefault(); stopPlay(); nextStep(); }
-        else if (e.key === 'e' || e.key === 'E') setExplode(parseFloat(explodeSlider.value) > 0 ? 0 : 0.6, { user: true });
+        else if (e.key === 'e' || e.key === 'E') animateExplode(parseFloat(explodeSlider.value) > 0 ? 0 : 1, { user: true });
         else if (e.key === 'r' || e.key === 'R') viewer.resetView();
     });
 
-    /* ── phone sheet: tab bar, handle drag ────────────────────── */
-    $('tabbar').addEventListener('click', (e) => {
-        const b = e.target.closest('.tb'); if (!b) return;
-        const tab = b.dataset.tab;
-        if (tab === 'make') { if (body.classList.contains('make-open')) closeMake(); else newDesign(); return; }
-        // Tapping the open tab again drops the sheet back to peek.
-        if (!body.classList.contains('make-open') && sheet !== 'peek' && tab === currentTab) { setSheet('peek'); return; }
-        showTab(tab);
-    });
+    /* ── phone sheet: handle drag ─────────────────────────────── */
     (() => {
         const grip = [$('sheet-handle'), $('sheet-peek')];
         let startY = 0, startH = 0, dragging = false, moved = false;
@@ -748,7 +822,7 @@ document.addEventListener('DOMContentLoaded', () => {
     modeButton.onclick = () => {
         const open = ctlDock.classList.toggle('expanded');
         modeButton.setAttribute('aria-expanded',String(open));
-        modeButton.textContent = open ? 'Less' : 'Tools';
+        modeButton.textContent = open ? 'Close' : 'View';
     };
     function placeControls() {
         // Phones: the views, parts layout and spin become the dock's tools row, and reset sits by the explode slider.
@@ -823,12 +897,12 @@ document.addEventListener('DOMContentLoaded', () => {
     /* ── exports ──────────────────────────────────────────────── */
     $('btn-copy-bom').addEventListener('click', () => {
         if (!currentModel) return;
-        let text = `📦 STUDFORGE PARTS MANIFEST: ${currentModel.name.toUpperCase()}\n${currentModel.description}\n`;
+        let text = `${currentModel.name} · parts list\n${currentModel.description}\n`;
         text += `Total Pieces: ${pieceCount(currentModel)} | Unique Elements: ${bomParts.length}\n\n[ ] QTY | ELEMENT | DESIGN ID | COLOR\n----------------------------------------------------\n`;
         for (const p of bomParts) text += `[ ] ${p.quantity.toString().padEnd(4)} | ${p.partName.padEnd(34)} | #${p.partId.padEnd(6)} | ${p.colorName}\n`;
-        text += `\nGenerated with StudForge 3D LEGO Idea Maker (https://tonytoubia.com/studforge) from the idea "${currentModel.prompt || currentModel.name}"`;
+        text += `\nMade with StudForge · https://www.tonytoubia.com/studforge`;
         const b = $('btn-copy-bom'), orig = b.innerHTML;
-        navigator.clipboard.writeText(text).then(() => { b.innerHTML = `✓ COPIED!`; setTimeout(() => { b.innerHTML = orig; }, 1800); }).catch(() => toast('Copy was blocked by the browser'));
+        navigator.clipboard.writeText(text).then(() => { b.textContent = 'Copied'; setTimeout(() => { b.innerHTML = orig; }, 1800); }).catch(() => toast('Copy was blocked by the browser'));
     });
     $('btn-export-xml').addEventListener('click', () => {
         if (!currentModel) return;
@@ -842,20 +916,34 @@ document.addEventListener('DOMContentLoaded', () => {
             setTimeout(() => URL.revokeObjectURL(url), 1000);
             return;
         }
-        let xml = `<?xml version="1.0" encoding="UTF-8"?>\n<INVENTORY>\n`;
-        for (const p of bomParts) xml += `  <ITEM>\n    <ITEMTYPE>P</ITEMTYPE>\n    <ITEMID>${p.partId}</ITEMID>\n    <COLOR>${p.blColorId}</COLOR>\n    <MINQTY>${p.quantity}</MINQTY>\n    <CONDITION>N</CONDITION>\n  </ITEM>\n`;
-        xml += `</INVENTORY>\n`;
-        const url = URL.createObjectURL(new Blob([xml], { type: 'application/xml' }));
+        const url = URL.createObjectURL(new Blob([bricklinkXML(bomParts)], { type: 'application/xml' }));
         const a = document.createElement('a'); a.href = url; a.download = `StudForge_${currentModel.id}_BrickLink.xml`; a.click();
         URL.revokeObjectURL(url);
     });
+    /** A BrickLink wanted list, for the whole model or only the brick indexes in `only`. */
+    function wantedList(only) {
+        if (!only) return bricklinkXML(bomParts);
+        const counts = new Map();
+        currentModel.bricks.forEach((b, i) => {
+            if (b.segment || !only.has(i)) return;
+            const key = `${b.partId}_${b.color}`;
+            counts.set(key, (counts.get(key) || 0) + 1);
+        });
+        return bricklinkXML(bomParts.filter((p) => counts.has(`${p.partId}_${p.colorKey}`)).map((p) => ({ ...p, quantity: counts.get(`${p.partId}_${p.colorKey}`) })));
+    }
+    function bricklinkXML(parts) {
+        let xml = `<?xml version="1.0" encoding="UTF-8"?>\n<INVENTORY>\n`;
+        for (const p of parts) xml += `  <ITEM>\n    <ITEMTYPE>P</ITEMTYPE>\n    <ITEMID>${p.partId}</ITEMID>\n    <COLOR>${p.blColorId}</COLOR>\n    <MINQTY>${p.quantity}</MINQTY>\n    <CONDITION>N</CONDITION>\n  </ITEM>\n`;
+        return `${xml}</INVENTORY>\n`;
+    }
     $('btn-print-card').addEventListener('click', () => { if (!emit('print')) window.print(); });
 
     /* ── the platform object, then start ──────────────────────── */
     window.studForge = {
         viewer, pieceImages, inspectPiece: enlargePiece, generator, forge, reforge, on, emit, registerPanel, dock, widget, showPanel, showTab, goStep, stopPlay, state,
-        addSource, showSource, openMake, closeMake, openHome, closeHome, get isHome() { return homeOpen; }, registerEngine, setEngine, shareItem, headerAction, summarySlot, toast, isPhone,
-        setExplode: (v, options) => setExplode(v, { user: !options?.silent }),
+        wantedList, addSource, showSource, openMake, closeMake, openHome, closeHome, get isHome() { return homeOpen; }, registerEngine, setEngine, shareItem, headerAction, summarySlot, toast, isPhone,
+        setExplode: (v, options) => { cancelAnimationFrame(explodeFrame); setExplode(v, { user: !options?.silent }); },
+        animateExplode, get building() { return building; },
         /** fn(tab) → HTML for the phone sheet's peek line, or null to pass. The first non-null answer wins; all null → the default step line. */
         setPeek(fn) { if (fn && !peekers.includes(fn)) peekers.push(fn); paintPeek(); },
         get engine() { return engines[engine] ? engine : 'quick'; },

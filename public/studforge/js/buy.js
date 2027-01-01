@@ -185,26 +185,26 @@
     /* ── UI ─────────────────────────────────────────────────────────── */
     const css = `
 .${PRE}-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.${PRE}-k { font-family: var(--font-heading); font-size: 9px; letter-spacing: 1.2px; color: var(--text-muted); font-weight: 700; margin-bottom: 5px; }
+.${PRE}-k { font-family: var(--font-heading); font-size: 12px; letter-spacing: 1.2px; color: var(--text-muted); font-weight: 700; margin-bottom: 5px; }
 .${PRE}-total { font-family: var(--font-heading); font-size: 26px; font-weight: 900; color: var(--lego-yellow); line-height: 1; letter-spacing: 0.5px; white-space: nowrap; }
 .${PRE}-pcs { text-align: right; flex: none; }
 .${PRE}-pcs b { display: block; font-family: var(--font-mono); font-size: 17px; font-weight: 700; color: #fff; line-height: 1.1; }
-.${PRE}-pcs span { font-family: var(--font-heading); font-size: 8px; letter-spacing: 1px; color: var(--text-muted); font-weight: 700; }
-.${PRE}-range { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); margin-top: 7px; line-height: 1.5; }
-.${PRE}-ownnote { font-family: var(--font-mono); font-size: 10px; color: #7ee787; margin-top: 3px; }
+.${PRE}-pcs span { font-family: var(--font-heading); font-size: 12px; letter-spacing: 1px; color: var(--text-muted); font-weight: 700; }
+.${PRE}-range { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-top: 7px; line-height: 1.5; }
+.${PRE}-ownnote { font-family: var(--font-mono); font-size: 12px; color: #7ee787; margin-top: 3px; }
 .${PRE}-note { font-size: 12px; color: var(--text-muted); margin: 6px 0 0; line-height: 1.4; }
-.${PRE}-note code { font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary); background: rgba(255,255,255,0.06); padding: 0 4px; border-radius: 3px; }
+.${PRE}-note code { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); background: rgba(255,255,255,0.06); padding: 0 4px; border-radius: 3px; }
 .${PRE}-block { margin-top: 12px; }
 .${PRE}-toggle { width: 100%; display: flex; align-items: center; gap: 8px; padding: 0 10px; min-height: 34px; border-radius: 7px; border: 1px solid var(--border-main); background: rgba(255,255,255,0.03); color: var(--text-primary); font-family: var(--font-body); font-size: 14px; font-weight: 700; cursor: pointer; text-align: left; }
 .${PRE}-toggle:hover, .${PRE}-toggle[aria-expanded="true"] { border-color: rgba(242,205,55,0.45); }
 .${PRE}-toggle .t-main { flex: 1; min-width: 0; }
-.${PRE}-toggle .t-badge { font-family: var(--font-mono); font-size: 10px; color: #7ee787; white-space: nowrap; }
-.${PRE}-toggle .t-car { font-size: 9px; color: var(--text-muted); transition: transform 0.15s ease; }
+.${PRE}-toggle .t-badge { font-family: var(--font-mono); font-size: 12px; color: #7ee787; white-space: nowrap; }
+.${PRE}-toggle .t-car { font-size: 12px; color: var(--text-muted); transition: transform 0.15s ease; }
 .${PRE}-toggle[aria-expanded="true"] .t-car { transform: rotate(180deg); }
 .${PRE}-own { padding: 2px 0 0; }
 .${PRE}-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-.${PRE}-row .action-btn { width: auto; flex: 1 1 auto; padding: 0 10px; min-height: 32px; font-size: 10px; }
-.${PRE}-status { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); margin-top: 6px; line-height: 1.5; }
+.${PRE}-row .action-btn { width: auto; flex: 1 1 auto; padding: 0 10px; min-height: 32px; font-size: 12px; }
+.${PRE}-status { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-top: 6px; line-height: 1.5; }
 .${PRE}-status:empty { display: none; }
 .${PRE}-status .bad { color: #f87171; }
 .${PRE}-ta { width: 100%; min-height: 84px; resize: vertical; box-sizing: border-box; background: rgba(9, 12, 19, 0.6); color: var(--text-primary); border: 1px solid var(--border-main); border-radius: 7px; padding: 8px; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; margin-top: 8px; }
@@ -212,36 +212,36 @@
 .${PRE}-tip { display: flex; flex-direction: column; gap: 6px; }
 .${PRE}-tip-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .${PRE}-tip-h .${PRE}-k { margin: 0; }
-.${PRE}-undo { background: none; border: 1px solid var(--border-main); color: var(--text-secondary); border-radius: 6px; min-height: 26px; padding: 0 9px; font-family: var(--font-heading); font-size: 9px; font-weight: 700; letter-spacing: 0.8px; cursor: pointer; }
+.${PRE}-undo { background: none; border: 1px solid var(--border-main); color: var(--text-secondary); border-radius: 6px; min-height: 26px; padding: 0 9px; font-family: var(--font-heading); font-size: 12px; font-weight: 700; letter-spacing: 0.8px; cursor: pointer; }
 .${PRE}-undo:hover { color: #fff; border-color: var(--lego-yellow); }
 .${PRE}-dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3); display: inline-block; flex-shrink: 0; }
 .${PRE}-swap { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 10px; border: 1px solid rgba(126,231,135,0.22); border-radius: 7px; background: rgba(126,231,135,0.05); }
 .${PRE}-swap-info { flex: 1; min-width: 0; }
 .${PRE}-swap-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 13px; font-weight: 600; color: #e2e8f0; }
 .${PRE}-swap-colors span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.${PRE}-swap-meta { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.${PRE}-swap-meta { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .${PRE}-swap-meta b { color: #7ee787; font-weight: 700; }
-.${PRE}-swap .action-btn { width: auto; padding: 0 12px; min-height: 30px; font-size: 10px; flex-shrink: 0; }
+.${PRE}-swap .action-btn { width: auto; padding: 0 12px; min-height: 30px; font-size: 12px; flex-shrink: 0; }
 .${PRE}-empty { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
 .${PRE}-bd { margin-top: 12px; border-top: 1px solid var(--border-main); }
 .${PRE}-bd > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 34px; padding-top: 8px; }
 .${PRE}-bd > summary::-webkit-details-marker { display: none; }
 .${PRE}-bd > summary .${PRE}-k { margin: 0; flex: 1; }
-.${PRE}-bd > summary small { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); }
-.${PRE}-bd > summary i { font-style: normal; font-size: 9px; color: var(--text-muted); transition: transform 0.15s ease; }
+.${PRE}-bd > summary small { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
+.${PRE}-bd > summary i { font-style: normal; font-size: 12px; color: var(--text-muted); transition: transform 0.15s ease; }
 .${PRE}-bd[open] > summary i { transform: rotate(180deg); }
 .${PRE}-bd > summary:hover .${PRE}-k { color: #fff; }
 .${PRE}-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 2px; table-layout: fixed; }
-.${PRE}-table th { text-align: left; font-family: var(--font-heading); font-size: 8px; letter-spacing: 0.5px; color: var(--text-muted); padding: 4px 4px; border-bottom: 1px solid var(--border-main); }
+.${PRE}-table th { text-align: left; font-family: var(--font-heading); font-size: 12px; letter-spacing: 0.5px; color: var(--text-muted); padding: 4px 4px; border-bottom: 1px solid var(--border-main); }
 .${PRE}-table th:first-child { width: auto; } .${PRE}-table th.num { width: 52px; } .${PRE}-table th.q { width: 40px; }
 .${PRE}-table td { padding: 5px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.04); vertical-align: top; }
 .${PRE}-table .num { text-align: right; font-family: var(--font-mono); white-space: nowrap; }
 .${PRE}-table .line { color: #fff; font-weight: 700; }
 .${PRE}-table tr.owned td { opacity: 0.4; }
 .${PRE}-pn { color: #e2e8f0; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.${PRE}-pc { font-family: var(--font-mono); font-size: 9px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; }
+.${PRE}-pc { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; }
 .${PRE}-pc i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); display: inline-block; flex: none; }
-.${PRE}-src { font-size: 11px; color: var(--text-muted); margin-top: 8px; line-height: 1.4; }
+.${PRE}-src { font-size: 12px; color: var(--text-muted); margin-top: 8px; line-height: 1.4; }
 /* the header summary's price */
 .${PRE}-price { color: var(--lego-yellow); cursor: pointer; border-radius: 4px; }
 .${PRE}-price:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -249,7 +249,7 @@
 /* the parts table: owned rows fade, partial rows say what is still needed */
 #bom-table-body tr.${PRE}-owned td { opacity: 0.45; }
 #bom-table-body tr.${PRE}-owned .part-name { text-decoration: line-through; }
-.${PRE}-tag { display: block; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.3px; margin-top: 3px; color: #7ee787; white-space: nowrap; }
+.${PRE}-tag { display: block; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.3px; margin-top: 3px; color: #7ee787; white-space: nowrap; }
 .${PRE}-tag.partial { color: var(--lego-yellow); }
 #panel-buy { background: linear-gradient(180deg, rgba(242,205,55,0.035), transparent 70%); }
 `;
@@ -280,18 +280,18 @@
 <div class="${PRE}-range" id="${PRE}-range"></div>
 <div class="${PRE}-ownnote" id="${PRE}-ownnote" hidden></div>
 <div class="${PRE}-block">
-  <button class="${PRE}-toggle" id="${PRE}-own-toggle" type="button" aria-expanded="false" aria-controls="${PRE}-own"><span>🧱</span><span class="t-main">Try a manual inventory</span><span class="t-badge" id="${PRE}-own-badge"></span><span class="t-car">▾</span></button>
-  <button class="action-btn secondary" id="${PRE}-use-vault" type="button" hidden>Use My Brick Vault</button>
+  <button class="${PRE}-toggle" id="${PRE}-own-toggle" type="button" aria-expanded="false" aria-controls="${PRE}-own"><span class="t-main">Try a manual inventory</span><span class="t-badge" id="${PRE}-own-badge"></span><span class="t-car">▾</span></button>
+  <button class="action-btn secondary" id="${PRE}-use-vault" type="button" hidden>Use my Vault</button>
   <div class="${PRE}-own" id="${PRE}-own" hidden>
     <p class="${PRE}-note">One per line, like <code>10 x 3001 red</code> or <code>2x4 brick red 10</code>, or paste a copied parts list. No colour means any colour.</p>
     <textarea class="${PRE}-ta" id="${PRE}-ta" placeholder="10 x 3001 red&#10;2x4 plate 6&#10;3024 white 20" spellcheck="false" aria-label="Bricks you own"></textarea>
-    <div class="${PRE}-row"><button class="action-btn primary" id="${PRE}-save" type="button">✓ Count what I own</button><button class="action-btn tertiary" id="${PRE}-clear" type="button">Clear</button></div>
+    <div class="${PRE}-row"><button class="action-btn primary" id="${PRE}-save" type="button">Count what I own</button><button class="action-btn tertiary" id="${PRE}-clear" type="button">Clear</button></div>
     <div class="${PRE}-status" id="${PRE}-status"></div>
-    <div class="${PRE}-row"><button class="action-btn secondary" id="${PRE}-copy" type="button">📋 Copy what I still need</button></div>
+    <div class="${PRE}-row"><button class="action-btn secondary" id="${PRE}-copy" type="button">Copy what I still need</button></div>
   </div>
 </div>
 <div class="${PRE}-block ${PRE}-tip" id="${PRE}-tip">
-  <div class="${PRE}-tip-h"><div class="${PRE}-k">💸 CHEAPER COLOURS</div><button class="${PRE}-undo" id="${PRE}-undo" type="button" hidden>↩ UNDO SWAP</button></div>
+  <div class="${PRE}-tip-h"><div class="${PRE}-k">Cheaper colors</div><button class="${PRE}-undo" id="${PRE}-undo" type="button" hidden>↩ UNDO SWAP</button></div>
   <div id="${PRE}-swaps"><div class="${PRE}-empty">Checking for pricey colours…</div></div>
 </div>
 <details class="${PRE}-bd" id="${PRE}-bd">
@@ -358,7 +358,7 @@
                 if (!r || !r.owned) continue;
                 const cell = tr.querySelector('td.text-right') || tr.lastElementChild;
                 const tag = document.createElement('span');
-                if (r.need === 0) { tr.classList.add(`${PRE}-owned`); tag.className = `${PRE}-tag`; tag.textContent = '✓ OWNED'; }
+                if (r.need === 0) { tr.classList.add(`${PRE}-owned`); tag.className = `${PRE}-tag`; tag.textContent = 'Owned'; }
                 else { tag.className = `${PRE}-tag partial`; tag.textContent = `${r.need} needed / ${r.owned} owned`; }
                 cell.appendChild(tag);
             }
@@ -400,13 +400,13 @@
             const m = sf.model; if (!m || !est) return '';
             const rows = est.rows.filter((r) => r.need > 0).sort((a, b) => b.need - a.need);
             const need = rows.reduce((n, r) => n + r.need, 0);
-            let text = `📦 STUDFORGE MISSING PARTS: ${m.name.toUpperCase()}\n${m.description}\n`;
+            let text = `${m.name} · parts still needed\n${m.description}\n`;
             text += `Still Needed: ${need} of ${est.pieces} pieces | Unique Elements: ${rows.length} | Est. ≈ ${money(est.total)}\n\n[ ] QTY | ELEMENT | DESIGN ID | COLOR\n----------------------------------------------------\n`;
             for (const r of rows) text += `[ ] ${String(r.need).padEnd(4)} | ${r.partName.padEnd(34)} | #${r.partId.padEnd(6)} | ${r.colorName}\n`;
             text += `\nGenerated with StudForge 3D LEGO Idea Maker (https://tonytoubia.com/studforge) from the idea "${m.prompt || m.name}"`;
             return text;
         }
-        $('copy').addEventListener('click', () => { const b = $('copy'); copyText(missingText()).then(() => { flash(b, '✓ Copied'); if (sf.toast) sf.toast('Missing parts copied'); }, () => flash(b, '✗ Copy blocked')); });
+        $('copy').addEventListener('click', () => { const b = $('copy'); copyText(missingText()).then(() => { flash(b, 'Copied'); if (sf.toast) sf.toast('Missing parts copied'); }, () => flash(b, '✗ Copy blocked')); });
 
         /* cheaper colours: dry-run the forge with each swap to price the real saving */
         const mergedOpts = (patch) => {

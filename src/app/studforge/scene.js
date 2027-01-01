@@ -2,6 +2,7 @@ import { paintDecal } from '../../../public/studforge/js/kc-decal.js';
 import { printGeometries } from './prints.js';
 import { hinges } from './hinges.js';
 import { createJourney } from './journey.js';
+import { looseness } from './hero.js';
 import * as T from '../../../public/studforge/vendor/three.module.js';
 import {
   matchPieces,
@@ -226,6 +227,7 @@ function shadow() {
 
 export function batchWriter(scene, decal = paintDecal) {
   const meshes = {},
+    owners = {},
     paint = new T.Color(),
     m = new T.Matrix4(),
     stud = new T.Matrix4();
@@ -277,14 +279,17 @@ export function batchWriter(scene, decal = paintDecal) {
     mesh.castShadow = mesh.receiveShadow && !['tube', 'post'].includes(name);
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     meshes[name] = mesh;
+    owners[name] = [];
     scene.add(mesh);
   }
+  let current = null;
   function put(shape, matrix, w, h, d, c) {
     const mesh = meshes[shape];
     if (!mesh) throw new Error('Unknown story geometry: ' + shape);
     if (mesh.count >= mesh.instanceMatrix.count)
       throw new Error('Story instance limit exceeded for ' + shape);
     const idx = mesh.count++;
+    owners[shape][idx] = current;
     m.copy(matrix);
     const e = m.elements;
     for (let j = 0; j < 3; j++) {
@@ -355,7 +360,12 @@ export function batchWriter(scene, decal = paintDecal) {
     begin() {
       for (const mesh of Object.values(meshes)) mesh.count = 0;
     },
+    /** The part drawn by one instance, for picking. */
+    owner(mesh, index) {
+      return owners[mesh.name]?.[index] ?? null;
+    },
     piece(matrix, part) {
+      current = part;
       const { w, h, d, c, shape, studs } = part;
       if (shape === 'singleFinger' || shape === 'dualFinger') return put(shape, matrix, 1, 1, 1, c);
       if (shape === 'tire') return wheel(matrix, w, h, c);
@@ -494,8 +504,22 @@ export function createScene(canvas, lightweight = false) {
   floor.position.z = -14;
   scene.add(floor);
   const batch = batchWriter(scene);
-  const drawModels = storyModels(batch, floor);
+  const car = new Map();
+  const drawModels = storyModels(batch, floor, car);
+  const ray = new T.Raycaster(),
+    aim = new T.Vector2();
   return {
+    // x and y run from -1 to 1 across the canvas, y up.
+    pick(x, y) {
+      ray.setFromCamera(aim.set(x, y), camera);
+      const meshes = scene.children.filter((m) => m.isInstancedMesh && m.visible && m.name !== 'missing');
+      for (const m of meshes) m.boundingSphere = null;
+      for (const hit of ray.intersectObjects(meshes, false)) {
+        const part = batch.owner(hit.object, hit.instanceId);
+        if (part && car.has(part)) return { part, index: car.get(part) };
+      }
+      return null;
+    },
     /** @param {Parameters<typeof drawModels>[3]} demo */
     draw(p, mouseX = 0, mouseY = 0, demo = null) {
       drawModels(p, mouseX, mouseY, demo);
@@ -521,13 +545,18 @@ export function createScene(canvas, lightweight = false) {
 }
 
 // Exercise the same complete draw path in regression tests without a GPU.
-export function storyModels(batch, floor) {
+export function storyModels(batch, floor, pickable = null) {
   const car = racer(),
     bin = storage();
   const kits = [car, rocket(), robot(), castle(), plane()];
   const rand = random(178);
   const seeds = Array.from({ length: 256 }, () => Array.from({ length: 7 }, () => rand()));
   const journey = createJourney(car, kits[4], loose);
+  // The blue engine cover is the one piece the builder is short of.
+  const cover = car.find((p) => p.w === 4 && p.h > 1);
+  const blueCover = { ...cover, c: blue };
+  const coverSocket = { ...cover, shape: 'missing', studs: false, c: 0xffffff };
+  car.forEach((p, i) => pickable?.set(p === cover ? blueCover : p, i));
   const group = new T.Matrix4(),
     local = new T.Matrix4(),
     pos = point(),
@@ -580,6 +609,49 @@ export function storyModels(batch, floor) {
     }
     return local.premultiply(matrix);
   }
+  // While the car is apart, the brick under the pointer grows a little.
+  function drawHero(demo, mouseX, mouseY, hold) {
+    const [rx, ry, rz, zoom] = rotations[0];
+    const k = Math.max(0, demo.explode) * hold;
+    const open = looseness(k, 0);
+    transform(group, 0, 4.23 - open * 0.5, 0, rx + mouseY * 0.08 + demo.pitch * hold, ry + mouseX * 0.15 + demo.yaw * hold, rz,
+      zoom * (1 - 0.27 * open));
+    const away = demo.missing ?? 0;
+    for (const [i, piece] of car.entries()) {
+      const t = looseness(k, 1 - piece.order);
+      const clear = piece.host ? 2.2 : 1.3;
+      transform(
+        local,
+        piece.x * (1 + 0.2 * t),
+        piece.y + t * ((piece.y + 1.4) * 1.3 + piece.order * 0.6 - 3.1),
+        piece.z * (1 + (clear - 1) * t),
+        ...piece.rot,
+        i === demo.focus && open > 0.5 ? 1.16 : 1,
+      );
+      if (piece !== cover) {
+        batch.piece(local.premultiply(group), piece);
+        continue;
+      }
+      if (!away) {
+        batch.piece(local.premultiply(group), k > 0.3 || demo.found ? blueCover : cover);
+        continue;
+      }
+      local.premultiply(group);
+      batch.piece(local, coverSocket);
+      if (away >= 1) continue;
+      // Found: the brick rises out of the bin and drops onto its studs.
+      local.decompose(pos, quat, scale);
+      const t2 = smooth(away);
+      batch.piece(
+        local.compose(
+          pos.set(mix(pos.x, 0, t2), mix(pos.y, -4.6, t2) + Math.sin(pi * t2) * 3.4, mix(pos.z, 5, t2)),
+          quat,
+          scale,
+        ),
+        blueCover,
+      );
+    }
+  }
   function free(piece) {
     return piece.host?.fit ? 0.09 : 0.17 + 0.12 * (1 - piece.order);
   }
@@ -619,8 +691,9 @@ export function storyModels(batch, floor) {
     transform(group, x, y, 0, rx, ry, 0, scale);
     bin.forEach(solid);
   }
-  /** @param {{frame:number, yaw:number, pitch:number, explode:number, step:number, roof:number, hinge?:number, fullStand?:boolean} | null} demo */
+  /** @param {{frame:number, yaw:number, pitch:number, explode:number, step:number, roof:number, hinge?:number, fullStand?:boolean, missing?:number, found?:boolean, focus?:number} | null} demo */
   function draw(p, mouseX = 0, mouseY = 0, demo = null) {
+    const hero = demo?.frame === 0 && p < 0.12;
     batch.begin();
     floor.visible = false;
     if (p >= 4) journey(p, mouseX, mouseY, batch.piece, drawBin, demo);
@@ -635,11 +708,12 @@ export function storyModels(batch, floor) {
       const previous = Math.min(kits.length - 1, Math.floor(p));
       const transition = transitions[previous];
       const shared = previous === kit ? transition?.usedFrom : transition?.usedTo;
-      if (transition) moveShared(previous, p - previous, mouseX, mouseY);
+      if (transition && !hero) moveShared(previous, p - previous, mouseX, mouseY);
       const [rx, ry, rz, zoom] = rotations[kit];
       transform(group, 0, 4.23, 0, rx + mouseY * 0.08, ry + mouseX * 0.15, rz, zoom);
       const goal = point();
-      kits[kit].forEach((piece, i) => {
+      if (hero) drawHero(demo, mouseX, mouseY, 1 - between(p, 0, 0.12));
+      else kits[kit].forEach((piece, i) => {
         if (shared?.has(i)) return;
         const [a, b, c, e, f, g] = seeds[i];
         const t = between(delta, free(piece), 0.425 + 0.074 * b);

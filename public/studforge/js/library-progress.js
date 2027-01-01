@@ -19,7 +19,7 @@
             panel.body.innerHTML = `<p class="sfref-hint">${noun} ${step + 1} of ${sf.viewer.maxLayer + 1} · saved on this device.</p>`
                 + (model.reference.missing?.length ? `<p class="sfref-hint">Source omissions: ${esc(model.reference.missing.join(', ').toLowerCase())}. This checklist covers the community recreation.</p>` : '')
                 + (model.stepKind === 'layers' ? '<p class="sfref-hint">These are inspection layers. Use the original instructions for assembly.</p>' : '<p class="sfref-hint">These steps follow the community model. The order and numbering may differ from LEGO’s instructions.</p>')
-                + '<div class="sfref-row"><button type="button" class="action-btn secondary" data-progress="start">⏮ START OVER</button><button type="button" class="action-btn secondary" data-progress="full">SHOW ALL</button></div>'
+                + '<div class="sfref-row"><button type="button" class="action-btn secondary" data-progress="start">Start over</button><button type="button" class="action-btn secondary" data-progress="full">Show all</button></div>'
                 + rows.map(b => {
                     const key = `${step}|${b.partId}|${b.color}`;
                     const info = window.BrickBuilder.partInfo(b.geometryId || b.partId);

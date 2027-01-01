@@ -1,6 +1,6 @@
 // Only match confirmed catalog identifiers. The returned plan is private and
 // ephemeral. No bin names or stock IDs are part of the published request.
-import { requested, countOwned } from './market-core.mjs?v=2';
+import { requested, countOwned } from './market-core.mjs?v=6';
 
 export function demand(source, details) {
     switch (source.ref.kind) {

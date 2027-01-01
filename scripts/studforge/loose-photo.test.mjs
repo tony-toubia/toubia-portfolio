@@ -83,6 +83,15 @@ test('light pieces on dark, round shapes, dust and clipped edges',()=>{
     assert.deepEqual(findPieces(tray()).pieces,[]);
     assert.deepEqual(suggest({manual:true}),[]);
 });
+test('only a clear outline and color count as a sure match',()=>{
+    const {pieces}=findPieces(tray([[90,125,144,72,red],[300,125,72,72,blue]]));
+    const big=pieces.find(p=>p.long>100);
+    assert.equal(suggest.sure(big,36),'p:3001:4');
+    assert.equal(suggest.sure(big,null),null);
+    assert.equal(suggest.sure({...big,manual:true},36),null);
+    assert.equal(suggest.sure({...big,clipped:true},36),null);
+    assert.equal(suggest.sure({...big,rgb:[128,90,90]},36),null);
+});
 test('ambiguous clusters need manual correction and a crowded tray is flagged',()=>{
     const {pieces}=findPieces(tray([[155,125,160,32,blue],[91,182,32,130,blue]]));
     assert.equal(pieces.length,1);

@@ -1,6 +1,7 @@
-import { splitPiece, findPieces, estimatePitch, calibrate, ranker, scaleOptions, scanRows } from './loose-photo-core.mjs?v=3';
+import { cameraReady, startCamera } from './scan-camera.mjs?v=1';
+import { splitPiece, findPieces, estimatePitch, calibrate, ranker, scaleOptions, scanRows } from './loose-photo-core.mjs?v=4';
 
-export {kitScan,countScan} from './loose-photo-core.mjs?v=2';
+export {kitScan,countScan} from './loose-photo-core.mjs?v=4';
 
 async function decode(file) {
     if (!file || file.size>25*1024*1024 || !/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type))
@@ -38,7 +39,7 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
     const available=key=>!kit || (kit.remaining.get(key)||0)>tray.pieces.filter(p=>p.key===key).length;
     const target=kit?esc(kit.title)+' · '+esc(label):esc(label);
     let firstCut,undoCut;
-    let tray,at=0,scale,anchor,summary=false,bin='',condition='used',adding=false,query='',pageSize=8;
+    let tray,at=0,scale,anchor,summary=false,bin='',condition='used',adding=false,query='',pageSize=8,sure=new Map();
     const btn=(act,name,arg='',primary=false)=>button('scan-'+act,name,arg,primary?'stock-primary':'');
     const pending=p=>!p.key&&!p.skip;
     const total=()=>tray.pieces.filter(p=>p.key).length;
@@ -46,15 +47,20 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
     const discard=()=>!dirty() || confirm('Discard the pieces you confirmed in this photo?');
     function clear() {
         if (tray) tray.canvas.width=0;
-        tray=null;firstCut=undoCut=null;at=0;scale=anchor=null;summary=adding=false;query=bin='';condition='used';pageSize=8;
+        tray=null;sure=new Map();firstCut=undoCut=null;at=0;scale=anchor=null;summary=adding=false;query=bin='';condition='used';pageSize=8;
     }
     function capture() {
         return `<section class="scan-start">
-            <div><small>PHOTO SCAN · ${kit?'KIT CHECK':'LOOSE PARTS'}</small><h3>${kit?'Scan uncounted parts':'Scan your pieces'}</h3>
+            <div><div class="scan-live" id="scan-live" hidden>
+                <video playsinline muted aria-label="Camera"></video><canvas aria-hidden="true"></canvas>
+                <i class="scan-corners" aria-hidden="true"></i>
+                <p data-tip role="status">Starting the camera…</p>
+                <button type="button" class="scan-shutter" data-shutter aria-label="Take photo"></button></div>
+            <h3>${kit?'Scan uncounted parts':'Scan your bricks'}</h3>
             ${kit?'<p>'+esc(kit.title)+'. Only use pieces you haven’t counted yet. Check figures separately.</p>':''}
-            <p>Use a plain sheet in soft light. Pieces can touch, but keep them in one layer. Take a photo from above, then check each suggested match.</p>
+            <p>Spread them on a plain sheet, studs up, in one layer. Then hold your camera straight above.</p>
             <div class="scan-guide" aria-hidden="true">${[8,2,4,2,6].map((n,i)=>`<span class="piece-${i}">${'<i></i>'.repeat(n)}</span>`).join('')}</div>
-            <div class="stock-actions">${btn('camera','Take photo','',true)}${btn('file','Choose photo')}</div>
+            <div class="stock-actions">${cameraReady()?btn('live','Open camera','',true):''}${btn('camera','Take photo','',!cameraReady())}${btn('file','Choose photo')}</div>
             <input id="scan-camera" type="file" accept="image/*" capture="environment" hidden>
             <input id="scan-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden>
             </div><div><details><summary>Photo tips</summary>${hint}</details>
@@ -93,7 +99,7 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
             ${!adding && undoCut && undoCut.parts.every(pending)?btn('undo-split','Undo split'):''}
             ${left===0&&count?btn('summary','Review '+count+' pieces','',true):''}</div>
             </div>
-            ${p?`<section class="scan-detail">
+            ${sure.size?confident():p?`<section class="scan-detail">
             <div class="scan-status"><div class="scan-arrows"><button type="button" aria-label="Previous piece" data-act="scan-previous">←</button><b>Piece ${at+1} / ${pieces.length}</b><button type="button" aria-label="Next piece" data-act="scan-next">→</button></div>
             ${btn('skip',p.skip?'Restore':'Skip')}</div>
             ${btn('tray','↑ View whole photo')}
@@ -104,10 +110,60 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
             <label>Search by part number or color<input id="scan-search" autocomplete="off" type="search" value="${esc(query)}" placeholder="Try 3001 red or plate 1 x 2"></label>
             <div id="scan-results">${matches()}</div>
             <div id="scan-guesses" ${query.trim()?'hidden':''}>
-            ${choices.length?`<small>${choices[0].size} studs · ${p.grid && p.size==null?'Repeating stud pattern. ':'Estimated footprint. '}Check height and color.</small>${choices.map(c=>option(c.key)).join('')}`:
+            ${choices.length?`<div class="scan-guess"><p>Is this the one?</p>${itemLabel(choices[0].key)}
+                <div class="stock-actions">${btn('choose','Yes',choices[0].key,true)}${btn('change','Change')}${btn('skip','Skip')}</div>
+                <small>${choices[0].size} studs across. Check the height and color.</small></div>
+                <div id="scan-others" hidden>${choices.slice(1).map(c=>option(c.key)).join('')||'<p>No other close match. Search above by part number or color.</p>'}</div>`:
                 '<p>No reliable suggestion. Search the catalog, skip this piece or try another photo.</p>'}
             </div>`:''}
             </section>`:''}</div>`;
+    }
+    /** Clear matches are confirmed together. Anything doubtful still gets its own card. */
+    function confident() {
+        const groups=new Map();
+        for(const [i,key] of sure) groups.set(key,(groups.get(key)||[]).concat(i));
+        return `<section class="scan-detail scan-sure"><h3>${sure.size} clear ${sure.size===1?'match':'matches'}</h3>
+            <p>Look for the wrong height or color. A plate and a brick look the same from above.</p>
+            ${[...groups].map(([key,list])=>`<div class="scan-option">${itemLabel(key)}<strong>× ${list.length}</strong>${btn('unsure','Not sure',key)}</div>`).join('')}
+            <div class="stock-actions">${btn('confirm-all','Confirm '+(sure.size===1?'this one':'all '+sure.size),'',true)}${btn('one-by-one','Check one by one')}</div></section>`;
+    }
+    /** A confirmed brick drops into the running count. Decoration only, and skipped for reduced motion. */
+    function toBin(from) {
+        const to=view.querySelector('.scan-status b');
+        if(!from||!to||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const end=to.getBoundingClientRect(),piece=from.picture;
+        piece.className='scan-flying';
+        Object.assign(piece.style,{left:from.box.left+'px',top:from.box.top+'px',width:from.box.width+'px',height:from.box.height+'px'});
+        view.append(piece);
+        piece.animate([{transform:'none',opacity:1},{transform:`translate(${end.left+20-from.box.left}px,${end.top-from.box.top}px) scale(.18)`,opacity:.3}],
+            {duration:280,easing:'cubic-bezier(.32,.72,0,1)'}).finished.catch(()=>{}).finally(()=>piece.remove());
+    }
+    function cropPicture() {
+        const crop=view.querySelector('#scan-detail');
+        if(!crop) return null;
+        const picture=document.createElement('canvas');
+        picture.width=crop.width;picture.height=crop.height;
+        picture.getContext('2d').drawImage(crop,0,0);
+        return {picture,box:crop.getBoundingClientRect()};
+    }
+    async function live() {
+        const box=view.querySelector('#scan-live');
+        if(!box) return;
+        const ok=await startCamera(box,file=>run(()=>load(file)));
+        if(!ok && box.isConnected) {
+            box.hidden=true;
+            view.querySelector('[data-act="scan-live"]')?.remove();
+            view.querySelector('[data-act="scan-camera"]')?.classList.add('stock-primary');
+            say('No camera available here. Take or choose a photo instead.');
+        } else if(ok && box.isConnected) {
+            box.closest('.scan-start').classList.add('on');
+            box.scrollIntoView({block:'nearest'});
+        }
+    }
+    const run=async task=>{ try { await task(); } catch(error) { say(error.message,true); } };
+    /** Phones go straight to the camera. A desktop webcam rarely looks at a table, so it waits for a tap. */
+    function mounted() {
+        if(!tray && cameraReady() && matchMedia('(pointer:coarse)').matches) live();
     }
     function finalReview() {
         const rows=scanRows(tray.pieces,bin,condition,catalog);
@@ -151,10 +207,17 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
             throw Error('You already added pieces from this photo. Choose a different photo or undo the batch.');
         }
         clear();tray=result;scale=estimatePitch(tray.pieces);
-        say();refresh();view.scrollTop=0;
+        const left=new Map();
+        tray.pieces.forEach((p,i)=>{
+            const key=suggest.sure(p,scale,k=>available(k)&&(!kit||(left.get(k)||0)<kit.remaining.get(k)));
+            if(!key) return;
+            left.set(key,(left.get(key)||0)+1);
+            sure.set(i,key);
+        });
+        say();view.scrollTop=0;refresh(sure.size>0);
     }
     function select(i) {
-        at=i;query='';pageSize=8;adding=false;firstCut=null;
+        sure.clear();at=i;query='';pageSize=8;adding=false;firstCut=null;
         refresh(true);
     }
     function mark(event) {
@@ -199,10 +262,29 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
         }
     }
     async function act(action,key) {
+        if(action==='live') return live();
         if(action==='camera'||action==='file') {view.querySelector('#scan-'+action)?.click();return;}
         if(!tray) return;
         const list=tray.pieces,p=list[at];
+        const rest=()=>{
+            const first=list.findIndex(pending);
+            if(first<0 && total()) {sure.clear();summary=true;refresh(true);return;}
+            select(Math.max(0,first));
+        };
         switch(action) {
+            case 'confirm-all':
+                for(const [i,key] of sure) if(pending(list[i])&&available(key)) list[i].key=key;
+                return rest();
+            case 'one-by-one': return rest();
+            case 'unsure':
+                for(const [i,k] of sure) if(k===key) sure.delete(i);
+                return sure.size?refresh():rest();
+            case 'change': {
+                const others=view.querySelector('#scan-others');
+                others.hidden=false;
+                (others.querySelector('button')||view.querySelector('#scan-search')).focus();
+                return;
+            }
             case 'retake': if(discard()) {clear();refresh(true);} return;
             case 'tray': view.scrollTop=0;return;
             case 'pick': return select(Number(key));
@@ -229,13 +311,16 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
             case 'choose':
             case 'skip': {
                 if(action==='choose' && (!key.startsWith('p:')||!catalog.known.has(key)||!available(key))) return;
+                const flying=action==='choose'?cropPicture():null;
                 p.key=action==='choose'?key:null;
                 p.skip=action==='skip'&&!p.skip;
                 if(pending(p)) return select(at);
                 const next=list.findIndex((r,i)=>i>at&&pending(r));
                 const first=next<0?list.findIndex(pending):next;
                 if(first<0 && total()) {summary=true;refresh(true);return;}
-                return select(first<0?at:first);
+                select(first<0?at:first);
+                toBin(flying);
+                return;
             }
             case 'summary': summary=true;refresh(true);return;
             case 'back': summary=false;refresh(true);return;
@@ -249,5 +334,5 @@ export function loosePhoto({view,button,escape:esc,itemLabel,searchParts,showPho
             }
         }
     }
-    return {render,load,act,mark,input,discard,clear,marking:()=>adding};
+    return {render,mounted,load,act,mark,input,discard,clear,marking:()=>adding};
 }

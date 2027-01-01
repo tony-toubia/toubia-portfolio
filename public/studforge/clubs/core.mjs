@@ -1,5 +1,5 @@
 import { blank, addLots, checkCollection, loosePool, discover, importCSV, exportCSV } from '../js/collection-core.mjs?v=3';
-import { matchStock } from '../js/bounty-match.mjs?v=2';
+import { matchStock } from '../js/bounty-match.mjs?v=3';
 
 export const binKey = 'studforge.clubs.bin.v1';
 const check = (ok, message) => { if (!ok) throw Error(message); };

@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
     // DESIGN mode reads the compressed real-set examples from disk at runtime (src/lib/studforge/omr-examples.ts).
     '/api/studforge/idea': ['./public/studforge/data/omr-blueprints/*.json', './public/studforge/data/engineering.json'],
     '/api/studforge/collection': ['./public/studforge/data/collection/catalog.json.gz', './public/studforge/data/collection/manifests.json.gz'],
+    '/api/studforge/market': ['./public/studforge/data/collection/catalog.json.gz', './public/studforge/data/collection/manifests.json.gz'],
+    '/studforge/kits/*': ['./public/studforge/js/asset-release.js'],
+    '/studforge/marketplace': ['./public/studforge/js/asset-release.js', './public/studforge/data/collection/catalog.json.gz', './public/studforge/data/collection/manifests.json.gz'],
+    '/studforge/marketplace/**': ['./public/studforge/js/asset-release.js', './public/studforge/data/collection/catalog.json.gz', './public/studforge/data/collection/manifests.json.gz'],
   },
   // Void Warden was replaced by Hole Haul.
   async redirects() {

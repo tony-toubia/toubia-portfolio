@@ -27,20 +27,20 @@
 @keyframes sfs-pop { from { opacity: 0; transform: translateY(6px) scale(0.97); } to { opacity: 1; transform: none; } }
 .sfs-close { position: absolute; top: 3px; right: 5px; background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer; line-height: 1; padding: 2px 5px; }
 .sfs-close:hover { color: #fff; }
-.sfs-kicker { font-family: var(--font-heading); font-size: 9px; letter-spacing: 1px; color: var(--text-muted); }
+.sfs-kicker { font-family: var(--font-heading); font-size: 12px; letter-spacing: 1px; color: var(--text-muted); }
 .sfs-name { font-family: var(--font-heading); font-size: 12px; font-weight: 800; color: #fff; margin: 3px 16px 7px 0; line-height: 1.25; }
 .sfs-row { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin: 3px 0; letter-spacing: 0.3px; }
 .sfs-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); flex-shrink: 0; }
-.sfs-mono { font-family: var(--font-mono); font-size: 11px; color: var(--lego-yellow); }
+.sfs-mono { font-family: var(--font-mono); font-size: 12px; color: var(--lego-yellow); }
 .sfs-inspect > .sfs-view { width: 100%; margin-top: 8px; }
 .sfs-actions { display: flex; gap: 6px; margin-top: 9px; }
-.sfs-btn { flex: 1; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--border-main); color: #fff; font-family: var(--font-heading); font-size: 9px; font-weight: 800; letter-spacing: 0.4px; padding: 7px 4px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.sfs-btn { flex: 1; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--border-main); color: #fff; font-family: var(--font-heading); font-size: 12px; font-weight: 800; letter-spacing: 0.4px; padding: 7px 4px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
 .sfs-btn:hover { border-color: var(--lego-yellow); }
 .sfs-btn.on { background: rgba(242, 205, 55, 0.18); border-color: var(--lego-yellow); color: var(--lego-yellow); }
 .sfs-btn.primary { background: linear-gradient(135deg, var(--lego-yellow) 0%, #d4a017 100%); color: #0c0f17; border-color: transparent; }
 /* the SCENE section in the Style tab */
 .sfs-group + .sfs-group { margin-top: 14px; }
-.sfs-sub { font-family: var(--font-heading); font-size: 9px; font-weight: 700; letter-spacing: 1px; color: var(--text-muted); margin-bottom: 7px; }
+.sfs-sub { font-family: var(--font-heading); font-size: 12px; font-weight: 700; letter-spacing: 1px; color: var(--text-muted); margin-bottom: 7px; }
 /* one row of equal tiles per setting, the tool-chip look stretched to fit */
 .sfs-chips { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 6px; }
 .sfs-chips .tool-chip { flex-direction: column; justify-content: center; gap: 4px; min-height: 50px; padding: 6px 2px 5px; border-radius: 9px; font-size: 13px; line-height: 1.1; background: rgba(9, 12, 19, 0.5); min-width: 0; }
@@ -204,7 +204,7 @@ ${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</butt
         const navigationHint = viewportCard.querySelector('.viewport-hint'), originalHint = navigationHint?.textContent;
         trayTools.querySelector('[data-tray-fit]').addEventListener('click', () => { closeCard(); fitTray(); });
         style.textContent += '.sfs-tray-tools{position:absolute;top:60px;left:12px;right:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:#e2e8f0;background:#111827eb;border:1px solid var(--border-main);border-radius:8px;padding:6px 8px;pointer-events:none;z-index:6}.sfs-tray-tools[hidden]{display:none}.sfs-tray-tools button{pointer-events:auto;background:var(--bg-main);border:1px solid var(--border-main);color:var(--lego-yellow);padding:6px 10px;border-radius:6px;cursor:pointer}';
-        style.textContent += '@media(max-width:767px){.sfs-tray-tools{top:8px;left:8px;right:8px;gap:6px;font-size:11px}}';
+        style.textContent += '@media(max-width:767px){.sfs-tray-tools{top:8px;left:8px;right:8px;gap:6px;font-size:12px}}';
         const origSetExplode = viewer.setExplode.bind(viewer);
         viewer.setExplode = function (v) {
             if (trayOn) { this.explodeProgress = Math.max(0, Math.min(1, v)); return; }   // the tray owns the positions for now
@@ -567,7 +567,7 @@ ${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</butt
             const finish = () => {
                 frameTasks.delete(task);
                 viewer.spherical.theta = theta0; viewer.updateCameraPosition();
-                spinBtn.classList.remove('rec'); label.textContent = 'SPIN'; ring.style.setProperty('--p', 0);
+                spinBtn.classList.remove('rec'); label.textContent = 'Spin'; ring.style.setProperty('--p', 0);
                 spinBtn.removeAttribute('aria-busy');
                 for (const t of stream.getTracks()) t.stop();
                 recording = null;
@@ -608,14 +608,14 @@ ${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</butt
             b.setAttribute('aria-pressed', 'false');
             return sf.widget(b);
         };
-        const trayBtn = camBtn('🧩', 'PARTS LAYOUT', 'Lay every piece out, sorted by type and colour'); trayBtn.id = 'btn-parts-layout';
+        const trayBtn = camBtn('', 'Lay out parts', 'Lay every piece out, sorted by type and color'); trayBtn.id = 'btn-parts-layout';
         trayBtn.addEventListener('click', () => setTray(!trayOn));
-        const spinBtn = camBtn('⟳', 'SPIN', 'Spin the model round'); spinBtn.id = 'btn-spin';
+        const spinBtn = camBtn('', 'Spin', 'Spin the model round'); spinBtn.id = 'btn-spin';
         spinBtn.addEventListener('click', () => { if (!recording) setSpin(!spinning); });
 
         if (sf.shareItem) {
-            sf.shareItem({ id: 'snapshot', icon: '📸', label: 'Snapshot', hint: 'A PNG of this view', order: 60, onClick: () => snapshotPNG() });
-            sf.shareItem({ id: 'turntable', icon: '🎥', label: 'Record turntable video', hint: 'A 360° spin', order: 61, onClick: startTurntable });
+            sf.shareItem({ id: 'snapshot', label: 'Snapshot', hint: 'A PNG of this view', order: 60, onClick: () => snapshotPNG() });
+            sf.shareItem({ id: 'turntable', label: 'Record turntable video', hint: 'A 360° spin', order: 61, onClick: startTurntable });
         }
 
         const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
@@ -629,7 +629,7 @@ ${row ? '<button type="button" class="sfs-btn sfs-view">ROTATE PIECE IN 3D</butt
             return row;
         };
         const plateChips = chipRow(PLATES, (k) => setPlate(k), (k, s) => (s.color ? `<span class="sfs-sw" style="background:${hex(s.color)}"></span>` : '<span class="sfs-sw none"></span>'));
-        const moodChips = chipRow(MOODS, (k) => applyMood(k), (k, s) => `<span class="sfs-chip-ico">${s.icon || ''}</span>`);
+        const moodChips = chipRow(MOODS, (k) => applyMood(k), (k, s) => ``);
         plateChips.setAttribute('aria-label', 'Baseplate'); moodChips.setAttribute('aria-label', 'Lighting');
 
         const qualityChips=chipRow({performance:{label:'Performance'},photoreal:{label:'Photoreal'}},q=>{
