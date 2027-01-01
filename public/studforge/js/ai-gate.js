@@ -24,7 +24,11 @@
 .sfg-cancel { margin-top: 10px; background: none; border: none; color: var(--text-muted, #7c879c); font-family: var(--font-heading, sans-serif); font-size: 14px; min-height: 44px; cursor: pointer; padding: 4px 0; }
 .sfg-msg { min-height: 16px; margin-top: 8px; font-size: 12px; color: #ff6b6b; }
 .sfg-msg.ok { color: #7ee787; }
-.sfg-note { margin-top: 6px; font-size: 11px; color: var(--text-muted, #7c879c); }
+.sfg-note { margin-top: 6px; font-size: 12px; color: var(--text-muted, #7c879c); }
+.sfg-trap { position: absolute; left: -9999px; }
+.sfg-card details { margin-top: 10px; } .sfg-card summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.sfg-free { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid #ffffff24; } .sfg-free .sfg-btn { min-height: 48px; width: 100%; font-size: 16px; }
+.sfg-card p { font-size: 15px; }
 .sfg-shake { animation: sfg-shake 0.35s; }
 @media (prefers-reduced-motion: reduce) { .sfg-shake { animation: none; } }
 @keyframes sfg-shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
@@ -40,14 +44,46 @@
             const overlay = document.createElement('dialog'); overlay.className = 'sfg-overlay'; overlay.id = 'sfg-gate';
             overlay.setAttribute('aria-labelledby','sfg-title');
             overlay.innerHTML = `<form class="sfg-card" autocomplete="off">
-                <h3 id="sfg-title">Unlock the AI designer</h3>
-                <p>Enter your designer password to generate with OpenAI credits. This is separate from your Vault sign-in.</p>
-                <div class="sfg-row"><input type="password" name="password" placeholder="Designer password" autocomplete="current-password" aria-label="Designer password"><button type="submit" class="sfg-btn">Unlock</button></div>
-                <div class="sfg-msg" aria-live="polite"></div>
-                <div class="sfg-note">Remembered on this browser for 30 days.</div>
-                <button type="button" class="sfg-cancel">Cancel</button>
+                <h3 id="sfg-title">The AI designer is in early access</h3>
+                <div class="sfg-free" hidden><p>Your first design is free. No account needed.</p>
+                    <button type="button" class="sfg-btn">Use my free design</button></div>
+                <div class="sfg-join"><p>Leave your email and we’ll write when there’s a spot. We won’t use it for anything else.</p>
+                    <div class="sfg-row"><input type="email" name="contact" placeholder="you@example.com" autocomplete="email" maxlength="254" aria-label="Email"><button type="button" class="sfg-btn">Get early access</button></div>
+                    <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="sfg-trap"></div>
+                <div class="sfg-msg" role="status"></div>
+                <details><summary>I have an access code</summary>
+                    <div class="sfg-row"><input type="password" name="password" placeholder="Access code" autocomplete="current-password" aria-label="Access code"><button type="submit" class="sfg-btn">Unlock</button></div>
+                    <div class="sfg-note">Remembered on this browser for 30 days.</div></details>
+                <button type="button" class="sfg-cancel">Not now</button>
             </form>`;
-            const form = overlay.querySelector('form'), input = overlay.querySelector('input'), btn = overlay.querySelector('.sfg-btn'), msg = overlay.querySelector('.sfg-msg');
+            const form = overlay.querySelector('form'), input = overlay.querySelector('[name=password]'), btn = overlay.querySelector('details .sfg-btn'), msg = overlay.querySelector('.sfg-msg');
+            const contact = overlay.querySelector('[name=contact]'), join = overlay.querySelector('.sfg-join .sfg-btn'), free = overlay.querySelector('.sfg-free');
+            const post = (url, body) => origFetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+            status().then((s) => { free.hidden = !s.free; });
+            free.querySelector('button').addEventListener('click', async () => {
+                msg.className = 'sfg-msg'; msg.textContent = '';
+                try {
+                    const res = await post(AUTH, { free: true });
+                    if (res.ok) { done(true); return; }
+                    const { reason } = await res.json().catch(() => ({}));
+                    free.hidden = true;
+                    msg.textContent = reason === 'used' ? 'You’ve used your free design.' : reason === 'today' ? 'Today’s free designs are gone. Try again tomorrow.' : 'Free designs aren’t available right now.';
+                } catch { msg.textContent = 'Could not reach the server. Try again.'; }
+            });
+            const ask = async () => {
+                if (!contact.value.trim() || !contact.checkValidity()) { contact.focus(); msg.className = 'sfg-msg'; msg.textContent = 'Enter a valid email address.'; return; }
+                join.disabled = true;
+                try {
+                    const res = await post('/api/studforge/leads', { kind: 'ai', contact: contact.value, website: overlay.querySelector('[name=website]').value });
+                    const data = await res.json().catch(() => ({}));
+                    msg.className = res.ok ? 'sfg-msg ok' : 'sfg-msg';
+                    msg.textContent = res.ok ? 'You’re on the list.' : data.offline || res.status === 404 ? 'The list is offline right now. Please try again later.' : data.error || 'Please try again.';
+                    if (res.ok) overlay.querySelector('.sfg-join').hidden = true;
+                } catch { msg.className = 'sfg-msg'; msg.textContent = 'Could not reach the server. Try again.'; }
+                finally { join.disabled = false; }
+            };
+            join.addEventListener('click', ask);
+            contact.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ask(); } });
             const done = (ok) => { overlay.remove(); pending = null; resolve(ok); };
             overlay.querySelector('.sfg-cancel').addEventListener('click', () => done(false));
             overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } });
@@ -59,8 +95,8 @@
                 btn.disabled = true; msg.className = 'sfg-msg'; msg.textContent = 'Checking…';
                 try {
                     const res = await origFetch(AUTH, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) });
-                    if (res.ok) { msg.className = 'sfg-msg ok'; msg.textContent = 'Unlocked. Asking OpenAI…'; setTimeout(() => done(true), 350); return; }
-                    msg.textContent = res.status === 429 ? 'Too many tries. Wait 15 minutes and try again.' : res.status === 503 ? 'OpenAI is not set up on this server yet.' : 'That is not the password.';
+                    if (res.ok) { msg.className = 'sfg-msg ok'; msg.textContent = 'Unlocked.'; setTimeout(() => done(true), 350); return; }
+                    msg.textContent = res.status === 429 ? 'Too many tries. Wait 15 minutes and try again.' : res.status === 503 ? 'OpenAI is not set up on this server yet.' : 'That code didn’t work.';
                     form.classList.remove('sfg-shake'); void form.offsetWidth; form.classList.add('sfg-shake');
                     input.select();
                 } catch { msg.textContent = 'Could not reach the server. Try again.'; }
@@ -68,7 +104,7 @@
             });
             document.body.appendChild(overlay);
             overlay.showModal();
-            setTimeout(() => input.focus(), 50);
+            setTimeout(() => contact.focus(), 50);
         });
         return pending;
     }

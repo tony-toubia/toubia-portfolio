@@ -110,7 +110,7 @@ function init() {
     dialog.id = 'sf-guide';
     dialog.setAttribute('aria-labelledby','sg-title');
     dialog.innerHTML = `<header><div><small>ASSEMBLY GUIDE · BETA</small><h2 id="sg-title"></h2></div>
-        <select aria-label="Jump to assembly"></select><button data-close aria-label="Close assembly guide" autofocus>✕</button></header>
+        <select aria-label="Jump to assembly"></select><button data-close aria-label="Close assembly guide" autofocus>×</button></header>
         <div class="sg-view"></div>
         <aside><small data-status></small><h3 aria-live="polite"></h3><p data-help></p>
             <button type="button" data-chart hidden>Inspect in 3D</button>
@@ -334,7 +334,7 @@ function init() {
             slider.value = index+1;
             el('footer span').textContent = (index+1) + ' / ' + plan.steps.length;
             el('[data-prev]').disabled = !index;
-            el('[data-next]').textContent = index+1 === plan.steps.length ? 'Done ✓' : 'Next →';
+            el('[data-next]').textContent = index+1 === plan.steps.length ? 'Done' : 'Next →';
             jump.value = '';
             isolate.hidden = first||chartMode;
             highlightControl.parentElement.hidden = chartMode||(isolate.hidden && !review.length) || isolated;

@@ -542,6 +542,7 @@ class StudForgeViewer extends StudForgeStudio {
      * well as on top of each other. Far-off pieces spread more than central ones.
      */
     setExplode(value) {
+        this.settle();
         this.renderer.shadowMap.needsUpdate = true;
         if (value > 0 && this.homeTarget && !this.explosionBase) {
             this.explosionBase = {target:this.target.clone(), zoom:this.spherical.radius/this.home.radius};
@@ -615,10 +616,71 @@ class StudForgeViewer extends StudForgeStudio {
 
     setStep(stepIndex) {
         this.renderer.shadowMap.needsUpdate = true;
+        const before = this.currentStep;
         this.currentStep = Math.max(0, Math.min(this.maxLayer, stepIndex));
         this.isStepMode = true;
         for (const mesh of this.brickMeshes) mesh.visible = (mesh.userData.layer || 0) <= this.currentStep;
-        window.studForgeAudio.playBrickSnap();
+        this.settle();
+        const next = this.currentStep === before + 1 || (this.currentStep === 0 && before === this.maxLayer);
+        if (next && !this.explodeProgress && !this.poseActive && !this.partsTray && !this.figure && !this.reducedMotion?.matches) {
+            this.falling = {start:performance.now(), sounded:false,
+                meshes:this.brickMeshes.filter((mesh) => (mesh.userData.layer || 0) === this.currentStep)};
+        } else window.studForgeAudio.playBrickSnap();
+    }
+
+    /** New pieces drop the last stud's height, press in slightly too far and settle. One click per step. */
+    fall(now) {
+        const {start,meshes,sounded} = this.falling;
+        const t = Math.max(0, now - start) / 1000, landed = .085;
+        let lift;
+        if (t < landed) lift = .8 * (1 - (t / landed) ** 2);
+        else {
+            if (!sounded) { this.falling.sounded = true; window.studForgeAudio.playBrickSnap(); }
+            // Spring: stiffness 520, damping 28.
+            const w = Math.sqrt(520 - 14 * 14);
+            lift = -.03 * Math.exp(-14 * (t - landed)) * Math.sin(w * (t - landed));
+        }
+        if (t > .4) { this.settle(); return; }
+        for (const mesh of meshes) mesh.position.y = mesh.userData.originalPosition.y + lift;
+        this.renderer.shadowMap.needsUpdate = true;
+    }
+    settle() {
+        if (!this.falling) return;
+        for (const mesh of this.falling.meshes) mesh.position.copy(mesh.userData.originalPosition);
+        this.falling = null;
+        this.renderer.shadowMap.needsUpdate = true;
+    }
+
+    /** Edge lines for the bricks still missing. Shape, not just color, marks them. */
+    missingOutlines() {
+        if (this.outlined?.mask === this.missingMask) return this.outlined.group;
+        this.clearOutlines();
+        const group = new THREE.Group(), material = new THREE.LineBasicMaterial({color:0xffd144,transparent:true,opacity:.9,depthTest:false});
+        const edges = new Map();
+        this.brickMeshes.forEach((mesh,index) => {
+            if (!this.missingMask.has(index)) return;
+            if (!edges.has(mesh.geometry)) {
+                mesh.geometry.computeBoundingBox();
+                const {min,max} = mesh.geometry.boundingBox, size = new THREE.Vector3().subVectors(max,min);
+                const box = new THREE.BoxGeometry(size.x,size.y,size.z);
+                box.translate((min.x+max.x)/2,(min.y+max.y)/2,(min.z+max.z)/2);
+                edges.set(mesh.geometry,new THREE.EdgesGeometry(box));
+                box.dispose();
+            }
+            const line = new THREE.LineSegments(edges.get(mesh.geometry),material);
+            line.matrixAutoUpdate = false;
+            line.userData.mesh = mesh;
+            line.renderOrder = 3;
+            group.add(line);
+        });
+        this.outlined = {mask:this.missingMask,group,material,edges};
+        return group;
+    }
+    clearOutlines() {
+        if (!this.outlined) return;
+        for (const g of this.outlined.edges.values()) g.dispose();
+        this.outlined.material.dispose();
+        this.outlined = null;
     }
 
     /** How many bricks the current step adds, for the HUD. */
@@ -818,19 +880,32 @@ class StudForgeViewer extends StudForgeStudio {
             this.spherical.theta += .0018;
             this.updateCameraPosition();
         }
+        if (this.falling) this.fall(performance.now());
+        if (!this.missingMask && this.outlined) this.clearOutlines();
         if (!this.missingMask || this.partsTray) return this.renderFrame();
+        // What you own stays solid. What is missing turns to glass with a bright outline.
         // Swap materials only for this render. Hover, articulation, screenshots
         // and subsequent builds must retain their own materials.
-        this.ghost ||= new THREE.MeshBasicMaterial({color:0x526177,transparent:true,opacity:.09,depthWrite:false});
-        const originals = [];
+        this.ghost ||= new THREE.MeshBasicMaterial({color:0xffd144,transparent:true,opacity:.16,depthWrite:false});
+        const originals = [], outlines = this.missingOutlines(), {background,fog} = this.scene;
         try {
+            this.scene.background = this.night ||= new THREE.Color(0x0c1424);
+            this.scene.fog = null;
             this.brickMeshes.forEach((mesh,index) => {
-                if (this.missingMask.has(index)) return;
+                if (!this.missingMask.has(index)) return;
                 originals.push([mesh,mesh.material]);
                 mesh.material = this.ghost;
             });
+            this.scene.updateMatrixWorld();
+            for (const line of outlines.children) {
+                line.visible = line.userData.mesh.visible;
+                line.matrix.copy(line.userData.mesh.matrixWorld);
+            }
+            this.scene.add(outlines);
             this.renderer.render(this.scene,this.camera);
         } finally {
+            this.scene.remove(outlines);
+            this.scene.background = background; this.scene.fog = fog;
             for (const [mesh,material] of originals) mesh.material = material;
         }
     }

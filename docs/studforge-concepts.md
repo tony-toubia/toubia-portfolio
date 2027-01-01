@@ -36,6 +36,8 @@ Before approval and again after detailing, the browser measures the middle half 
 
 ## OpenAI configuration
 
+Visitors without an access code see early access. [Free designs](studforge-site.md#free-ai-designs) are optional and off by default.
+
 Set sensitive server variables `STUDFORGE_OPENAI_API_KEY` and `STUDFORGE_AI_PASSWORD` separately per environment. Restrict a dedicated project service account to Responses write and enable the selected model. The default is [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra). Override with `STUDFORGE_OPENAI_MODEL` only after checking vision, structured output, web search and reasoning support. A private branch preview needs branch-specific variables and a new deployment. Never copy preview secrets into production.
 
 The route calls the OpenAI Responses API with strict JSON schemas and `store: false`. The latter disables stored Responses retrieval and is not a data retention guarantee. User-selected photos bypass web search. Text prompts without a supplied or official image may use [web search](https://developers.openai.com/api/docs/guides/tools-web-search). Planning and finishing are separate paid calls. Each can request one repair when generated geometry fails the checks. Keep usage limits and the designer gate in place. Collection passkeys do not authorize designer spending.

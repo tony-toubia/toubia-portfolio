@@ -12,15 +12,15 @@
 .sfai-chip.busy { opacity: 0.6; pointer-events: none; }
 .sfai-chip.design { border-color: var(--lego-yellow, #ffd500); }
 .sfai-take { font-size: 12px; margin-top: 4px; color: var(--lego-yellow, #ffd500); text-shadow: 0 1px 4px rgba(0,0,0,0.8); font-weight: 600; max-width: 520px; }
-.sfai-take.local { color: var(--text-muted, #7a8599); font-weight: 600; font-size: 10px; letter-spacing: 1px; }
-.sfai-take.designed strong { letter-spacing: 1px; font-size: 10px; display: block; opacity: 0.9; }
+.sfai-take.local { color: var(--text-muted, #7a8599); font-weight: 600; font-size: 12px; letter-spacing: 1px; }
+.sfai-take.designed strong { letter-spacing: 1px; font-size: 12px; display: block; opacity: 0.9; }
 .sfai-take:empty { display: none; }
 .sfai-interior { font: inherit; font-size: 14px; font-weight: 700; color: var(--lego-yellow,#ffd500); background: #ffd5000d; border: 1px solid #ffd50070; padding: 10px 15px; border-radius: 9px; margin-top: 10px; cursor: pointer; }
 .sfai-interior:hover { background: #ffd50022; }
 #btn-generate.sfai-asking { opacity: 0.85; }
 #btn-generate.sfai-asking .sfai-spark { display: inline-block; animation: sfai-pulse 0.9s ease-in-out infinite; }
 @keyframes sfai-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: 0.55; } }
-@media (max-width: 600px) { .sfai-take { font-size: 10px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sfai-take.designed strong { display: inline; margin-right: 4px; } }
+@media (max-width: 600px) { .sfai-take { font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sfai-take.designed strong { display: inline; margin-right: 4px; } }
 @media (max-height: 640px) { .sfai-take { display: none; } }
 .sfconcept { margin:auto; color: #e8eef7; background: #101a2c; border: 1px solid #40516d; border-radius: 18px; width: min(1000px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 24px; box-sizing: border-box; }
 .sfconcept::backdrop { background: #030917bd; }
@@ -43,7 +43,7 @@
 .sfconcept-card .sf-review b { display:block; color:#84e1b7; font-size:13px; margin-bottom:2px; }
 .sfconcept-card .sf-review.flag b { color:#ffce8f; }
 .sfconcept-card img { display:block; width:100%; aspect-ratio:1; border-radius:9px; background:#d1ddec; }
-.sfconcept-card small { color:#b9ccec; display:block; margin-top:12px; font:600 11px/1.4 var(--font-mono); }
+.sfconcept-card small { color:#b9ccec; display:block; margin-top:12px; font:600 12px/1.4 var(--font-mono); }
 .sfconcept-card[aria-pressed="true"] small { color:#ffd500; }
 .sfconcept .sfconcept-actions:not(:has(> button:not([hidden]))) { display:none; }
 .sfconcept .sfconcept-actions { position:sticky; bottom:-24px; background:#101a2cf7; padding:13px 0; border-top:1px solid #2d415d; }
@@ -111,7 +111,7 @@
         if (gate?.status) gate.status().then(s=>{
             unlocked=!!s.unlocked;
             const label=document.getElementById('home-ai-status');
-            if (label) label.textContent=s.configured===false?'AI design is unavailable. Explore the library for free builds.':unlocked?'Your prompt goes to OpenAI and uses credits.':'Uses OpenAI credits. Designer password required.';
+            if (label) label.textContent=s.configured===false?'AI design isn’t available right now. Every kit above is free to build.':unlocked?'Your prompt goes to OpenAI and uses credits.':s.free?'Your first design is free. Your prompt goes to OpenAI.':'Early access. Starter ideas and mosaics are open to everyone.';
             if (s.configured===false) offline=true;
         });
         const setMode = (m) => { mode = MODES.includes(m) ? m : 'brief'; savePref(mode); if (sf.engine !== MODE_ENGINE[mode]) sf.setEngine(MODE_ENGINE[mode]); paintTake(sf.model); };
@@ -198,14 +198,14 @@
         input.addEventListener('input', () => { if (!busy) paintGenerate(); });
         sf.on('engine', () => { if (!busy) paintGenerate(); }); sf.on('model', () => { if (!busy) paintGenerate(); });
         const restore = () => { btn.disabled = false; btn.classList.remove('sfai-asking'); sf.setPrompt(input.value); paintGenerate(); };
-        const wait = (label) => { busy = true; btn.disabled = true; btn.classList.add('sfai-asking'); btn.innerHTML = `<span class="sfai-spark">✨</span> ${label}`; };
+        const wait = (label) => { busy = true; btn.disabled = true; btn.classList.add('sfai-asking'); btn.innerHTML = `${label}`; };
         const dialog = document.createElement('dialog'); dialog.className = 'sfconcept'; dialog.setAttribute('aria-labelledby', 'sfconcept-title');
         dialog.innerHTML = `
             <button type="button" class="sfconcept-close" aria-label="Close designer">×</button>
             <div class="sfconcept-label"></div>
             <h2 id="sfconcept-title" tabindex="-1"></h2>
             <p class="sfconcept-intro"></p>
-            <div class="sfconcept-progress" aria-hidden="true"><i></i><i></i><i></i></div>
+            <ol class="sfconcept-progress" aria-label="Progress"><li>Sketching</li><li>Placing bricks</li><li>Checking connections</li></ol>
             <div class="sfconcept-fields">
                 <textarea id="sfconcept-prompt" aria-label="Your idea" placeholder="Describe the shape, colors and details…" maxlength="200"></textarea>
                 <div class="sfconcept-file">
@@ -269,7 +269,7 @@
         const checkList = document.createElement('ul'); checks.appendChild(checkList);
         if (cards.parentNode) cards.parentNode.insertBefore(checks, cards);
         let revision = 0, selection = null, referenceImage = '', conceptPrompt = '', conceptVariant = 0;
-        const message = () => ({ 'no-key': 'AI design is unavailable here. Your current kit is still open; you can use Quick for a local idea.', locked: 'Unlock the AI engine to plan this idea.', 'rate-limited': 'The designer is busy. Please try again shortly.', timeout: 'This design took too long to finish. Try again or simplify the idea; your current kit is still open.', 'reference-unavailable': 'The official reference image could not be loaded. Add the actual image or try again.', 'concept-drift': 'The design changed the approved look. Please try this concept again.' }[lastReason] || 'I could not finish this design. Try again or revise the idea; your current kit is still open.');
+        const message = () => ({ 'no-key': 'AI design is unavailable here. Your current kit is still open; you can use Quick for a local idea.', locked: 'That’s the end of your free design. Ask for early access to make more.', 'rate-limited': 'The designer is busy. Please try again shortly.', timeout: 'This design took too long to finish. Try again or simplify the idea; your current kit is still open.', 'reference-unavailable': 'The official reference image could not be loaded. Add the actual image or try again.', 'concept-drift': 'The design changed the approved look. Please try this concept again.' }[lastReason] || 'I could not finish this design. Try again or revise the idea; your current kit is still open.');
         const custom=dialog.querySelector('.sfconcept-custom'), local=dialog.querySelector('.sfconcept-instant');
         const title=dialog.querySelector('#sfconcept-title'), intro=dialog.querySelector('.sfconcept-intro');
         const attach=dialog.querySelector('.sfconcept-attach'), removePhoto=dialog.querySelector('.sfconcept-remove');
@@ -283,7 +283,17 @@
             build.disabled = working || !selection;
             cards.querySelectorAll('button').forEach(b => b.disabled = working);
         }
+        // Each step lights up when that work starts. There is no made-up percentage.
+        function phase(n) {
+            dialog.querySelectorAll('.sfconcept-progress li').forEach((li,i)=>{
+                li.className=i<n?'done':i===n?'now':'';
+                if(i===n)li.setAttribute('aria-current','step');else li.removeAttribute('aria-current');
+            });
+            // A short timer, not a frame: frames stop in a background tab and the design would stall.
+            return new Promise(done=>setTimeout(done,20));
+        }
         function stage(name) {
+            if(name==='generating'||name==='building')phase(0);
             const composing=name==='edit', reviewing=name==='review', mosaic=currentPath==='art';
             const working=!composing && !reviewing;
             dialog.setAttribute('data-stage',name);
@@ -567,9 +577,9 @@
             add('strong',concept.name);
             if (comparison?.vault) {
                 const {have,count,missing,estimate,unknown} = comparison.vault;
-                add('small', `Vault · ${have}/${count} matched` +
-                    (missing.size ? ` · ${missing.size} short ≈ $${estimate.toFixed(2)}` : '') +
-                    (unknown ? ` · ${unknown} to verify` : ''));
+                add('small', (have ? `You own ${have===count ? 100 : Math.min(99,Math.max(1,Math.round(100*have/count)))}%.` : 'None of these are in your loose bricks yet.') +
+                    (missing.size ? ` About $${Math.max(1,Math.round(estimate))} to finish.` : '') +
+                    (unknown ? ` ${unknown} to check by hand.` : ''));
                 card.lastElementChild.classList.add('vault-fit');
             }
             add('p',concept.description);
@@ -649,7 +659,7 @@
             currentPath=path; resetSections();
             const mine = ++revision; conceptPrompt = prompt; conceptVariant = variant; selection = null; cards.replaceChildren(); reference.replaceChildren();
             showChecks([]);
-            controls(true); wait('PREPARING IDEAS…');
+            controls(true); wait('Sketching…');
             status.textContent='Checking the shapes and how the pieces connect…';
             stage('generating');
             revise.textContent=path==='art' ? 'Change backdrop' : 'More designs';
@@ -666,7 +676,7 @@
                     if(mine!==revision || !dialog.open) return;
                     const ok=signedIn || await gate.unlock();
                     if(mine!==revision || !dialog.open) return;
-                    if(!ok) { status.textContent='Enter the designer password to generate this idea.'; return; }
+                    if(!ok) { status.textContent='The AI designer is in early access. Your idea is still here.'; return; }
                     unlocked=true;
                     const label=document.getElementById('home-ai-status'); if (label) label.textContent='Your prompt goes to OpenAI and uses credits.';
                 }
@@ -682,6 +692,8 @@
                 }
                 if (data.sources?.length || data.referenceImage || referenceImage) paintReference(data);
                 status.textContent = data.message || 'Choose a sketch to continue.';
+                await phase(1);
+                if (mine !== revision || !dialog.open) return;
                 const rejected = [], reports = [], footprints = new Set(), accepted = [];
                 for (const [index, concept] of data.concepts.slice(0, 3).entries()) {
                     const checked = B.validate({ ...concept.sketch, name: concept.name });
@@ -707,6 +719,7 @@
                     if (faults.length) { const report = draftCheck(draft, concept.sketch, index + 1, faults); reports.push(report); rejected.push(`${concept.id}: ${faults.join('; ')}. Support measurements: ${JSON.stringify(report)}`); console.info('StudForge sketch assembly check', report); continue; }
                     accepted.push({concept:{...concept,mounts:draft.fittings?mounts:[],skippedMounts:!!requested.length&&!draft.fittings},model:draft});
                 }
+                await phase(2);
                 const choices=await ranked(accepted);
                 if(mine!==revision||!dialog.open) return;
                 for(const item of choices) {
@@ -781,7 +794,7 @@
         build.addEventListener('click', async () => {
             if (!selection || busy || edit.value.trim() !== conceptPrompt) return;
             const approved = selection, mine = ++revision, prompt = conceptPrompt;
-            controls(true); stage('building'); wait('BUILDING YOUR LOOK…'); status.textContent = 'Adding the details and checking how the pieces fit…';
+            controls(true); stage('building'); wait('Building…'); status.textContent = 'Adding the details and checking how the pieces fit…';
             try {
                 if (approved.direct) {
                     sf.setPrompt(prompt); sf.forge(prompt,approved.seed,approved.opts); closeConcepts(); return;
@@ -800,6 +813,8 @@
                         break;
                     }
                     const metadata = { id: approved.id, name: approved.name, identity: approved.identity, sources: approved.sources || [], referenceStatus: approved.referenceStatus, sections:approved.sections, sketch: approved.sketch };
+                    await phase(1);
+                    if (mine !== revision || !dialog.open) return;
                     const opts = { fasteners:2, bond:2, blueprint: d.blueprint, concept: metadata, mounts:approved.mounts };
                     const candidate = sf.generator.generateFromPrompt(prompt, conceptVariant, opts), faults = window.StudForgeConcept.quality(candidate, approved.identity || prompt);
                     if(approved.mounts?.length&&!candidate.fittings) {
@@ -862,9 +877,9 @@
             else if (kind==='photo') attach.focus();
             else edit.focus();
         }
-        sf.addSource?.({id:'photo-design',icon:'📷',label:'Photo mosaic',hint:'Turn a photo into brick art on this device',order:8,
+        sf.addSource?.({id:'photo-design',label:'Photo mosaic',hint:'Turn a photo into brick art on this device',order:8,
             open:()=>start('photo')});
-        sf.addSource?.({id:'ai-design',icon:'✨',label:'AI designer',hint:'Custom 3D from text or photo · password',order:9,
+        sf.addSource?.({id:'ai-design',label:'AI designer',hint:'Custom 3D from text or a photo',order:9,
             open:()=>start('custom',input.value.trim())});
         function chooseConcepts(prompt, variant) {
             referenceImage = ''; upload.value = ''; edit.value = prompt;
@@ -956,11 +971,11 @@
             else if (bp?.ops?.[0]?.op==='art') { take.classList.add('designed'); take.textContent='BRICK ART · '+(model.concept?.identity || 'Your reference'); }
             else if (bp) {
                 take.classList.add('designed');
-                const head = document.createElement('strong'); head.textContent = model.concept?.id === 'ready-o2' ? 'STUDFORGE · READY BUILD' : '✦ CUSTOM 3D · AI';
+                const head = document.createElement('strong'); head.textContent = model.concept?.id === 'ready-o2' ? 'StudForge ready build' : 'Designed with AI';
                 take.appendChild(head);
                 if (bp.tagline && !model.description?.includes(bp.tagline)) take.appendChild(document.createTextNode(bp.tagline));
             }
-            else if (brief) take.textContent = `✨ OpenAI's take: ${brief.tagline || brief.description || brief.subject}`;
+            else if (brief) take.textContent = `OpenAI's take: ${brief.tagline || brief.description || brief.subject}`;
             else if (model && !model.reference) { take.classList.add('local'); take.textContent = 'BUILT ON THIS DEVICE'; }
         }
         sf.on('model', paintTake);

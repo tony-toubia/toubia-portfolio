@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import sharp from 'sharp';
 import { athleteNotes, compileSections, patternsFor, patternNotes, expand } from '@/lib/studforge/design-plan';
 import path from 'node:path';
-import { AI_COOKIE, tokenValid } from '@/lib/studforge/gate';
+import { AI_COOKIE, FREE_COOKIE, tokenValid } from '@/lib/studforge/gate';
+import { freeDaily, spendPass } from '@/lib/studforge/allowance.mjs';
+import { database } from '@/lib/studforge/site';
 import { fields as fortFields, matches as matchesFort, clean as cleanFort } from '../../../../../public/studforge/js/fortress-plan.mjs';
 import { blueprintUserMessage, exampleFor, withCredit, type DesignSubject } from '@/lib/studforge/omr-examples';
 import { schoolReference, schoolReferenceImage, safeSource, imageInput, digestImage, signSelection, readSelection, followsSelection, isFlatMosaic, conceptSchema, mountRequests, draftParts, draftPart, type Concept, type ReferenceSource } from '@/lib/studforge/concepts';
@@ -522,13 +524,20 @@ function withinSketch(op:Op,base:Pick<Blueprint['base'],'w'|'d'>) {
     Number(y0)>=1&&Number(y0)<=Number(y1)&&Number(y1)<=48;
 }
 
+async function freePass(req: NextRequest) {
+  const pass = req.cookies.get(FREE_COOKIE)?.value, db = pass && freeDaily(process.env) ? database(req.headers, req.url) : null;
+  if (!db || !pass) return false;
+  try { return await spendPass(db.q, pass, db.token); } catch { return false; }
+}
+
 export async function POST(req: NextRequest) {
   const preview = process.env.VERCEL_ENV === 'preview' || (!process.env.VERCEL_ENV && process.env.NODE_ENV === 'development');
   const key = process.env.STUDFORGE_OPENAI_API_KEY;
   // Password gate: every call here spends API credit, so only a browser that has unlocked with
   // STUDFORGE_AI_PASSWORD (see /api/studforge/auth) gets past this line. Checked before the body
   // is even read; an unconfigured server still answers 'no-key' so the page can stop asking.
-  if (key && !tokenValid(req.cookies.get(AI_COOKIE)?.value)) return local('locked', 401);
+  // A free-design pass also works, one counted request at a time (see allowance.mjs).
+  if (key && !tokenValid(req.cookies.get(AI_COOKIE)?.value) && !(await freePass(req))) return local('locked', 401);
   let body: unknown;
   let text: string;
   try { text = await req.text(); } catch { return bad('bad json'); }

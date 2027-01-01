@@ -3,8 +3,8 @@ import { compareLots } from './vault-match.mjs';
 import { moderation } from './test-moderation.mjs?v=1';
 import { reputation, standards } from './test-trust.mjs?v=2';
 import { checkoutPanel } from './checkout.mjs?v=9';
-import { countOwned, listable, snapshot, isCurrent, selling, options, requested, terms } from './market-core.mjs?v=5';
-import { matchStock, demand, offerPicks } from './bounty-match.mjs?v=2';
+import { countOwned, listable, snapshot, isCurrent, selling, options, requested, terms } from './market-core.mjs?v=6';
+import { matchStock, demand, offerPicks } from './bounty-match.mjs?v=3';
 const names = {copy:'Set',lot:'Loose lot',bin:'Mixed bin',gaps:'Missing pieces',kit:'Whole kit',piece:'Piece or figure'};
 const today = () => {
     const now = new Date();
@@ -112,6 +112,13 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         render();
         say(message);
     }
+    // Off by default. Earlier posts were shared with members only, and stay that way.
+    const audience = what => `<label class="stock-flag"><input type="checkbox" id="mk-public">
+        <span>Also show it on the public board<small>Anyone can see the ${what}, price and condition. Your name, photo and notes stay with members.</small></span></label>`;
+    const details = () => {
+        const {audience:_,...rest}=draft.details;
+        return view.querySelector('#mk-public')?.checked ? {...rest,audience:'public'} : rest;
+    };
     const publishable = () => owner() && pilot() && ['copy','lot'].includes(kind());
     function publishControls() {
         if (draft.details.priceBasis!=='items') return '<p>Edit this older draft and review the item price for US shipping before posting.</p>';
@@ -120,6 +127,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             return `<section class="stock-progress"><h3>Post to the bounty board</h3>
                 <p>Members see the requested items, title, budget, delivery and notes. Keep personal information out of your post. Bin names and other inventory stay private.</p>
                 <p>Your request closes after 30 days or at the end of your deadline (UTC), whichever comes first. Close it sooner if you find the items. No payment or reservation is made.</p>
+                ${audience('items you want')}
                 ${btn('postRequest','Post bounty','','stock-primary')}</section>`;
         }
         if (!publishable()) return '';
@@ -134,6 +142,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             <p>The photo, notes, price and item details above will be visible for 30 days. Check for personal information. Your private bin and other inventory stay hidden.</p>
             <p>Publishing locks this inventory record until you withdraw it or it expires. One member can hold the whole offer for ${minutes()} minutes.</p>
             ${checkout()?panel.estimate('listing',draft.details.cents):''}
+            ${audience('item')}
             ${btn('publish','Publish listing','','stock-primary')}</section>`;
     }
     async function browse(next = false) {
@@ -178,6 +187,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
                 !draft.trust?.restricted && draft.details.priceBasis==='items'?btn('reserve','Reserve for '+minutes()+' minutes','','stock-primary'):''}</div></section>`;
     }
     async function publish() {
+        const terms=details();
         if (!publishable() || !confirm('Confirm you are an adult and publish the displayed offer to other members? Your photo and notes will be visible.')) return;
         let photo='';
         if (draft.photo) {
@@ -192,7 +202,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         // One id per publish attempt, including retries. A saved draft can be used
         // again after its previous listing has expired or been withdrawn.
         publication ??= crypto.randomUUID();
-        await trade('publish',{id:publication,ref:draft.source.ref,revision:revision(),details:draft.details,photo,confirm:true});
+        await trade('publish',{id:publication,ref:draft.source.ref,revision:revision(),details:terms,photo,confirm:true});
         publication=null;
         await browse();
     }
@@ -793,7 +803,7 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
             case 'postRequest':
                 if (!confirm('Confirm you are an adult and post these requested items, budget and notes to pilot members?')) return;
                 publication ??= crypto.randomUUID();
-                await trade('postRequest',{id:publication,ref:draft.source.ref,revision:revision(),details:draft.details,confirm:true});
+                await trade('postRequest',{id:publication,ref:draft.source.ref,revision:revision(),details:details(),confirm:true});
                 publication=null; requestFilter='mine'; await loadRequests(); break;
             case 'closeRequest':
                 if (!confirm('Close this bounty and remove all of its offers? Saved drafts stay on your device.')) return;
@@ -839,6 +849,8 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         }
         render();
         if (action==='publish' && stage==='browse') say('Listing published. Open it here to manage or withdraw it.');
+        if (['publish','postRequest','sendOffer','reserve'].includes(action)) globalThis.studForge?.track?.('offer_or_order_started',{kind:action});
+        if (action==='receiveOffer') globalThis.studForge?.track?.('order_completed');
         if (action==='release') say('Hold released.');
         if (action==='postRequest') say('Posted to the bounty board.');
         if (action==='closeRequest') say('Bounty closed.');
@@ -853,5 +865,13 @@ export function marketplace({view,escape:esc,button,fmt,thumb,itemLabel,match,sh
         if (action==='withdrawOffer') say('Offer withdrawn.');
         if (action==='withdraw') say('Listing withdrawn. Your inventory is still marked for sale.');
     }
-    return {open,shop,render,act,discard,clear:()=>{clubFile=null;clear();safety.reset();},preview};
+    /** Open one post by id. Posts load newest first, so an older one may take a few pages. */
+    async function find(action,id) {
+        const rows=()=>action==='detail'?feed:requests, last=()=>action==='detail'?more:hasMoreRequests;
+        for (let page=0;page<6 && !rows().some(r=>r.id===id) && last();page++) await (action==='detail'?browse(true):loadRequests(true));
+        if (!rows().some(r=>r.id===id)) { render(); return false; }
+        await act(action,id);
+        return true;
+    }
+    return {open,shop,render,act,find,discard,clear:()=>{clubFile=null;clear();safety.reset();},preview};
 }

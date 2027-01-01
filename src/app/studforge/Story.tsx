@@ -1,104 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { atLineup, storyProgress, nextPose } from './scroll';
-import { players, clubFrame, chapterStart, gridironFrame, kitArt } from './gridiron-story';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { storyProgress, nextPose } from './scroll';
+import { scenes, lastScene, storyPosition, nearbyArt, anchors, moved } from './stops';
+import { burstTime, pieceInfo } from './hero';
+import { track } from './track';
+import Arrow from './Arrow';
+import SiteNav from './SiteNav';
 import styles from './story.module.css';
 
-const words = ['race car', 'rocket', 'robot', 'castle', 'plane', 'magic'];
-const chapters = [
-  {
-    name: 'The brick bin',
-    title: '',
-    text: 'Explore 3D kits, design with AI, and trade bricks with other builders.',
-  },
-  {
-    name: '3D explorer',
-    title: 'Take it\napart.',
-    text: 'Drag the car to turn it. Slide to pull the bricks apart, then fit them back together.',
-  },
-  {
-    name: 'My Brick Vault',
-    title: 'What’s in\nyour bin?',
-    text: 'Scan loose pieces with your camera or add sets you own. Your Brick Vault shows how close you are to your next build.',
-    detail: '84% of this kit in your vault',
-  },
-  {
-    name: 'AI designer',
-    title: 'Dream it up.',
-    text: 'Try a new roof color on this seaside castle. Unlock AI design with a designer password to turn your own idea or photo into a build.',
-  },
-  {
-    name: 'Building guide',
-    title: 'One brick\nat a time.',
-    text: 'Build the castle from the ground up. Scrub through the layers and rotate it to see where each brick goes.',
-  },
-  {
-    name: 'Marketplace  /  Buy',
-    title: 'So close.',
-    text: 'Compare a kit with your collection. Find the missing pieces from other builders, or shop complete and partial sets.',
-  },
-  {
-    name: 'Marketplace  /  Sell',
-    title: 'Spare bricks?\nSomeone’s\nlooking.',
-    text: 'List loose bricks, bundles or whole sets. See which pieces in your collection match another builder’s request.',
-  },
-  {
-    name: 'Bounty board',
-    title: 'Put a bounty\non it.',
-    text: 'Name a reward for a hard-to-find piece, a set or a custom build. Invite builders to make an offer.',
-  },
-  {
-    name: 'Marketplace  /  Match',
-    title: 'Your spare.\nTheir missing\npiece.',
-    text: 'Match a spare brick with a builder who needs it. Help them finish the race car.',
-  },
-  {
-    name: 'Custom 3D printing',
-    title: 'Make the\nmissing part.',
-    text: 'Turn a 2 × 4 brick into a camera base. Explore this mount concept at GoPro HERO13 Black scale, then design your own.',
-    print: 'camera mount',
-  },
-  {
-    name: 'Custom printing  /  Fan concept',
-    title: 'Bring game\nday home.',
-    text: 'Snap custom bricks onto your build. Each resin figure has a 2 × 4 base. The 3D-printed helmet fits a hinged 2 × 2 platform.',
-    print: 'stadium display',
-  },
-  ...players.map((p) => ({
-    name: 'KC Gridiron / ' + p.name,
-    title: p.first + '\n' + p.name,
-    text: p.text,
-    detail: undefined,
-    print: undefined,
-  })),
-  {
-    name: 'Schools & nonprofit clubs',
-    title: 'One bin.\nA whole club.',
-    text: 'Brick Club is free for schools and nonprofit clubs. Scan a bin, find rare pieces and see what your teams can build together. No student accounts needed.',
-  },
-  {
-    name: 'Start building',
-    title: 'What will\nyou build?',
-    text: 'Explore the kit library and play in 3D for free. No account needed.',
-  },
-];
-
-const market = '/studforge/app?market=browse';
-const roofs = ['Blue', 'Red', 'Green'] as const;
-const destinations = new Map([
-  ['#rocket', 1],
-  ['#explore', 6],
-  ['#vault', 7],
-  ['#design', 8],
-  ['#guide', 9],
-  ['#camera', 14],
-  ['#helmet', 15],
-  ['#gridiron', players[0].frame],
-  ...players.map((p): [string, number] => ['#' + p.id, p.frame]),
-  ['#clubs', clubFrame],
-  ['#business', clubFrame + 1],
-]);
 type Demo = {
   frame: number;
   yaw: number;
@@ -106,167 +16,140 @@ type Demo = {
   explode: number;
   step: number;
   roof: number;
-  hinge?: number;
-  fullStand?: boolean;
+  missing?: number;
+  found?: boolean;
+  focus?: number;
 };
-const last = chapters.length + words.length - 2;
-const positionOf = (chapter: number) => (chapter === 0 ? 0 : chapter + words.length - 1);
-const storyImage = (index: number, sheet = false) =>
-  '/studforge/story/' + (sheet ? 'journey-' : '') + index + '.webp' + (index >= 15 ? '?v=2' : '');
+type Hero = 'whole' | 'open' | 'short' | 'found';
+type Brick = { name: string; color: string; price: number };
+type Scene = ReturnType<typeof import('./scene').createScene>;
+
+const copy = [
+  null,
+  {
+    title: 'What’s in\nyour bin?',
+    text: 'Name a set you own or point your camera at a tray of loose bricks. Your Vault keeps count.',
+  },
+  {
+    title: 'See exactly\nwhat’s missing.',
+    text: 'StudForge checks a kit against your Vault, brick by brick. What you own stays solid. What you need glows.',
+  },
+  {
+    title: 'Your spare.\nTheir missing\npiece.',
+    text: 'Get the last few bricks from another builder, or sell the spares that finish someone else’s kit.',
+  },
+  {
+    title: 'One brick\nat a time.',
+    text: 'Then build it. Scrub through the steps and turn the model to see where each brick goes.',
+  },
+];
+const steps = 14;
+const still = (frame: number) => '/studforge/story/' + frame + '.webp';
+const sheet = (frame: number) => '/studforge/story/journey-' + frame + '.webp';
 const sheetPosition = (tile: number) => (tile % 5) * 25 + '% ' + Math.floor(tile / 5) * 50 + '%';
-const pad = (n: number) => String(n).padStart(2, '0');
+const findBrick = '/studforge/marketplace?q=2+x+4+blue';
 
-function printInquiry(example: string) {
-  return '/studforge/parts-lab?shape=' + (example === 'camera mount' ? 'Bracket' : 'Stand');
-}
-
-function MarketExample({ frame }: { frame: number }) {
-  if (frame === 13)
-    return (
-      <div className={styles.labels}>
-        <span>Buyer</span>
-        <span>Seller</span>
-      </div>
-    );
-  if (frame < 10 || frame > 12) return null;
-  return (
-    <div className={styles.receipt} key={frame}>
-      {frame === 10 && (
-        <>
-          <span className={styles.ring}>94%</span>
-          <div>
-            <small>Example kit match</small>
-            <strong>18 pieces missing</strong>
-            <span>287 of 305 in your vault</span>
-          </div>
-          <b>$12.40</b>
-        </>
-      )}
-      {frame === 11 && (
-        <>
-          <div>
-            <small>Example seller match</small>
-            <strong>34 bricks wanted</strong>
-            <span>6 requests match your bin</span>
-          </div>
-          <b>
-            $47<small>Est. value</small>
-          </b>
-        </>
-      )}
-      {frame === 12 && (
-        <>
-          <div>
-            <small>Example bounty</small>
-            <strong>Blue 2 × 4 brick</strong>
-            <span>Wanted in new condition</span>
-          </div>
-          <b>
-            $5<small>● Open</small>
-          </b>
-        </>
-      )}
-    </div>
-  );
-}
-
-function Arrow({ down = false }: { down?: boolean }) {
-  return (
-    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d={down ? 'M12 3v18m-8-8 8 8 8-8' : 'M5 19 19 5M5 5h14v14'}
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-// The stand stays in the scene. Only the still resin artwork and labels
-// are layered over its final pose, in the same 600-unit camera frame.
-function DisplayStudy() {
-  return (
-    <svg
-      className={styles.lineup}
-      viewBox="0 0 600 600"
-      role="img"
-      aria-label="Chiefs fan concept. A printed helmet snaps onto a hinged mount. Resin figures of Patrick Mahomes, Travis Kelce and Kenneth Walker snap onto stepped brick towers."
-    >
-      {[
-        [306.5, 262, 382],
-        [413.8, 313, 1084],
-        [521.1, 356, 1799],
-      ].map(([x, y, center]) => (
-        <svg
-          key={center}
-          x={x - 52}
-          y={y - 134}
-          width="104"
-          height="134"
-          viewBox={`${center - 268} 13 536 690`}
-          overflow="hidden"
-        >
-          <image href="/studforge/story/arrowhead-display.webp" width="2172" height="724" />
-        </svg>
-      ))}
-      <g fill="#fff">
-        <text x="22" y="152" transform="rotate(-5 22 152)">
-          3D-printed helmet
-        </text>
-        <text x="392" y="114" transform="rotate(4 392 114)">
-          Resin figures
-        </text>
-      </g>
-      <path
-        className={styles.sketch}
-        d="M24 163Q112 150 231 148M85 170Q61 191 80 225L65 216M80 225L82 209
-        M390 133Q371 133 356 149L359 135M356 149L372 148M461 134Q475 155 458 181L456 166M458 181L473 175M523 141Q561 162 555 213L546 199M555 213L565 199"
-      />
-    </svg>
-  );
-}
-
-export default function Story() {
+export default function Story({
+  stats,
+  children,
+}: {
+  stats: { pieces: number; layers: number; price: number };
+  children: ReactNode;
+}) {
   const container = useRef<HTMLElement>(null);
+  const trackBox = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const kitLayer = useRef<HTMLDivElement>(null);
   const flight = useRef<HTMLDivElement>(null);
-  const menu = useRef<HTMLDialogElement>(null);
-  const [frame, setFrame] = useState(0);
+  const [scene, setScene] = useState(0);
+  const [past, setPast] = useState(false);
   const [ready, setReady] = useState(false);
-  const chapter = Math.max(0, frame - words.length + 1);
-  const { name, title, text, detail, print } = chapters[chapter];
-  const player = players.find((p) => p.frame === frame);
-  const dark = frame >= 5 && frame < last;
+  const [no3D, setNo3D] = useState(false);
+  const [step, setStep] = useState(steps);
+  const [hero, setHero] = useState<Hero>('whole');
+  const [brick, setBrick] = useState<Brick | null>(null);
+  const frame = scenes[scene].frame;
+  const dark = scene > 0 && !past;
 
   const controls = useRef(new Map<number, Demo>());
-  const activeDemo = useRef<(frame: number) => void>(() => {});
-  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
-  const [explode, setExplode] = useState(100);
-  const [step, setStep] = useState(14);
-  const [roof, setRoof] = useState(0);
-  const [no3D, setNo3D] = useState(false);
-  const [display, setDisplay] = useState('Lineup');
-  const [raised, setRaised] = useState(false);
-  const inspecting = display !== 'Lineup' && !no3D;
-  const rotatable = [6, 8, 9, 13, 14, 15, clubFrame, last].includes(frame) && !no3D && (frame !== 15 || inspecting);
-  function updateDemo(changes: Partial<Omit<Demo, 'frame'>>) {
-    const previous = controls.current.get(frame) ?? {
-      frame,
+  const activeDemo = useRef<(frame: number, direct: boolean) => void>(() => {});
+  const view = useRef<Scene | undefined>(undefined);
+  const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const motionFrame = useRef(0);
+  const focused = useRef(-1);
+  const heroTouched = useRef(false);
+
+  const updateDemo = useCallback((at: number, changes: Partial<Omit<Demo, 'frame'>>, direct = true) => {
+    const previous = controls.current.get(at) ?? {
+      frame: at,
       yaw: 0,
       pitch: 0,
-      explode: 1,
-      step: 14,
+      explode: 0,
+      step: steps,
       roof: 0,
     };
-    controls.current.set(frame, { ...previous, ...changes });
-    activeDemo.current(frame);
+    controls.current.set(at, { ...previous, ...changes });
+    activeDemo.current(at, direct);
+  }, []);
+
+  // Every move starts from wherever the last one stopped, so a second press reverses it.
+  const animate = useCallback(
+    (key: 'explode' | 'missing', to: number, duration = burstTime, done?: () => void) => {
+      cancelAnimationFrame(motionFrame.current);
+      const from = controls.current.get(0)?.[key] ?? 0;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        updateDemo(0, { [key]: to });
+        done?.();
+        return;
+      }
+      const start = performance.now();
+      const time = Math.max(1, duration * Math.abs(to - from));
+      const tick = (now: number) => {
+        const t = Math.min(1, Math.max(0, (now - start) / time));
+        updateDemo(0, { [key]: from + (to - from) * t }, false);
+        if (t < 1) motionFrame.current = requestAnimationFrame(tick);
+        else done?.();
+      };
+      motionFrame.current = requestAnimationFrame(tick);
+    },
+    [updateDemo],
+  );
+
+  function toggleHero() {
+    heroTouched.current = true;
+    focused.current = -1;
+    setBrick(null);
+    if (hero === 'open') {
+      updateDemo(0, { missing: 1, found: false, focus: -1 });
+      setHero('short');
+      animate('explode', 0);
+    } else {
+      updateDemo(0, { missing: 0, found: false, focus: -1 });
+      setHero('open');
+      animate('explode', 1);
+      track('explode', { where: 'home' });
+    }
+  }
+  function foundIt() {
+    setHero('found');
+    updateDemo(0, { found: true, explode: 0 });
+    animate('missing', 0, 620);
+  }
+  function inspect(event: React.PointerEvent<HTMLElement>) {
+    if (hero !== 'open' || !view.current) return;
+    const box = event.currentTarget.parentElement!.getBoundingClientRect();
+    const hit = view.current.pick(
+      ((event.clientX - box.left) / box.width) * 2 - 1,
+      1 - ((event.clientY - box.top) / box.height) * 2,
+    );
+    if (!hit || hit.index === focused.current) return;
+    focused.current = hit.index!;
+    setBrick(pieceInfo(hit.part));
+    updateDemo(0, { focus: hit.index });
   }
   function rotate(dx: number, dy: number) {
     const previous = controls.current.get(frame);
-    updateDemo({
+    if (frame === 0) heroTouched.current = true;
+    updateDemo(frame, {
       yaw: ((previous?.yaw || 0) + dx * 0.012) % (Math.PI * 2),
       pitch: Math.max(-1.35, Math.min(1.35, (previous?.pitch || 0) + dy * 0.009)),
     });
@@ -274,7 +157,9 @@ export default function Story() {
 
   useEffect(() => {
     const root = container.current!,
-      surface = canvas.current!;
+      surface = canvas.current!,
+      strip = flight.current!,
+      length = trackBox.current!;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let active = true,
       raf = 0,
@@ -286,86 +171,47 @@ export default function Story() {
       my = 0;
     let lastTime = 0,
       lowPower = false;
-    const strip = flight.current!;
-    const sheets = new Map<number, HTMLImageElement>();
-    const posters = new Map<number, HTMLImageElement>();
-    const kits = new Map<string, HTMLImageElement>();
-    const layer = kitLayer.current!;
-    function fetchImage(src: string) {
-      const image = new Image();
-      image.onerror = image.onload = () => {
-        if (active) schedule();
-      };
-      image.src = src;
+    // The story is the track at the top of the page. Sections after it scroll normally.
+    const range = () => Math.max(1, length.offsetHeight - root.clientHeight);
+    const images = new Map<string, HTMLImageElement>();
+    function load(src: string) {
+      let image = images.get(src);
+      if (!image) {
+        image = new Image();
+        image.onerror = image.onload = () => {
+          if (active) schedule();
+        };
+        image.src = src;
+        images.set(src, image);
+      }
       return image;
-    }
-    function load(cache: Map<number, HTMLImageElement>, index: number) {
-      if (!cache.has(index)) cache.set(index, fetchImage(storyImage(index, cache === sheets)));
-    }
-    // Stage only the nearby kits. Loading the full builder is deferred to the link.
-    function prepareKit(position: number) {
-      if (position < players[0].frame - 1.2 || position > clubFrame + 0.2) {
-        kits.clear();
-        if (layer.hidden) layer.style.backgroundImage = '';
-        return true;
-      }
-      for (const p of players) {
-        if (Math.abs(position - p.frame) > 1.2) continue;
-        for (const sheet of motion.matches ? [false] : [false, true]) {
-          const url = kitArt(p.id, sheet);
-          if (!kits.has(url)) kits.set(url, fetchImage(url));
-        }
-      }
-      const kit = gridironFrame(position);
-      return !kit || kits.get(kitArt(kit.player.id, kit.tile < 15))?.complete;
-    }
-    function showKit(position: number) {
-      const kit = gridironFrame(position);
-      layer.hidden = !kit;
-      if (!kit) return;
-      const { id } = kit.player;
-      const atlas = kits.get(kitArt(id, true));
-      if (kit.tile < 15 && !atlas?.complete) {
-        layer.hidden = true;
-        return;
-      }
-      const sheet = kit.tile < 15 && atlas?.naturalWidth;
-      layer.style.backgroundImage = 'url(' + kitArt(id, !!sheet) + ')';
-      layer.style.backgroundSize = sheet ? '500% 300%' : '100% 100%';
-      layer.style.backgroundPosition = sheet ? sheetPosition(kit.tile) : 'center';
     }
     function lightweight() {
       lowPower = true;
       setReady(false);
       schedule();
     }
-    // Preload before advancing. Don't put the completed chapter over an
+    const tileAt = (position: number) => Math.round((position - Math.floor(position)) * 16) - 1;
+    // Preload before advancing. Don't put the completed scene over an
     // unfinished build while its transition sheet is still downloading.
-    function prepareFrame(progress: number) {
-      const row = Math.floor(progress);
-      const column = Math.round((progress - row) * 16) - 1;
-      for (const cache of [sheets, posters]) {
-        for (const i of cache.keys()) if (i < row - 1 || i > row + 1) cache.delete(i);
-      }
-      load(posters, row);
-      if (row < last) load(posters, row + 1);
-      if (row > 0) load(posters, row - 1);
-      if (!motion.matches) {
-        if (row < last) load(sheets, row);
-        if (row > 0) load(sheets, row - 1);
-        if (row + 1 < last && progress - row > 0.3) load(sheets, row + 1);
-      }
-      const atlas = sheets.get(row);
-      const frame = column >= 0 && column < 15 ? atlas : posters.get(Math.round(progress));
-      return !!frame?.complete;
+    function prepareFrame(at: number) {
+      const { sheets, stills } = nearbyArt(at);
+      const wanted = new Set([...stills].map(still));
+      if (!motion.matches) for (const n of sheets) wanted.add(sheet(n));
+      for (const src of images.keys()) if (!wanted.has(src)) images.delete(src);
+      for (const src of wanted) load(src);
+      const position = storyPosition(at),
+        tile = tileAt(position);
+      const image =
+        tile >= 0 && tile < 15 ? sheet(Math.floor(position)) : still(scenes[Math.round(at)].frame);
+      return !!images.get(image)?.complete;
     }
-    function flightFrame(progress: number) {
-      const row = Math.floor(progress);
-      const column = Math.round((progress - row) * 16) - 1;
-      const atlas = sheets.get(row);
-      if (column >= 0 && column < 15 && atlas?.naturalWidth) {
+    function flightFrame(position: number) {
+      const tile = tileAt(position);
+      const atlas = images.get(sheet(Math.floor(position)));
+      if (tile >= 0 && tile < 15 && atlas?.naturalWidth) {
         strip.style.backgroundImage = 'url(' + atlas.src + ')';
-        strip.style.backgroundPosition = sheetPosition(column);
+        strip.style.backgroundPosition = sheetPosition(tile);
         strip.hidden = false;
       } else strip.hidden = true;
     }
@@ -374,50 +220,38 @@ export default function Story() {
       return t * t * (3 - 2 * t);
     };
     let painted = -1;
-    function stage(progress: number) {
-      if (painted === progress) return;
-      painted = progress;
-      const current = Math.round(progress);
-      setFrame(current);
-      const aligned = atLineup(progress);
-      root.toggleAttribute('data-lineup', aligned);
-      // Returning to the stand should build the lineup even after a close-up.
-      if (!aligned && controls.current.delete(15)) {
-        setDisplay('Lineup');
-        setRaised(false);
-      }
-      const distance = Math.abs(current - progress);
+    function stage(at: number) {
+      if (painted === at) return;
+      painted = at;
+      const current = Math.round(at);
+      setScene(current);
+      const distance = Math.abs(current - at);
       const change = smooth((distance - 0.26) / 0.24);
-      // Keep dusk through the exchange, then let the harbor emerge in daylight.
-      const dusk = smooth((progress - 4.17) / 0.66) * (1 - smooth((progress - (last - 0.83)) / 0.66));
-      root.style.setProperty('--dusk', String(dusk));
-      if (dusk > 0) root.style.setProperty('--glow', 64 + 10 * Math.sin(progress * 1.35) + '%');
+      root.style.setProperty('--dusk', String(smooth((at - 0.3) / 0.4)));
       root.style.setProperty('--read', String(1 - change * 0.16));
-      root.style.setProperty('--lift', (current < progress ? -1 : 1) * change * 5 + 'px');
+      root.style.setProperty('--lift', (current < at ? -1 : 1) * change * 5 + 'px');
       root.style.setProperty('--reveal', String(1 - smooth((distance - 0.16) / 0.27)));
-      root.style.setProperty('--meter', ((progress + 1) / (last + 1)) * 100 + '%');
     }
-    let scene: ReturnType<typeof import('./scene').createScene> | undefined;
     // A static story on reduced-motion or software rendering still supports
     // hands-on inspection. Load the cheaper scene only after direct input.
     let loading = false;
-    activeDemo.current = (chapterFrame) => {
+    // Only direct input returns the page to its scene. An animation still
+    // finishing after someone scrolls on must not pull them back.
+    activeDemo.current = (at, direct) => {
       if (!active) return;
-      if (Math.abs(target - chapterFrame) > 0.001 || Math.abs(progress - chapterFrame) > 0.001) {
-        root.scrollTo({
-          top: (chapterFrame * (root.scrollHeight - root.clientHeight)) / last,
-          behavior: 'instant',
-        });
-        target = progress = chapterFrame;
+      const stop = scenes.findIndex((s) => s.frame === at);
+      if (direct && (Math.abs(target - stop) > 0.001 || Math.abs(progress - stop) > 0.001)) {
+        root.scrollTo({ top: (stop * range()) / lastScene, behavior: 'instant' });
+        target = progress = stop;
       }
       schedule();
-      if (scene || loading) return;
+      if (view.current || loading) return;
       loading = true;
       void import('./scene')
         .then(({ createScene }) => {
-          if (!active || scene) return;
-          scene = createScene(surface, true);
-          scene.resize();
+          if (!active || view.current) return;
+          view.current = createScene(surface, true);
+          view.current.resize();
           schedule();
         })
         .catch(() => {
@@ -427,7 +261,6 @@ export default function Story() {
           loading = false;
         });
     };
-    let tilt = 0;
     const render = (time: number) => {
       // Keep the same damping on both fast phones and lower frame-rate displays.
       const amount = 1 - Math.exp(-Math.min(90, time - lastTime) / 44);
@@ -436,31 +269,26 @@ export default function Story() {
       const approach = (a: number, b: number) =>
         motion.matches || Math.abs(b - a) < 0.002 ? b : a + (b - a) * amount;
       const next = motion.matches ? target : nextPose(progress, target, amount);
-      const kitReady = prepareKit(motion.matches ? Math.round(next) : next);
-      const sceneReady = motion.matches || (!lowPower && scene) || prepareFrame(next);
-      const waiting = !motion.matches && (!sceneReady || !kitReady);
+      const waiting = !motion.matches && (lowPower || !view.current) && !prepareFrame(next);
       if (!waiting) progress = next;
       x = approach(x, mx);
       y = approach(y, my);
-      stage(motion.matches ? Math.round(progress) : progress);
-      const still = motion.matches || lowPower;
-      const position = motion.matches ? Math.round(progress) : progress;
-      showKit(position);
-      const demo = controls.current.get(Math.round(position));
-      const desired = demo?.hinge ?? 0;
-      tilt = demo?.frame === 15 ? approach(tilt, desired) : 0;
-      const interactive =
-        demo && (demo.frame === 15 ? atLineup(position) : Math.abs(position - demo.frame) <= 0.22);
-      if (scene && (!still || interactive)) {
+      const at = motion.matches ? Math.round(progress) : progress;
+      stage(at);
+      const position = storyPosition(at);
+      const demo = controls.current.get(scenes[Math.round(at)].frame);
+      // The hero holds its own pose. Leaving the scene hands the car back to the story.
+      const interactive = demo && Math.abs(at - Math.round(at)) <= (demo.frame === 0 ? 0.12 : 0.22);
+      if (view.current && ((!motion.matches && !lowPower) || interactive)) {
         try {
-          scene.draw(position, x, y, demo?.frame === 15 ? { ...demo, hinge: tilt } : demo);
+          view.current.draw(position, x, y, demo);
           strip.hidden = true;
           setReady(true);
         } catch (error) {
           // A failed draw must never leave a previous kit under the new heading.
           console.error('Could not draw StudForge story', error);
-          scene.dispose();
-          scene = undefined;
+          view.current.dispose();
+          view.current = undefined;
           controls.current.clear();
           setNo3D(true);
           lightweight();
@@ -469,7 +297,7 @@ export default function Story() {
         setReady(false);
         if (!motion.matches) flightFrame(position);
       }
-      if ((!waiting && progress !== target) || x !== mx || y !== my || tilt !== desired) schedule();
+      if ((!waiting && progress !== target) || x !== mx || y !== my) schedule();
     };
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(render);
@@ -478,10 +306,9 @@ export default function Story() {
     let touched = false;
     let jumpRequested = true;
     const scroll = (settled = false) => {
-      const raw = Math.min(
-        last,
-        Math.max(0, (root.scrollTop * last) / Math.max(1, root.scrollHeight - root.clientHeight)),
-      );
+      const travel = range();
+      setPast(root.scrollTop > travel + root.clientHeight - 60);
+      const raw = Math.min(lastScene, Math.max(0, (root.scrollTop * lastScene) / travel));
       target = storyProgress(raw, settled);
       if (!settled) {
         clearTimeout(timer);
@@ -491,7 +318,7 @@ export default function Story() {
           }, 160);
       }
       if (jumpRequested) {
-        progress = chapterStart(target, motion.matches);
+        progress = target;
         jumpRequested = false;
       }
       schedule();
@@ -510,11 +337,11 @@ export default function Story() {
       if (!('onscrollend' in root)) timer = setTimeout(settle, 160);
     };
     const resize = () => {
-      scene?.resize();
+      view.current?.resize();
       scroll();
     };
     const pointer = (event: PointerEvent) => {
-      if (!scene || lowPower || drag.current || event.pointerType !== 'mouse' || motion.matches) return;
+      if (!view.current || lowPower || drag.current || event.pointerType !== 'mouse' || motion.matches) return;
       mx = (event.clientX / innerWidth) * 2 - 1;
       my = (event.clientY / innerHeight) * 2 - 1;
       schedule();
@@ -524,17 +351,15 @@ export default function Story() {
       lightweight();
     };
     const restored = () => {
-      if (scene) {
-        lowPower = false;
-        strip.hidden = true;
-        resize();
-        setReady(!motion.matches);
-      }
+      if (!view.current) return;
+      lowPower = false;
+      strip.hidden = true;
+      resize();
+      setReady(!motion.matches);
     };
     const start = async () => {
       schedule();
       if (motion.matches) {
-        sheets.clear();
         strip.hidden = true;
         setReady(false);
         return;
@@ -559,16 +384,22 @@ export default function Story() {
         }
         const { createScene } = await import('./scene');
         if (!active || motion.matches) return;
-        scene ??= createScene(surface);
-        scene.resize();
-        scene.draw(progress);
+        view.current ??= createScene(surface);
+        view.current.resize();
+        view.current.draw(storyPosition(progress));
         strip.hidden = true;
         setReady(true);
         schedule();
+        // One small wiggle says the car comes apart. Any input wins over it.
+        if (progress === 0 && !heroTouched.current) {
+          animate('explode', 0.12, 2600, () => {
+            if (!heroTouched.current) animate('explode', 0, 1500);
+          });
+        }
       } catch {
         // Static renders share the same camera and poses when WebGL is unavailable.
-        scene?.dispose();
-        scene = undefined;
+        view.current?.dispose();
+        view.current = undefined;
         lightweight();
       }
     };
@@ -583,7 +414,7 @@ export default function Story() {
         event.ctrlKey
       )
         return;
-      const unit = (root.scrollHeight - root.clientHeight) / last;
+      const unit = range() / lastScene;
       const keys: Record<string, number> = {
         ArrowDown: 60,
         ArrowUp: -60,
@@ -596,6 +427,20 @@ export default function Story() {
       if (!Object.hasOwn(keys, event.key)) return;
       event.preventDefault();
       root.scrollBy({ top: keys[event.key], behavior: motion.matches ? 'instant' : 'smooth' });
+    };
+    const openAnchor = () => {
+      const { hash } = window.location;
+      if (Object.hasOwn(moved, hash)) {
+        window.location.replace(moved[hash as keyof typeof moved]);
+        return;
+      }
+      if (!Object.hasOwn(anchors, hash)) return;
+      jumpRequested = true;
+      root.scrollTop = (anchors[hash as keyof typeof anchors] * range()) / lastScene;
+      scroll();
+    };
+    const navigate = () => {
+      jumpRequested = true;
     };
     document.addEventListener('keydown', keyboard);
     const observer = new ResizeObserver(resize);
@@ -610,34 +455,22 @@ export default function Story() {
     root.addEventListener('touchcancel', release);
     root.addEventListener('pointermove', pointer);
     motion.addEventListener('change', start);
-    const openChapter = () => {
-      const anchor = destinations.get(window.location.hash);
-      if (anchor !== undefined) {
-        jumpRequested = true;
-        root.scrollTop = (anchor * (root.scrollHeight - root.clientHeight)) / last;
-        scroll();
-      }
-    };
-    const navigate = () => {
-      jumpRequested = true;
-    };
-    root.addEventListener('chapterjump', navigate);
-    window.addEventListener('hashchange', openChapter);
-    openChapter();
+    root.addEventListener('scenejump', navigate);
+    window.addEventListener('hashchange', openAnchor);
+    openAnchor();
     scroll();
     void start();
     return () => {
       active = false;
-      root.removeEventListener('chapterjump', navigate);
-      window.removeEventListener('hashchange', openChapter);
       cancelAnimationFrame(raf);
-      sheets.clear();
-      posters.clear();
-      kits.clear();
-      observer.disconnect();
-      document.removeEventListener('keydown', keyboard);
+      cancelAnimationFrame(motionFrame.current);
       clearTimeout(timer);
+      images.clear();
+      observer.disconnect();
       activeDemo.current = () => {};
+      document.removeEventListener('keydown', keyboard);
+      window.removeEventListener('hashchange', openAnchor);
+      root.removeEventListener('scenejump', navigate);
       root.removeEventListener('scroll', onScroll);
       root.removeEventListener('scrollend', settle);
       root.removeEventListener('touchstart', hold);
@@ -647,49 +480,33 @@ export default function Story() {
       motion.removeEventListener('change', start);
       surface.removeEventListener('webglcontextlost', lost);
       surface.removeEventListener('webglcontextrestored', restored);
-      scene?.dispose();
+      view.current?.dispose();
+      view.current = undefined;
     };
-  }, []);
+  }, [animate]);
 
   function jump(to: number) {
     const root = container.current!;
-    if (Math.abs(frame - to) > 1) root.dispatchEvent(new Event('chapterjump'));
-    const top = ((root.scrollHeight - root.clientHeight) * to) / last;
+    const far = Math.abs(scene - to) > 1;
+    if (far) root.dispatchEvent(new Event('scenejump'));
     root.scrollTo({
-      top,
-      behavior:
-        Math.abs(frame - to) > 1 || matchMedia('(prefers-reduced-motion: reduce)').matches
-          ? 'instant'
-          : 'smooth',
+      top: ((trackBox.current!.offsetHeight - root.clientHeight) * to) / lastScene,
+      behavior: far || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
   }
 
+  const text = copy[scene];
+  const rotatable = !no3D && (scene === 0 || scene === 3 || scene === 4);
+  // Without WebGL the two stills still show the car whole and in pieces.
+  const poster = no3D && scene === 0 && hero === 'open' ? 6 : frame;
   return (
     <main ref={container} className={styles.story} tabIndex={0} aria-label="Discover StudForge">
       <noscript>
-        <style>
-          {'.' + styles.track + '{height:100%!important} .' + styles.bottom + '{display:none!important}'}
-        </style>
+        <style>{'.' + styles.track + '{height:100%!important}'}</style>
       </noscript>
-      <div className={styles.track} style={{ height: 100 + last * 72 + '%' }}>
-        <div className={styles.stage} data-dark={dark} data-scene={frame} data-kit={player?.id}>
-          <header className={styles.top}>
-            <button className={styles.logo} onClick={() => jump(0)} aria-label="StudForge, back to start">
-              <span aria-hidden="true">
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
-              StudForge
-            </button>
-            <a className={styles.partsLab} href="/studforge/parts-lab">
-              Parts Lab
-            </a>
-            <a className={styles.open} href="/studforge/app">
-              Open app <Arrow />
-            </a>
-          </header>
+      <SiteNav dark={dark} />
+      <div ref={trackBox} className={styles.track} style={{ height: 100 + lastScene * 78 + '%' }}>
+        <div className={styles.stage} data-dark={scene > 0} data-scene={scenes[scene].id}>
           <div className={styles.art}>
             <canvas
               aria-hidden="true"
@@ -698,332 +515,231 @@ export default function Story() {
               style={{ opacity: ready ? 1 : 0 }}
             />
             {!ready && (
-              <div
-                className={styles.poster}
-                style={{ backgroundImage: 'url(' + storyImage(frame) + ')' }}
-              />
+              <div className={styles.poster} style={{ backgroundImage: 'url(' + still(poster) + ')' }} />
             )}
             <div hidden aria-hidden="true" className={styles.flight} ref={flight} />
-            {frame === 7 && <div className={styles.scanner} />}
-            <MarketExample frame={frame} />
+            {scene === 1 && <div className={styles.scanner} />}
+            {scene === 2 && (
+              <div className={styles.receipt}>
+                <span className={styles.ring}>94%</span>
+                <div>
+                  <small>Example</small>
+                  <strong>18 pieces to go</strong>
+                  <span>287 of 305 in your Vault</span>
+                </div>
+              </div>
+            )}
+            {scene === 3 && (
+              <div className={styles.labels}>
+                <span>Needs one brick</span>
+                <span>Has a spare</span>
+              </div>
+            )}
             {rotatable && (
               <div
                 className={styles.grab}
                 role="group"
-                aria-label="Rotate model with the arrow keys or drag"
+                aria-label="Turn the model with the arrow keys or drag"
                 tabIndex={0}
                 onPointerDown={(event) => {
                   if (event.button !== 0 || !event.isPrimary) return;
                   event.currentTarget.setPointerCapture(event.pointerId);
-                  drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+                  drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
                 }}
                 onPointerMove={(event) => {
                   const last = drag.current;
-                  if (!last || last.id !== event.pointerId || !event.currentTarget.hasPointerCapture(last.id))
+                  if (!last) {
+                    if (event.pointerType === 'mouse') inspect(event);
                     return;
+                  }
+                  if (last.id !== event.pointerId || !event.currentTarget.hasPointerCapture(last.id)) return;
                   const dx = event.clientX - last.x,
                     dy = event.clientY - last.y;
+                  // On a phone only a sideways drag turns the model. Everything else scrolls.
                   if (event.pointerType === 'touch' && Math.abs(dy) > Math.abs(dx)) return;
-                  if (!dx && !dy) return;
+                  if (!last.moved && Math.hypot(dx, dy) < 4) return;
+                  last.moved = true;
                   rotate(dx, event.pointerType === 'touch' ? 0 : dy);
                   last.x = event.clientX;
                   last.y = event.clientY;
+                }}
+                onPointerUp={(event) => {
+                  if (drag.current && !drag.current.moved) inspect(event);
                 }}
                 onLostPointerCapture={() => {
                   drag.current = null;
                 }}
                 onKeyDown={(event) => {
-                  if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+                  const turn = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] }[
+                    event.key
+                  ];
+                  if (!turn) return;
                   event.preventDefault();
-                  rotate(
-                    event.key === 'ArrowLeft' ? -24 : event.key === 'ArrowRight' ? 24 : 0,
-                    event.key === 'ArrowUp' ? -24 : event.key === 'ArrowDown' ? 24 : 0,
-                  );
+                  rotate(turn[0], turn[1]);
                 }}
-              >
-                {frame !== 15 && <span>↔ Drag to rotate</span>}
-              </div>
-            )}
-            {frame === 15 && inspecting && (
-              <div className={styles.inspectTools}>
-                <span>↔ Drag to rotate</span>
-                <button
-                  className={styles.tilt}
-                  onClick={() => {
-                    updateDemo({ hinge: raised ? 0 : 22.5 });
-                    setRaised(!raised);
-                  }}
-                >
-                  {raised ? 'Lower helmet' : 'Tilt helmet'} <span>{raised ? '↘ 0°' : '↗ 22.5°'}</span>
-                </button>
-              </div>
-            )}
-            {frame === 15 && !inspecting && <DisplayStudy />}
-            <div hidden aria-hidden="true" ref={kitLayer} className={styles.kitArt} />
-            {player && (
-              <a
-                className={styles.openKit}
-                href={player.href}
-                aria-label={`Open ${player.first} ${player.name} in the 3D builder`}
               />
+            )}
+            {scene === 0 && (
+              <p className={styles.chip} role="status">
+                {brick ? (
+                  <>
+                    <strong>
+                      {brick.color} {brick.name}
+                    </strong>{' '}
+                    about {brick.price < 1 ? Math.round(brick.price * 100) + '¢' : '$' + brick.price.toFixed(2)}
+                  </>
+                ) : hero === 'open' && !no3D ? (
+                  'Point at a brick to see what it is'
+                ) : (
+                  `${stats.pieces} pieces · ${stats.layers} layers · about $${stats.price} in parts`
+                )}
+              </p>
             )}
           </div>
           <section className={styles.copy} aria-live="polite" aria-atomic="true">
-            {chapter === 0 ? (
-              <h1>
-                There’s{frame < 5 ? ' a' : ''} <em>{words[frame]}</em>{' '}
-                <span>
-                  in your brick bin<span className={styles.period}>.</span>
-                </span>
-              </h1>
+            {text ? (
+              <>
+                <h2>{text.title}</h2>
+                <p>{text.text}</p>
+                {scene === 1 && (
+                  <div className={styles.actions}>
+                    <a className={styles.primary} href="/studforge/vault?start=set">
+                      Name a set I own
+                    </a>
+                    <a className={styles.secondary} href="/studforge/vault?start=scan">
+                      Scan loose bricks
+                    </a>
+                  </div>
+                )}
+                {scene === 2 && (
+                  <div className={styles.actions}>
+                    <a className={styles.primary} href="/studforge/vault?start=builds">
+                      What can I build?
+                    </a>
+                  </div>
+                )}
+                {scene === 3 && (
+                  <div className={styles.actions}>
+                    <a className={styles.primary} href="/studforge/marketplace">
+                      Find a piece
+                    </a>
+                    <a className={styles.secondary} href="/studforge/marketplace#bounties">
+                      See what builders need
+                    </a>
+                  </div>
+                )}
+                {scene === 4 && (
+                  <>
+                    {!no3D && (
+                      <div className={styles.demo}>
+                        <label htmlFor="story-range">
+                          Build step
+                          <output>
+                            {step} / {steps}
+                          </output>
+                        </label>
+                        <input
+                          id="story-range"
+                          type="range"
+                          min={1}
+                          max={steps}
+                          value={step}
+                          aria-valuetext={'Step ' + step + ' of ' + steps}
+                          onChange={(event) => {
+                            setStep(event.currentTarget.valueAsNumber);
+                            updateDemo(9, { step: event.currentTarget.valueAsNumber });
+                          }}
+                        />
+                      </div>
+                    )}
+                    <div className={styles.actions}>
+                      <a className={styles.primary} href="#kits">
+                        Pick a kit
+                      </a>
+                    </div>
+                  </>
+                )}
+              </>
             ) : (
               <>
-                <div className={styles.kicker}>
-                  {pad(chapter + 1)} &nbsp; / &nbsp;{' '}
-                  {player ? `KC Gridiron / #${player.number} · ${player.pose}` : name}
-                </div>
-                <h2>{title}</h2>
-              </>
-            )}
-            <p>
-              {frame === 15 && inspecting && display === '3D stand'
-                ? 'Rotate the stand to see how the towers share a base. Each black 2 × 4 cap snaps onto eight studs.'
-                : frame === 15 && inspecting
-                  ? 'Tilt the helmet one click or drag to see how its 2 × 2 mount attaches to the tower.'
-                  : no3D && frame === 8
-                    ? 'Unlock AI design with a designer password to turn your own idea or photo into a build.'
-                    : no3D && (frame === 6 || frame === 9)
-                      ? 'Explore the parts of a kit and follow its illustrated building guide.'
-                      : text}
-            </p>
-            {detail && (
-              <div className={styles.detail}>
-                <small>Example</small>
-                {detail}
-              </div>
-            )}
-            {frame === 7 && (
-              <a className={styles.action} href="/studforge/app?inventory=scan">
-                Scan loose pieces <Arrow />
-              </a>
-            )}
-            {player && (
-              <>
-                <div className={styles.switcher} role="group" aria-label="Choose a player">
-                  {players.map((p) => (
-                    <button key={p.id} aria-pressed={p.id === player.id} onClick={() => jump(p.frame)}>
-                      {p.name}
+                <small className={styles.eyebrow}>Free in 3D · No sign-in</small>
+                <h1>
+                  There’s a <em>race car</em> <span>in your brick bin.</span>
+                </h1>
+                <p>Pull any kit apart, see which bricks you already own, and get the ones you don’t.</p>
+                {hero === 'short' ? (
+                  <div className={styles.short}>
+                    <strong>One piece short. Got a blue 2 × 4?</strong>
+                    <div className={styles.actions}>
+                      <button className={styles.primary} onClick={foundIt}>
+                        It’s in my bin
+                      </button>
+                      <a
+                        className={styles.secondary}
+                        href={findBrick}
+                        onClick={() => track('get_pieces_clicked', { where: 'home' })}
+                      >
+                        Find one
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={styles.actions}>
+                    <button
+                      className={styles.primary}
+                      onClick={toggleHero}
+                      onPointerMove={(event) => {
+                        // A small pull toward the cursor, here only, and never on touch.
+                        if (event.pointerType !== 'mouse') return;
+                        const box = event.currentTarget.getBoundingClientRect();
+                        const pull = (v: number) => Math.max(-6, Math.min(6, v)) + 'px';
+                        event.currentTarget.style.translate =
+                          pull((event.clientX - box.left - box.width / 2) * 0.1) +
+                          ' ' +
+                          pull((event.clientY - box.top - box.height / 2) * 0.18);
+                      }}
+                      onPointerLeave={(event) => {
+                        event.currentTarget.style.translate = '';
+                      }}
+                    >
+                      {hero === 'open' ? 'Snap it back' : 'Blow it apart'}
                     </button>
-                  ))}
-                </div>
-                <div className={styles.finish}>
-                  <a className={styles.open} href={player.href}>
-                    Open 3D build <Arrow />
+                    <a className={styles.secondary} href="/studforge/vault?start=scan">
+                      Scan my bricks
+                    </a>
+                  </div>
+                )}
+                {hero === 'found' ? (
+                  <p className={styles.textLink} role="status">
+                    That’s the last one. <a href="/studforge/vault">See what else is in your bin</a>
+                  </p>
+                ) : (
+                  <a className={styles.textLink} href="/studforge/marketplace">
+                    Missing a piece? Find it <Arrow />
                   </a>
-                  <span className={styles.stats}>{player.count} pieces · 12 joints</span>
-                </div>
+                )}
               </>
-            )}
-            {frame === clubFrame && (
-              <div className={styles.finish}>
-                <a className={styles.open} href="/studforge/clubs">
-                  Open Brick Club <Arrow />
-                </a>
-              </div>
-            )}
-            {frame === 8 && !no3D && (
-              <div className={styles.switcher} role="group" aria-label="Castle roof color">
-                {roofs.map((name, i) => (
-                  <button
-                    key={name}
-                    aria-pressed={i === roof}
-                    onClick={() => {
-                      setRoof(i);
-                      updateDemo({ roof: i });
-                    }}
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
-            )}
-            {(frame === 6 || frame === 9) && !no3D && (
-              <div className={styles.demo}>
-                <label htmlFor="story-range">
-                  {frame === 6 ? 'Explode' : 'Build step'}
-                  <output>{frame === 6 ? explode + '%' : step + ' / 14'}</output>
-                </label>
-                <input
-                  id="story-range"
-                  type="range"
-                  min={frame === 6 ? 0 : 1}
-                  max={frame === 6 ? 100 : 14}
-                  value={frame === 6 ? explode : step}
-                  aria-valuetext={frame === 6 ? explode + '% exploded' : 'Step ' + step + ' of 14'}
-                  onChange={(event) => {
-                    const value = event.currentTarget.valueAsNumber;
-                    if (frame === 6) {
-                      setExplode(value);
-                      updateDemo({ explode: value / 100 });
-                    } else {
-                      setStep(value);
-                      updateDemo({ step: value });
-                    }
-                  }}
-                />
-                <div>
-                  <button
-                    onClick={() => {
-                      if (frame === 6) {
-                        setExplode(0);
-                        updateDemo({ explode: 0 });
-                      } else {
-                        setStep(1);
-                        updateDemo({ step: 1 });
-                      }
-                    }}
-                  >
-                    {frame === 6 ? 'Assemble' : 'Start'}
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (frame === 6) {
-                        setExplode(100);
-                        updateDemo({ explode: 1 });
-                      } else {
-                        setStep(14);
-                        updateDemo({ step: 14 });
-                      }
-                    }}
-                  >
-                    {frame === 6 ? 'Pull apart' : 'Finish'}
-                  </button>
-                </div>
-              </div>
-            )}
-            {frame === 15 && !no3D && (
-              <div className={styles.switcher} role="group" aria-label="Display views">
-                {['Lineup', '3D stand', '3D helmet'].map((mode) => (
-                  <button
-                    key={mode}
-                    aria-pressed={display === mode}
-                    onClick={() => {
-                      if (mode === display) return;
-                      setDisplay(mode);
-                      if (mode === 'Lineup') {
-                        setRaised(false);
-                        controls.current.delete(15);
-                        activeDemo.current(15);
-                      } else updateDemo({ hinge: raised ? 22.5 : 0, fullStand: mode === '3D stand' });
-                    }}
-                  >
-                    {mode}
-                  </button>
-                ))}
-              </div>
-            )}
-            {print && (
-              <a className={styles.action} href={printInquiry(print)}>
-                Design a part <Arrow />
-              </a>
-            )}
-            {frame >= 10 && frame <= 13 && (
-              <a className={styles.action} href={market}>
-                Explore the marketplace <Arrow />
-              </a>
-            )}
-            {frame === last && (
-              <div className={styles.finish}>
-                <a className={styles.open} href="/studforge/app">
-                  Start building free <Arrow />
-                </a>
-                <a className={styles.action} href={market}>
-                  Explore the marketplace
-                </a>
-              </div>
             )}
           </section>
-          <footer className={styles.bottom}>
-            {frame === last ? (
-              <div className={styles.audiences}>
-                <a href="/studforge/clubs">Brick Club ↗</a>
-                <a href="mailto:tony@tonytoubia.com?subject=StudForge%20project%20estimate">
-                  For businesses ↗
-                </a>
-              </div>
-            ) : (
-              <button className={styles.next} onClick={() => jump(frame + 1)}>
-                <span>
-                  <Arrow down />
-                </span>{' '}
-                {chapter === 0
-                  ? 'Scroll to build'
-                  : frame === 15
-                    ? 'Meet the players'
-                    : player && frame + 1 < clubFrame
-                      ? 'Next player'
-                      : frame + 1 === clubFrame
-                        ? 'Brick Club'
-                        : 'Next chapter'}
-              </button>
-            )}
-            <button
-              className={styles.index}
-              aria-label="Choose a chapter"
-              aria-haspopup="dialog"
-              onClick={() => menu.current?.showModal()}
-            >
-              <span>{pad(chapter + 1)}</span>
-              <span className={styles.meter}>
-                <span />
-              </span>
-              <span>{pad(chapters.length)}</span>
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                <path d="M2 2h6.5v6.5H2zm9.5 0H18v6.5h-6.5zM2 11.5h6.5V18H2zm9.5 0H18V18h-6.5z" />
-              </svg>
-            </button>
-          </footer>
-          <dialog
-            className={styles.menu}
-            ref={menu}
-            aria-label="Story chapters"
-            onClick={(e) => {
-              if (e.target === menu.current) menu.current.close();
-            }}
-          >
-            <div>
-              <div className={styles.menuTitle}>
-                Chapters
-                <button aria-label="Close chapters" onClick={() => menu.current?.close()}>
-                  ×
-                </button>
-              </div>
-              {chapters.map(({ name }, i) => (
+          <div className={styles.bottom}>
+            <a className={styles.skip} href="#kits">
+              Skip to kits <Arrow down />
+            </a>
+            <div className={styles.dots} role="group" aria-label="Scenes">
+              {scenes.map(({ id, name }, i) => (
                 <button
-                  key={name}
-                  aria-current={i === chapter ? 'step' : undefined}
-                  onClick={() => {
-                    menu.current?.close();
-                    jump(positionOf(i));
-                  }}
-                >
-                  <span>{pad(i + 1)}</span>
-                  {name}
-                </button>
+                  key={id}
+                  aria-label={name}
+                  title={name}
+                  aria-current={i === scene ? 'step' : undefined}
+                  onClick={() => jump(i)}
+                />
               ))}
-              <a href={market}>
-                Marketplace <Arrow />
-              </a>
-              <a href="/studforge/clubs">
-                Brick Club <Arrow />
-              </a>
-              <a href="mailto:tony@tonytoubia.com?subject=StudForge%20project%20estimate">
-                For businesses <Arrow />
-              </a>
             </div>
-          </dialog>
+          </div>
         </div>
       </div>
+      {children}
     </main>
   );
 }

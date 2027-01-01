@@ -108,7 +108,7 @@
                 panel.body.querySelector(`[data-value="${control.id}"]`).textContent = `${Math.round(values[control.id])}°`;
             }
             const toggle = panel.body.querySelector('[data-toggle]');
-            if (toggle) { toggle.textContent = active ? '✓ JOINT MOVEMENT ON' : '↻ SHOW MOVABLE ASSEMBLIES'; toggle.setAttribute('aria-pressed', String(active)); }
+            if (toggle) { toggle.textContent = active ? 'Stop joint movement' : 'Show moving parts'; toggle.setAttribute('aria-pressed', String(active)); }
             button.classList.toggle('on', active); button.setAttribute('aria-pressed', String(active)); hint.hidden = !(active && selected) && !hovered;
             if(rig?.poses) for(const preset of panel.body.querySelectorAll('[data-look]')){
                 const pose=rig.poses[preset.dataset.look];

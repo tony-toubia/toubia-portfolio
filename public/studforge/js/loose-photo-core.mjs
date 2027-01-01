@@ -369,7 +369,7 @@ export function ranker(catalog,remaining) {
         if(!palette.has(part)) palette.set(part,[]);
         palette.get(part).push({key,color,value:tone(hex.slice(1).match(/../g).map(x=>parseInt(x,16)))});
     }
-    return (p,scale,allowed=()=>true)=>{
+    const suggest=(p,scale,allowed=()=>true)=>{
         if(p.manual||p.clipped||p.fill<(p.grid ? .53:scale ? .60:.66)) return [];
         const round=p.fill<.86 && p.long/p.short<1.16 && !p.rectangular;
         const sizes=round?[[1,1,'6141','3062b','98138'],[2,2,'4032a','3941','14769','4150']]:footprints;
@@ -398,6 +398,19 @@ export function ranker(catalog,remaining) {
         }
         return result.concat(alternates);
     };
+    /** The first match, when its outline fits one footprint clearly and its color has no close rival.
+        A photo from above can't show height, so people still check plates against bricks. */
+    suggest.sure=(p,scale,allowed=()=>true)=>{
+        if(!scale||p.manual||p.clipped||p.fill<.8)return null;
+        const choices=suggest(p,scale,allowed);
+        if(!choices.length||choices.some(c=>c.size!==choices[0].size))return null;
+        const ranked=footprints.map(d=>fit(p,d,scale)).sort((a,b)=>a-b);
+        if(ranked[0]>.22)return null;
+        const shade=tone(p.rgb),part=choices[0].key.split(':')[1];
+        const near=palette.get(part).map(({value,key})=>({key,d:value.reduce((s,v,i)=>s+(shade[i]-v)**2,0)})).sort((a,b)=>a.d-b.d);
+        return near[0].key===choices[0].key&&near[0].d<.045&&(near[1]?.d??1)>near[0].d+.02?choices[0].key:null;
+    };
+    return suggest;
 }
 
 export function scanRows(pieces,bin,condition,catalog) {
