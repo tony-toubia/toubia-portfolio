@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { players, kitArt, gridironFrame, clubFrame, chapterStart } from '../../src/app/studforge/gridiron-story.js';
 import { nextPose, storyProgress } from '../../src/app/studforge/scroll.js';
 import { storyModels, batchWriter } from '../../src/app/studforge/scene.js';
 import { cameraMount } from '../../src/app/studforge/prints.js';
@@ -131,14 +133,14 @@ test('the featured blue brick follows a continuous, reversible path from the bin
   const key = [...capture(5).keys()].find((p) => p.c === blue && p.w === 4 && p.d === 2);
   assert.ok(key);
   const samples = [];
-  for (let tick = 64; tick <= 17 * 16; tick++) {
+  for (let tick = 64; tick <= 20 * 16; tick++) {
     const position = tick / 16;
     const m = capture(position).get(key);
     assert.ok(m && Math.hypot(...m.slice(0, 3)) > 0.1, 'visible at ' + position);
     samples.push([position, m]);
   }
   for (const [position, m] of samples.reverse()) assert.deepEqual(capture(position).get(key), m);
-  for (let chapter = 5; chapter < 17; chapter++) {
+  for (let chapter = 5; chapter < 20; chapter++) {
     const before = capture(chapter - 0.00001).get(key),
       after = capture(chapter + 0.00001).get(key);
     assert.ok(
@@ -161,10 +163,10 @@ test('the guide separates the actual castle and the completed racer stays on the
   assert.equal(complete.size, kits[0].length);
   assert.ok([...capture(10).keys()].some((p) => p.shape === 'missing'));
   assert.ok(![...complete.keys()].some((p) => p.shape === 'missing'));
-  const club = capture(16);
+  const club = capture(19);
   assert.equal(club.size, schoolhouse().length);
   assert.ok([...complete.keys()].some((p) => club.has(p) && p.c === blue && p.w === 4 && p.d === 2));
-  const city = capture(17);
+  const city = capture(20);
   assert.equal(city.size, complete.size + town().length + kits[4].length);
   for (const piece of complete.keys()) assert.ok(city.has(piece));
 });
@@ -320,11 +322,11 @@ test('the explorer reassembles all the car parts and reveals castle layers in or
 test('chapter easing is reversible and only settles near a chapter', () => {
   for (const settled of [false, true]) {
     let last = 0;
-    for (let i = 0; i <= 1700; i++) {
+    for (let i = 0; i <= 2000; i++) {
       const raw = i / 100,
         value = storyProgress(raw, settled);
       assert.ok(Number.isFinite(value) && value >= last && value - last < 0.04);
-      assert.ok(Math.abs(17 - value - storyProgress(17 - raw, settled)) < 1e-8);
+      assert.ok(Math.abs(20 - value - storyProgress(20 - raw, settled)) < 1e-8);
       last = value;
     }
     assert.equal(storyProgress(6.5, settled), 6.5);
@@ -444,7 +446,7 @@ test('both robot eyes have dedicated forward studs and smooth outer faces', () =
 });
 test('the explorer and the finished car use the same fitted poses including the blue engine cover', () => {
   const capture = captureJourney();
-  for (const poses of [capture(6, { frame: 6, explode: 0, yaw: 0, pitch: 0 }), capture(13), capture(17)]) {
+  for (const poses of [capture(6, { frame: 6, explode: 0, yaw: 0, pitch: 0 }), capture(13), capture(20)]) {
     const rootPiece = kits[0][0];
     const root = new Matrix4()
       .fromArray(poses.get(rootPiece))
@@ -465,35 +467,35 @@ test('the explorer and the finished car use the same fitted poses including the 
 
 test('fast forward and reverse swipes visit every assembled chapter', () => {
   for (const [a, b] of [
-    [0, 17],
-    [17, 0],
+    [0, 20],
+    [20, 0],
   ]) {
     const seen = [], poses = new Set([a * 16]);
     let p = a;
-    for (let i = 0; i < 350 && p !== b; i++) {
+    for (let i = 0; i < 550 && p !== b; i++) {
       const next = nextPose(p, b, 0.86);
       assert.ok(Math.abs(next - p) <= 1 / 16);
       poses.add(Math.round(next * 16));
       if (Number.isInteger(next)) seen.push(next);
       p = next;
     }
-    assert.equal(poses.size, 273);
+    assert.equal(poses.size, 321);
     assert.deepEqual(
       seen,
-      Array.from({ length: 17 }, (_, i) => a + Math.sign(b - a) * (i + 1)),
+      Array.from({ length: 20 }, (_, i) => a + Math.sign(b - a) * (i + 1)),
     );
   }
 });
 
-test('all 273 mobile poses fit real GPU buffers, stay finite and rewind exactly', () => {
+test('all 321 mobile poses fit real GPU buffers, stay finite and rewind exactly', () => {
   const scene = new Scene(),
     batch = batchWriter(scene, () => null);
   const draw = storyModels(batch, { position: new Vector3(), scale: new Vector3() });
   const stats = [];
   try {
     for (const direction of [1, -1])
-      for (let i = 0; i <= 272; i++) {
-        const index = direction > 0 ? i : 272 - i;
+      for (let i = 0; i <= 320; i++) {
+        const index = direction > 0 ? i : 320 - i;
         draw(index / 16);
         const counts = [];
         for (const mesh of scene.children) {
@@ -551,4 +553,51 @@ test('step 14 leaves all 406 citadel parts in their fitted poses', () => {
     b = local(after);
   assert.equal(a.length, 406);
   assert.ok(a.every((p, i) => p.distanceTo(b[i]) < 1e-5));
+});
+
+test('each player stop links to the matching posed builder model and has a full mobile rendering', async () => {
+  await import('../../public/studforge/js/articulation-core.js');
+  globalThis.window = globalThis;
+  await import('../../public/studforge/js/gridiron.js');
+  const exists = (path) => existsSync(new URL('../../public' + path, import.meta.url));
+  assert.deepEqual(players.map((p) => p.pose), ['Throw', 'Catch', 'Run']);
+  for (const p of players) {
+    const link = new URL(p.href, 'https://example.org');
+    assert.equal(link.pathname, '/studforge/app');
+    assert.equal(link.searchParams.get('idea'), 'KC Gridiron');
+    const kit = StudForgeGridiron.fromVariant(Number(link.searchParams.get('v')));
+    assert.equal(kit.player.id, p.id);
+    assert.equal(kit.player.number, p.number);
+    assert.equal(kit.motion.openingPose, p.pose);
+    assert.equal(kit.motion.controls.length, 12);
+    assert.equal(kit.pieces, p.count);
+    assert.ok(exists(kitArt(p.id)));
+    assert.ok(exists(kitArt(p.id, true)));
+    assert.equal(gridironFrame(p.frame).tile, 15);
+    assert.equal(gridironFrame(chapterStart(p.frame, false)).tile, 0);
+    assert.equal(chapterStart(p.frame, true), p.frame);
+    assert.equal(chapterStart(p.frame + 0.35, false), p.frame + 0.35);
+  }
+  for (let n = 15; n <= clubFrame + 1; n++) {
+    assert.ok(exists('/studforge/story/' + n + '.webp'));
+    if (n <= clubFrame) assert.ok(exists('/studforge/story/journey-' + n + '.webp'));
+  }
+});
+
+test('each player builds and unbuilds through every tile in both scroll directions', () => {
+  for (const [from, to] of [[15, clubFrame], [clubFrame, 15]]) {
+    let position = from;
+    const visited = new Map(players.map((p) => [p.id, []]));
+    for (let i = 0; i < 300 && position !== to; i++) {
+      position = nextPose(position, to, 0.86);
+      const kit = gridironFrame(position);
+      if (!kit) continue;
+      const tiles = visited.get(kit.player.id);
+      if (tiles.at(-1) !== kit.tile) tiles.push(kit.tile);
+    }
+    assert.equal(position, to);
+    for (const tiles of visited.values()) {
+      assert.deepEqual(tiles, Array.from({ length: 31 }, (_, i) => 15 - Math.abs(i - 15)));
+    }
+  }
 });

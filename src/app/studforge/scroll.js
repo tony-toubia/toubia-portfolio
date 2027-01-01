@@ -1,3 +1,5 @@
+import { players, clubFrame, kitStep } from './gridiron-story.js';
+
 // Ease into a short still interval without moving the native scrollbar.
 // A user who stops between two chapters can keep inspecting that transition.
 export function storyProgress(raw, settled = false) {
@@ -28,7 +30,9 @@ export function nextPose(current, target, damping) {
   const limit = delta > 0 ? Math.floor(current) + 1 : Math.ceil(current) - 1;
   const step = Math.min(
     Math.abs(delta) < 0.002 ? Math.abs(delta) : Math.abs(delta) * damping,
-    1 / 16,
+    // Give both the outgoing and incoming brick assemblies a full
+    // sequence even when a swipe crosses several player displays.
+    current >= players[0].frame - 1 && current <= clubFrame ? kitStep : 1 / 16,
     Math.abs(limit - current),
   );
   return current + Math.sign(delta) * step;
